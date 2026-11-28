@@ -91,8 +91,8 @@ Details: [ARCHITEKTUR-KERN.md](ARCHITEKTUR-KERN.md).
 | Betriebssystem | Windows 11 (Build 10.0.26300), AMD64 |
 | Python | 3.12.10 im lokalen `.venv` |
 | CPUs | 14 |
-| Messzeitpunkt | 28.11.2026, Commit `b05cd8e` |
-| Suite | 823 Tests, 139,33 s Wanduhrzeit |
+| Messzeitpunkt | 28.11.2026, Commit `136e13e` |
+| Suite | 827 Tests, 141,61 s Wanduhrzeit |
 | Datenbank | SQLite, WAL, ein schreibender Prozess |
 
 Die Laufzeit ist maschinen- und cacheabhängig. Sie ist keine Zusage für CI
@@ -107,17 +107,17 @@ erhoben. Coverage zählt Statements, nicht Verhalten.
 
 | Kennzahl | Wert |
 |---|---|
-| Tests | **823 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
-| Testdateien | 75 |
-| Statements gesamt (`orakel/` + `scripts/`) | 14.883 |
-| Coverage gesamt (Linux/CI) | **77,01 %** |
-| Coverage gesamt (Windows/lokal) | **77,05 %** |
+| Tests | **827 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
+| Testdateien | 76 |
+| Statements gesamt (`orakel/` + `scripts/`) | 15.136 |
+| Coverage gesamt (Linux/CI) | **76,92 %** |
+| Coverage gesamt (Windows/lokal) | **76,95 %** |
 | Coverage der vier Kernmodule zusammen | **93,71 %** |
 | CI-Untergrenze Kern | 85 % |
 | Skip-/Xfail-Marker in Tests | 0 |
 
 Die Gesamt-Coverage unterscheidet sich zwischen Linux (CI) und Windows (lokal)
-um 0,04 Prozentpunkte, weil einzelne Plattformzweige nur auf einer Seite
+um 0,03 Prozentpunkte, weil einzelne Plattformzweige nur auf einer Seite
 ausgeführt werden. Beide Werte sind gemessen; geprüft wird der zur Laufzeit
 passende.
 
@@ -176,13 +176,13 @@ Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
 
 | Kennzahl | Wert |
 |---|---|
-| Versionierte Dateien (Mess-Commit) | 291 |
-| Python-Dateien | 153 |
-| Python-Zeilen | 44.728 |
-| Testdateien | 75 |
-| JavaScript / ES-Module | 21 / 9 |
+| Versionierte Dateien (Mess-Commit) | 298 |
+| Python-Dateien | 156 |
+| Python-Zeilen | 45.521 |
+| Testdateien | 76 |
+| JavaScript / ES-Module | 22 / 10 |
 | CSS / HTML | 10 / 1 |
-| SQL-Migrationen | 12 (6 hoch, 6 zurück) |
+| SQL-Migrationen | 14 (7 hoch, 7 zurück) |
 | Markdown-Dateien (Mess-Commit) | 38 |
 
 Größte Python-Dateien:
@@ -191,9 +191,9 @@ Größte Python-Dateien:
 |---|---:|
 | `orakel/kern/db.py` | 1.563 |
 | `scripts/transport_client.py` | 1.349 |
-| `tests/test_data.py` | 1.218 |
 | `scripts/baue_review_paket.py` | 1.312 |
-| `orakel/web.py` | 930 |
+| `tests/test_data.py` | 1.218 |
+| `orakel/web.py` | 946 |
 | `orakel/__main__.py` | 827 |
 | `tests/test_company.py` | 811 |
 | `orakel/sekretariat.py` | 783 |
@@ -459,8 +459,8 @@ Linux/macOS im Projekt:
 git diff --check
 ```
 
-Erwartete Größenordnung auf dieser Maschine: 823 Tests in rund 139 s,
-Gesamt-Coverage 77,05 %, Kern 93,71 %. Abweichungen sind möglich und selbst
+Erwartete Größenordnung auf dieser Maschine: 827 Tests in rund 142 s,
+Gesamt-Coverage 76,95 %, Kern 93,71 %. Abweichungen sind möglich und selbst
 ein Prüfpunkt.
 
 ## 9. Offene Datenlücken
