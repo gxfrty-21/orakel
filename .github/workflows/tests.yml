@@ -805,6 +805,121 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+  # Prüft das Trade-Marker-Panel gegen zwei echte Seed-Kopien: leer und mit
+  # zwei offenen Paper-Positionen. Der Test vergleicht die Tabelle mit
+  # /api/report -> cockpit.positionen und sichert den ehrlichen Leerzustand
+  # sowie die Trefferquoten-Heatmap ab.
+  trade_panel:
+    name: Trade-Panel-Test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+
+    steps:
+      - name: Repository auschecken
+        uses: actions/checkout@v5
+
+      - name: Python einrichten
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Node einrichten
+        uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: scripts/package-lock.json
+
+      - name: Python-Abhängigkeiten installieren
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+
+      - name: Playwright-Browser cachen
+        uses: actions/cache@v5
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ hashFiles('scripts/package-lock.json') }}
+          restore-keys: |
+            ${{ runner.os }}-playwright-
+
+      - name: Playwright und Chromium installieren
+        timeout-minutes: 5
+        working-directory: scripts
+        run: |
+          npm ci
+          npx playwright install chromium
+
+      - name: Leeres, belegtes und Grenz-Dashboard prüfen
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts/trade-panel
+          cp seed/orakel-seed.db /tmp/orakel-trade-leer.db
+          cp seed/orakel-seed.db /tmp/orakel-trade-positionen.db
+          python scripts/seed_trade_panel.py /tmp/orakel-trade-positionen.db
+
+          ORAKEL_DB_PFAD=/tmp/orakel-trade-leer.db \
+            python -m orakel serve --host 127.0.0.1 --port 3400 \
+            > artifacts/trade-panel/server-leer.log 2>&1 &
+          leer=$!
+          ORAKEL_DB_PFAD=/tmp/orakel-trade-positionen.db \
+            python -m orakel serve --host 127.0.0.1 --port 3401 \
+            > artifacts/trade-panel/server-positionen.log 2>&1 &
+          positionen=$!
+          trap 'kill "$leer" "$positionen" 2>/dev/null || true' EXIT
+
+          warte() {
+            port=$1
+            log=$2
+            bereit=0
+            for versuch in $(seq 1 30); do
+              if curl --silent --fail "http://127.0.0.1:${port}/api/health" > /dev/null; then
+                echo "Dashboard ${port} bereit nach ${versuch} Versuch(en)"
+                bereit=1
+                break
+              fi
+              sleep 1
+            done
+            if [ "$bereit" -ne 1 ]; then
+              echo "Dashboard ${port} wurde nicht bereit"
+              cat "$log"
+              exit 1
+            fi
+          }
+          warte 3400 artifacts/trade-panel/server-leer.log
+          warte 3401 artifacts/trade-panel/server-positionen.log
+
+          if ! node scripts/pruefe-trade-panel.mjs \
+               --url-leer http://127.0.0.1:3400 \
+               --url-positionen http://127.0.0.1:3401 \
+               --ergebnis artifacts/trade-panel/ergebnis.json \
+               | tee artifacts/trade-panel/lauf.log; then
+            echo "--- Trade-Panel-Test fehlgeschlagen ---"
+            cat artifacts/trade-panel/lauf.log
+            tail -50 artifacts/trade-panel/server-leer.log
+            tail -50 artifacts/trade-panel/server-positionen.log
+            exit 1
+          fi
+          node scripts/pruefe-json-erwartung.mjs artifacts/trade-panel/ergebnis.json \
+            ok=true leer.offen=0 leer.zeilen=0 positionen.offen=2 positionen.zeilen=2 \
+            heatmap.prozent=true heatmap.hinweis=true heatmap.titel=true \
+            breite1099.breite=1099 breite1099.panelsSichtbar=false \
+            breite1099.tabelleSichtbar=false breite1100.breite=1100 \
+            breite1100.panelsSichtbar=true breite1100.spalten=6 \
+            breite1100.sichtbar=true breite1100.ueberlauf=0
+
+      - name: Trade-Panel-Artefakte bei Fehlschlag hochladen
+        if: failure() || cancelled()
+        uses: actions/upload-artifact@v6
+        with:
+          name: trade-panel-fehler
+          path: artifacts/trade-panel/*
+          if-no-files-found: ignore
+          retention-days: 7
+
   # Qualitätstor aus Bereich 6.4: blinde Fänge (BLE001), stille
   # Fehlerschlucker (S110) und die Sicherheitsregeln aus flake8-bandit (S).
   # Die Regeln und die Schuldenliste des Altbestands stehen in ruff.toml;

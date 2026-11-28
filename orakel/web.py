@@ -29,6 +29,8 @@ from .company.api import nachrichten as company_nachrichten
 from .company.api import paper_guard as company_paper_guard
 from .company.api import raeume as company_raeume
 from .company.api import uebersicht as company_uebersicht
+from .company.learning import aktualisiere as lernen_aktualisiere
+from .company.learning import lade as lernen_laden
 from .company.memory import AgentMemory
 from .company.messaging import MessageRateLimitError, MessagingService
 from .company.store import CompanyStore
@@ -273,6 +275,20 @@ def create_app(cfg_pfad: str = "config.toml", takt: bool = False,
         cfg = konfig
         store = CompanyStore(Facts(cfg.db_pfad))
         return JSONResponse(company_uebersicht(store),
+                            headers={"Cache-Control": "no-store"})
+
+    @app.get("/api/company/learning")
+    def company_learning() -> JSONResponse:
+        """Aktuelle Strategiegewichte und die Schleifenstufen aus echten Daten."""
+        cfg = konfig
+        return JSONResponse(lernen_laden(cfg.db_pfad),
+                            headers={"Cache-Control": "no-store"})
+
+    @app.post("/api/company/learning/refresh")
+    def company_learning_refresh() -> JSONResponse:
+        """Berechnet die Gewichte neu und schreibt eine Audit-Momentaufnahme."""
+        cfg = konfig
+        return JSONResponse(lernen_aktualisiere(cfg.db_pfad),
                             headers={"Cache-Control": "no-store"})
 
     @app.get("/api/company/paper-guard")

@@ -39,6 +39,10 @@
       "ziel": "dateien/code/company/handlers.py"
     },
     {
+      "quelle": "orakel/company/learning.py",
+      "ziel": "dateien/code/company/learning.py"
+    },
+    {
       "quelle": "orakel/company/memory.py",
       "ziel": "dateien/code/company/memory.py"
     },
@@ -249,6 +253,10 @@
     {
       "quelle": "tests/fixtures/nexus_pp_probe_korpus.json",
       "ziel": "dateien/tests/fixtures/nexus_pp_probe_korpus.json"
+    },
+    {
+      "quelle": "orakel/web/static/brain2d.js",
+      "ziel": "dateien/web/static/brain2d.js"
     },
     {
       "quelle": "orakel/web/static/globe2d.js",
@@ -543,6 +551,14 @@
       "ziel": "dateien/orakel/migrations/0006_datenimporte.sql"
     },
     {
+      "quelle": "orakel/migrations/0007_lernen.down.sql",
+      "ziel": "dateien/orakel/migrations/0007_lernen.down.sql"
+    },
+    {
+      "quelle": "orakel/migrations/0007_lernen.sql",
+      "ziel": "dateien/orakel/migrations/0007_lernen.sql"
+    },
+    {
       "quelle": "orakel/pipeline.py",
       "ziel": "dateien/orakel/pipeline.py"
     },
@@ -615,6 +631,10 @@
       "ziel": "dateien/scripts/pruefe-touch.mjs"
     },
     {
+      "quelle": "scripts/pruefe-trade-panel.mjs",
+      "ziel": "dateien/scripts/pruefe-trade-panel.mjs"
+    },
+    {
       "quelle": "scripts/pruefe_backup.py",
       "ziel": "dateien/scripts/pruefe_backup.py"
     },
@@ -629,6 +649,10 @@
     {
       "quelle": "scripts/review-paket-freigabe.json",
       "ziel": "dateien/scripts/review-paket-freigabe.json"
+    },
+    {
+      "quelle": "scripts/seed_trade_panel.py",
+      "ziel": "dateien/scripts/seed_trade_panel.py"
     },
     {
       "quelle": "scripts/seed_widerspruch.py",
@@ -745,6 +769,10 @@
     {
       "quelle": "tests/test_lauf_queue.py",
       "ziel": "dateien/tests/test_lauf_queue.py"
+    },
+    {
+      "quelle": "tests/test_learning.py",
+      "ziel": "dateien/tests/test_learning.py"
     },
     {
       "quelle": "tests/test_markt.py",

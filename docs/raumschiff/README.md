@@ -1,7 +1,7 @@
 # Orakel Raumschiff — Planung und 2D-Umsetzung
 
-**Status:** Phase 1 umgesetzt (Company-Schicht); aktuelle Raumschiff-Ansicht ist der 2D-Agenten-Querschnitt `#v-ship` mit 103 Räumen in elf Abteilungen<br>
-**Stand:** 15. November 2026
+**Status:** Phase 1 umgesetzt (Company-Schicht); aktuelle Raumschiff-Ansicht ist der 2D-Agenten-Querschnitt `#v-ship` mit 103 Räumen in elf Abteilungen; Selbstlernschleife und die sechs Video-Add-ons sind additiv ergänzt<br>
+**Stand:** 28. November 2026
 **Grundlage:** bestehendes Orakel-Projekt in diesem Repository  
 **Entscheidung des Owners:** Phase 1 freigegeben; 2D ist die aktuelle Darstellung
 
@@ -85,7 +85,7 @@ wäre die im Masterprompt verbotene Dekoration. 3D ist derzeit nicht freigegeben
 - Keine unternehmensweite Echtzeitübertragung; das Dashboard pollt.
 - Kein LLM und keine echten Broker-Orders. Paper-only ist eine harte Grenze, keine
   offene Aufgabe.
-- Echte MT5-Historie und Selbstlernen aus abgeschlossenen Trades stehen aus.
+- Echte MT5-Historie steht aus. Die Selbstlernschleife ist additiv umgesetzt und liest ausschliesslich vorhandene Paper-Trades und Richter-Ergebnisse; sie erfindet keine Historie.
 
 ### Wichtige technische Ist-Entscheidungen
 
@@ -191,9 +191,77 @@ bleibt bei 250 % Schrift in zwölf Ansichten und drei Breiten ohne Überläufe.
 Die Schiffsbühne ist responsiv: Bis 1099 px Viewportbreite gilt die kompakte
 1500-px-Fassung. Ab 1100 px aktiviert sich der 2400-px-Grossmodus mit 150 px hohen
 Agentenräumen, 180 px hohen Gemeinschaftsräumen, 270 px hohen Hangar-/Warp-Räumen
-und 48 px breiten Türen. Die reichere Kunst aus dem 2400-px-Anhang liegt im
+und 18 px breiten Türen. Die reichere Kunst aus dem 2400-px-Anhang liegt im
 eigenen Modul `ship-gross.js`; der kompakte Modus behält seine bisherige Kunst.
-Beim Überschreiten der Grenze werden DOM, Kunst und Zoom neu aufgebaut.
+Beim Überschreiten der Grenze werden DOM, Kunst und Zoom neu aufgebaut. Auf
+Desktop startet die Ansicht als grosser, lesbarer Ausschnitt (ca. 64–78 %);
+der «Fit»-Knopf setzt weiterhin den vollständigen Überblick.
+
+### Selbstlernschleife und Video-Add-ons (28.11.2026)
+
+Die Schleife ist kein simuliertes Lernversprechen. `orakel/company/learning.py`
+liest abgeschlossene Paper-Trades über ihren Validierungsbezug und die
+Richter-Berichte aus SQLite. Fehlen Daten, liefert die API `data_state: empty`
+und leere Listen; es werden keine Gewichte, Kurven oder Signale erfunden. Die
+Migration `0007_lernen.sql` legt dafür nur zwei additive Tabellen an:
+`strategie_gewichte` (aktuelle Momentaufnahme) und `lern_laeufe` (Audit der
+letzten 50 Berechnungen). Bestehende Trades, Validierungen, Richterregeln und
+Risikogrenzen bleiben unverändert.
+
+Formel je Strategie: `Rohwert = 0,15 + 0,55 × Richter-Prior + 0,55 × Trade-Score`.
+Der Richter-Prior besteht aus Bestehensquote, Median-Profit-Faktor und
+Stichprobengrösse; der Trade-Score aus Trefferquote, Erwartungswert und
+Profit-Faktor, gedämpft durch die Zahl der Trades. Das Gewicht ist der Anteil am
+Rohwert aller Strategien (Summe 100 %). Ein einzelner Trade kann die Rangfolge
+nicht dominieren; mit wachsender Stichprobe nähert sie sich der Paper-Leistung.
+
+Die Pipeline nutzt das gelernte Gewicht nur als **Rangfolge unter Kandidaten,
+die den Richter bereits bestanden haben**. Ohne gespeichertes Gewicht gilt
+neutral 1,0. Der versiegelte Holdout, die Richter-Schwellen und alle
+Risikogrenzen werden nicht abgeschwächt. Nach jedem Lauf schreibt die Pipeline
+eine neue Momentaufnahme und protokolliert Fehler als Ereignis, ohne den
+Handelslauf zu verändern.
+
+API (nur lesend bzw. neu berechnend, `Cache-Control: no-store`):
+
+- `GET /api/company/learning` liefert Quellen, Strategien, Trefferquoten-Heatmap,
+  Verlauf, Schleifenstufen und Hinweis. Die Heatmap trägt `art: trefferquote`
+  und `basis: geschlossene Paper-Trades`; sie ist keine Signalquelle.
+- `POST /api/company/learning/refresh` berechnet und speichert die Gewichte neu.
+  Der Knopf «Neu berechnen» im Schiff ruft genau diese Route auf.
+
+Die sechs Add-ons aus Video 5 sitzen als Desktop-Panels unter dem Schiff:
+
+1. **Trefferquoten-Heatmap:** Anteil der Gewinn-Trades an den geschlossenen
+   Paper-Trades je Strategie und Markt. Die Zellen zeigen Prozentwerte; leere
+   Zellen bleiben leer. Es werden keine Live-Signale eingespeist oder
+   vorgetäuscht.
+2. **Strategy-Gewichte:** Balken, Trades, Richter-Ergebnisse und Profit-Faktor je
+   Strategie; die Reihenfolge ist die gelernte Rangfolge.
+3. **Strategy Brain:** 2D-Canvas-Kugel mit Partikeln, Orbitalringen und einem
+   beschrifteten Strategieorbit; ohne Daten dimmt sie und schreibt
+   «KEINE LERNDATEN».
+4. **Agenten-Aktivitätsstrom:** «SHIP COMMS» zeigt offene Aufgaben und die letzten
+   geschlossenen Trades; ohne Aktivität bleibt der Strom leer.
+5. **Trade-Marker:** oben die offenen Paper-Positionen aus `cockpit.positionen`
+   mit Einstieg, letztem Schlusskurs, Stop, unrealisiertem Ergebnis in Prozent
+   und USD sowie einer ehrlichen Leerzeile ohne Position. Darunter der
+   kumulierte Paper-Verlauf als Linie mit Gewinn-/Verlustpunkten und den letzten
+   vier geschlossenen Trades. Alle Werte stammen aus SQLite; fehlt ein Kurs,
+   bleibt die Zelle leer.
+6. **Agenten-Mesh:** elf Abteilungen, ihre Agenten und Statusfarben aus der
+   Company-API; keine erfundenen Verbindungen.
+
+Der dauerhafte Browser-Test dafür ist `scripts/pruefe-trade-panel.mjs`; er
+vergleicht eine leere und eine mit zwei Paper-Positionen bestückte
+Seed-Kopie gegen `/api/report`, prüft bei 1099 px das Ausblenden von HUD,
+Comms und Intel-Panels sowie bei 1100 px alle sechs Spalten und den
+horizontalen Überlauf der Tabelle und ist als CI-Job `Trade-Panel-Test`
+verdrahtet. Die Panels sind ab 1100 px sichtbar. Darunter bleibt die bestehende
+mobile Ansicht unverändert; die Add-ons werden ausgeblendet, nicht in eine zweite
+Ansicht kopiert. Das HUD zeigt Crew, aktive Agenten, offene Aufgaben,
+Schleifenstatus und Paper-P&L; die Weltkugel wurde nur dekorativ verdichtet
+(mehr Oberflächenpunkte, Gegenringe, Partikel), ihre Daten bleiben `/api/globe`.
 
 ### Verworfener 3-Spalten-Stand
 

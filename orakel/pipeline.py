@@ -252,6 +252,11 @@ def lauf(
     grenzen = RisikoGrenzen.aus_config(cfg)
     vault = Vault(cfg.vault_ordner)
     fehler: list[str] = []
+    # Einmal je Lauf laden: Die Selbstlernschleife wirkt nur als Rangfolge
+    # unter bereits bestandenen Kandidaten.
+    from .company.learning import gewichte as lernen_gewichte
+
+    strategie_gewichte = lernen_gewichte(cfg.db_pfad)
 
     zeitrahmen = cfg.richter_zeitrahmen
     # Sharpe und Mindestkerzen skalieren mit dem Raster; die Basis gilt für M15.
@@ -304,9 +309,12 @@ def lauf(
         bestanden = [(u, s) for u, s in kandidaten if u.urteil == "bestanden"]
         if not bestanden:
             continue
+        # Ohne gespeichertes Gewicht gilt neutral 1,0; Richter, Holdout und
+        # Risikogrenzen bleiben unverändert.
         bester, strategie = max(
             bestanden,
             key=lambda paar: (
+                strategie_gewichte.get(paar[1].name, 1.0),
                 ((paar[0].out_of_sample or {}).get("profit_factor") or 0.0),
                 ((paar[0].out_of_sample or {}).get("netto") or 0.0),
             ),
@@ -500,6 +508,24 @@ def lauf(
     })
     if spider_ergebnis is not None:
         db.zustand_setzen("spider_letzter_lauf", spider_ergebnis)
+
+    # Selbstlernschleife: Gewichte aus den soeben geschriebenen Trades und
+    # Validierungen aktualisieren. Ein Fehler hier darf den Handelslauf nicht
+    # verändern, wird aber sichtbar protokolliert.
+    try:
+        from .company.learning import aktualisiere as lernen_aktualisieren
+
+        selbstlernen = lernen_aktualisieren(cfg.db_pfad)
+        bericht["selbstlernen"] = {
+            "data_state": selbstlernen["data_state"],
+            "strategien": len(selbstlernen["strategien"]),
+            "trades": selbstlernen["quellen"]["trades"],
+            "validierungen": selbstlernen["quellen"]["validierungen"],
+            "hinweis": selbstlernen["hinweis"],
+        }
+    except Exception as exc:
+        db.ereignis("fehler", "Lernen", f"Selbstlernschleife fehlgeschlagen: {exc}")
+        fehler.append(f"Lernen: {exc}")
 
     schreibe_bericht(bericht, bericht_pfad)
     db.zustand_setzen("letzter_lauf", {"zeit": jetzt(), "modus": bericht_modus,

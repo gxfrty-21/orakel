@@ -228,7 +228,7 @@ der erzeugte Rohbericht liegt nach dem Lauf unter
 | Risiko | 1 % je Trade bis Stop, 10 % Not-Stop, max. 15 Positionen, Engagement, Bargeld, Korrelation |
 | Paper-Takt | direkte SQLite-Simulation aus Kerzen; kein Broker-Aufruf, keine echten Orders |
 | Agenten | 80 bestehende Agenten in 8 Abteilungen, jeder mit echter Aufgabe und Ergebnis in der DB |
-| Company-Schicht | Phase 1: 103 Profile, SQLite-Queue mit Lease/Retry, Policy-Engine, Audit-Kette; Company-API für Übersicht, Agenten, Aufgaben, Details, Nachrichten, Räume und Konferenz; Agentenkommunikation mit Threads/Ack und persönliche Gedächtnisse; 2D-Agenten-Querschnitt mit 103 Räumen; 3D noch nicht |
+| Company-Schicht | Phase 1: 103 Profile, SQLite-Queue mit Lease/Retry, Policy-Engine, Audit-Kette; Company-API für Übersicht, Agenten, Aufgaben, Details, Nachrichten, Räume und Konferenz; Agentenkommunikation mit Threads/Ack und persönliche Gedächtnisse; 2D-Agenten-Querschnitt mit 103 Räumen; Selbstlernschleife mit Strategiegewichten, Trefferquoten-Heatmap, Brain, Trade-Markern inkl. offener Paper-Positionen und Agenten-Mesh; 3D noch nicht |
 | Konferenz | 00:00 Europe/Zurich, Nachholen verpasster Termine, Protokoll im Vault |
 | Wissenszentrum | Obsidian-Vault mit Frontmatter, Tags, `[[Links]]` |
 | Dashboard | Orakel-Design, 12 Ansichten, Live-Polling, 2D-Agenten-Querschnitt, «Lauf starten» |
@@ -647,7 +647,7 @@ Windows-Client und der Task-Scheduler stehen; die manuelle Windows-Abnahme steht
    [SOAK-ABNAHME.md](docs/spider/SOAK-ABNAHME.md). Der externe Watchdog ist in
    `.github/workflows/watchdog.yml` angelegt und prüft nach dem Push auf `main`
    den Takt alle fünf Minuten.
-5. **Selbstlernen**: Auswertung abgeschlossener Trades inkl. Fehleranalyse.
+5. **Selbstlernen**: Auswertung abgeschlossener Paper-Trades und Richter-Ergebnisse ist additiv umgesetzt (`orakel/company/learning.py`, Gewichte nur als Rangfolge unter bestandenen Kandidaten). Eine breitere Fehleranalyse je Trade bleibt offen; Richter und Risikogrenzen werden nicht verändert.
 
 ## Grundsätze im Code
 
@@ -790,6 +790,21 @@ Safari-Seitenzoom und die Legendenbedienung ab. Der Touch-Test prüft zusätzlic
 2400-px-Grossmodus bei 1100 px Breite. Die Ergebnisse des letzten
 Chromium-Emulationslaufs stehen in
 [TOUCH-EMULATION.md](docs/raumschiff/TOUCH-EMULATION.md).
+
+## Trade-Panel-Browser-Test
+
+`scripts/pruefe-trade-panel.mjs` prüft das Trade-Marker-Panel gegen zwei echte
+Seed-Kopien: eine ohne offene Positionen und eine mit zwei Paper-Positionen
+aus `scripts/seed_trade_panel.py`. Der Browser vergleicht die Tabellenzeilen
+mit `cockpit.positionen` aus `/api/report`, prüft den Leerzustand und stellt
+sicher, dass die Heatmap als `TREFFERQUOTEN-HEATMAP` mit Prozentwerten und
+ohne Live-Signal-Behauptung erscheint. Der Grenzlauf prüft bei 1099 px, dass
+HUD, Comms und die Intel-Panels vollständig ausgeblendet sind, und bei exakt
+1100 px, dass dieselben Panels sowie alle sechs Tabellenspalten sichtbar sind,
+nicht überlappen und die Tabelle ohne horizontalen Überlauf in ihren
+Scrollbereich passt. Der Lauf ist als CI-Job `Trade-Panel-Test` verdrahtet;
+lokal werden beide Dashboards parallel gestartet und das Skript mit
+`--url-leer` und `--url-positionen` aufgerufen.
 
 ## Widerspruch von der API bis in die Karte
 
