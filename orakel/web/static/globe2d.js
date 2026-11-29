@@ -534,7 +534,6 @@ export class IntelligenceGlobe {
       // Segmente je Kante sammeln: ein stroke() statt 24. Vorder- und
       // Rueckseite brauchen getrennte Pfade wegen ihrer Alpha-Werte.
       let vornePfad = null, hintenPfad = null;
-      let vorneOffen = false, hintenOffen = false;
       for (let i = 0; i <= schritte; i++) {
         const t = i / schritte;
         const v = e.punkte[i];
@@ -543,18 +542,13 @@ export class IntelligenceGlobe {
           const vorne = p.z >= 0 && vorher.z >= 0;
           if (vorne) {
             if (!vornePfad) vornePfad = new Path2D();
-            if (!vorneOffen) { vornePfad.moveTo(vorher.x, vorher.y); vorneOffen = true; }
+            vornePfad.moveTo(vorher.x, vorher.y);
             vornePfad.lineTo(p.x, p.y);
-            hintenOffen = false;
           } else {
             if (!hintenPfad) hintenPfad = new Path2D();
-            if (!hintenOffen) { hintenPfad.moveTo(vorher.x, vorher.y); hintenOffen = true; }
+            hintenPfad.moveTo(vorher.x, vorher.y);
             hintenPfad.lineTo(p.x, p.y);
-            vorneOffen = false;
           }
-        } else {
-          vorneOffen = false;
-          hintenOffen = false;
         }
         vorher = p;
       }
