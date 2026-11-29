@@ -13,7 +13,8 @@
     "pruefe:touch": "node pruefe-touch.mjs",
     "pruefe:trade-panel": "node pruefe-trade-panel.mjs",
     "pruefe:globe": "node pruefe-globe-robustheit.mjs",
-    "messe:globe": "node messe-globe-frames.mjs"
+    "messe:globe": "node messe-globe-frames.mjs",
+    "messe:globe:synthetisch": "node messe-globe-synthetisch.mjs"
   },
   "devDependencies": {
     "playwright": "1.65.0"
