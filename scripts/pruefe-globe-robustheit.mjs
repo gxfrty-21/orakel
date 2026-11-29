@@ -45,6 +45,11 @@ function pruefe(bedingung, meldung) {
   console.log(`OK: ${meldung}`);
 }
 
+function einheitsvektoren(werte) {
+  return werte.every(p => p.every(Number.isFinite)
+    && Math.abs(Math.hypot(...p) - 1) < 1e-9);
+}
+
 let browser;
 try {
   browser = await chromium.launch({ headless: true });
@@ -54,7 +59,7 @@ try {
 
   const stand = await page.evaluate(async () => {
     const stage = document.createElement('div');
-    stage.style.cssText = 'position:absolute;left:-10000px;top:0;width:280px;height:320px;';
+    stage.style.cssText = 'position:absolute;left:-10000px;top:0;width:280px;height:280px;';
     stage.innerHTML = '<canvas id="globeCanvas" style="width:100%;height:100%;display:block"></canvas>';
     document.body.appendChild(stage);
 
@@ -62,74 +67,57 @@ try {
     const globe = new mod.IntelligenceGlobe(stage);
     const canvas = stage.querySelector('#globeCanvas');
     const dpr = Math.min(2, window.devicePixelRatio || 1);
-    const cssBreite = canvas.getBoundingClientRect().width;
-    const internBreite = canvas.width / dpr;
 
     const a = [1, 0, 0];
-    const b = [-1, 0, 0];
-    const slerpWerte = [0.25, 0.5, 0.75].map(t => mod.slerp(a, b, t));
-    const slerpLaengen = slerpWerte.map(p => Math.hypot(...p));
-    const fastGegenüber = [-1, 1e-8, 0];
-    const slerpFastWerte = [0.25, 0.5, 0.75].map(t => mod.slerp(a, fastGegenüber, t));
-    const slerpFastLaengen = slerpFastWerte.map(p => Math.hypot(...p));
-    const normal = mod.slerp([1, 0, 0], [0, 1, 0], 0.5);
+    const slerpPunkte = b => [0.25, 0.5, 0.75].map(t => mod.slerp(a, b, t));
+    const slerp = {
+      gegenpol: slerpPunkte([-1, 0, 0]),
+      fastGegenpol: slerpPunkte([-1, 1e-8, 0]),
+      normal: [mod.slerp(a, [0, 1, 0], 0.5)],
+    };
 
     const detail = document.getElementById('globeDetail');
-    globe._detail({ id: 'test-unsicher', title: 'Unsichere Quelle', url: 'javascript:alert(1)' });
-    const unsichererLink = detail.querySelector('a.gd-link');
-    globe._detail({ id: 'test-sicher', title: 'Sichere Quelle', url: 'https://example.test/quelle' });
-    const sichererLink = detail.querySelector('a.gd-link');
+    const linkFuer = url => {
+      globe._detail({ id: 'test-quelle', title: 'Quelle', url });
+      return detail.querySelector('a.gd-link');
+    };
+    const javascriptLink = linkFuer('javascript:alert(1)');
+    const dataLink = linkFuer('data:text/html,<b>x</b>');
+    const sichererLink = linkFuer('https://example.test/quelle');
 
     const ergebnis = {
       canvas: {
-        cssBreite,
-        internBreite,
+        cssBreite: canvas.getBoundingClientRect().width,
+        cssHoehe: canvas.getBoundingClientRect().height,
+        internBreite: canvas.width / dpr,
+        internHoehe: canvas.height / dpr,
       },
-      slerp: {
-        werte: slerpWerte,
-        laengen: slerpLaengen,
-        fastWerte: slerpFastWerte,
-        fastLaengen: slerpFastLaengen,
-        normalLaenge: Math.hypot(...normal),
-      },
+      slerp,
       url: {
-        unsichererLink: Boolean(unsichererLink),
+        javascriptLink: Boolean(javascriptLink),
+        dataLink: Boolean(dataLink),
         sichererHref: sichererLink ? sichererLink.getAttribute('href') : null,
-        javascript: mod.sichereUrl('javascript:alert(1)'),
-        data: mod.sichereUrl('data:text/html,<b>x</b>'),
-        https: mod.sichereUrl('https://example.test/quelle'),
       },
     };
     stage.remove();
     return ergebnis;
   });
 
-  pruefe(stand.canvas.cssBreite > 0, 'Die Testbühne hat eine messbare CSS-Breite.');
+  pruefe(stand.canvas.cssBreite > 0 && stand.canvas.cssHoehe > 0,
+    'Die Testbühne hat eine messbare CSS-Grösse.');
   pruefe(
-    Math.abs(stand.canvas.internBreite - stand.canvas.cssBreite) <= 1,
-    `Canvas-Innenbreite ${stand.canvas.internBreite} folgt der CSS-Breite ${stand.canvas.cssBreite} unter 320 px.`,
+    Math.abs(stand.canvas.internBreite - stand.canvas.cssBreite) <= 1
+      && Math.abs(stand.canvas.internHoehe - stand.canvas.cssHoehe) <= 1,
+    `Canvas-Innenmass ${stand.canvas.internBreite}x${stand.canvas.internHoehe} folgt der CSS-Grösse ${stand.canvas.cssBreite}x${stand.canvas.cssHoehe} unter 320 px.`,
   );
-  pruefe(
-    stand.slerp.werte.every(p => p.every(Number.isFinite)),
-    'slerp() liefert bei gegenüberliegenden Punkten nur endliche Werte.',
-  );
-  pruefe(
-    stand.slerp.laengen.every(l => Math.abs(l - 1) < 1e-9),
-    `slerp() bleibt bei gegenüberliegenden Punkten normalisiert (Längen ${stand.slerp.laengen.join(', ')}).`,
-  );
-  pruefe(
-    stand.slerp.fastWerte.every(p => p.every(Number.isFinite))
-      && stand.slerp.fastLaengen.every(l => Math.abs(l - 1) < 1e-9),
-    'slerp() bleibt auch bei fast gegenüberliegenden Punkten endlich und normalisiert.',
-  );
-  pruefe(
-    Math.abs(stand.slerp.normalLaenge - 1) < 1e-9,
-    'slerp() bleibt auch im Normalfall normalisiert.',
-  );
-  pruefe(stand.url.javascript === null, 'sichereUrl() lehnt javascript:-URLs ab.');
-  pruefe(stand.url.data === null, 'sichereUrl() lehnt data:-URLs ab.');
-  pruefe(stand.url.https === 'https://example.test/quelle', 'sichereUrl() lässt https:-URLs unverändert.');
-  pruefe(!stand.url.unsichererLink, 'Die Detailansicht rendert für javascript:-URLs keinen Quellen-Link.');
+  pruefe(einheitsvektoren(stand.slerp.gegenpol),
+    'slerp() bleibt bei gegenüberliegenden Punkten endlich und normalisiert.');
+  pruefe(einheitsvektoren(stand.slerp.fastGegenpol),
+    'slerp() bleibt auch bei fast gegenüberliegenden Punkten endlich und normalisiert.');
+  pruefe(einheitsvektoren(stand.slerp.normal),
+    'slerp() bleibt auch im Normalfall normalisiert.');
+  pruefe(!stand.url.javascriptLink && !stand.url.dataLink,
+    'Die Detailansicht rendert für javascript:- und data:-URLs keinen Quellen-Link.');
   pruefe(
     stand.url.sichererHref === 'https://example.test/quelle',
     'Die Detailansicht rendert für https:-URLs den Quellen-Link.',
