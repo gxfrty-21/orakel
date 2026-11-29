@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Browser-Test für das Trade-Marker-Panel im Raumschiff.
+ * Browser-Test für Trade-Marker, Heatmap und die HUD/Comms-Grenze.
  *
  * Der Lauf prüft zwei echte Datenstände gegen zwei laufende Dashboards:
  *   - leer: Seed-Kopie ohne Positionen; die Tabelle darf keine Zeile zeigen
@@ -9,12 +9,12 @@
  *     ``scripts/seed_trade_panel.py``; die Zeilen werden mit
  *     ``/api/report`` -> ``cockpit.positionen`` verglichen.
  *
- * Zusätzlich wird die Umbenennung der früheren Signal-Heatmap geprüft: Der
- * Titel lautet «TREFFERQUOTEN-HEATMAP», die Zellen tragen Prozentwerte und
- * der Hinweis nennt ausdrücklich, dass keine Live-Signale vorliegen.
- * Ein Grenzlauf prüft bei 1099 px, dass HUD, Comms und Intel-Panels vollständig
- * ausgeblendet sind. Bei 1100 px müssen dieselben Panels sichtbar sein und die
- * sechs Tabellenspalten ohne Überlappung und horizontalen Überlauf passen.
+ * Die Trade-Marker liegen in der Strategien-Ansicht (``#/strat``), die
+ * Trefferquoten-Heatmap in Research (``#/research``). Der Grenzlauf prüft bei
+ * 1099 px, dass HUD und Comms im Raumschiff ausgeblendet sind, während die
+ * Trade-Tabelle in Strategien sichtbar bleibt. Bei 1100 px müssen HUD und Comms
+ * sichtbar sein und die sechs Tabellenspalten ohne Überlappung und horizontalen
+ * Überlauf passen.
  *
  * Aufruf:
  *   node scripts/pruefe-trade-panel.mjs \
@@ -64,16 +64,28 @@ function zahl(text) {
   return Number.isFinite(wert) ? wert : null;
 }
 
-async function ladeSchiff(page, url, erwarteteZeilen) {
-  await page.goto(`${url}/?pruefung=trade-panel#/ship`, {
+async function warteAufAnsicht(page, id) {
+  await page.waitForFunction((bereichId) => {
+    const bereich = document.querySelector(bereichId);
+    return Boolean(bereich) && !bereich.hidden;
+  }, id, { timeout: 15000 });
+}
+
+async function warteAufHud(page) {
+  await page.waitForFunction(
+    () => document.querySelectorAll('#shipHud .hud-cell').length >= 3,
+    null,
+    { timeout: 15000 },
+  );
+}
+
+async function ladeStrategien(page, url, erwarteteZeilen) {
+  await page.goto(`${url}/?pruefung=trade-panel#/strat`, {
     waitUntil: 'domcontentloaded',
   });
+  await warteAufAnsicht(page, '#v-strat');
   await page.waitForFunction(() => {
-    const bereich = document.querySelector('#v-ship');
-    return Boolean(bereich) && !bereich.hidden;
-  }, null, { timeout: 15000 });
-  await page.waitForFunction(() => {
-    const tag = document.querySelector('#siTradesTag')?.textContent || '';
+    const tag = document.querySelector('#stratTradesTag')?.textContent || '';
     return /\d+ GESCHLOSSEN/.test(tag) && Boolean(document.querySelector('.trade-open'));
   }, null, { timeout: 15000 });
   await page.waitForFunction(
@@ -86,9 +98,34 @@ async function ladeSchiff(page, url, erwarteteZeilen) {
   );
 }
 
-async function lesePanel(page) {
+async function ladeResearch(page, url) {
+  await page.goto(`${url}/?pruefung=trade-panel#/research`, {
+    waitUntil: 'domcontentloaded',
+  });
+  await warteAufAnsicht(page, '#v-research');
+  await page.waitForFunction(() => {
+    const state = document.querySelector('#siState')?.textContent || '';
+    return /LIVE|TEILSTAND|LEER|API-FEHLER/.test(state);
+  }, null, { timeout: 15000 });
+}
+
+async function leseShipPanels(page) {
+  return page.evaluate(() => {
+    const sichtbar = selektor => {
+      const element = document.querySelector(selektor);
+      if (!element) return false;
+      const style = getComputedStyle(element);
+      const rect = element.getBoundingClientRect();
+      return style.display !== 'none' && style.visibility !== 'hidden'
+        && Number(style.opacity) > 0 && rect.width > 0 && rect.height > 0;
+    };
+    return { hud: sichtbar('.ship-hud'), comms: sichtbar('.ship-comms') };
+  });
+}
+
+async function leseTradePanel(page) {
   return page.evaluate(() => ({
-    tag: (document.querySelector('#siTradesTag')?.textContent || '').trim(),
+    tag: (document.querySelector('#stratTradesTag')?.textContent || '').trim(),
     leerText: (document.querySelector('.trade-open.is-empty')?.innerText || '')
       .replace(/\s+/g, ' ').trim(),
     zeilen: [...document.querySelectorAll('.trade-open-tbl tbody tr')].map(tr => {
@@ -102,16 +139,31 @@ async function lesePanel(page) {
         pct: (zellen[4]?.textContent || '').trim(),
         pnl: (zellen[5]?.textContent || '').trim(),
         pctKlasse: zellen[4]?.className || '',
-        pnlKlasse: zellen[5]?.className || '',
       };
     }),
-    heatTitle: (document.querySelector('.si-heat header span')?.textContent || '').trim(),
-    heatNote: (document.querySelector('.heat-note')?.textContent || '').trim(),
-    heatZellen: [...document.querySelectorAll('.heat-cell')]
-      .map(zelle => ({ text: (zelle.textContent || '').trim(), leer: zelle.classList.contains('is-leer') })),
-    heatLeer: (document.querySelector('.si-heat .si-empty')?.textContent || '')
-      .replace(/\s+/g, ' ').trim(),
   }));
+}
+
+async function leseHeatmap(page) {
+  return page.evaluate(() => {
+    const lern = document.querySelector('#lernPanel');
+    const lernStyle = lern ? getComputedStyle(lern) : null;
+    const lernRect = lern?.getBoundingClientRect();
+    return {
+      state: (document.querySelector('#siState')?.textContent || '').trim(),
+      lernSichtbar: Boolean(lern) && lernStyle.display !== 'none' && lernStyle.visibility !== 'hidden'
+        && Number(lernStyle.opacity) > 0 && lernRect.width > 0 && lernRect.height > 0,
+      brainCanvas: Boolean(document.querySelector('#brainCanvas')),
+      weightsInhalt: Boolean(document.querySelector('#siWeights')?.children.length),
+      refreshText: (document.querySelector('#lernRefresh')?.textContent || '').trim(),
+      heatTitle: (document.querySelector('.si-heat header span')?.textContent || '').trim(),
+      heatNote: (document.querySelector('.heat-note')?.textContent || '').trim(),
+      heatZellen: [...document.querySelectorAll('.heat-cell')]
+        .map(zelle => ({ text: (zelle.textContent || '').trim(), leer: zelle.classList.contains('is-leer') })),
+      heatLeer: (document.querySelector('.si-heat .si-empty')?.textContent || '')
+        .replace(/\s+/g, ' ').trim(),
+    };
+  });
 }
 
 async function holeBericht(url) {
@@ -126,12 +178,23 @@ async function holeBericht(url) {
 }
 
 function pruefeHeatmap(panel) {
+  pruefe(panel.state !== 'API-FEHLER', 'Research meldet einen API-Fehler statt Lerndaten');
+  pruefe(panel.lernSichtbar, 'Research zeigt den Selbstlern-Block nicht sichtbar');
+  pruefe(panel.brainCanvas, 'Research zeigt keine Brain-Canvas');
+  pruefe(panel.weightsInhalt, 'Gewichte-Panel ist leer');
+  pruefe(panel.refreshText === 'Neu berechnen',
+    `Research-Knopf heisst «${panel.refreshText}» statt «Neu berechnen»`);
   pruefe(panel.heatTitle === 'TREFFERQUOTEN-HEATMAP',
     `Heatmap-Titel «${panel.heatTitle}» statt «TREFFERQUOTEN-HEATMAP»`);
-  pruefe(panel.heatNote.includes('keine Live-Signale'),
-    `Heatmap-Hinweis nennt keine Live-Signale: «${panel.heatNote}»`);
-  pruefe(panel.heatZellen.length > 0 || panel.heatLeer.includes('Trefferquoten'),
-    'Heatmap enthält weder Zellen noch den ehrlichen Leerzustand');
+  if (panel.heatZellen.length > 0) {
+    pruefe(panel.heatNote.includes('keine Live-Signale'),
+      `Heatmap-Hinweis nennt keine Live-Signale: «${panel.heatNote}»`);
+  } else {
+    pruefe(/Trefferquoten/.test(panel.heatLeer),
+      `Heatmap enthält weder Zellen noch den ehrlichen Leerzustand: «${panel.heatLeer}»`);
+    pruefe(/Live-Signale/.test(panel.heatLeer),
+      `Heatmap-Leerzustand nennt Live-Signale nicht: «${panel.heatLeer}»`);
+  }
   for (const zelle of panel.heatZellen) {
     pruefe(zelle.leer || zelle.text.endsWith('%'),
       `Heatmap-Zelle «${zelle.text}» ist weder leer noch ein Prozentwert`);
@@ -145,18 +208,20 @@ async function pruefeLeer(browser) {
   try {
     const api = await holeBericht(opts.urlLeer);
     pruefe(api.length === 0, `Leerer Lauf liefert ${api.length} statt 0 Positionen`);
-    await ladeSchiff(page, opts.urlLeer, 0);
-    const panel = await lesePanel(page);
+    await ladeStrategien(page, opts.urlLeer, 0);
+    const panel = await leseTradePanel(page);
     pruefe(panel.tag.includes('0 OFFEN'), `Leerer Lauf: Tag «${panel.tag}» nennt nicht 0 OFFEN`);
     pruefe(panel.leerText.includes('Keine offenen Paper-Positionen.'),
       `Leerer Zustand fehlt: «${panel.leerText}»`);
     pruefe(panel.leerText.includes('Paper-Takt eröffnet erst'),
       `Leerer Zustand erklärt die Eröffnungsbedingung nicht: «${panel.leerText}»`);
     pruefe(panel.zeilen.length === 0, `Leerer Lauf rendert ${panel.zeilen.length} Tabellenzeilen`);
-    pruefeHeatmap(panel);
+    await ladeResearch(page, opts.urlLeer);
+    const heat = await leseHeatmap(page);
+    pruefeHeatmap(heat);
     pruefe(seitenfehler.length === 0, `Seitenfehler im Leerzustand: ${seitenfehler.join('; ')}`);
     console.log(`Trade-Panel leer OK: ${panel.tag} · ${panel.leerText}`);
-    return { offen: 0, zeilen: 0, tag: panel.tag };
+    return { offen: 0, zeilen: 0, tag: panel.tag, heatmap: heat.heatTitle };
   } finally {
     await page.close();
   }
@@ -169,8 +234,8 @@ async function pruefePositionen(browser) {
   try {
     const api = await holeBericht(opts.urlPositionen);
     pruefe(api.length === 2, `Belegter Lauf liefert ${api.length} statt 2 Positionen`);
-    await ladeSchiff(page, opts.urlPositionen, api.length);
-    const panel = await lesePanel(page);
+    await ladeStrategien(page, opts.urlPositionen, api.length);
+    const panel = await leseTradePanel(page);
     pruefe(panel.tag.includes('2 OFFEN'), `Belegter Lauf: Tag «${panel.tag}» nennt nicht 2 OFFEN`);
     pruefe(panel.zeilen.length === api.length,
       `Belegter Lauf rendert ${panel.zeilen.length} statt ${api.length} Zeilen`);
@@ -193,10 +258,12 @@ async function pruefePositionen(browser) {
         `${soll.symbol}: P&L «${ist.pnl}» statt ${soll.ergebnis}`);
       pruefe(!ist.pctKlasse.includes('is-leer'), `${soll.symbol}: Prozentzelle ist leer`);
     }
-    pruefeHeatmap(panel);
+    await ladeResearch(page, opts.urlPositionen);
+    const heat = await leseHeatmap(page);
+    pruefeHeatmap(heat);
     pruefe(seitenfehler.length === 0, `Seitenfehler im belegten Zustand: ${seitenfehler.join('; ')}`);
     console.log(`Trade-Panel belegt OK: ${panel.tag} · ${panel.zeilen.length} Zeilen · ${api.map(p => p.symbol).join(', ')}`);
-    return { offen: api.length, zeilen: panel.zeilen.length, tag: panel.tag };
+    return { offen: api.length, zeilen: panel.zeilen.length, tag: panel.tag, heatmap: heat.heatTitle };
   } finally {
     await page.close();
   }
@@ -210,65 +277,46 @@ async function pruefe1099(browser) {
     await page.goto(`${opts.urlPositionen}/?pruefung=trade-panel#/ship`, {
       waitUntil: 'domcontentloaded',
     });
-    await page.waitForFunction(() => {
-      const bereich = document.querySelector('#v-ship');
-      return Boolean(bereich) && !bereich.hidden;
-    }, null, { timeout: 15000 });
-    await page.waitForFunction(() =>
-      (document.querySelector('#siTradesTag')?.textContent || '').includes('OFFEN'),
-    null, { timeout: 15000 });
+    await warteAufAnsicht(page, '#v-ship');
+    await warteAufHud(page);
+    const ship = await leseShipPanels(page);
+    pruefe(!ship.hud, '1099-px-Lauf: Das HUD ist sichtbar');
+    pruefe(!ship.comms, '1099-px-Lauf: Comms ist sichtbar');
 
+    await ladeStrategien(page, opts.urlPositionen, 2);
+    const panel = await leseTradePanel(page);
     const layout = await page.evaluate(() => {
-      const selektoren = ['.ship-hud', '.ship-comms', '.ship-intel'];
-      const panels = selektoren.map(selektor => {
-        const element = document.querySelector(selektor);
-        if (!element) {
-          return { selektor, vorhanden: false, display: 'fehlt', breite: 0, hoehe: 0, sichtbar: false };
-        }
-        const style = getComputedStyle(element);
-        const rect = element.getBoundingClientRect();
-        return {
-          selektor,
-          vorhanden: true,
-          display: style.display,
-          breite: rect.width,
-          hoehe: rect.height,
-          sichtbar: style.display !== 'none' && style.visibility !== 'hidden'
-            && Number(style.opacity) > 0 && rect.width > 0 && rect.height > 0,
-        };
-      });
-      const tabelle = document.querySelector('.trade-open-tbl');
-      const tabelleStyle = tabelle ? getComputedStyle(tabelle) : null;
-      const tabelleRect = tabelle?.getBoundingClientRect();
+      const panelEl = document.querySelector('.trade-panel');
+      const table = document.querySelector('.trade-open-tbl');
+      if (!panelEl || !table) return null;
+      const style = getComputedStyle(panelEl);
+      const rect = panelEl.getBoundingClientRect();
+      const tableStyle = getComputedStyle(table);
+      const tableRect = table.getBoundingClientRect();
       return {
         breite: window.innerWidth,
-        panels,
-        tabelle: tabelle ? {
-          display: tabelleStyle.display,
-          breite: tabelleRect.width,
-          hoehe: tabelleRect.height,
-          rects: tabelle.getClientRects().length,
-          sichtbar: tabelleStyle.display !== 'none' && tabelleStyle.visibility !== 'hidden'
-            && Number(tabelleStyle.opacity) > 0 && Boolean(tabelleRect.width > 0 && tabelleRect.height > 0),
-        } : null,
+        panelSichtbar: style.display !== 'none' && style.visibility !== 'hidden'
+          && Number(style.opacity) > 0 && rect.width > 0 && rect.height > 0,
+        tabelleSichtbar: tableStyle.display !== 'none' && tableStyle.visibility !== 'hidden'
+          && Number(tableStyle.opacity) > 0 && tableRect.width > 0 && tableRect.height > 0,
+        tabelleSpalten: table.querySelectorAll('thead th').length,
+        ueberlauf: Math.max(0, document.documentElement.scrollWidth - document.documentElement.clientWidth),
       };
     });
-
+    pruefe(Boolean(layout), '1099-px-Lauf: Trade-Panel oder Tabelle fehlt');
     pruefe(layout.breite === 1099, `1099-px-Lauf: Viewport ist ${layout.breite} statt 1099 px breit`);
-    pruefe(layout.panels.length === 3, `1099-px-Lauf: ${layout.panels.length} statt 3 Panels gefunden`);
-    for (const panel of layout.panels) {
-      pruefe(panel.vorhanden, `1099-px-Lauf: Panel ${panel.selektor} fehlt im DOM`);
-      pruefe(!panel.sichtbar,
-        `1099-px-Lauf: Panel ${panel.selektor} ist sichtbar (${panel.breite} × ${panel.hoehe} px)`);
-    }
-    pruefe(!layout.tabelle || !layout.tabelle.sichtbar,
-      '1099-px-Lauf: Die Tabelle ist trotz ausgeblendetem Panel sichtbar');
+    pruefe(layout.panelSichtbar, '1099-px-Lauf: Das Trade-Panel in Strategien ist nicht sichtbar');
+    pruefe(layout.tabelleSichtbar, '1099-px-Lauf: Die Trade-Tabelle ist nicht sichtbar');
+    pruefe(layout.tabelleSpalten === 6, `1099-px-Lauf: ${layout.tabelleSpalten} statt 6 Spalten`);
+    pruefe(layout.ueberlauf === 0, `1099-px-Lauf: Seite läuft ${layout.ueberlauf} px horizontal über`);
+    pruefe(panel.tag.includes('2 OFFEN'), `1099-px-Lauf: Tag «${panel.tag}» nennt nicht 2 OFFEN`);
     pruefe(seitenfehler.length === 0, `Seitenfehler bei 1099 px: ${seitenfehler.join('; ')}`);
-    console.log('Trade-Panel 1099 OK: HUD, Comms und Intel-Panels ausgeblendet');
+    console.log('1099 OK: HUD und Comms im Schiff ausgeblendet · Trade-Tabelle in Strategien sichtbar');
     return {
       breite: layout.breite,
       panelsSichtbar: false,
-      tabelleSichtbar: Boolean(layout.tabelle?.sichtbar),
+      tabelleSichtbar: true,
+      spalten: layout.tabelleSpalten,
     };
   } finally {
     await page.close();
@@ -282,18 +330,30 @@ async function pruefe1100(browser) {
   try {
     const api = await holeBericht(opts.urlPositionen);
     pruefe(api.length === 2, `1100-px-Lauf liefert ${api.length} statt 2 Positionen`);
-    await ladeSchiff(page, opts.urlPositionen, api.length);
-    await page.locator('.si-trades').scrollIntoViewIfNeeded();
 
-    const panel = await lesePanel(page);
+    await page.goto(`${opts.urlPositionen}/?pruefung=trade-panel#/ship`, {
+      waitUntil: 'domcontentloaded',
+    });
+    await warteAufAnsicht(page, '#v-ship');
+    await warteAufHud(page);
+    const ship = await leseShipPanels(page);
+    pruefe(ship.hud, '1100-px-Lauf: Das HUD ist nicht sichtbar');
+    pruefe(ship.comms, '1100-px-Lauf: Comms ist nicht sichtbar');
+
+    await ladeStrategien(page, opts.urlPositionen, api.length);
+    await page.locator('.trade-panel').scrollIntoViewIfNeeded();
+
+    const panel = await leseTradePanel(page);
     const layout = await page.evaluate(() => {
       const scroll = document.querySelector('.trade-open-scroll');
       const table = document.querySelector('.trade-open-tbl');
-      const panelEl = document.querySelector('.si-trades');
+      const panelEl = document.querySelector('.trade-panel');
       if (!scroll || !table || !panelEl) return null;
 
       const scrollRect = scroll.getBoundingClientRect();
       const tableRect = table.getBoundingClientRect();
+      const panelRect = panelEl.getBoundingClientRect();
+      const panelStyle = getComputedStyle(panelEl);
       const headers = [...table.querySelectorAll('thead th')].map(th => {
         const rect = th.getBoundingClientRect();
         const style = getComputedStyle(th);
@@ -315,23 +375,11 @@ async function pruefe1100(browser) {
           const rect = td.getBoundingClientRect();
           return { left: rect.left, right: rect.right, width: rect.width };
         }));
-      const selektoren = ['.ship-hud', '.ship-comms', '.ship-intel'];
-      const panels = selektoren.map(selektor => {
-        const element = document.querySelector(selektor);
-        if (!element) return { selektor, vorhanden: false, sichtbar: false };
-        const style = getComputedStyle(element);
-        const rect = element.getBoundingClientRect();
-        return {
-          selektor,
-          vorhanden: true,
-          sichtbar: style.display !== 'none' && style.visibility !== 'hidden'
-            && Number(style.opacity) > 0 && rect.width > 0 && rect.height > 0,
-        };
-      });
       return {
         breite: window.innerWidth,
         hoehe: window.innerHeight,
-        panelsSichtbar: panels.length === 3 && panels.every(panel => panel.vorhanden && panel.sichtbar),
+        panelSichtbar: panelStyle.display !== 'none' && panelStyle.visibility !== 'hidden'
+          && Number(panelStyle.opacity) > 0 && panelRect.width > 0 && panelRect.height > 0,
         seitenBreite: document.documentElement.clientWidth,
         seitenScrollBreite: document.documentElement.scrollWidth,
         scrollLinks: scrollRect.left,
@@ -347,9 +395,9 @@ async function pruefe1100(browser) {
       };
     });
 
-    pruefe(Boolean(layout), '1100-px-Lauf: Tabelle oder Scrollbereich fehlt');
+    pruefe(Boolean(layout), '1100-px-Lauf: Tabelle, Panel oder Scrollbereich fehlt');
     pruefe(layout.breite === 1100, `Viewport ist ${layout.breite} statt 1100 px breit`);
-    pruefe(layout.panelsSichtbar, '1100-px-Lauf: HUD, Comms oder Intel-Panel ist nicht sichtbar');
+    pruefe(layout.panelSichtbar, '1100-px-Lauf: Das Trade-Panel ist nicht sichtbar');
     pruefe(layout.headers.length === 6, `1100-px-Lauf: ${layout.headers.length} statt 6 Spalten`);
     const namen = ['Symbol / Position', 'Einstieg', 'Kurs', 'Stop', '%', 'P&L'];
     layout.headers.forEach((header, index) => {
@@ -393,13 +441,12 @@ async function pruefe1100(browser) {
       `Seite läuft horizontal über: ${layout.seitenScrollBreite} px bei ${layout.seitenBreite} px`);
     pruefe(panel.tag.includes('2 OFFEN'), `1100-px-Lauf: Tag «${panel.tag}» nennt nicht 2 OFFEN`);
     pruefe(panel.zeilen.length === 2, `1100-px-Lauf: Panel liest ${panel.zeilen.length} statt 2 Zeilen`);
-    pruefeHeatmap(panel);
     pruefe(seitenfehler.length === 0, `Seitenfehler bei 1100 px: ${seitenfehler.join('; ')}`);
     const ueberlauf = Math.max(0, layout.scrollWidth - layout.scrollClient);
-    console.log(`Trade-Panel 1100 OK: 6 Spalten · Tabelle ${layout.tableWidth.toFixed(1)} px in ${layout.scrollClient} px · kein Überlauf`);
+    console.log(`1100 OK: HUD und Comms sichtbar · 6 Spalten · Tabelle ${layout.tableWidth.toFixed(1)} px in ${layout.scrollClient} px · kein Überlauf`);
     return {
       breite: layout.breite,
-      panelsSichtbar: layout.panelsSichtbar,
+      panelsSichtbar: ship.hud && ship.comms,
       spalten: layout.headers.length,
       sichtbar: true,
       ueberlauf,
@@ -431,7 +478,7 @@ async function main() {
       mkdirSync(dirname(opts.ergebnis), { recursive: true });
       writeFileSync(opts.ergebnis, JSON.stringify(ergebnis, null, 2) + '\n');
     }
-    console.log(`Trade-Panel-Browser-Test OK: ${pruefungen} Prüfungen, leer + ${positionen.offen} offene Positionen, Grenze 1099/1100 px`);
+    console.log(`Trade- und Lern-Panel-Browser-Test OK: ${pruefungen} Prüfungen, leer + ${positionen.offen} offene Positionen, Grenze 1099/1100 px`);
   } finally {
     await browser.close();
   }

@@ -7,7 +7,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2307090c'/%3E%3Ccircle cx='16' cy='16' r='8' fill='none' stroke='%235fe0c8' stroke-width='2'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap">
-<link rel="stylesheet" href="/static/style.css?v=108">
+<link rel="stylesheet" href="/static/style.css?v=110">
 </head>
 <body>
 <a class="skip-link" href="#inhalt">Zum Inhalt</a>
@@ -86,12 +86,48 @@
         <div class="panel"><div class="ph">Bestanden<span class="sp"></span><span class="tag">★ = ausgewählt</span></div><div class="list" id="stratList"></div></div>
         <div class="panel" id="stratDetail"></div>
       </div>
+      <section class="strat-trades" aria-label="Trade-Marker">
+        <article class="si-panel trade-panel">
+          <header><span>TRADE-MARKER</span><b id="stratTradesTag">–</b></header>
+          <div class="si-body trade-body" id="stratTradesInhalt"><div class="si-empty">Wird geladen …</div></div>
+        </article>
+      </section>
     </section>
 
     <section class="view" id="v-research" hidden>
-      <div><h1>Research</h1><p class="sub">Der Ablauf ist fest. Keine Stufe darf übersprungen werden, und die KI ändert keine Regel.</p></div>
+      <div><h1>Research</h1><p class="sub">Der Ablauf ist fest. Keine Stufe darf übersprungen werden, und die KI ändert keine Regel. Die Selbstlernschleife zeigt, wie Gewichte aus echten Paper-Trades und Richter-Ergebnissen entstehen.</p></div>
       <div class="grid2"><div class="panel"><div class="ph">Ablauf<span class="sp"></span><span class="tag">Zahlen aus dem letzten Lauf</span></div><div class="list" id="flow"></div></div>
       <div class="panel"><div class="ph">Grundsätze</div><div class="card" id="principles"></div></div></div>
+      <section class="lern-panel" id="lernPanel" aria-label="Selbstlernen und Strategie-Brain">
+        <div class="si-head">
+          <div>
+            <span class="si-kicker">SELBSTLERNEN / STRATEGIE-BRAIN</span>
+            <h2>Der Loop aus echten Trades</h2>
+          </div>
+          <div class="si-head-right">
+            <span class="si-state" id="siState">–</span>
+            <button type="button" class="si-refresh" id="lernRefresh">Neu berechnen</button>
+          </div>
+        </div>
+        <div class="si-grid">
+          <article class="si-panel si-brain">
+            <header><span>STRATEGY BRAIN</span><b id="siBrainTag">–</b></header>
+            <div class="si-brain-stage">
+              <canvas id="brainCanvas" aria-label="Strategy Brain: Strategien als leuchtende Knoten"></canvas>
+              <div class="si-stages" id="siStages"></div>
+            </div>
+          </article>
+          <article class="si-panel si-weights">
+            <header><span>STRATEGY-GEWICHTE</span><b id="siWeightsTag">–</b></header>
+            <div class="si-body" id="siWeights"><div class="si-empty">Wird geladen …</div></div>
+          </article>
+          <article class="si-panel si-heat">
+            <header><span>TREFFERQUOTEN-HEATMAP</span><b id="siHeatTag">–</b></header>
+            <div class="si-body" id="siHeat"><div class="si-empty">Wird geladen …</div></div>
+          </article>
+        </div>
+        <p class="si-hint" id="siHint"></p>
+      </section>
     </section>
 
     <section class="view" id="v-kb" hidden>
@@ -281,43 +317,11 @@
           <div class="ship-side-inhalt" id="shipSideInhalt" aria-live="polite"></div>
         </aside>
       </div>
-      <section class="ship-intel" id="shipIntel" aria-label="Strategie-Brain und Selbstlernen">
-        <div class="si-head">
-          <div>
-            <span class="si-kicker">SELBSTLERNEN / STRATEGIE-BRAIN</span>
-            <h2>Der Loop aus echten Trades</h2>
-          </div>
-          <div class="si-head-right">
-            <span class="si-state" id="siState">–</span>
-            <button type="button" class="si-refresh" id="shipLearnRefresh">Neu berechnen</button>
-          </div>
-        </div>
-        <div class="si-grid">
-          <article class="si-panel si-brain">
-            <header><span>STRATEGY BRAIN</span><b id="siBrainTag">–</b></header>
-            <div class="si-brain-stage">
-              <canvas id="brainCanvas" aria-label="Strategy Brain: Strategien als leuchtende Knoten"></canvas>
-              <div class="si-stages" id="siStages"></div>
-            </div>
-          </article>
-          <article class="si-panel si-weights">
-            <header><span>STRATEGY-GEWICHTE</span><b id="siWeightsTag">–</b></header>
-            <div class="si-body" id="siWeights"><div class="si-empty">Wird geladen …</div></div>
-          </article>
-          <article class="si-panel si-heat">
-            <header><span>TREFFERQUOTEN-HEATMAP</span><b id="siHeatTag">–</b></header>
-            <div class="si-body" id="siHeat"><div class="si-empty">Wird geladen …</div></div>
-          </article>
-          <article class="si-panel si-trades">
-            <header><span>TRADE-MARKER</span><b id="siTradesTag">–</b></header>
-            <div class="si-body" id="siTrades"><div class="si-empty">Wird geladen …</div></div>
-          </article>
-          <article class="si-panel si-mesh">
-            <header><span>AGENTEN-MESH</span><b id="siMeshTag">–</b></header>
-            <div class="si-body" id="siMesh"><div class="si-empty">Wird geladen …</div></div>
-          </article>
-        </div>
-        <p class="si-hint" id="siHint"></p>
+      <section class="ship-mesh" aria-label="Agenten-Mesh">
+        <article class="si-panel si-mesh">
+          <header><span>AGENTEN-MESH</span><b id="siMeshTag">–</b></header>
+          <div class="si-body" id="siMesh"><div class="si-empty">Wird geladen …</div></div>
+        </article>
       </section>
       <details class="ship-more">
         <summary>Lage, Meetingraum und Sekretariat</summary>
@@ -449,7 +453,7 @@
   </main>
 </div>
 <script src="/static/ship-gross.js?v=2"></script>
-<script type="module" src="/static/js/main.js?v=10"></script>
+<script type="module" src="/static/js/main.js?v=15"></script>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 </body>
 </html>

@@ -228,7 +228,7 @@ der erzeugte Rohbericht liegt nach dem Lauf unter
 | Risiko | 1 % je Trade bis Stop, 10 % Not-Stop, max. 15 Positionen, Engagement, Bargeld, Korrelation |
 | Paper-Takt | direkte SQLite-Simulation aus Kerzen; kein Broker-Aufruf, keine echten Orders |
 | Agenten | 80 bestehende Agenten in 8 Abteilungen, jeder mit echter Aufgabe und Ergebnis in der DB |
-| Company-Schicht | Phase 1: 103 Profile, SQLite-Queue mit Lease/Retry, Policy-Engine, Audit-Kette; Company-API für Übersicht, Agenten, Aufgaben, Details, Nachrichten, Räume und Konferenz; Agentenkommunikation mit Threads/Ack und persönliche Gedächtnisse; 2D-Agenten-Querschnitt mit 103 Räumen; Selbstlernschleife mit Strategiegewichten, Trefferquoten-Heatmap, Brain, Trade-Markern inkl. offener Paper-Positionen und Agenten-Mesh; 3D noch nicht |
+| Company-Schicht | Phase 1: 103 Profile, SQLite-Queue mit Lease/Retry, Policy-Engine, Audit-Kette; Company-API für Übersicht, Agenten, Aufgaben, Details, Nachrichten, Räume und Konferenz; Agentenkommunikation mit Threads/Ack und persönliche Gedächtnisse; 2D-Agenten-Querschnitt mit 103 Räumen; Selbstlernschleife in Research (Gewichte, Heatmap, Brain, Lernstufen), Trade-Marker in Strategien, HUD, Comms und Agenten-Mesh im Schiff; 3D noch nicht |
 | Konferenz | 00:00 Europe/Zurich, Nachholen verpasster Termine, Protokoll im Vault |
 | Wissenszentrum | Obsidian-Vault mit Frontmatter, Tags, `[[Links]]` |
 | Dashboard | Orakel-Design, 12 Ansichten, Live-Polling, 2D-Agenten-Querschnitt, «Lauf starten» |
@@ -791,20 +791,22 @@ Safari-Seitenzoom und die Legendenbedienung ab. Der Touch-Test prüft zusätzlic
 Chromium-Emulationslaufs stehen in
 [TOUCH-EMULATION.md](docs/raumschiff/TOUCH-EMULATION.md).
 
-## Trade-Panel-Browser-Test
+## Trade- und Lern-Panel-Browser-Test
 
-`scripts/pruefe-trade-panel.mjs` prüft das Trade-Marker-Panel gegen zwei echte
-Seed-Kopien: eine ohne offene Positionen und eine mit zwei Paper-Positionen
-aus `scripts/seed_trade_panel.py`. Der Browser vergleicht die Tabellenzeilen
-mit `cockpit.positionen` aus `/api/report`, prüft den Leerzustand und stellt
-sicher, dass die Heatmap als `TREFFERQUOTEN-HEATMAP` mit Prozentwerten und
-ohne Live-Signal-Behauptung erscheint. Der Grenzlauf prüft bei 1099 px, dass
-HUD, Comms und die Intel-Panels vollständig ausgeblendet sind, und bei exakt
-1100 px, dass dieselben Panels sowie alle sechs Tabellenspalten sichtbar sind,
-nicht überlappen und die Tabelle ohne horizontalen Überlauf in ihren
-Scrollbereich passt. Der Lauf ist als CI-Job `Trade-Panel-Test` verdrahtet;
-lokal werden beide Dashboards parallel gestartet und das Skript mit
-`--url-leer` und `--url-positionen` aufgerufen.
+`scripts/pruefe-trade-panel.mjs` prüft die Trade-Marker in Strategien und die
+Heatmap in Research gegen zwei echte Seed-Kopien: eine ohne offene Positionen
+und eine mit zwei Paper-Positionen aus `scripts/seed_trade_panel.py`. Der
+Browser vergleicht die Tabellenzeilen mit `cockpit.positionen` aus
+`/api/report`, prüft den Leerzustand und stellt sicher, dass die Heatmap als
+`TREFFERQUOTEN-HEATMAP` mit Prozentwerten und ohne Live-Signal-Behauptung
+erscheint. Der Grenzlauf prüft bei 1099 px, dass HUD und Comms im Raumschiff
+ausgeblendet sind, während die Trade-Tabelle in Strategien sichtbar bleibt,
+und bei exakt 1100 px, dass HUD und Comms sichtbar sind und alle sechs
+Tabellenspalten sichtbar sind, nicht überlappen und die Tabelle ohne
+horizontalen Überlauf in ihren Scrollbereich passt. Der Lauf ist als CI-Job
+`Trade- und Lern-Panel-Test` verdrahtet; lokal werden beide Dashboards
+parallel gestartet und das Skript mit `--url-leer` und `--url-positionen`
+aufgerufen.
 
 ## Widerspruch von der API bis in die Karte
 

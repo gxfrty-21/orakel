@@ -364,6 +364,18 @@ jobs:
           fi
           cat artifacts/text250/navigation.log
 
+          # Die drei Robustheitsfälle der Weltkugel nutzen denselben Seed-Server:
+          # Canvas-Breite unter 320 px, Slerp an Gegenpolen und Quellen-Links.
+          if ! node scripts/pruefe-globe-robustheit.mjs --url http://127.0.0.1:3000 \
+               --ergebnis artifacts/text250/globe-robustheit.json \
+               > artifacts/text250/globe-robustheit.log 2>&1; then
+            echo "--- Weltkugel-Robustheitstest fehlgeschlagen ---"
+            cat artifacts/text250/globe-robustheit.log
+            tail -50 artifacts/text250/server.log
+            exit 1
+          fi
+          cat artifacts/text250/globe-robustheit.log
+
           if ! node scripts/pruefe-text250.mjs --bilder artifacts/text250 \
                --ergebnis artifacts/text250/ergebnis.json | tee artifacts/text250/lauf.log; then
             echo "--- Serverprotokoll ---"
@@ -810,7 +822,7 @@ jobs:
   # /api/report -> cockpit.positionen und sichert den ehrlichen Leerzustand
   # sowie die Trefferquoten-Heatmap ab.
   trade_panel:
-    name: Trade-Panel-Test
+    name: Trade- und Lern-Panel-Test
     runs-on: ubuntu-24.04
     timeout-minutes: 10
 
@@ -852,7 +864,7 @@ jobs:
           npm ci
           npx playwright install chromium
 
-      - name: Leeres, belegtes und Grenz-Dashboard prüfen
+      - name: Leeres, belegtes und Grenz-Dashboard prüfen (Strategien/Research)
         timeout-minutes: 5
         run: |
           set -euo pipefail
@@ -897,7 +909,7 @@ jobs:
                --url-positionen http://127.0.0.1:3401 \
                --ergebnis artifacts/trade-panel/ergebnis.json \
                | tee artifacts/trade-panel/lauf.log; then
-            echo "--- Trade-Panel-Test fehlgeschlagen ---"
+            echo "--- Trade- und Lern-Panel-Test fehlgeschlagen ---"
             cat artifacts/trade-panel/lauf.log
             tail -50 artifacts/trade-panel/server-leer.log
             tail -50 artifacts/trade-panel/server-positionen.log
@@ -907,7 +919,8 @@ jobs:
             ok=true leer.offen=0 leer.zeilen=0 positionen.offen=2 positionen.zeilen=2 \
             heatmap.prozent=true heatmap.hinweis=true heatmap.titel=true \
             breite1099.breite=1099 breite1099.panelsSichtbar=false \
-            breite1099.tabelleSichtbar=false breite1100.breite=1100 \
+            breite1099.tabelleSichtbar=true breite1099.spalten=6 \
+            breite1100.breite=1100 \
             breite1100.panelsSichtbar=true breite1100.spalten=6 \
             breite1100.sichtbar=true breite1100.ueberlauf=0
 

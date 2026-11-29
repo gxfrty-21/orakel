@@ -1,6 +1,6 @@
 # Orakel Raumschiff — Planung und 2D-Umsetzung
 
-**Status:** Phase 1 umgesetzt (Company-Schicht); aktuelle Raumschiff-Ansicht ist der 2D-Agenten-Querschnitt `#v-ship` mit 103 Räumen in elf Abteilungen; Selbstlernschleife und die sechs Video-Add-ons sind additiv ergänzt<br>
+**Status:** Phase 1 umgesetzt (Company-Schicht); aktuelle Raumschiff-Ansicht ist der 2D-Agenten-Querschnitt `#v-ship` mit 103 Räumen in elf Abteilungen; Selbstlernschleife in Research, Trade-Marker in Strategien, HUD, Comms und Agenten-Mesh im Schiff<br>
 **Stand:** 28. November 2026
 **Grundlage:** bestehendes Orakel-Projekt in diesem Repository  
 **Entscheidung des Owners:** Phase 1 freigegeben; 2D ist die aktuelle Darstellung
@@ -228,40 +228,48 @@ API (nur lesend bzw. neu berechnend, `Cache-Control: no-store`):
   Verlauf, Schleifenstufen und Hinweis. Die Heatmap trägt `art: trefferquote`
   und `basis: geschlossene Paper-Trades`; sie ist keine Signalquelle.
 - `POST /api/company/learning/refresh` berechnet und speichert die Gewichte neu.
-  Der Knopf «Neu berechnen» im Schiff ruft genau diese Route auf.
+  Der Knopf «Neu berechnen» in Research ruft genau diese Route auf.
 
-Die sechs Add-ons aus Video 5 sitzen als Desktop-Panels unter dem Schiff:
+Beim Öffnen von Research lädt `orakel/web/static/js/ansichten/lernen.js` den Lernstand frisch von
+`/api/company/learning`; HUD, Comms und Trade-Marker lesen denselben Cache.
+Research zeigt Brain, Gewichte, Heatmap und Lernstufen, Strategien zeigen die
+Trade-Marker, das Schiff behält HUD, Comms und Agenten-Mesh.
 
-1. **Trefferquoten-Heatmap:** Anteil der Gewinn-Trades an den geschlossenen
-   Paper-Trades je Strategie und Markt. Die Zellen zeigen Prozentwerte; leere
-   Zellen bleiben leer. Es werden keine Live-Signale eingespeist oder
-   vorgetäuscht.
-2. **Strategy-Gewichte:** Balken, Trades, Richter-Ergebnisse und Profit-Faktor je
-   Strategie; die Reihenfolge ist die gelernte Rangfolge.
-3. **Strategy Brain:** 2D-Canvas-Kugel mit Partikeln, Orbitalringen und einem
-   beschrifteten Strategieorbit; ohne Daten dimmt sie und schreibt
-   «KEINE LERNDATEN».
-4. **Agenten-Aktivitätsstrom:** «SHIP COMMS» zeigt offene Aufgaben und die letzten
-   geschlossenen Trades; ohne Aktivität bleibt der Strom leer.
-5. **Trade-Marker:** oben die offenen Paper-Positionen aus `cockpit.positionen`
-   mit Einstieg, letztem Schlusskurs, Stop, unrealisiertem Ergebnis in Prozent
-   und USD sowie einer ehrlichen Leerzeile ohne Position. Darunter der
-   kumulierte Paper-Verlauf als Linie mit Gewinn-/Verlustpunkten und den letzten
-   vier geschlossenen Trades. Alle Werte stammen aus SQLite; fehlt ein Kurs,
-   bleibt die Zelle leer.
-6. **Agenten-Mesh:** elf Abteilungen, ihre Agenten und Statusfarben aus der
-   Company-API; keine erfundenen Verbindungen.
+Die sechs Add-ons aus Video 5 sind auf Research, Strategien und das Schiff
+verteilt:
+
+1. **Trefferquoten-Heatmap:** in Research. Anteil der Gewinn-Trades an den
+   geschlossenen Paper-Trades je Strategie und Markt. Die Zellen zeigen
+   Prozentwerte; leere Zellen bleiben leer. Es werden keine Live-Signale
+   eingespeist oder vorgetäuscht.
+2. **Strategy-Gewichte:** in Research. Balken, Trades, Richter-Ergebnisse und
+   Profit-Faktor je Strategie; die Reihenfolge ist die gelernte Rangfolge.
+3. **Strategy Brain und Lernstufen:** in Research. 2D-Canvas-Kugel mit Partikeln,
+   Orbitalringen und einem beschrifteten Strategieorbit; ohne Daten dimmt sie
+   und schreibt «KEINE LERNDATEN». Die Lernstufen stehen als Overlay darunter.
+4. **Agenten-Aktivitätsstrom:** «SHIP COMMS» bleibt im Schiff und zeigt offene
+   Aufgaben und die letzten geschlossenen Trades; ohne Aktivität bleibt der
+   Strom leer.
+5. **Trade-Marker:** in Strategien. Oben die offenen Paper-Positionen aus
+   `cockpit.positionen` mit Einstieg, letztem Schlusskurs, Stop, unrealisiertem
+   Ergebnis in Prozent und USD sowie einer ehrlichen Leerzeile ohne Position.
+   Darunter der kumulierte Paper-Verlauf als Linie mit Gewinn-/Verlustpunkten
+   und den letzten vier geschlossenen Trades. Alle Werte stammen aus SQLite;
+   fehlt ein Kurs, bleibt die Zelle leer.
+6. **Agenten-Mesh:** bleibt im Schiff. Elf Abteilungen, ihre Agenten und
+   Statusfarben aus der Company-API; keine erfundenen Verbindungen.
 
 Der dauerhafte Browser-Test dafür ist `scripts/pruefe-trade-panel.mjs`; er
-vergleicht eine leere und eine mit zwei Paper-Positionen bestückte
-Seed-Kopie gegen `/api/report`, prüft bei 1099 px das Ausblenden von HUD,
-Comms und Intel-Panels sowie bei 1100 px alle sechs Spalten und den
-horizontalen Überlauf der Tabelle und ist als CI-Job `Trade-Panel-Test`
-verdrahtet. Die Panels sind ab 1100 px sichtbar. Darunter bleibt die bestehende
-mobile Ansicht unverändert; die Add-ons werden ausgeblendet, nicht in eine zweite
-Ansicht kopiert. Das HUD zeigt Crew, aktive Agenten, offene Aufgaben,
-Schleifenstatus und Paper-P&L; die Weltkugel wurde nur dekorativ verdichtet
-(mehr Oberflächenpunkte, Gegenringe, Partikel), ihre Daten bleiben `/api/globe`.
+vergleicht eine leere und eine mit zwei Paper-Positionen bestückte Seed-Kopie
+gegen `/api/report`, prüft die Trade-Marker unter `#/strat`, die Heatmap unter
+`#/research`, bei 1099 px das Ausblenden von HUD und Comms im Schiff bei
+sichtbarer Trade-Tabelle sowie bei 1100 px alle sechs Spalten und den
+horizontalen Überlauf der Tabelle. Er ist als CI-Job
+`Trade- und Lern-Panel-Test` verdrahtet. HUD und Comms sind ab 1100 px sichtbar;
+Research und Strategien bleiben auch darunter ihre eigenen, responsiven
+Ansichten. Das HUD zeigt Crew, aktive Agenten, offene Aufgaben, Schleifenstatus
+und Paper-P&L; die Weltkugel wurde nur dekorativ verdichtet (mehr
+Oberflächenpunkte, Gegenringe, Partikel), ihre Daten bleiben `/api/globe`.
 
 ### Verworfener 3-Spalten-Stand
 

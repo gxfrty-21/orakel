@@ -11,7 +11,9 @@
     "pruefe:text250": "node pruefe-text250.mjs",
     "pruefe:widerspruch-e2e": "node pruefe-widerspruch-e2e.mjs",
     "pruefe:touch": "node pruefe-touch.mjs",
-    "pruefe:trade-panel": "node pruefe-trade-panel.mjs"
+    "pruefe:trade-panel": "node pruefe-trade-panel.mjs",
+    "pruefe:globe": "node pruefe-globe-robustheit.mjs",
+    "messe:globe": "node messe-globe-frames.mjs"
   },
   "devDependencies": {
     "playwright": "1.65.0"

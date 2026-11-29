@@ -2,6 +2,7 @@
 import { ladeSitzung } from './sitzung.js';
 import { R } from '../kern/daten.js';
 import { $, DEP, auswahl, dauerText, esc, kurzZeit, num, toast } from '../kern/helfer.js';
+import { getLernDaten, ladeLernen, lernZahl } from './lernen.js?v=2';
 
 let companyDaten = null, companyFehler = null, companyTimer = null, companyLaden = false;
 const SHIP_GROSS_MQ = window.matchMedia('(min-width: 1100px)');
@@ -300,7 +301,7 @@ function renderCompany(){
     if(liste) liste.innerHTML = `<div class="empty">${companyFehler?'Company-API nicht erreichbar.':'Offene Aufgaben werden geladen …'}</div>`;
     renderShipHud();
     renderShipComms();
-    renderShipIntel();
+    renderMesh();
     return;
   }
   const o = companyDaten.overview || {}, a = companyDaten.agents || {}, t = companyDaten.tasks || {};
@@ -317,7 +318,7 @@ function renderCompany(){
   ].map(([l,v,n])=>`<div class="kpi"><div class="l">${l}</div><div class="v">${v}</div><div class="n">${n}</div></div>`).join('');
   renderShipHud();
   renderShipComms();
-  renderShipIntel();
+  renderMesh();
   const aufgaben = t.aufgaben || [];
   if(taskTag) taskTag.textContent = `${Number(t.gesamt)||0} offen${aufgaben.length < (Number(t.gesamt)||0) ? ` · ${aufgaben.length} gezeigt` : ''}`;
   if(liste) liste.innerHTML = aufgaben.length ? aufgaben.map(task=>{
@@ -327,38 +328,10 @@ function renderCompany(){
   }).join('') : '<div class="empty">Keine offenen Aufgaben.</div>';
 }
 
-/* ---------- Selbstlernen, HUD und die sechs Add-ons ---------- */
+/* ---------- HUD, Comms und Agenten-Mesh ---------- */
 
-let lernDaten = null, lernFehler = null, lernLaden = false, brainAnsicht = null;
-
-function lernZahl(wert, stellen = 0){
-  const n = Number(wert);
-  return Number.isFinite(n) ? num(n, stellen) : '–';
-}
-
-function lernPct(wert, stellen = 0){
-  const n = Number(wert);
-  return Number.isFinite(n) ? (n * 100).toFixed(stellen) + ' %' : '–';
-}
-
-async function ladeLernen(){
-  if(lernLaden) return;
-  lernLaden = true;
-  try{
-    const antwort = await fetch('/api/company/learning', {cache:'no-store'});
-    const daten = await antwort.json().catch(() => ({}));
-    if(!antwort.ok || !daten.ok) throw new Error(daten.fehler || ('HTTP ' + antwort.status));
-    lernDaten = daten;
-    lernFehler = null;
-  }catch(e){
-    lernFehler = String((e && e.message) || e);
-  }finally{
-    lernLaden = false;
-  }
-  renderShipHud();
-  renderShipComms();
-  renderShipIntel();
-  starteBrain();
+function ladeLernUndRendere(){
+  ladeLernen().then(() => { renderShipHud(); renderShipComms(); });
 }
 
 function renderShipHud(){
@@ -368,7 +341,7 @@ function renderShipHud(){
   const a = (companyDaten && companyDaten.agents) || {};
   const s = o.agenten_status || {};
   const auf = o.aufgaben || {};
-  const l = lernDaten || {};
+  const l = getLernDaten() || {};
   const q = l.quellen || {};
   const pnl = Number(q.netto_summe);
   const pnlText = Number.isFinite(pnl) ? (pnl >= 0 ? '+' : '') + num(pnl, 2) : '–';
@@ -385,7 +358,8 @@ function renderShipComms(){
   const box = $('#shipComms');
   if(!box) return;
   const aufgaben = ((companyDaten && companyDaten.tasks && companyDaten.tasks.aufgaben) || []).slice(0, 3);
-  const trades = ((lernDaten && lernDaten.verlauf) || []).slice(-2).reverse();
+  const lern = getLernDaten() || {};
+  const trades = (lern.verlauf || []).slice(-2).reverse();
   const zeilen = [
     ...aufgaben.map(t => `<div class="comms-row"><span class="comms-art">TASK</span><b>${esc(t.rufname || t.assigned_to || '–')}</b><span>${esc(t.title || '')}</span><em>${esc(t.state_text || t.state || '')}</em></div>`),
     ...trades.map(t => `<div class="comms-row"><span class="comms-art is-trade">TRADE</span><b>${esc(t.strategie || '–')}</b><span>${esc(t.symbol || '')}</span><em class="${Number(t.netto) < 0 ? 'is-neg' : 'is-pos'}">${Number(t.netto) >= 0 ? '+' : ''}${num(t.netto, 2)}</em></div>`),
@@ -394,193 +368,13 @@ function renderShipComms(){
     <div class="comms-liste">${zeilen.join('') || '<div class="comms-row is-empty">Wartet auf Aufgaben oder geschlossene Trades.</div>'}</div>`;
 }
 
-function renderShipIntel(){
-  const box = $('#shipIntel');
-  if(!box) return;
-  const l = lernDaten || {};
-  const liste = Array.isArray(l.strategien) ? l.strategien : [];
-  const state = lernFehler ? 'fehler' : (l.data_state || 'laden');
-  const stateText = lernFehler ? 'API-FEHLER' : state === 'live' ? 'LIVE' : state === 'partial' ? 'TEILSTAND' : state === 'empty' ? 'LEER' : 'LÄDT';
-  const badge = $('#siState');
-  if(badge){ badge.className = 'si-state is-' + state; badge.textContent = stateText; }
-  const brainTag = $('#siBrainTag');
-  if(brainTag) brainTag.textContent = `${liste.length} STRATEGIEN`;
-  const weightsTag = $('#siWeightsTag');
-  if(weightsTag) weightsTag.textContent = `${lernZahl(l.quellen && l.quellen.trades)} TRADES`;
-  const heatTag = $('#siHeatTag');
-  if(heatTag) heatTag.textContent = `${(l.heatmap && l.heatmap.symbole || []).length} MÄRKTE`;
-  const meshTag = $('#siMeshTag');
-  if(meshTag) meshTag.textContent = `${lernZahl(companyDaten && companyDaten.agents && companyDaten.agents.gesamt)} AGENTEN`;
-  const stages = $('#siStages');
-  if(stages) stages.innerHTML = (l.loop || []).map(s => `<div class="si-stage is-${esc(s.status || 'leer')}"><i></i><b>${esc(s.schritt)}</b><span>${esc(s.detail)}</span></div>`).join('');
-  const hint = $('#siHint');
-  if(hint) hint.textContent = lernFehler ? `Lern-API nicht erreichbar: ${lernFehler}` : (l.hinweis || 'Die Schleife liest ausschliesslich echte Paper-Trades und Richter-Ergebnisse.');
-  const knopf = $('#shipLearnRefresh');
-  if(knopf) knopf.onclick = aktualisiereLernen;
-  renderWeights();
-  renderHeatmap();
-  renderTrades();
-  renderMesh();
-  starteBrain();
-}
-
-async function aktualisiereLernen(){
-  const knopf = $('#shipLearnRefresh');
-  if(knopf){ knopf.disabled = true; knopf.textContent = 'Berechnet …'; }
-  try{
-    const antwort = await fetch('/api/company/learning/refresh', {method:'POST'});
-    const daten = await antwort.json().catch(() => ({}));
-    if(!antwort.ok || !daten.ok) throw new Error(daten.fehler || ('HTTP ' + antwort.status));
-    lernDaten = daten;
-    lernFehler = null;
-    toast('Strategiegewichte neu berechnet.');
-  }catch(e){
-    lernFehler = String((e && e.message) || e);
-  }finally{
-    if(knopf){ knopf.disabled = false; knopf.textContent = 'Neu berechnen'; }
-    renderShipHud();
-    renderShipComms();
-    renderShipIntel();
-    starteBrain();
-  }
-}
-
-function renderWeights(){
-  const box = $('#siWeights');
-  if(!box) return;
-  const liste = (lernDaten && lernDaten.strategien) || [];
-  if(!liste.length){
-    box.innerHTML = '<div class="si-empty">Noch keine Gewichte. Die Schleife startet mit dem ersten geschlossenen Trade oder Richter-Ergebnis.</div>';
-    return;
-  }
-  box.innerHTML = `<div class="weight-list">${liste.map(s => {
-    const w = Math.max(0, Math.min(1, Number(s.gewicht) || 0));
-    const pct = (w * 100).toFixed(1);
-    const win = s.win_rate === null || s.win_rate === undefined ? '–' : lernPct(s.win_rate);
-    const pf = s.profit_factor === null || s.profit_factor === undefined ? '–' : num(s.profit_factor, 2);
-    return `<div class="weight-row" title="${esc(s.quelle || '')} · Treffer ${win} · PF ${pf}">
-      <div class="weight-kopf"><b>${esc(s.strategie)}</b><span>${pct} %</span></div>
-      <div class="weight-bar"><i style="width:${pct}%"></i></div>
-      <small>${lernZahl(s.trades)} Trades · ${lernZahl(s.validierungen)} Richter · PF ${pf}</small>
-    </div>`;
-  }).join('')}</div>`;
-}
-
-function renderHeatmap(){
-  const box = $('#siHeat');
-  if(!box) return;
-  const h = (lernDaten && lernDaten.heatmap) || {};
-  const symbole = (h.symbole || []).slice(0, 6);
-  const werte = h.werte || [];
-  const strategien = [...new Set(werte.map(w => w.strategie))].slice(0, 6);
-  if(!symbole.length || !strategien.length){
-    box.innerHTML = '<div class="si-empty">Noch keine Trefferquoten. Sie entstehen aus geschlossenen Paper-Trades je Strategie und Markt; Live-Signale werden nicht vorgetäuscht.</div>';
-    return;
-  }
-  const map = new Map(werte.map(w => [w.strategie + '|' + w.symbol, w]));
-  const kopf = `<div class="heat-row heat-head"><span></span>${symbole.map(s => `<b title="${esc(s)}">${esc(s)}</b>`).join('')}</div>`;
-  const zeilen = strategien.map(st => `<div class="heat-row"><b title="${esc(st)}">${esc(st)}</b>${symbole.map(sym => {
-    const w = map.get(st + '|' + sym);
-    if(!w || !w.trades){ return '<span class="heat-cell is-leer">–</span>'; }
-    const win = Number(w.win_rate) || 0;
-    const pos = win >= 0.5;
-    const intens = Math.min(1, Math.abs(win - 0.5) * 2);
-    return `<span class="heat-cell ${pos ? 'is-pos' : 'is-neg'}" style="--heat:${intens.toFixed(2)}" title="${esc(st)} · ${esc(sym)} · ${w.trades} Trades · Treffer ${lernPct(win)} · Erwartung ${lernPct(w.expectancy, 2)}">${Math.round(win * 100)}%</span>`;
-  }).join('')}</div>`).join('');
-  box.innerHTML = `<div class="heat-grid" style="grid-template-columns:minmax(74px,1.2fr) repeat(${symbole.length},minmax(30px,1fr))">${kopf}${zeilen}</div>
-    <p class="heat-note">${esc(h.hinweis || 'Trefferquote je Strategie und Markt aus geschlossenen Paper-Trades; keine Live-Signale.')}</p>`;
-}
-
-function offenePositionen(){
-  if(!R) return undefined;
-  const c = R.cockpit && R.cockpit.positionen;
-  if(Array.isArray(c)) return c;
-  const p = R.paper && R.paper.positionen;
-  if(Array.isArray(p)){
-    return p.map(x => ({...x, kurs:null, kurs_ts:null, wert:null, ergebnis:null, ergebnis_pct:null}));
-  }
-  return null;
-}
-
-function tradeKlasse(v){
-  if(v === null || v === undefined || Number.isNaN(Number(v))) return '';
-  return Number(v) > 0 ? 'is-pos' : Number(v) < 0 ? 'is-neg' : '';
-}
-
-function tradeVz(v,d=2){
-  if(v === null || v === undefined || Number.isNaN(Number(v))) return '–';
-  return (Number(v) > 0 ? '+' : '') + num(v,d);
-}
-
-function renderOffenePositionen(positionen){
-  if(positionen === undefined){
-    return `<div class="trade-open"><div class="trade-open-head"><span>OFFENE PAPER-POSITIONEN</span><b>–</b></div>
-      <div class="trade-open-empty"><b>Positionsdaten werden geladen …</b><span>Der nächste Bericht liefert die offenen Paper-Positionen.</span></div></div>`;
-  }
-  if(positionen === null){
-    return `<div class="trade-open"><div class="trade-open-head"><span>OFFENE PAPER-POSITIONEN</span><b>–</b></div>
-      <div class="trade-open-empty"><b>Keine Positionsdaten im Bericht.</b><span>Die Ansicht erfindet keine Positionen.</span></div></div>`;
-  }
-  if(!positionen.length){
-    return `<div class="trade-open is-empty"><div class="trade-open-head"><span>OFFENE PAPER-POSITIONEN</span><b>0</b></div>
-      <div class="trade-open-empty"><b>Keine offenen Paper-Positionen.</b><span>Der Paper-Takt eröffnet erst nach bestandener Strategie und freigegebenem Signal.</span></div></div>`;
-  }
-  const zeilen = positionen.map(p => {
-    const richtung = Number(p.menge) < 0 ? 'SHORT' : 'LONG';
-    return `<tr title="seit ${esc(kurzZeit(p.eroeffnet) || '–')}">
-      <td><b>${esc(p.symbol || '–')}</b><small>${richtung} · Menge ${num(p.menge,2)} · ${esc(p.strategie || '–')}</small></td>
-      <td class="m">${num(p.einstieg,5)}</td>
-      <td class="m">${num(p.kurs,5)}</td>
-      <td class="m">${num(p.stop,5)}</td>
-      <td class="m trade-pct ${tradeKlasse(p.ergebnis_pct)}">${p.ergebnis_pct == null ? '–' : tradeVz(p.ergebnis_pct) + ' %'}</td>
-      <td class="m ${tradeKlasse(p.ergebnis)}">${tradeVz(p.ergebnis)}</td>
-    </tr>`;
-  }).join('');
-  return `<div class="trade-open">
-    <div class="trade-open-head"><span>OFFENE PAPER-POSITIONEN</span><b>${positionen.length}</b></div>
-    <div class="trade-open-scroll"><table class="trade-open-tbl">
-      <thead><tr><th>Symbol / Position</th><th class="m">Einstieg</th><th class="m">Kurs</th><th class="m">Stop</th><th class="m">%</th><th class="m">P&amp;L</th></tr></thead>
-      <tbody>${zeilen}</tbody></table></div>
-    <p class="trade-open-note">Unrealisiert aus dem letzten Schlusskurs · USD · keine Broker-Order.</p>
-  </div>`;
-}
-
-function renderTrades(){
-  const box = $('#siTrades');
-  if(!box) return;
-  const positionen = offenePositionen();
-  const posHtml = renderOffenePositionen(positionen);
-  const verlauf = ((lernDaten && lernDaten.verlauf) || []).slice(-120);
-  const tradesTag = $('#siTradesTag');
-  if(tradesTag){
-    const offenZahl = positionen === undefined || positionen === null ? '–' : positionen.length;
-    tradesTag.textContent = `${lernZahl(lernDaten && lernDaten.quellen && lernDaten.quellen.trades)} GESCHLOSSEN · ${offenZahl} OFFEN`;
-  }
-  if(verlauf.length < 2){
-    box.innerHTML = `${posHtml}<div class="si-empty">Noch kein Trade-Verlauf. Die Linie entsteht aus geschlossenen Paper-Trades.</div>`;
-    return;
-  }
-  const werte = verlauf.map(t => Number(t.kumuliert) || 0);
-  const min = Math.min(0, ...werte), max = Math.max(0, ...werte);
-  const spanne = max - min || 1;
-  const x = i => 12 + (i / (verlauf.length - 1)) * 596;
-  const y = v => 12 + (max - v) / spanne * 112;
-  const pfad = verlauf.map((t, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(Number(t.kumuliert) || 0).toFixed(1)}`).join(' ');
-  const flaeche = `${pfad} L${x(verlauf.length - 1).toFixed(1)},128 L12,128 Z`;
-  const punkte = verlauf.map((t, i) => `<circle cx="${x(i).toFixed(1)}" cy="${y(Number(t.kumuliert) || 0).toFixed(1)}" r="1.8" class="${Number(t.netto) < 0 ? 'is-neg' : 'is-pos'}"><title>${esc(t.strategie)} · ${esc(t.symbol)} · ${Number(t.netto) >= 0 ? '+' : ''}${num(t.netto, 2)}</title></circle>`).join('');
-  const letzte = verlauf.slice(-4).reverse().map(t => `<div class="trade-row"><b>${esc(t.strategie)}</b><span>${esc(t.symbol)}</span><em class="${Number(t.netto) < 0 ? 'is-neg' : 'is-pos'}">${Number(t.netto) >= 0 ? '+' : ''}${num(t.netto, 2)}</em></div>`).join('');
-  box.innerHTML = `${posHtml}<svg class="trade-chart" viewBox="0 0 620 140" role="img" aria-label="Kumulierter Paper-Gewinn aus geschlossenen Trades">
-    <path d="${flaeche}" class="trade-area"></path><path d="${pfad}" class="trade-line"></path>${punkte}
-    <text x="610" y="16" class="trade-axis" text-anchor="end">${num(max, 0)}</text>
-    <text x="610" y="132" class="trade-axis" text-anchor="end">${num(min, 0)}</text></svg>
-    <div class="trade-list">${letzte}</div>`;
-}
-
 function renderMesh(){
   const box = $('#siMesh');
   if(!box) return;
   const depts = shipDeptList();
   const agenten = (companyDaten && companyDaten.agents && companyDaten.agents.agenten) || [];
+  const tag = $('#siMeshTag');
+  if(tag) tag.textContent = `${lernZahl(agenten.length)} AGENTEN`;
   if(!depts.length || !agenten.length){
     box.innerHTML = '<div class="si-empty">Noch keine Agenten. Der Mesh entsteht aus den 103 Company-Profilen.</div>';
     return;
@@ -602,24 +396,6 @@ function renderMesh(){
   const deptKnoten = knoten.map(k => `<circle cx="${k.x.toFixed(1)}" cy="${k.y.toFixed(1)}" r="8" class="mesh-dept" style="--dept:${shipDeptFarbe(k.d.code)}"/><text x="${k.x.toFixed(1)}" y="${(k.y + 3).toFixed(1)}" class="mesh-code" text-anchor="middle">${esc(k.d.code)}</text>`).join('');
   const agentKnoten = knoten.flatMap(k => k.kinder.map(c => `<circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="2.2" class="mesh-agent" style="--status:${farbe(c.a.status)}"><title>${esc(c.a.rufname)} · ${esc(c.a.role)} · ${esc(c.a.status_text || c.a.status)}</title></circle>`)).join('');
   box.innerHTML = `<svg class="mesh-chart" viewBox="0 0 340 210" role="img" aria-label="Agenten-Mesh aus 11 Abteilungen und ihren Agenten">${linien}<circle cx="${cx}" cy="${cy}" r="12" class="mesh-core"/><text x="${cx}" y="${cy + 3}" class="mesh-code" text-anchor="middle">OPS</text>${deptKnoten}${agentKnoten}</svg>`;
-}
-
-async function starteBrain(){
-  const cv = document.getElementById('brainCanvas');
-  if(!cv) return;
-  if(!brainAnsicht){
-    try{
-      const modul = await import('/static/brain2d.js?v=6');
-      brainAnsicht = new modul.StrategyBrain(cv);
-    }catch(e){
-      const ziel = $('#siStages');
-      if(ziel) ziel.innerHTML = `<div class="si-empty">Brain-Engine nicht geladen: ${esc((e && e.message) || e)}</div>`;
-      return;
-    }
-  }
-  brainAnsicht.setData(lernDaten);
-  const bereich = document.querySelector('#v-ship');
-  brainAnsicht.setActive(!!bereich && !bereich.hidden);
 }
 
 function renderAbteilung(){
@@ -653,7 +429,7 @@ function renderAbteilung(){
 function renderShip(){
   if(!companyDaten && !companyLaden) ladeCompany();
   renderCompany();
-  ladeLernen();
+  ladeLernUndRendere();
   ladeSekretariat();
   ladeSitzung();
   if(!shipZoomInit) setTimeout(() => fitShip(true), 250);
@@ -1838,14 +1614,12 @@ function initShipControls(){
 initShipControls();
 
 export function shipAktiviere(){
-  if(!companyTimer){ ladeCompany(); companyTimer = setInterval(() => { ladeCompany(); ladeLernen(); }, 30000); }
-  ladeLernen();
-  starteBrain();
+  if(!companyTimer){ ladeCompany(); companyTimer = setInterval(() => { ladeCompany(); ladeLernUndRendere(); }, 30000); }
+  ladeLernUndRendere();
 }
 
 export function shipDeaktiviere(){
   if(companyTimer){ clearInterval(companyTimer); companyTimer = null; }
-  if(brainAnsicht) brainAnsicht.setActive(false);
 }
 
 export { ladeCompany, renderShip };

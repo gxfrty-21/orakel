@@ -695,9 +695,9 @@
 .px-dept.is-filter-active{border-color:var(--dept);box-shadow:0 0 22px color-mix(in srgb,var(--dept) 60%,transparent)}
 
 /* ==========================================================================
-   HUD, SHIP COMMS und die sechs Add-ons (Desktop)
-   Die Panels sitzen unter dem Schiff; unter 1100 px bleibt die Ansicht
-   unverändert und die Zusätze sind ausgeblendet.
+   HUD und SHIP COMMS im Schiff; Lern-Panels in Research, Trade-Marker in
+   Strategien. Unter 1100 px bleiben HUD und Comms ausgeblendet; die Lern- und
+   Trade-Panels bleiben in ihren Ansichten sichtbar.
    ========================================================================== */
 
 .ship-hud{position:absolute;left:12px;right:12px;top:12px;z-index:8;display:grid;
@@ -742,12 +742,12 @@
 .comms-art.is-trade{border-color:rgba(56,232,255,.4);color:#8ffcff;background:rgba(56,232,255,.07)}
 .comms-row.is-empty{display:block;color:#7c6e8c;font-size:7px;padding:7px 8px}
 
-.ship-intel{margin-top:12px;position:relative;padding:12px;border:1px solid rgba(255,63,164,.28);
+.lern-panel,.ship-mesh,.strat-trades{margin-top:12px;position:relative;padding:12px;border:1px solid rgba(255,63,164,.28);
   border-radius:3px;background:
     linear-gradient(180deg,rgba(20,10,28,.92),rgba(5,4,10,.96)),
     repeating-linear-gradient(90deg,transparent 0 79px,rgba(255,255,255,.018) 79px 80px);
   box-shadow:inset 0 0 0 1px rgba(56,232,255,.05),0 18px 50px rgba(0,0,0,.28);overflow:hidden}
-.ship-intel::before{content:"";position:absolute;left:0;right:0;top:0;height:1px;
+.lern-panel::before,.ship-mesh::before,.strat-trades::before{content:"";position:absolute;left:0;right:0;top:0;height:1px;
   background:linear-gradient(90deg,transparent,#ff3fa4,#38e8ff,transparent);opacity:.75}
 .si-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap;margin-bottom:10px}
 .si-kicker{display:block;font-family:var(--mono);font-size:7.5px;letter-spacing:.18em;color:#ff83c6;margin-bottom:3px}
@@ -768,6 +768,7 @@
   font-family:var(--mono);font-size:7px;letter-spacing:.12em;text-transform:uppercase;cursor:pointer}
 .si-refresh:hover{border-color:#ff62b8;color:#fff;box-shadow:0 0 14px rgba(255,63,164,.2)}
 .si-refresh:disabled{opacity:.55;cursor:progress}
+.si-refresh:focus-visible{outline:2px solid #54f7ff;outline-offset:2px}
 .si-grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:8px;align-items:stretch}
 .si-panel{min-width:0;border:1px solid rgba(255,255,255,.1);background:linear-gradient(180deg,rgba(14,10,22,.9),rgba(5,4,10,.94));
   box-shadow:inset 0 0 26px rgba(0,0,0,.28)}
@@ -778,8 +779,6 @@
 .si-brain{grid-column:span 5}
 .si-weights{grid-column:span 3}
 .si-heat{grid-column:span 4}
-.si-trades{grid-column:span 7}
-.si-mesh{grid-column:span 5}
 .si-brain-stage{position:relative;height:318px;overflow:hidden;background:
   radial-gradient(50% 52% at 50% 46%,rgba(56,232,255,.08),transparent 70%),
   radial-gradient(40% 40% at 70% 66%,rgba(255,63,164,.08),transparent 70%)}
@@ -798,7 +797,7 @@
 .si-stage.is-fehler i{background:#ff5470}
 .si-body{padding:8px;max-height:280px;overflow:auto;scrollbar-width:thin;scrollbar-color:#4c3a5c transparent}
 .si-weights .si-body,.si-heat .si-body{max-height:278px}
-.si-trades .si-body{max-height:324px}
+.trade-panel .si-body{max-height:360px}
 .si-empty{padding:18px 10px;text-align:center;font-family:var(--mono);font-size:7px;line-height:1.55;color:#887a9b}
 .si-hint{margin:9px 0 0;font-family:var(--mono);font-size:7px;line-height:1.5;color:#897b9b}
 .si-hint::before{content:"// ";color:#ff5cb8}
@@ -893,19 +892,34 @@
 .px-gross .px-task{top:auto;right:5px;bottom:5px;font-size:7px;box-shadow:0 0 8px rgba(255,184,77,.25)}
 .px-gross .px-brand b{text-shadow:0 0 10px rgba(255,63,164,.65),0 0 22px rgba(56,232,255,.3)}
 
+.ship-mesh .si-body{max-height:320px}
+
 @media (max-width:1240px){
   .si-brain{grid-column:span 6}
   .si-weights{grid-column:span 3}
   .si-heat{grid-column:span 3}
-  .si-trades{grid-column:span 6}
-  .si-mesh{grid-column:span 6}
   .hud-cell{padding:6px 6px 5px}
   .hud-cell b{font-size:14px}
   .hud-brand b{font-size:10px}
 }
 
+@media (max-width:760px){
+  .si-brain,.si-weights,.si-heat{grid-column:1/-1}
+  .si-brain-stage{height:260px}
+  .trade-panel>header{flex-wrap:wrap}
+  .trade-panel>header b{white-space:normal;text-align:right;overflow-wrap:anywhere}
+  .trade-open-tbl{min-width:520px}
+  .trade-list{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+
+@media (max-width:520px){
+  .si-head h2{font-size:18px}
+  .trade-list{grid-template-columns:1fr}
+  .trade-list .trade-row{border-left:0}
+}
+
 @media (max-width:1099px){
-  .ship-hud,.ship-comms,.ship-intel{display:none}
+  .ship-hud,.ship-comms{display:none}
 }
 
 @media (prefers-reduced-motion:reduce){
