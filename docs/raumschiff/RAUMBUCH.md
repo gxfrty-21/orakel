@@ -1,7 +1,7 @@
 # Raumbuch — Orakel Interstellar Headquarters
 
-**Status:** Planung; der 3D-Prototyp wurde am 12. November 2026 entfernt. Aktuell ist der 2D-Agenten-Querschnitt `#v-ship` mit 25 Schauplätzen für 103 Agenten in elf Abteilungen.<br>
-**Stand:** 29. November 2026<br>
+**Status:** Planung; der 3D-Prototyp wurde am 12. November 2026 entfernt. Aktuell ist der 2D-Agenten-Querschnitt `#v-ship` mit 103 Räumen in elf Abteilungen.<br>
+**Stand:** 14. November 2026<br>
 **Maßstab:** 1 Three.js-Einheit = 1 Meter (nur Planung)
 **Hülle:** ca. 280 m lang, 140 m breit, 68 m hoch  
 **Decks:** 8 (E0–E7), je 8 m Strukturhöhe, 7 m lichte Höhe  

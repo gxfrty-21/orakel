@@ -11,14 +11,14 @@
  *   - die Legende filtert die Räume der gewählten Abteilung im Schiff,
  *   - kein Agent erscheint gleichzeitig in mehreren Schiffsclustern,
  *   - die mobilen Raumgrössen bleiben erhalten,
- *   - nach «Fit» liegen alle 25 Räume und elf Abteilungsräume im Schiffsviewport.
+ *   - nach «Fit» liegen alle 103 Räume und elf Abteilungen im Schiffsviewport.
  *   - ein zweiter Porträt-Viewport (360 × 800) und Querformat (844 × 390)
  *     bestehen Fit, Auswahl und Legendenfilter ebenfalls.
  *   - im Querformat ist die Navigation eingeklappt, die Ops-Seitenleiste steht
  *     unter dem Viewport, die Zoomleiste bleibt im sichtbaren Bereich und die
  *     kompakte Abteilungslegende ist vollständig und ohne Überlauf bedienbar.
- *   - die breite Bühne bleibt bei 1100 px eine 1024-px-Bildbühne ohne separaten
- *     Grossmodus und hält ihre Räume nach «Fit» vollständig im Viewport.
+ *   - der 2400-px-Grossmodus aktiviert sich ab 1100 px Viewportbreite und
+ *     hält seine Räume nach «Fit» ebenfalls vollständig im Viewport.
  *
  * Der Test ist für die Seed-Datenbank gedacht und läuft ohne Test-Framework.
  *
@@ -101,7 +101,7 @@ async function schiffTransform(page) {
 
 async function sichtbarerSchiffsteil(page) {
   return page.evaluate(() => {
-    const schiff = document.querySelector('#shipWorld .bg-ship');
+    const schiff = document.querySelector('#shipWorld .px-ship');
     const viewport = document.querySelector('#shipViewport');
     if (!schiff || !viewport) return { breite: 0, hoehe: 0 };
     const s = schiff.getBoundingClientRect();
@@ -116,24 +116,34 @@ async function sichtbarerSchiffsteil(page) {
 async function ladeSchiff(page) {
   await page.goto(`${opts.url}/?v=touch`, { waitUntil: 'networkidle' });
   await page.locator('.nav[data-v="ship"]').tap();
-  await page.waitForFunction(() => document.querySelectorAll('#shipWorld .bg-room[data-dept]').length === 11
-    && /103\s*CREW/.test(document.querySelector('#bgStatus')?.textContent || ''));
+  await page.waitForFunction(() => document.querySelectorAll('#shipWorld .px-room[data-agent]').length === 103);
   await page.waitForFunction(() => /\d+\s*%/.test(document.querySelector('#shipZoomWert')?.textContent || ''));
   await page.waitForTimeout(300);
 }
 
 async function pruefeCluster(page) {
   return page.evaluate(() => {
-    const depts = [...document.querySelectorAll('#shipWorld .bg-room[data-dept]')];
-    const alle = [...document.querySelectorAll('#shipWorld .bg-room')];
-    const codes = depts.map(el => el.dataset.dept).filter(Boolean);
-    const doppelt = codes.filter((code, index) => codes.indexOf(code) !== index);
-    const zahlen = depts.map(el => Number((el.querySelector('.bg-schild em[data-zahl]')?.textContent || '').trim()));
+    const clusters = [...document.querySelectorAll('#shipWorld .px-dept')];
+    const vorkommen = new Map();
+    let raeume = 0;
+    for (const cluster of clusters) {
+      const code = cluster.querySelector('.px-dept-head b')?.textContent?.trim() || '?';
+      for (const raum of cluster.querySelectorAll('[data-agent]')) {
+        const id = raum.dataset.agent;
+        raeume++;
+        if (!vorkommen.has(id)) vorkommen.set(id, []);
+        vorkommen.get(id).push(code);
+      }
+    }
+    const mehrfach = [...vorkommen]
+      .filter(([, codes]) => codes.length > 1)
+      .map(([id, codes]) => `${id} (${codes.join(', ')})`);
     return {
-      clusters: depts.length,
-      raeume: alle.length,
-      agenten: zahlen.reduce((summe, zahl) => summe + (Number.isFinite(zahl) ? zahl : 0), 0),
-      doppelt,
+      clusters: clusters.length,
+      raeume,
+      eindeutigeAgenten: vorkommen.size,
+      ausserhalb: document.querySelectorAll('#shipWorld [data-agent]').length - raeume,
+      mehrfach,
     };
   });
 }
@@ -174,8 +184,8 @@ async function pruefeFit(page, breite, minBreite, minHoehe) {
     const ausserhalb = (liste) => liste.filter(r =>
       r.left < vp.left - 1 || r.top < vp.top - 1
       || r.right > vp.right + 1 || r.bottom > vp.bottom + 1).length;
-    const raeume = boxes('#shipWorld .bg-room');
-    const abteilungen = boxes('#shipWorld .bg-room[data-dept]');
+    const raeume = boxes('#shipWorld .px-room[data-agent]');
+    const abteilungen = boxes('#shipWorld .px-dept');
     return {
       zoom: document.querySelector('#shipZoomWert')?.textContent?.trim() || '',
       raeume: {
@@ -190,10 +200,10 @@ async function pruefeFit(page, breite, minBreite, minHoehe) {
       },
     };
   });
-  pruefe(fit.raeume.anzahl === 25,
-    `${breite} px: Fit zeigt ${fit.raeume.anzahl} statt 25 Räume`);
+  pruefe(fit.raeume.anzahl === 103,
+    `${breite} px: Fit zeigt ${fit.raeume.anzahl} statt 103 Räume`);
   pruefe(fit.abteilungen.anzahl === 11,
-    `${breite} px: Fit zeigt ${fit.abteilungen.anzahl} statt 11 Abteilungsräume`);
+    `${breite} px: Fit zeigt ${fit.abteilungen.anzahl} statt 11 Abteilungen`);
   pruefe(fit.raeume.minBreite >= minBreite,
     `${breite} px: kleinster Raum ist ${fit.raeume.minBreite.toFixed(1)} px breit, erwartet mindestens ${minBreite} px`);
   pruefe(fit.raeume.minHoehe >= minHoehe,
@@ -201,7 +211,7 @@ async function pruefeFit(page, breite, minBreite, minHoehe) {
   pruefe(fit.raeume.ausserhalb === 0,
     `${breite} px: ${fit.raeume.ausserhalb} Räume liegen ausserhalb des Schiffsviewports`);
   pruefe(fit.abteilungen.ausserhalb === 0,
-    `${breite} px: ${fit.abteilungen.ausserhalb} Abteilungsräume liegen ausserhalb des Schiffsviewports`);
+    `${breite} px: ${fit.abteilungen.ausserhalb} Abteilungen liegen ausserhalb des Schiffsviewports`);
   return fit;
 }
 
@@ -215,7 +225,7 @@ async function mitte(page) {
 }
 
 async function pruefeMobilViewport(browser, konfiguration) {
-  const { label, width, height, minBreite, minHoehe } = konfiguration;
+  const { label, width, height, minBreite, minHoehe, gross = false } = konfiguration;
   const context = await browser.newContext({
     viewport: { width, height },
     screen: { width, height },
@@ -228,20 +238,23 @@ async function pruefeMobilViewport(browser, konfiguration) {
     await ladeSchiff(page);
     const modus = await page.evaluate(() => {
       const world = document.querySelector('#shipWorld');
-      const schiff = world?.querySelector('.bg-ship');
+      const raum = world?.querySelector('.px-room[data-agent]');
       return {
         gross: world?.classList.contains('px-gross') || false,
         weltBreite: world?.offsetWidth || 0,
-        bildBreite: schiff?.offsetWidth || 0,
+        raumHoehe: raum?.offsetHeight || 0,
       };
     });
-    pruefe(modus.gross === false, `${label}: unerwarteter px-Grossmodus`);
-    pruefe(modus.weltBreite === 1084,
-      `${label}: Schiffsbühne ist ${modus.weltBreite} px statt 1084 px breit`);
-    pruefe(modus.bildBreite === 1024,
-      `${label}: Bildbühne ist ${modus.bildBreite} px statt 1024 px breit`);
+    pruefe(modus.gross === gross,
+      `${label}: Grossmodus ist ${modus.gross ? 'aktiv' : 'inaktiv'}, erwartet ${gross ? 'aktiv' : 'inaktiv'}`);
+    if (gross) {
+      pruefe(modus.weltBreite === 2400,
+        `${label}: Grossmodus ist ${modus.weltBreite} px statt 2400 px breit`);
+      pruefe(modus.raumHoehe === 150,
+        `${label}: Grossmodus-Raum ist ${modus.raumHoehe} px statt 150 px hoch`);
+    }
     const fit = await pruefeFit(page, `${width}×${height}`, minBreite, minHoehe);
-    if (width > height && width < 1000) {
+    if (width > height && !gross) {
       const querformat = await page.evaluate(() => {
         const nav = document.querySelector('.side');
         const toggle = document.querySelector('#navToggle');
@@ -308,20 +321,20 @@ async function pruefeMobilViewport(browser, konfiguration) {
       `${label}: Legendenkopf ist nicht kompakt («${legendeStand.kopf}»)`);
     await pruefeLegendeUeberlauf(page, label);
 
-    const raum = page.locator('#shipWorld .bg-room[data-dept]').first();
-    const raumName = (await raum.locator('.bg-schild b').innerText()).trim();
+    const raum = page.locator('#shipWorld .px-room[data-agent]').first();
+    const raumName = (await raum.locator('.px-tag').innerText()).trim();
     await raum.tap();
     await page.waitForTimeout(350);
     const auswahl = await page.evaluate(() => ({
-      on: document.querySelectorAll('#shipWorld .bg-room.on').length,
+      on: document.querySelectorAll('#shipWorld .px-room[data-agent].on').length,
       kicker: document.querySelector('#shipSideInhalt .sd-kicker')?.textContent?.trim() || '',
-      dept: document.querySelector('#shipWorld .bg-room.on')?.dataset.dept || '',
+      dept: document.querySelector('#shipWorld .px-room[data-agent].on')?.closest('.px-dept')?.dataset.dept || '',
       legendGewaehlt: document.querySelector('#shipLegend [data-dept].is-selected')?.dataset.dept || '',
       scrollW: document.documentElement.scrollWidth,
       viewportW: innerWidth,
     }));
     pruefe(auswahl.on === 1, `${label}: Tippen hat keinen Raum ausgewählt (${auswahl.on})`);
-    pruefe(auswahl.kicker.startsWith('ABTEILUNG'),
+    pruefe(auswahl.kicker.startsWith('AGENTENRAUM'),
       `${label}: Tippen hat die Ops-Details nicht geöffnet (${auswahl.kicker})`);
     pruefe(auswahl.dept && auswahl.legendGewaehlt === auswahl.dept,
       `${label}: Legende markiert «${auswahl.legendGewaehlt}» statt «${auswahl.dept}»`);
@@ -333,16 +346,14 @@ async function pruefeMobilViewport(browser, konfiguration) {
     await page.waitForTimeout(200);
     const filter = await page.evaluate(() => {
       const world = document.querySelector('#shipWorld');
-      const aktiv = world?.querySelector('.bg-room.is-filter-active');
       return {
         aktiv: world?.classList.contains('filter-aktiv') || false,
-        hervorgehoben: world?.querySelectorAll('.bg-room.is-filter-active').length || 0,
-        agenten: Number((aktiv?.querySelector('.bg-schild em')?.textContent || '').trim()),
-        gedimmt: world?.querySelectorAll('.bg-room:not(.is-filter-active)').length || 0,
+        hervorgehoben: world?.querySelectorAll('.px-dept.is-filter-active').length || 0,
+        raeume: world?.querySelectorAll('.px-dept.is-filter-active .px-room[data-agent]').length || 0,
       };
     });
-    pruefe(filter.aktiv && filter.hervorgehoben === 1 && filter.agenten === 10 && filter.gedimmt === 24,
-      `${label}: Legendenfilter hebt ${filter.hervorgehoben} Abteilung mit ${filter.agenten} Agenten und ${filter.gedimmt} gedimmten Räumen hervor`);
+    pruefe(filter.aktiv && filter.hervorgehoben === 1 && filter.raeume === 10,
+      `${label}: Legendenfilter hebt ${filter.hervorgehoben} Abteilung mit ${filter.raeume} statt 10 Räumen hervor`);
     return { label, fit, raumName };
   } finally {
     await context.close();
@@ -369,12 +380,12 @@ async function main() {
     const fit390 = await pruefeFit(page, 390, 24, 25);
     geprueft.fit390 = true;
     const cluster = await pruefeCluster(page);
-    pruefe(cluster.doppelt.length === 0,
-      `Abteilungen erscheinen doppelt: ${cluster.doppelt.join('; ')}`);
-    pruefe(cluster.clusters === 11 && cluster.raeume === 25,
-      `Schiff enthält ${cluster.clusters} Abteilungsräume und ${cluster.raeume} statt 25 Räume`);
-    pruefe(cluster.agenten === 103,
-      `Schiffszähler nennen ${cluster.agenten} statt 103 Agenten`);
+    pruefe(cluster.mehrfach.length === 0,
+      `Agenten erscheinen in mehreren Schiffsclustern: ${cluster.mehrfach.join('; ')}`);
+    pruefe(cluster.ausserhalb === 0,
+      `${cluster.ausserhalb} Agentenraum/-räume liegen ausserhalb der Schiffscluster`);
+    pruefe(cluster.raeume === 103 && cluster.eindeutigeAgenten === 103,
+      `Schiffscluster enthalten ${cluster.raeume} Räume von ${cluster.eindeutigeAgenten} Agenten`);
     const legende = page.locator('#shipLegend');
     pruefe(!(await legende.evaluate(el => el.open)),
       'Legende ist auf schmalen Bildschirmen standardmässig offen');
@@ -421,15 +432,15 @@ async function main() {
 
     // Frisch laden, damit der Tipp-Test wieder die volle Fit-Ansicht hat.
     await ladeSchiff(page);
-    const ersterRaum = page.locator('#shipWorld .bg-room[data-dept]').first();
-    const raumName = (await ersterRaum.locator('.bg-schild b').innerText()).trim();
+    const ersterRaum = page.locator('#shipWorld .px-room[data-agent]').first();
+    const raumName = (await ersterRaum.locator('.px-tag').innerText()).trim();
     await ersterRaum.tap();
     await page.waitForTimeout(450);
     const auswahl = await page.evaluate(() => ({
-      on: document.querySelectorAll('#shipWorld .bg-room.on').length,
+      on: document.querySelectorAll('#shipWorld .px-room[data-agent].on').length,
       kicker: document.querySelector('#shipSideInhalt .sd-kicker')?.textContent?.trim() || '',
       legend: document.querySelectorAll('#shipLegend [data-dept]').length,
-      dept: document.querySelector('#shipWorld .bg-room.on')?.dataset.dept || '',
+      dept: document.querySelector('#shipWorld .px-room[data-agent].on')?.closest('.px-dept')?.dataset.dept || '',
       legendGewaehlt: document.querySelector('#shipLegend [data-dept].is-selected')?.dataset.dept || '',
       legendSchatten: (() => {
         const b = document.querySelector('#shipLegend [data-dept].is-selected');
@@ -439,7 +450,7 @@ async function main() {
       viewportW: innerWidth,
     }));
     pruefe(auswahl.on === 1, `Tippen hat keinen Raum ausgewählt (${auswahl.on})`);
-    pruefe(auswahl.kicker.startsWith('ABTEILUNG'),
+    pruefe(auswahl.kicker.startsWith('AGENTENRAUM'),
       `Tippen hat die Ops-Details nicht geöffnet (${auswahl.kicker})`);
     pruefe(auswahl.legend === 11, `Legende zeigt ${auswahl.legend} statt 11 Abteilungen`);
     pruefe(auswahl.dept && auswahl.legendGewaehlt === auswahl.dept,
@@ -479,17 +490,20 @@ async function main() {
     const filterAn = await page.evaluate(() => {
       const btn = document.querySelector('#shipLegend [data-dept="A"]');
       const world = document.querySelector('#shipWorld');
-      const aktiv = world?.querySelector('.bg-room.is-filter-active');
+      const aktiv = world?.querySelector('.px-dept.is-filter-active');
+      const gedimmt = world?.querySelector('.px-dept:not(.is-filter-active)');
+      const deckkraft = el => el ? Number(getComputedStyle(el).opacity) : null;
       return {
         gedrueckt: btn?.getAttribute('aria-pressed') === 'true',
         titel: btn?.title || '',
         aktivKlasse: btn?.classList.contains('is-active') || false,
         gewaehltKlasse: btn?.classList.contains('is-selected') || false,
         aktiv: world?.classList.contains('filter-aktiv') || false,
-        hervorgehoben: world?.querySelectorAll('.bg-room.is-filter-active').length || 0,
-        agenten: Number((aktiv?.querySelector('.bg-schild em')?.textContent || '').trim()),
-        gedimmt: world?.querySelectorAll('.bg-room:not(.is-filter-active)').length || 0,
-        aktivSchatten: aktiv ? getComputedStyle(aktiv).boxShadow : '',
+        hervorgehoben: world?.querySelectorAll('.px-dept.is-filter-active').length || 0,
+        raeume: world?.querySelectorAll('.px-dept.is-filter-active .px-room[data-agent]').length || 0,
+        gedimmt: world?.querySelectorAll('.px-dept:not(.is-filter-active)').length || 0,
+        aktivDeckkraft: deckkraft(aktiv),
+        gedimmtDeckkraft: deckkraft(gedimmt),
         seite: document.querySelector('#shipSideInhalt .sd-kicker')?.textContent?.trim() || '',
       };
     });
@@ -498,12 +512,12 @@ async function main() {
     pruefe(!filterAn.gewaehltKlasse, 'Legendenfilter trägt zusätzlich die Auswahlmarkierung');
     pruefe(filterAn.titel === 'Filter lösen', `Legendenfilter hat den Titel «${filterAn.titel}»`);
     pruefe(filterAn.aktiv, 'Legendenfilter aktiviert die Hervorhebung im Schiff nicht');
-    pruefe(filterAn.hervorgehoben === 1 && filterAn.agenten === 10,
-      `Legendenfilter hebt ${filterAn.hervorgehoben} Abteilung mit ${filterAn.agenten} statt 10 Agenten hervor`);
-    pruefe(filterAn.gedimmt === 24,
-      `Legendenfilter dimmt ${filterAn.gedimmt} statt 24 andere Räume`);
-    pruefe(filterAn.aktivSchatten && filterAn.aktivSchatten !== 'none',
-      'Der hervorgehobene Abteilungsraum hat keinen sichtbaren Rahmen');
+    pruefe(filterAn.hervorgehoben === 1 && filterAn.raeume === 10,
+      `Legendenfilter hebt ${filterAn.hervorgehoben} Abteilung mit ${filterAn.raeume} statt 10 Räumen hervor`);
+    pruefe(filterAn.gedimmt === 10,
+      `Legendenfilter dimmt ${filterAn.gedimmt} statt 10 andere Abteilungen`);
+    pruefe(filterAn.aktivDeckkraft === 1 && filterAn.gedimmtDeckkraft < 0.5,
+      `Legendenfilter setzt die Deckkraft nicht (${filterAn.aktivDeckkraft} / ${filterAn.gedimmtDeckkraft})`);
     pruefe(filterAn.seite === kickerVorFilter,
       'Legendenfilter hat die geöffneten Agentendetails ersetzt');
 
@@ -518,7 +532,7 @@ async function main() {
         aktivKlasse: btn?.classList.contains('is-active') || false,
         gewaehltKlasse: btn?.classList.contains('is-selected') || false,
         aktiv: world?.classList.contains('filter-aktiv') || false,
-        hervorgehoben: world?.querySelectorAll('.bg-room.is-filter-active').length || 0,
+        hervorgehoben: world?.querySelectorAll('.px-dept.is-filter-active').length || 0,
       };
     });
     pruefe(!filterAus.gedrueckt && !filterAus.aktiv && filterAus.hervorgehoben === 0,
@@ -563,12 +577,12 @@ async function main() {
         minBreite: 31, minHoehe: 32,
       }),
       await pruefeMobilViewport(browser, {
-        label: 'Breit 1100×800', width: 1100, height: 800,
-        minBreite: 31, minHoehe: 32,
+        label: 'Gross 1100×800', width: 1100, height: 800,
+        minBreite: 31, minHoehe: 32, gross: true,
       }),
       await pruefeMobilViewport(browser, {
-        label: 'Breit 1100×1400', width: 1100, height: 1400,
-        minBreite: 31, minHoehe: 31,
+        label: 'Gross 1100×1400', width: 1100, height: 1400,
+        minBreite: 31, minHoehe: 31, gross: true,
       }),
     ];
 
@@ -604,7 +618,7 @@ async function main() {
       mkdirSync(dirname(opts.ergebnis), { recursive: true });
       writeFileSync(opts.ergebnis, JSON.stringify(ergebnis, null, 2) + '\n');
     }
-    console.log(`Touch OK: Pan ${Math.round(Math.abs(nachPan.x - vorPan.x))} px · Pinch ${(vorPinch.zoom * 100).toFixed(0)} % → ${(nachPinch.zoom * 100).toFixed(0)} % · ${cluster.clusters} Abteilungen / ${cluster.agenten} Agenten ohne Doppelung · Tippen öffnet ${raumName} · Filter A 10 Agenten / gelöst · Fit 390 px ${fitText(fit390)} · ${zusatzText} · Fit 320 px ${fitText(fit320)}`);
+    console.log(`Touch OK: Pan ${Math.round(Math.abs(nachPan.x - vorPan.x))} px · Pinch ${(vorPinch.zoom * 100).toFixed(0)} % → ${(nachPinch.zoom * 100).toFixed(0)} % · ${cluster.clusters} Cluster ohne Doppelung · Tippen öffnet ${raumName} · Filter A 10 Räume / gelöst · Fit 390 px ${fitText(fit390)} · ${zusatzText} · Fit 320 px ${fitText(fit320)}`);
   } catch (fehler) {
     fehlerText = fehler instanceof Error ? fehler.message : String(fehler);
     throw fehler;

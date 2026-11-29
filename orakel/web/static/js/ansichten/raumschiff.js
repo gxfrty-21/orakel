@@ -4,6 +4,9 @@ import { R } from '../kern/daten.js';
 import { $, DEP, auswahl, dauerText, esc, kurzZeit, num, toast } from '../kern/helfer.js';
 
 let companyDaten = null, companyFehler = null, companyTimer = null, companyLaden = false;
+const SHIP_GROSS_MQ = window.matchMedia('(min-width: 1100px)');
+let shipGrossGerendert = null;
+function shipGrossAktiv(){ return SHIP_GROSS_MQ.matches; }
 let shipAuswahl = { typ: 'overview' }, shipDeptFilter = null, shipZoom = 1, shipX = 0, shipY = 0, shipZoomInit = false;
 let shipStartNoch = true, shipStartZeit = 0;
 const SHIP_MINDEST_SICHTBAR = 72;
@@ -273,7 +276,7 @@ async function ladeCompany(){
     ]);
     if(antworten.some(r => !r.ok)) throw new Error('HTTP ' + antworten.find(r => !r.ok).status);
     const [overview, agents, tasks] = await Promise.all(antworten.map(r=>r.json()));
-    companyDaten = {overview, agents:{...agents, agenten:Array.isArray(agents.agenten) ? agents.agenten : []}, tasks};
+    companyDaten = {overview, agents, tasks};
     companyFehler = null;
   }catch(e){
     companyDaten = null;
@@ -706,17 +709,17 @@ function bindeShipDeptKnoepfe(side, agenten){
 
 function shipGewaehlteAbteilung(){
   if(shipDeptFilter) return shipDeptFilter;
-  if(shipAuswahl.typ === 'dept') return shipAuswahl.id;
   if(shipAuswahl.typ !== 'agent') return null;
-  const f = bgAgenten.get(shipAuswahl.id);
-  return f ? f.a.dept : null;
+  const raum = [...document.querySelectorAll('#shipWorld [data-agent]')]
+    .find(b => b.dataset.agent === shipAuswahl.id);
+  return raum?.closest('.px-dept')?.dataset.dept || null;
 }
 
 function syncShipDeptFilter(){
   const world = $('#shipWorld');
   const legend = $('#shipLegend');
-  const depts = world ? [...world.querySelectorAll('.bg-room[data-dept]')] : [];
-  if(shipDeptFilter && depts.length && !depts.some(el => el.dataset.dept === shipDeptFilter)) shipDeptFilter = null;
+  const depts = world ? [...world.querySelectorAll('.px-dept')] : [];
+  if(shipDeptFilter && !depts.some(el => el.dataset.dept === shipDeptFilter)) shipDeptFilter = null;
   const aktiv = shipDeptFilter;
   const gewaehlt = shipGewaehlteAbteilung();
   if(world){
@@ -766,73 +769,24 @@ function renderShipLegend(depts, agenten){
   syncShipDeptFilter();
 }
 
-/* ==========================================================================
-   BILD-RAUMSCHIFF
-   Hintergrund ist das gemalte Schiff (static/raumschiff-bg.png, 1024 x 1536).
-   Darüber liegen: anklickbare Räume mit eigenen Schildern, eine Canvas mit
-   den animierten Agenten (Pixel-Figuren) und kleinen Effekten.
-   Alle Koordinaten sind Bildpixel.
-   ========================================================================== */
+const PX = 3;                       // 1 Kunst-Pixel = 3 Bildschirm-Pixel
 
-const BG_BILD = '/static/raumschiff-bg.png?v=2';
-const BG_W = 1024, BG_H = 1536;
-const BG_S = 2;                      // 1 Figuren-Pixel = 2 Bildpixel
-const BG_LIFT_X = 158;               // Mitte des Liftschachts
-const BG_LIFT_OBEN = 300, BG_LIFT_UNTEN = 1146;
-
-/* Böden (Fusslinie) je Etage: 0 = Kommandodeck, 1..8 = Decks, 9 = Hangar */
-const BG_BODEN = [305, 412, 512, 620, 738, 845, 947, 1040, 1142, 1265];
-const BG_SCHILD_Y = [182, 340, 439, 545, 657, 765, 873, 970, 1067, 1171];
-const BG_SPALTE = { L:[194, 438], M:[450, 694], R:[704, 958] };
-
-/* rolle: dept = Abteilung, common = Gemeinschaftsraum, pause = Pausenraum, deko = nur Bild */
-const BG_RAEUME = [
-  { id:'deck',      r:0, x1:200, x2:920, sx:510, sw:212, bild:'ORAKEL',            rolle:'dept',   dept:'A' },
-  { id:'trading',   r:1, s:'L', sx:308, sw:130, bild:'DAYTRADING BOT',             rolle:'dept',   dept:'D' },
-  { id:'markt',     r:1, s:'M', sx:525, sw:152, bild:'MARKET ANALYSIS',            rolle:'dept',   dept:'I' },
-  { id:'risiko',    r:1, s:'R', sx:782, sw:110, bild:'RISK CONTROL',               rolle:'dept',   dept:'F' },
-  { id:'datalab',   r:2, s:'L', sx:302, sw:70,  bild:'DATA LAB',                   rolle:'dept',   dept:'C' },
-  { id:'server',    r:2, s:'M', sx:560, sw:104, bild:'SERVER ROOM',                rolle:'dept',   dept:'J' },
-  { id:'radio',     r:2, s:'R', sx:806, sw:106, bild:'RADIO & NEWS',               rolle:'dept',   dept:'B' },
-  { id:'research',  r:3, s:'L', sx:316, sw:114, bild:'RESEARCH LAB',               rolle:'dept',   dept:'E' },
-  { id:'aitrain',   r:3, s:'M', sx:562, sw:90,  bild:'AI TRAINING',                rolle:'deko' },
-  { id:'archiv',    r:3, s:'R', sx:814, sw:76,  bild:'ARCHIVE',                    rolle:'dept',   dept:'G' },
-  { id:'meeting',   r:4, s:'L', sx:305, sw:104, bild:'MEETING ROOM',               rolle:'common', common:'konf' },
-  { id:'command',   r:4, s:'M', sx:545, sw:124, bild:'COMMAND SUPPORT',            rolle:'dept',   dept:'S' },
-  { id:'quarters1', r:4, s:'R', sx:810, sw:114, bild:'LIVING QUARTERS',            rolle:'pause',  pause:'schlafen' },
-  { id:'quarters2', r:5, s:'L', sx:302, sw:108, bild:'LIVING QUARTERS',            rolle:'pause',  pause:'schlafen' },
-  { id:'lounge',    r:5, s:'M', sx:557, sw:56,  bild:'LOUNGE',                     rolle:'common', common:'agents', pause:'lounge' },
-  { id:'kitchen',   r:5, s:'R', sx:813, sw:62,  bild:'KITCHEN',                    rolle:'pause',  pause:'kaffee' },
-  { id:'canteen',   r:6, s:'L', sx:303, sw:62,  bild:'CANTEEN',                    rolle:'pause',  pause:'kaffee' },
-  { id:'gym',       r:6, s:'M', sx:563, sw:36,  bild:'GYM',                        rolle:'pause',  pause:'sport' },
-  { id:'medical',   r:6, s:'R', sx:815, sw:90,  bild:'MEDICAL BAY',                rolle:'deko' },
-  { id:'greenhouse',r:7, s:'L', sx:308, sw:84,  bild:'GREENHOUSE',                 rolle:'pause',  pause:'lounge' },
-  { id:'workshop',  r:7, s:'M', sx:560, sw:74,  bild:'WORKSHOP',                   rolle:'dept',   dept:'H' },
-  { id:'charging',  r:7, s:'R', sx:817, sw:158, bild:'ROBOT CHARGING STATION',     rolle:'deko' },
-  { id:'maint',     r:8, s:'L', sx:303, sw:90,  bild:'MAINTENANCE',                rolle:'deko' },
-  { id:'engine',    r:8, s:'M', sx:564, sw:86,  bild:'ENGINE ROOM',                rolle:'deko' },
-  { id:'reactor',   r:8, s:'R', sx:819, sw:62,  bild:'REACTOR',                    rolle:'deko' },
-].map(rm => {
-  const [x1, x2] = rm.s ? BG_SPALTE[rm.s] : [rm.x1, rm.x2];
-  return { ...rm, x1, x2, y1:BG_SCHILD_Y[rm.r] - 16, y2:BG_BODEN[rm.r] + 6, boden:BG_BODEN[rm.r], sy:BG_SCHILD_Y[rm.r] };
-});
-const BG_RAUM = Object.fromEntries(BG_RAEUME.map(r => [r.id, r]));
-const BG_PAUSE = BG_RAEUME.filter(r => r.pause);
-const BG_PAUSE_TEXT = { schlafen:'Ruhequartier', lounge:'Erholung', kaffee:'Kaffeepause', sport:'Training' };
-
-/* Gemeinschaftsräume tragen eigene deutsche Namen */
-const BG_COMMON_NAME = { konf:'KONFERENZ', agents:'AGENTENRAUM' };
-
-let bgAgenten = new Map();           // agent_id -> Figur mit Position und Ziel
-let bgCanvas = null, bgCtx = null, bgTimer = null, bgLetzte = 0, bgTakt = 0, bgTaktZeit = 0;
-let bgHover = null, bgErsterAufbau = true, bgBildOk = true;
-let bgLiftKabine = { y: 520, ziel: 900 };
+let pxRaeume = [], pxTakt = 0, pxTimer = null;
 
 const PX_HAUT = ['#f4cfa6','#e2ad7f','#c88a58','#91603c','#5e3b25'];
+
 const PX_HAAR = ['#2b1b12','#5a3a1e','#d6a94e','#141414','#a0522d','#e9e2d4','#ff5fb0','#3fd0ff','#7b4bff'];
+
 const PX_HOSE = ['#24223a','#1d2b3c','#30263a','#262626'];
 
+const PX_BODEN = { command:'#2f3a52', server:'#2a2e3c', lab:'#d9d9e4', trading:'#3a2f4d', research:'#4a3a30',
+  risk:'#3d2a30', archive:'#5a4330', workshop:'#3a3a3a', observatory:'#232a44', security:'#2d2a2a', meeting:'#4b2f3d' };
+
+const PX_MUSTER = [[3,2,3,2,2],[2,3,2,2,3],[2,2,3,3,2],[3,3,2,2,2],[2,3,3,2,2]];
+
 function pxHash(s){ let h = 2166136261; for(const c of String(s)){ h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
+
+function pxRng(seed){ let s = (seed >>> 0) || 7; return () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return (s % 100000) / 100000; }; }
 
 function pxN(a, b, c){ let h = (a * 374761393 + b * 668265263 + c * 1442695041) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return (h ^ (h >>> 16)) >>> 0; }
 
@@ -847,32 +801,102 @@ function pxPinsel(ctx){
     ctx,
     r(x, y, w, h, c){ if(w <= 0 || h <= 0) return; ctx.fillStyle = c; ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); },
     p(x, y, c){ ctx.fillStyle = c; ctx.fillRect(Math.round(x), Math.round(y), 1, 1); },
-    a(alpha, fn){ const alt = ctx.globalAlpha; ctx.globalAlpha = alt * alpha; fn(); ctx.globalAlpha = alt; },
+    a(alpha, fn){ ctx.globalAlpha = alpha; fn(); ctx.globalAlpha = 1; },
   };
 }
 
-/* Figur in Figuren-Pixeln: Füsse auf fy, ca. 7 x 12 Pixel gross */
+function pxHuelle(g, w, h, farbe, typ, rng){
+  const fy = h - 7;
+  const wand = pxMix('#2e2a4a', farbe, .2), dunkel = pxMix(wand, '#000000', .38), hell = pxMix(wand, '#ffffff', .09);
+  g.r(0, 0, w, h, wand);
+  const schritt = 9 + Math.floor(rng() * 4);
+  for(let x = 3 + Math.floor(rng() * schritt); x < w; x += schritt){ g.r(x, 4, 1, fy - 7, dunkel); g.r(x + 1, 4, 1, fy - 7, hell); }
+  g.r(0, fy - 3, w, 1, hell); g.r(0, fy - 2, w, 2, dunkel);
+  g.r(0, 0, w, 3, '#0a0812'); g.r(0, 3, w, 1, pxMix(farbe, '#000000', .5));
+  for(let x = 2; x < w; x += 7) g.p(x, 1, '#2a2638');
+  const boden = PX_BODEN[typ] || '#3b3448';
+  g.r(0, fy, w, h - fy, boden); g.r(0, fy, w, 1, pxMix(boden, '#ffffff', .28));
+  for(let x = Math.floor(rng() * 6); x < w; x += 6) g.r(x, fy + 2 + ((x / 6) & 1) * 2, 1, 2, pxMix(boden, '#000000', .28));
+  g.r(0, h - 1, w, 1, '#06050a');
+  return fy;
+}
+
+function pxLampe(g, x, fy, farbe){
+  g.r(x - 3, 3, 7, 1, '#fff4d6'); g.r(x - 2, 4, 5, 1, pxMix('#fff4d6', farbe, .4));
+  g.a(.11, () => { const c = g.ctx; c.fillStyle = '#fff4d6'; c.beginPath(); c.moveTo(x - 3, 5); c.lineTo(x + 4, 5); c.lineTo(x + 13, fy); c.lineTo(x - 12, fy); c.fill(); });
+}
+
+function pxFenster(g, x, y, w, h, rng){
+  g.r(x - 1, y - 1, w + 2, h + 2, '#59627a'); g.r(x, y, w, h, '#0b0f2c');
+  g.r(x, y + h - 2, w, 2, '#2a1550');
+  for(let i = 0; i < 4; i++) g.p(x + Math.floor(rng() * w), y + Math.floor(rng() * (h - 1)), i ? '#9fb4ff' : '#ffffff');
+  g.p(x + Math.floor(rng() * w), y + h - 2, '#ff5fc8');
+}
+
+function pxTisch(g, x, y, w, fy, farbe){
+  g.r(x, y, w, 1, '#a99cba'); g.r(x, y + 1, w, 2, '#4a4058'); g.r(x, y + 1, w, 1, pxMix(farbe, '#000000', .25));
+  g.r(x + 1, y + 3, 1, fy - y - 3, '#2a2433'); g.r(x + w - 2, y + 3, 1, fy - y - 3, '#2a2433');
+}
+
+function pxStuhl(g, x, fy){
+  g.r(x, fy - 9, 1, 6, '#3b3550'); g.r(x, fy - 4, 4, 1, '#4d4666'); g.r(x + 2, fy - 3, 1, 2, '#2a2433'); g.r(x + 1, fy - 1, 3, 1, '#1b1825');
+}
+
+function pxMonitor(g, x, y, w, h, farbe, t, an, art){
+  g.r(x - 1, y - 1, w + 2, h + 2, '#0c0c13');
+  g.r(x, y, w, h, an ? pxMix(farbe, '#000000', .62) : '#11141f');
+  g.r(x + Math.floor(w / 2), y + h + 1, 1, 1, '#0c0c13');
+  if(!an){ if((t >> 3) % 4 === 0) g.p(x + 1, y + 1, '#2c3348'); return; }
+  const hell = pxMix(farbe, '#ffffff', .45);
+  if(art === 'kerzen'){
+    for(let i = 0; i < w - 1; i += 2){
+      const v = pxN(i + (t >> 1), x, 3), hoch = 1 + v % (h - 1), auf = (v >> 4) & 1;
+      g.r(x + 1 + i, y + h - hoch, 1, hoch, auf ? '#3dff8f' : '#ff4d6d');
+    }
+  }else if(art === 'kurve'){
+    let yy = y + Math.floor(h / 2);
+    for(let i = 0; i < w; i++){ yy += (pxN(i + t, x, 9) % 3) - 1; yy = Math.max(y, Math.min(y + h - 1, yy)); g.p(x + i, yy, '#ff5577'); }
+  }else{
+    for(let i = 0; i < h - 1; i += 2){ const l = 1 + pxN(x, i, t >> 1) % (w - 1); g.r(x + 1, y + 1 + i, Math.min(l, w - 2), 1, i % 4 ? hell : '#ffffff'); }
+  }
+}
+
+function pxPflanze(g, x, fy){
+  g.r(x, fy - 3, 4, 3, '#8a5a3c'); g.r(x, fy - 3, 4, 1, '#a8704a');
+  g.r(x + 1, fy - 7, 2, 4, '#2fae5c'); g.p(x, fy - 6, '#3fd070'); g.p(x + 3, fy - 8, '#3fd070'); g.p(x + 1, fy - 9, '#56e087'); g.p(x + 3, fy - 5, '#249048');
+}
+
+function pxBuecher(g, x, y, w, h, rng){
+  g.r(x, y, w, h, '#3a2a1e');
+  for(let yy = y + 1; yy < y + h - 1; yy += 5){
+    g.r(x, yy + 4, w, 1, '#5a4330');
+    for(let xx = x + 1; xx < x + w - 1; xx++){
+      const c = ['#c94f4f','#4f7fc9','#d6b04a','#4fb08a','#9a5fc9','#e8e0d0'][Math.floor(rng() * 6)];
+      const hh = 2 + Math.floor(rng() * 2); if(rng() < .15) continue;
+      g.r(xx, yy + 4 - hh, 1, hh, c);
+    }
+  }
+}
+
 function pxFigur(g, x, fy, look, pose, t, rechts){
   const { haut, haar, hemd, hose } = look;
   const auge = '#140c1c';
-  const kante = pxMix(hemd, '#000000', .35), licht = pxMix(hemd, '#ffffff', .3);
   if(pose === 'sitzt'){
     const y = fy - 12, tipp = (t & 1) ? 1 : 0;
     g.r(x + 1, y, 3, 1, haar); g.r(x + 1, y + 1, 3, 2, haut); g.p(x + 1, y + 1, haar); g.p(x + 3, y + 1, auge);
-    g.r(x, y + 3, 4, 4, hemd); g.p(x, y + 3, kante); g.p(x + 3, y + 3, licht);
+    g.r(x, y + 3, 4, 4, hemd); g.p(x, y + 3, pxMix(hemd, '#000000', .3));
     g.r(x + 4, y + 4 + tipp, 2, 1, hemd); g.p(x + 6, y + 4 + tipp, haut);
     g.r(x + 1, y + 7, 5, 1, hose); g.r(x + 5, y + 8, 1, 3, hose); g.r(x + 5, y + 11, 2, 1, '#0d0b12');
     return;
   }
-  const y = fy - 12, schritt = pose === 'geht' ? (t & 1) : 0;
-  const bob = (pose === 'wartet' && (t % 10 < 5)) || (pose === 'sport' && (t & 1)) ? 1 : 0;
+  const y = fy - 11, schritt = pose === 'geht' ? (t & 1) : 0;
+  const bob = pose === 'wartet' && (t % 10 < 5) ? 1 : 0;
   g.r(x + 1, y + bob, 3, 1, haar); g.r(x + 1, y + 1 + bob, 3, 2, haut);
   g.p(rechts ? x + 1 : x + 3, y + 1 + bob, haar); g.p(rechts ? x + 3 : x + 1, y + 1 + bob, auge);
-  g.r(x, y + 3 + bob, 5, 4, hemd); g.p(x + 2, y + 3 + bob, licht); g.p(x, y + 6 + bob, haut); g.p(x + 4, y + 6 + bob, haut);
-  if(pose === 'sport' && (t & 1)){ g.p(x - 1, y + 2, haut); g.p(x + 5, y + 2, haut); }
-  g.r(x + 1, y + 7 + bob, 3, 1, kante); g.r(x + 1, y + 8, 3, 1, hose);
-  if(schritt){ g.r(x, y + 9, 1, 2, hose); g.r(x + 4, y + 9, 1, 2, hose); g.p(x, y + 11, '#0d0b12'); g.p(x + 4, y + 11, '#0d0b12'); }
-  else{ g.r(x + 1, y + 9, 1, 2, hose); g.r(x + 3, y + 9, 1, 2, hose); g.p(x + 1, y + 11, '#0d0b12'); g.p(x + 3, y + 11, '#0d0b12'); }
+  g.r(x, y + 3, 5, 4, hemd); g.p(x, y + 6, haut); g.p(x + 4, y + 6, haut);
+  g.r(x + 1, y + 7, 3, 1, hose);
+  if(schritt){ g.r(x, y + 8, 1, 2, hose); g.r(x + 4, y + 8, 1, 2, hose); g.p(x, y + 10, '#0d0b12'); g.p(x + 4, y + 10, '#0d0b12'); }
+  else{ g.r(x + 1, y + 8, 1, 2, hose); g.r(x + 3, y + 8, 1, 2, hose); g.p(x + 1, y + 10, '#0d0b12'); g.p(x + 3, y + 10, '#0d0b12'); }
 }
 
 function pxBlase(g, x, y, art, t){
@@ -880,340 +904,294 @@ function pxBlase(g, x, y, art, t){
     if(t % 4 >= 2) return;
     g.r(x, y, 5, 6, '#ff3355'); g.r(x + 1, y - 1, 3, 1, '#ff3355'); g.r(x + 1, y + 6, 3, 1, '#ff3355');
     g.r(x + 2, y + 1, 1, 3, '#ffffff'); g.p(x + 2, y + 5, '#ffffff');
-    return;
-  }
-  g.r(x - 1, y + 1, 7, 5, '#f3ecff'); g.r(x, y, 5, 1, '#f3ecff'); g.p(x + 1, y + 6, '#f3ecff');
-  if(art === 'zzz'){
-    const k = (t >> 2) % 3;
-    g.r(x + 1, y + 2, 3, 1, '#7b4bff'); g.p(x + 3, y + 3, '#7b4bff'); g.p(x + 2, y + 3, k ? '#7b4bff' : '#f3ecff'); g.r(x + 1, y + 4, 3, 1, '#7b4bff');
-  }else if(art === 'kaffee'){
-    g.r(x + 1, y + 3, 3, 2, '#8a5a3c'); g.p(x + 4, y + 3, '#8a5a3c'); g.p(x + 2, y + 2 - ((t >> 1) & 1), '#c9bfd8');
-  }else if(art === 'herz'){
-    g.p(x + 1, y + 2, '#ff5fb0'); g.p(x + 3, y + 2, '#ff5fb0'); g.r(x + 1, y + 3, 3, 1, '#ff5fb0'); g.p(x + 2, y + 4, '#ff5fb0');
   }else{
+    g.r(x - 1, y + 1, 7, 4, '#f3ecff'); g.p(x + 1, y + 5, '#f3ecff');
     for(let i = 0; i < 3; i++) g.p(x + i * 2, y + 3, i <= (t >> 1) % 3 ? '#e8a53a' : '#c9bfd8');
   }
 }
 
-/* Stuhl und kleiner Holo-Bildschirm für arbeitende Agenten */
-function pxArbeitsplatz(g, x, fy, farbe, t){
-  g.r(x - 1, fy - 9, 1, 6, '#3b3550'); g.r(x - 1, fy - 4, 5, 1, '#4d4666'); g.r(x + 1, fy - 3, 1, 2, '#2a2433'); g.r(x, fy - 1, 3, 1, '#1b1825');
-  const hell = pxMix(farbe, '#ffffff', .4);
-  g.a(.85, () => {
-    g.r(x + 7, fy - 12, 4, 3, pxMix(farbe, '#000000', .45));
-    g.r(x + 7, fy - 12, 4, 1, hell);
-    g.p(x + 8 + (t % 3), fy - 10, '#ffffff');
-  });
-  g.a(.25, () => g.r(x + 6, fy - 13, 6, 5, farbe));
+function pxPlatz(g, dx, tw, fy, farbe, t, an, art, monitore){
+  const ty = fy - 6, mw = Math.min(8, Math.floor((tw - 1) / monitore) - 1);
+  for(let i = 0; i < monitore; i++) pxMonitor(g, dx + 1 + i * (mw + 2), ty - 7, mw, 5, farbe, t + i * 3, an, art);
+  pxTisch(g, dx, ty, tw, fy, farbe);
+  pxStuhl(g, dx - 6, fy);
+  return dx - 5;
 }
 
-/* ---------- Zuordnung Agent -> Raum ---------- */
-
-function bgHeimRaum(dept){
-  return BG_RAEUME.find(r => r.rolle === 'dept' && r.dept === dept) || BG_RAUM.aitrain;
-}
-
-function bgPauseRaum(a){
-  return BG_PAUSE[pxHash('pause' + a.agent_id) % BG_PAUSE.length];
-}
-
-function bgSitzplatz(raum, index, anzahl){
-  const rand = raum.id === 'deck' ? 30 : 16;
-  const breite = raum.x2 - raum.x1 - rand * 2;
-  const schritt = breite / Math.max(1, anzahl);
-  return raum.x1 + rand + (index + .5) * schritt;
-}
-
-function bgZufallX(raum, seed){
-  const rand = 18;
-  return raum.x1 + rand + (seed % 1000) / 1000 * (raum.x2 - raum.x1 - rand * 2);
-}
-
-/* Route: auf gleicher Etage direkt, sonst über den Lift */
-function bgRoute(f, ziel){
-  const wege = [];
-  if(f.r === ziel.r){
-    wege.push({ x:ziel.x, r:ziel.r });
-  }else{
-    wege.push({ x:BG_LIFT_X, r:f.r });
-    wege.push({ x:BG_LIFT_X, r:ziel.r, lift:true });
-    wege.push({ x:ziel.x, r:ziel.r });
-  }
-  return wege;
-}
-
-function bgPlane(f, sofort){
-  let raum, x, modus;
-  if(f.st === 'frei'){
-    raum = bgPauseRaum(f.a);
-    x = bgZufallX(raum, pxHash(f.id + bgTakt));
-    modus = 'pause';
-  }else{
-    raum = f.heim;
-    x = f.platz;
-    modus = f.st === 'laeuft' ? 'arbeit' : 'steht';
-  }
-  f.raum = raum; f.modus = modus;
-  const ziel = { x, r:raum.r };
-  if(sofort){
-    f.x = x; f.r = raum.r; f.y = BG_BODEN[raum.r]; f.wege = [];
-  }else{
-    f.wege = bgRoute(f, ziel);
-  }
-}
-
-function bgSyncAgenten(agenten){
-  const neu = new Map();
-  const proRaum = {};
-  agenten.forEach(a => { const id = bgHeimRaum(a.dept).id; (proRaum[id] = proRaum[id] || []).push(a); });
-  agenten.forEach(a => {
-    const heim = bgHeimRaum(a.dept);
-    const geschwister = proRaum[heim.id];
-    const idx = geschwister.indexOf(a);
-    const platz = bgSitzplatz(heim, idx, geschwister.length);
-    const st = shipStatusKey(a);
-    let f = bgAgenten.get(a.agent_id);
-    if(!f){
-      f = { id:a.agent_id, a, look:pxLook(a), seed:pxHash(a.agent_id), heim, platz, st, x:0, y:0, r:0, wege:[], rechts:true, warte:0 };
-      neu.set(a.agent_id, f);
-      bgPlane(f, true);
-      return;
+const PX_TYP = {
+  command(g, w, fy, f, hell, rng, t, an){
+    const bw = Math.max(10, Math.floor(w * .38));
+    g.r(3, 6, bw, fy - 12, '#06222a'); g.r(3, 6, bw, 1, hell);
+    for(let i = 0; i < 6; i++){ const x = 4 + pxN(i, w, 1) % (bw - 2), y = 8 + pxN(i, 2, w) % (fy - 16); g.p(x, y, (t + i) % 6 < 3 ? '#38e8ff' : '#0e5a66'); }
+    g.r(3 + Math.floor(bw / 2), fy - 6, 1, 3, '#2a3550');
+    const dx = bw + 10;
+    return pxPlatz(g, dx, w - dx - 2, fy, f, t, an, 'code', 2);
+  },
+  server(g, w, fy, f, hell, rng, t, an){
+    const n = w > 46 ? 3 : 2;
+    for(let i = 0; i < n; i++){
+      const x = 2 + i * 7;
+      g.r(x, 6, 6, fy - 6, '#14151e'); g.r(x, 6, 6, 1, '#3c3f56'); g.r(x + 5, 6, 1, fy - 6, '#25273a');
+      for(let y = 8; y < fy - 1; y += 2){ g.r(x + 1, y, 4, 1, '#232535'); const z = pxN(i, y, t >> 1) % 3; g.p(x + 1 + pxN(y, i, 7) % 3, y, z === 0 ? '#2bff88' : z === 1 ? hell : '#10301f'); }
     }
-    const statusNeu = f.st !== st, heimNeu = f.heim !== heim || Math.abs(f.platz - platz) > 1;
-    f.a = a; f.heim = heim; f.platz = platz; f.look = pxLook(a);
-    if(statusNeu || heimNeu){ f.st = st; bgPlane(f, false); }
-    neu.set(a.agent_id, f);
-  });
-  bgAgenten = neu;
-}
-
-/* ---------- Bewegung ---------- */
-
-function bgBewege(f, dt){
-  const tempo = 34, liftTempo = 95;
-  if(f.wege.length){
-    const w = f.wege[0];
-    if(w.lift){
-      const zielY = BG_BODEN[w.r];
-      const d = zielY - f.y;
-      const s = Math.sign(d) * Math.min(Math.abs(d), liftTempo * dt);
-      f.y += s; f.imLift = true;
-      if(Math.abs(zielY - f.y) < .5){ f.y = zielY; f.r = w.r; f.imLift = false; f.wege.shift(); }
-      return;
+    const dx = 2 + n * 7 + 8;
+    return pxPlatz(g, dx, w - dx - 2, fy, f, t, an, 'code', 1);
+  },
+  lab(g, w, fy, f, hell, rng, t, an){
+    g.r(3, 6, 6, fy - 9, '#8fb8c8'); g.r(4, 7, 4, fy - 11, pxMix(f, '#0a1a20', .35));
+    for(let i = 0; i < 3; i++){ const by = fy - 5 - ((t * 2 + i * 7) % (fy - 12)); g.p(5 + (i % 2) * 2, by, '#e8ffff'); }
+    g.r(2, fy - 3, 8, 3, '#545a6e');
+    g.r(12, 12, Math.min(14, w - 34), 1, '#7a7f94');
+    const farben = ['#3dff8f', '#ff5fc8', '#ffd84d', '#4dc8ff'];
+    for(let i = 0; i < Math.floor(Math.min(14, w - 34) / 4); i++){ const x = 13 + i * 4; g.r(x, 9, 2, 3, farben[i % 4]); g.p(x, 8, '#c8d8e8'); }
+    const dx = Math.max(20, Math.floor(w * .5));
+    const ty = fy - 6; g.r(dx + 2, ty - 4, 2, 4, '#3dff8f'); g.p(dx + 2, ty - 5, '#c8d8e8');
+    if(an) g.p(dx + 3, ty - 6 - (t % 3), '#e8ffff');
+    pxMonitor(g, dx + 6, ty - 7, Math.min(7, w - dx - 9), 5, f, t, an, 'kurve');
+    pxTisch(g, dx, ty, w - dx - 2, fy, f); pxStuhl(g, dx - 6, fy);
+    return dx - 5;
+  },
+  trading(g, w, fy, f, hell, rng, t, an){
+    g.r(0, 5, w, 3, '#0b0710');
+    for(let x = 0; x < w; x += 2){ const v = pxN(x + t, 5, 1); g.p(x, 6, v % 3 ? '#3dff8f' : '#ff4d6d'); }
+    g.r(3, 11, Math.max(8, Math.floor(w * .3)), 9, '#0d0b18'); g.r(3, 11, Math.max(8, Math.floor(w * .3)), 1, hell);
+    pxMonitor(g, 4, 13, Math.max(6, Math.floor(w * .3) - 2), 6, '#3dff8f', t + 5, true, 'kerzen');
+    const dx = Math.max(16, Math.floor(w * .3) + 10);
+    return pxPlatz(g, dx, w - dx - 2, fy, f, t, an, 'kerzen', w - dx > 24 ? 3 : 2);
+  },
+  research(g, w, fy, f, hell, rng, t, an){
+    pxBuecher(g, 2, 7, 10, fy - 7, rng);
+    const dx = Math.max(20, Math.floor(w * .48));
+    pxPflanze(g, w - 6, fy);
+    return pxPlatz(g, dx, Math.min(14, w - dx - 8), fy, f, t, an, 'code', 1);
+  },
+  risk(g, w, fy, f, hell, rng, t, an){
+    const bw = Math.max(10, Math.floor(w * .34));
+    g.r(3, 6, bw, 11, '#1a0a10'); g.r(3, 6, bw, 1, '#ff5577');
+    pxMonitor(g, 4, 8, bw - 2, 8, '#ff5577', t, true, 'kurve');
+    for(let x = 0; x < w; x += 4){ g.r(x, fy, 2, 1, '#ffcc33'); g.r(x + 2, fy, 2, 1, '#1a1a1a'); }
+    const dx = bw + 10;
+    return pxPlatz(g, dx, w - dx - 2, fy, f, t, an, 'kurve', 2);
+  },
+  archive(g, w, fy, f, hell, rng, t, an){
+    const bw = Math.floor(w * .5);
+    pxBuecher(g, 2, 6, bw, fy - 6, rng);
+    const dx = bw + 9;
+    return pxPlatz(g, dx, w - dx - 2, fy, f, t, an, 'code', 1);
+  },
+  workshop(g, w, fy, f, hell, rng, t, an){
+    const bw = Math.max(12, Math.floor(w * .42));
+    g.r(2, 6, bw, 10, '#3a3f4a');
+    for(let x = 3; x < bw; x += 2) for(let y = 7; y < 16; y += 2) g.p(x, y, '#2a2e36');
+    g.r(4, 8, 1, 5, '#c0c4cc'); g.r(3, 8, 3, 1, '#c0c4cc'); g.r(8, 9, 4, 1, '#ff9f43'); g.r(10, 8, 1, 4, '#8a8f99');
+    g.r(2, fy - 5, bw, 2, '#6a4a2e'); g.r(3, fy - 3, 1, 3, '#3a2a1e'); g.r(bw - 1, fy - 3, 1, 3, '#3a2a1e');
+    const ax = Math.floor(bw / 2) + 2, sw = an ? (t % 8 < 4 ? 1 : -1) : 0;
+    g.r(ax, fy - 9, 2, 4, '#ffb84d'); g.r(ax + sw, fy - 12, 2, 3, '#ffb84d'); g.r(ax + sw * 2 - 1, fy - 13, 4, 1, '#d0d4dc');
+    if(an && t % 3 === 0) g.p(ax + sw * 2, fy - 6, '#ffffff');
+    const dx = bw + 10;
+    return pxPlatz(g, dx, w - dx - 2, fy, f, t, an, 'code', 1);
+  },
+  observatory(g, w, fy, f, hell, rng, t, an){
+    const cx = 9, cy = 12, r = 6;
+    for(let y = -r - 1; y <= r + 1; y++) for(let x = -r - 1; x <= r + 1; x++){
+      const d = x * x + y * y;
+      if(d <= r * r) g.p(cx + x, cy + y, '#0a0c2a');
+      else if(d <= (r + 1) * (r + 1) + 2) g.p(cx + x, cy + y, '#6a7390');
     }
-    const d = w.x - f.x;
-    f.rechts = d >= 0;
-    f.x += Math.sign(d) * Math.min(Math.abs(d), tempo * dt);
-    f.y = BG_BODEN[f.r]; f.geht = true;
-    if(Math.abs(w.x - f.x) < .5){ f.x = w.x; f.wege.shift(); }
-    return;
-  }
-  f.geht = false; f.imLift = false;
-  if(f.modus === 'pause'){
-    f.warte -= dt;
-    if(f.warte <= 0){
-      const zufall = pxN(f.seed, Math.floor(bgTaktZeit), 3);
-      if(zufall % 3 === 0){
-        const nx = bgZufallX(f.raum, zufall >> 3);
-        f.wege = [{ x:nx, r:f.r }];
-      }
-      f.warte = 3 + (zufall % 7);
+    g.r(cx + 1, cy, 3, 3, '#7b4bff'); g.p(cx + 1, cy, '#b39bff'); g.p(cx - 3, cy - 3, '#ffffff'); g.p(cx - 1, cy + 4, '#9fb4ff');
+    if((t >> 2) % 5 === 0) g.p(cx + 4, cy - 4, '#ffffff');
+    g.r(19, fy - 10, 6, 2, '#c0c4cc'); g.p(18, fy - 11, '#38e8ff'); g.r(21, fy - 8, 1, 5, '#555b6e'); g.p(19, fy - 3, '#555b6e'); g.p(23, fy - 3, '#555b6e');
+    const dx = Math.max(31, Math.floor(w * .55));
+    return pxPlatz(g, dx, w - dx - 2, fy, f, t, an, 'code', 1);
+  },
+  security(g, w, fy, f, hell, rng, t, an){
+    const sp = w > 46 ? 3 : 2;
+    for(let i = 0; i < sp; i++) for(let j = 0; j < 2; j++){
+      const x = 3 + i * 7, y = 6 + j * 6;
+      g.r(x, y, 6, 5, '#0b0b10'); g.r(x + 1, y + 1, 4, 3, (pxN(i, j, t >> 2) % 7) ? '#2a3a3a' : '#5a7a7a');
+      g.p(x + 1 + pxN(i, j, t) % 4, y + 2, '#9fffe0');
     }
-  }else if(f.modus === 'arbeit' || f.modus === 'steht'){
-    f.rechts = true;
-  }
-}
+    g.r(3, fy - 9, 5, 9, '#3a4050'); g.r(8, fy - 9, 5, 9, '#343a48'); g.p(7, fy - 5, '#c0c4cc'); g.p(12, fy - 5, '#c0c4cc');
+    const dx = 3 + sp * 7 + 8;
+    return pxPlatz(g, dx, w - dx - 2, fy, f, t, an, 'code', 1);
+  },
+  meeting(g, w, fy, f, hell, rng, t, an){
+    g.r(4, 7, 12, 8, '#d6a94e'); g.r(5, 8, 10, 6, '#2a1a40'); g.r(6, 11, 4, 3, '#ff5fc8'); g.r(10, 9, 4, 5, '#38e8ff');
+    pxPflanze(g, 3, fy);
+    const dx = Math.max(24, Math.floor(w * .45));
+    const s = pxPlatz(g, dx, Math.min(22, w - dx - 3), fy, '#d6a94e', t, an, 'code', 2);
+    g.r(dx, fy - 6, Math.min(22, w - dx - 3), 1, '#ffd98a');
+    return s;
+  },
+};
 
-/* ---------- Zeichnen ---------- */
-
-function bgFigurZeichnen(ctx, g, f, t, dim){
-  const x = Math.round(f.x), fy = Math.round(f.y);
-  ctx.save();
-  if(dim) ctx.globalAlpha = .22;
-  const gewaehlt = shipAuswahl.typ === 'agent' && shipAuswahl.id === f.id;
-  const hover = bgHover === f.id;
-  if(gewaehlt || hover){
-    ctx.fillStyle = gewaehlt ? 'rgba(255,63,164,.55)' : 'rgba(56,232,255,.45)';
-    ctx.beginPath(); ctx.ellipse(x, fy + 1, 9, 2.5, 0, 0, Math.PI * 2); ctx.fill();
-  }
-  ctx.setTransform(BG_S, 0, 0, BG_S, x - 3 * BG_S, fy);
-  if(f.imLift){
-    // Kabine um die fahrende Figur
-    g.a(.9, () => { g.r(-6, -16, 19, 17, '#1b2a44'); g.r(-6, -16, 19, 1, '#7af6ff'); g.r(-6, 0, 19, 1, '#7af6ff'); });
-    g.a(.22, () => g.r(-5, -15, 17, 15, '#38e8ff'));
-    pxFigur(g, 0, 0, f.look, 'steht', t, true);
-  }else if(f.geht){
-    pxFigur(g, 0, 0, f.look, 'geht', t, f.rechts);
-  }else if(f.modus === 'arbeit'){
-    pxArbeitsplatz(g, 0, 0, shipDeptFarbe(f.a.dept), t + (f.seed & 7));
-    pxFigur(g, 0, 0, f.look, 'sitzt', t + (f.seed & 3), true);
-  }else if(f.modus === 'steht'){
-    pxFigur(g, 0, 0, f.look, f.st === 'wartet' ? 'wartet' : 'steht', t, true);
-    pxBlase(g, 0, -20, f.st === 'blockiert' ? 'alarm' : 'denkt', t);
+function pxAgentRaum(g, w, h, e, t){
+  const rng = pxRng(e.seed);
+  const typ = e.typ in PX_TYP ? e.typ : 'command';
+  const fy = pxHuelle(g, w, h, e.farbe, typ, rng);
+  const hell = pxMix(e.farbe, '#ffffff', .45);
+  const an = e.st === 'laeuft';
+  const lampe = 8 + Math.floor(rng() * Math.max(1, w - 16));
+  const fenster = rng() < .35 && w > 52;
+  if(fenster) pxFenster(g, w - 13, 7, 9, 6, rng);
+  const sx = PX_TYP[typ](g, fenster ? w - 12 : w, fy, e.farbe, hell, rng, t, an);
+  pxLampe(g, lampe, fy, e.farbe);
+  const look = e.look;
+  if(e.st === 'laeuft'){
+    pxFigur(g, sx, fy, look, 'sitzt', t, true);
+  }else if(e.st === 'frei'){
+    const R = Math.max(4, w - 9), p = (t + e.seed % (R * 2)) % (R * 2);
+    const x = 2 + (p < R ? p : 2 * R - p);
+    pxFigur(g, x, fy, look, 'geht', t, p < R);
   }else{
-    const art = f.raum.pause;
-    pxFigur(g, 0, 0, f.look, art === 'sport' ? 'sport' : 'steht', t + (f.seed & 7), (f.seed & 1) === 0);
-    if(((t + (f.seed % 40)) % 40) < 12){
-      pxBlase(g, 0, -20, art === 'schlafen' ? 'zzz' : art === 'kaffee' ? 'kaffee' : art === 'sport' ? 'herz' : 'denkt', t);
-    }
+    const x = Math.max(2, sx - 3);
+    pxFigur(g, x, fy, look, e.st === 'wartet' ? 'wartet' : 'steht', t, true);
+    pxBlase(g, x, fy - 19, e.st === 'blockiert' ? 'alarm' : 'denkt', t);
   }
-  ctx.restore();
+  if(e.st === 'blockiert') g.a(t % 8 < 4 ? .16 : .05, () => g.r(0, 0, w, h, '#ff1f4b'));
+  if(e.on) g.a(.10, () => g.r(0, 0, w, h, '#ff3fa4'));
 }
 
-function bgEffekte(ctx, zeit){
-  // Triebwerke flackern
-  [[268, 1430, 26], [512, 1460, 30], [755, 1432, 26]].forEach(([x, y, r], i) => {
-    const flacker = .55 + .25 * Math.sin(zeit * 9 + i * 2) + .12 * Math.sin(zeit * 23 + i);
-    const grad = ctx.createRadialGradient(x, y - 20, 2, x, y, r * 2.2);
-    grad.addColorStop(0, `rgba(220,255,255,${.55 * flacker})`);
-    grad.addColorStop(.35, `rgba(56,232,255,${.35 * flacker})`);
-    grad.addColorStop(1, 'rgba(56,232,255,0)');
-    ctx.fillStyle = grad;
-    ctx.beginPath(); ctx.ellipse(x, y + 10, r, r * 2.6, 0, 0, Math.PI * 2); ctx.fill();
-  });
-  // Hologramm-Globus pulsiert
-  const puls = .1 + .08 * Math.sin(zeit * 2.2);
-  const glob = ctx.createRadialGradient(510, 262, 8, 510, 262, 70);
-  glob.addColorStop(0, `rgba(120,220,255,${puls + .08})`);
-  glob.addColorStop(1, 'rgba(56,160,255,0)');
-  ctx.fillStyle = glob;
-  ctx.beginPath(); ctx.arc(510, 262, 70, 0, Math.PI * 2); ctx.fill();
-  // Leerlauf-Kabine im Liftschacht
-  const k = bgLiftKabine;
-  const d = k.ziel - k.y;
-  if(Math.abs(d) < 1){ k.ziel = BG_BODEN[1 + (pxN(Math.floor(zeit), 7, 1) % 8)]; }
-  else k.y += Math.sign(d) * Math.min(Math.abs(d), 1.2);
-  ctx.fillStyle = 'rgba(20,40,70,.85)'; ctx.fillRect(BG_LIFT_X - 19, k.y - 30, 38, 30);
-  ctx.fillStyle = 'rgba(122,246,255,.9)'; ctx.fillRect(BG_LIFT_X - 19, k.y - 30, 38, 2); ctx.fillRect(BG_LIFT_X - 19, k.y - 2, 38, 2);
-  ctx.fillStyle = 'rgba(56,232,255,.18)'; ctx.fillRect(BG_LIFT_X - 17, k.y - 28, 34, 26);
-  // Blockierte Abteilungen: Raum pulsiert rot
-  BG_RAEUME.forEach(raum => {
-    if(raum.rolle !== 'dept') return;
-    const block = [...bgAgenten.values()].some(f => f.heim === raum && f.st === 'blockiert');
-    if(!block) return;
-    ctx.fillStyle = `rgba(255,31,75,${.07 + .07 * Math.sin(zeit * 5)})`;
-    ctx.fillRect(raum.x1, raum.y1 + 18, raum.x2 - raum.x1, raum.y2 - raum.y1 - 18);
-  });
+function pxAgentenraum(g, w, h, e, t){
+  const rng = pxRng(e.seed);
+  const fy = pxHuelle(g, w, h, '#38e8ff', 'command', rng);
+  pxFenster(g, 8, 7, 22, 8, rng); pxFenster(g, w - 30, 7, 22, 8, rng);
+  const cx = Math.floor(w / 2);
+  g.r(cx - 14, fy - 5, 28, 2, '#3a4a66'); g.r(cx - 12, fy - 3, 24, 3, '#222c40');
+  g.a(.35 + ((t % 6) / 30), () => { const c = g.ctx; c.fillStyle = '#38e8ff'; c.beginPath(); c.moveTo(cx - 10, fy - 5); c.lineTo(cx + 10, fy - 5); c.lineTo(cx + 6, 6); c.lineTo(cx - 6, 6); c.fill(); });
+  for(let i = 0; i < 7; i++){ const a = (t / 4 + i * .9); g.p(cx + Math.round(Math.cos(a) * 5), 12 + i * 2, '#e0ffff'); }
+  for(let i = 0; i < 4; i++){ const x = 36 + i * 12; if(x < cx - 18) pxMonitor(g, x, fy - 13, 8, 5, '#38e8ff', t + i, true, 'code'); }
+  for(let i = 0; i < 4; i++){ const x = w - 44 - i * 12; if(x > cx + 18) pxMonitor(g, x, fy - 13, 8, 5, '#ff3fa4', t + i * 2, true, 'kerzen'); }
+  pxLampe(g, Math.floor(w * .25), fy, '#38e8ff'); pxLampe(g, Math.floor(w * .75), fy, '#38e8ff');
+  const n = Math.min(6, Math.max(2, e.anzahl || 4));
+  for(let i = 0; i < n; i++){
+    const L = { haut:PX_HAUT[i % 5], haar:PX_HAAR[(i * 3) % PX_HAAR.length], hemd:SHIP_FARBEN[i % SHIP_FARBEN.length], hose:PX_HOSE[i % 4] };
+    const R = Math.max(10, w - 20), p = (t + i * 37) % (R * 2);
+    if(i < 2) pxFigur(g, cx - 22 + i * 39, fy, L, 'wartet', t + i * 3, i === 0);
+    else pxFigur(g, 6 + (p < R ? p : 2 * R - p), fy, L, 'geht', t, p < R);
+  }
+  if(e.on) g.a(.10, () => g.r(0, 0, w, h, '#ff3fa4'));
 }
 
-function bgZeichne(jetzt){
-  if(!bgCtx) return;
-  const ctx = bgCtx, g = pxPinsel(ctx);
-  const zeit = jetzt / 1000;
+function pxKonferenz(g, w, h, e, t){
+  const rng = pxRng(e.seed);
+  const fy = pxHuelle(g, w, h, '#ffb84d', 'meeting', rng);
+  const cx = Math.floor(w / 2);
+  g.r(cx - 22, 6, 44, 12, '#0b0812'); g.r(cx - 22, 6, 44, 1, '#ffb84d');
+  pxMonitor(g, cx - 21, 8, 20, 9, '#3dff8f', t, true, 'kerzen'); pxMonitor(g, cx + 1, 8, 20, 9, '#ff5577', t, true, 'kurve');
+  g.r(cx - 34, fy - 6, 68, 2, '#8a5a3c'); g.r(cx - 34, fy - 6, 68, 1, '#c8905a'); g.r(cx - 30, fy - 4, 2, 4, '#4a3020'); g.r(cx + 28, fy - 4, 2, 4, '#4a3020');
+  const n = Math.min(6, Math.max(2, e.anzahl || 4));
+  for(let i = 0; i < n; i++){
+    const L = { haut:PX_HAUT[(i + 2) % 5], haar:PX_HAAR[(i * 2) % PX_HAAR.length], hemd:SHIP_FARBEN[(i + 3) % SHIP_FARBEN.length], hose:PX_HOSE[i % 4] };
+    const x = cx - 32 + i * Math.floor(64 / n);
+    const y = fy - 4;
+    g.r(x + 1, y - 11 + (i === (t >> 3) % n ? 0 : 1), 3, 1, L.haar); g.r(x + 1, y - 10 + (i === (t >> 3) % n ? 0 : 1), 3, 2, L.haut);
+    g.r(x, y - 8, 5, 3, L.hemd);
+  }
+  pxPflanze(g, 4, fy); pxPflanze(g, w - 8, fy);
+  pxLampe(g, Math.floor(w * .3), fy, '#ffb84d'); pxLampe(g, Math.floor(w * .7), fy, '#ffb84d');
+  if(e.on) g.a(.10, () => g.r(0, 0, w, h, '#ff3fa4'));
+}
+
+function pxHangar(g, w, h, e, t){
+  const rng = pxRng(e.seed);
+  const fy = pxHuelle(g, w, h, '#5aa9ff', 'server', rng);
+  for(let x = 0; x < w; x += 6){ g.r(x, fy, 3, 1, '#ffcc33'); }
+  const cx = Math.floor(w / 2), sy = fy - 9 - ((t >> 2) % 4 === 0 ? 1 : 0);
+  g.r(cx - 12, sy + 3, 24, 3, '#c0c8d8'); g.r(cx - 8, sy + 1, 14, 2, '#d8e0ee'); g.r(cx - 2, sy, 5, 1, '#38e8ff');
+  g.r(cx - 12, sy + 5, 24, 1, '#7a8298'); g.r(cx - 15, sy + 2, 4, 5, '#9aa2b8'); g.r(cx + 11, sy + 4, 4, 1, '#ff5fc8');
+  g.r(cx - 17, sy + 3, 2, 3, (t & 1) ? '#38e8ff' : '#1a8aa0');
+  g.r(cx - 6, fy - 2, 1, 2, '#555b6e'); g.r(cx + 5, fy - 2, 1, 2, '#555b6e');
+  pxLampe(g, 10, fy, '#5aa9ff'); pxLampe(g, w - 10, fy, '#5aa9ff');
+}
+
+function pxWarp(g, w, h, e, t){
+  const rng = pxRng(e.seed);
+  const fy = pxHuelle(g, w, h, '#38e8ff', 'server', rng);
+  const cx = Math.floor(w / 2);
+  g.r(cx - 7, 4, 14, 2, '#555b6e'); g.r(cx - 7, fy - 2, 14, 2, '#555b6e');
+  g.r(cx - 5, 6, 10, fy - 8, '#0a3040');
+  const puls = t % 8;
+  for(let y = 6; y < fy - 2; y++){ const hell = ((y + puls) % 8) < 2; g.r(cx - 4, y, 8, 1, hell ? '#9ffcff' : '#1fb8d0'); }
+  g.r(cx - 1, 6, 2, fy - 8, '#ffffff');
+  g.a(.12 + (puls < 4 ? .06 : 0), () => g.r(cx - 14, 4, 28, fy - 4, '#38e8ff'));
+  for(let i = 0; i < 3; i++){ g.r(4 + i * 4, 8, 2, fy - 10, '#3a3f56'); g.r(w - 6 - i * 4, 8, 2, fy - 10, '#3a3f56'); }
+}
+
+function pxLounge(g, w, h, e, t){
+  const rng = pxRng(e.seed);
+  const fy = pxHuelle(g, w, h, '#ff5edb', 'lounge', rng);
+  pxFenster(g, 4, 9, Math.max(6, Math.min(18, w - 12)), 8, rng);
+  const sofaW = Math.max(8, Math.min(24, w - 8));
+  g.r(4, fy - 7, sofaW, 2, '#7b4bff'); g.r(4, fy - 5, sofaW, 3, '#5a35b8');
+  g.r(4, fy - 7, 2, 7, '#a78bff'); g.r(4 + sofaW - 2, fy - 7, 2, 7, '#a78bff');
+  g.r(Math.min(30, w - 12), fy - 5, 8, 1, '#a99cba');
+  g.r(Math.min(33, w - 9), fy - 4, 2, 4, '#4a4058');
+  pxPflanze(g, w - 7, fy);
+  pxLampe(g, Math.floor(w * .3), fy, '#ff5edb'); pxLampe(g, Math.floor(w * .75), fy, '#ff5edb');
+}
+
+function pxLager(g, w, h, e, t){
+  const rng = pxRng(e.seed);
+  const fy = pxHuelle(g, w, h, '#ff9f43', 'lager', rng);
+  const rw = Math.max(10, Math.floor(w * .42));
+  for(let y = 9; y < fy; y += 8){
+    g.r(2, y + 6, rw, 1, '#8a6a4a');
+    for(let x = 3; x < rw - 2; x += 5) g.r(x, y + 2, 4, 4, ['#b8875a','#5a7aa0','#7a9a5a'][pxN(x, y, 3) % 3]);
+  }
+  g.r(2, 9, 1, fy - 9, '#5a5f78'); g.r(rw + 1, 9, 1, fy - 9, '#5a5f78');
+  g.r(rw + 4, fy - 6, 5, 6, '#b8875a'); g.r(rw + 5, fy - 11, 4, 5, '#5a7aa0');
+  g.r(w - 9, fy - 8, 5, 1, '#c0c4cc'); g.r(w - 9, fy - 8, 1, 8, '#c0c4cc');
+  for(let x = 0; x < w; x += 4) g.r(x, fy, 2, 1, '#ffcc33');
+  pxLampe(g, Math.floor(w * .3), fy, '#ff9f43'); pxLampe(g, Math.floor(w * .75), fy, '#ff9f43');
+}
+
+const PX_ART = { agent:pxAgentRaum, agents:pxAgentenraum, konf:pxKonferenz, hangar:pxHangar, warp:pxWarp, lounge:pxLounge, lager:pxLager };
+
+function pxZeichne(e){
+  const cv = e.cv;
+  if(!cv.width || !cv.height) return;
+  const ctx = cv.getContext('2d');
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.clearRect(0, 0, BG_W, BG_H);
-  ctx.imageSmoothingEnabled = false;
-  bgEffekte(ctx, zeit);
-  const filter = shipDeptFilter;
-  const liste = [...bgAgenten.values()].sort((a, b) => a.y - b.y);
-  liste.forEach(f => bgFigurZeichnen(ctx, g, f, bgTakt, !!filter && f.a.dept !== filter));
-  bgLabel();
-}
-
-function bgSchleife(jetzt){
-  bgTimer = requestAnimationFrame(bgSchleife);
-  const bereich = $('#v-ship');
-  if(document.hidden || !bereich || bereich.hidden || !bgCtx) { bgLetzte = jetzt; return; }
-  if(jetzt - bgLetzte < 50) return;          // ca. 20 Bilder pro Sekunde
-  const dt = Math.min(.2, (jetzt - (bgLetzte || jetzt)) / 1000);
-  bgLetzte = jetzt;
-  bgTaktZeit += dt;
-  if(Math.floor(bgTaktZeit / .17) !== bgTakt) bgTakt = Math.floor(bgTaktZeit / .17);
-  bgAgenten.forEach(f => bgBewege(f, dt));
-  bgZeichne(jetzt);
-}
-
-function bgStarteAnimation(){
-  if(bgTimer) return;
-  const ruhig = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if(ruhig){ bgZeichne(performance.now()); return; }
-  bgTimer = requestAnimationFrame(bgSchleife);
-}
-
-/* ---------- Treffer, Hover, Namensschild ---------- */
-
-function bgPunktImBild(clientX, clientY){
-  if(!bgCanvas) return null;
-  const r = bgCanvas.getBoundingClientRect();
-  if(!r.width) return null;
-  return { x:(clientX - r.left) / r.width * BG_W, y:(clientY - r.top) / r.height * BG_H };
-}
-
-function bgAgentAmPunkt(clientX, clientY){
-  const p = bgPunktImBild(clientX, clientY);
-  if(!p) return null;
-  let best = null, bestD = 1e9;
-  bgAgenten.forEach(f => {
-    if(shipDeptFilter && f.a.dept !== shipDeptFilter) return;
-    const dx = Math.abs(p.x - f.x), dy = f.y - p.y;
-    if(dx <= 9 && dy >= -3 && dy <= 28){
-      const d = dx + Math.abs(dy - 12) * .5;
-      if(d < bestD){ bestD = d; best = f; }
-    }
-  });
-  return best ? best.id : null;
-}
-
-function bgLabel(){
-  const el = $('#bgLabel');
-  if(!el) return;
-  const id = bgHover || (shipAuswahl.typ === 'agent' ? shipAuswahl.id : null);
-  const f = id && bgAgenten.get(id);
-  if(!f){ el.hidden = true; return; }
-  const text = `${f.a.rufname} · ${f.a.status_text || f.st}`;
-  if(el.dataset.text !== text){ el.textContent = text; el.dataset.text = text; }
-  el.hidden = false;
-  el.style.setProperty('--dept', shipDeptFarbe(f.a.dept));
-  el.style.transform = `translate(${Math.round(f.x)}px, ${Math.round(f.y - 34)}px) translateX(-50%)`;
-}
-
-/* ---------- Aufbau ---------- */
-
-function bgRaumZaehler(raum){
-  const liste = [...bgAgenten.values()];
-  if(raum.rolle === 'dept') return liste.filter(f => f.heim === raum).length;
-  return liste.filter(f => f.raum === raum && f.modus === 'pause').length;
-}
-
-function bgRaumName(raum, depts){
-  if(raum.rolle === 'dept'){
-    const d = depts.find(x => x.code === raum.dept);
-    return ((d && d.name) || SHIP_DEPT_NAMEN[raum.dept] || raum.dept).toUpperCase();
+  ctx.clearRect(0, 0, cv.width, cv.height);
+  try{
+    if(e.spiegel){ ctx.setTransform(-1, 0, 0, 1, cv.width, 0); }
+    const maler = e.gross && window.PX_GROSS ? window.PX_GROSS[e.art] : PX_ART[e.art];
+    if(!maler) return;
+    maler(pxPinsel(ctx), cv.width, cv.height, e, pxTakt);
+  }catch(fehler){
+    // Eine einzelne fehlerhafte Raumkunst darf weder die übrigen Räume noch
+    // Fit/Zoom blockieren. Der Fehler bleibt in der Konsole sichtbar.
+    console.warn('Raumschiff-Kunst', e.art, fehler);
   }
-  if(raum.rolle === 'common') return BG_COMMON_NAME[raum.common];
-  return raum.bild;
 }
 
-function bgRaumHtml(raum, depts){
-  const name = bgRaumName(raum, depts);
-  const farbe = raum.rolle === 'dept' ? shipDeptFarbe(raum.dept) : raum.rolle === 'common' ? (raum.common === 'konf' ? '#ffb84d' : '#38e8ff') : '#9b8bb8';
-  const klickbar = raum.rolle !== 'deko';
-  const attr = raum.rolle === 'dept' ? `data-dept="${esc(raum.dept)}" data-bgraum="dept"`
-    : raum.rolle === 'common' ? `data-common="${esc(raum.common)}" data-bgraum="common"`
-    : raum.rolle === 'pause' ? `data-pause="${esc(raum.id)}" data-bgraum="pause"` : 'data-bgraum="deko"';
-  const stil = `left:${raum.x1}px;top:${raum.y1}px;width:${raum.x2 - raum.x1}px;height:${raum.y2 - raum.y1}px;--dept:${farbe}`;
-  const schild = raum.rolle === 'deko' || raum.rolle === 'pause' ? ''
-    : `<span class="bg-schild" style="left:${raum.sx - raum.x1}px;top:${raum.sy - raum.y1}px;min-width:${raum.sw + 14}px">
-        <i></i><b>${esc(name)}</b><em data-zahl="${esc(raum.id)}"></em></span>`;
-  const tag = klickbar ? 'button type="button"' : 'span';
-  const ende = klickbar ? 'button' : 'span';
-  return `<${tag} class="bg-room is-${raum.rolle}" ${attr} data-raum="${esc(raum.id)}" style="${stil}" ${klickbar ? `aria-label="${esc(name)}"` : 'aria-hidden="true"'}>${schild}</${ende}>`;
-}
-
-function bgZaehlerAktualisieren(){
-  BG_RAEUME.forEach(raum => {
-    const el = document.querySelector(`#shipWorld [data-zahl="${raum.id}"]`);
-    const n = bgRaumZaehler(raum);
-    if(el) el.textContent = n ? String(n) : '';
-    const knopf = document.querySelector(`#shipWorld [data-raum="${raum.id}"]`);
-    if(knopf && raum.rolle === 'dept'){
-      const liste = [...bgAgenten.values()].filter(f => f.heim === raum);
-      knopf.classList.toggle('has-block', liste.some(f => f.st === 'blockiert'));
-      knopf.classList.toggle('has-wait', liste.some(f => f.st === 'wartet'));
-      knopf.classList.toggle('has-run', liste.some(f => f.st === 'laeuft'));
+function pxGroessen(){
+  pxRaeume.forEach(e => {
+    try{
+      const w = Math.max(12, Math.round(e.cv.clientWidth / PX)), h = Math.max(12, Math.round(e.cv.clientHeight / PX));
+      if(e.cv.width !== w) e.cv.width = w;
+      if(e.cv.height !== h) e.cv.height = h;
+      pxZeichne(e);
+    }catch(fehler){
+      console.warn('Raumschiff-Canvas', e.art, fehler);
     }
   });
 }
+
+function pxStarteAnimation(){
+  if(pxTimer) return;
+  const ruhig = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if(ruhig) return;
+  pxTimer = setInterval(() => {
+    const bereich = $('#v-ship');
+    if(document.hidden || !bereich || bereich.hidden || !pxRaeume.length) return;
+    pxTakt++;
+    pxRaeume.forEach(pxZeichne);
+  }, 170);
+}
+
+window.addEventListener('resize', () => { clearTimeout(pxGroessen.t); pxGroessen.t = setTimeout(pxGroessen, 200); });
 
 function pxLook(a){
   const h = pxHash(a.agent_id || a.rufname);
@@ -1223,12 +1201,11 @@ function pxLook(a){
 function renderShipWorld(){
   const box = $('#shipWorld');
   if(!box) return;
-  box.classList.remove('px-world', 'px-gross');
-  box.classList.add('bg-world');
+  box.classList.add('px-world');
   if(!companyDaten){
     const legend = $('#shipLegend');
     if(legend){ legend.hidden = true; legend.innerHTML = ''; }
-    bgCanvas = null; bgCtx = null;
+    pxRaeume = [];
     box.innerHTML = `<div class="empty">${companyFehler ? 'Company-API nicht erreichbar: ' + esc(companyFehler) : 'Agentenräume werden geladen …'}</div>`;
     renderShipDetail();
     return;
@@ -1236,49 +1213,109 @@ function renderShipWorld(){
   const depts = shipDeptList();
   const agenten = (companyDaten.agents && companyDaten.agents.agenten) || [];
   if(shipAuswahl.typ === 'agent' && !agenten.some(a => a.agent_id === shipAuswahl.id)) shipAuswahl = { typ:'overview' };
-  bgSyncAgenten(agenten);
-
-  // Das Grundgerüst nur einmal bauen, damit Figuren und Zoom beim 30-s-Refresh weiterlaufen.
-  if(!box.querySelector('.bg-ship')){
-    box.innerHTML = `
-      <div class="bg-ship">
-        <img class="bg-bild" src="${BG_BILD}" width="${BG_W}" height="${BG_H}" alt="" draggable="false">
-        <div class="bg-fehlt" hidden>Bild fehlt: <code>static/raumschiff-bg.png</code></div>
-        <canvas class="bg-cv" width="${BG_W}" height="${BG_H}" aria-hidden="true"></canvas>
-        <div class="bg-rooms">${BG_RAEUME.map(r => bgRaumHtml(r, depts)).join('')}</div>
-        <div class="bg-label" id="bgLabel" hidden></div>
-        <div class="bg-status" id="bgStatus"></div>
-      </div>`;
-    const bild = box.querySelector('.bg-bild');
-    bild.onerror = () => { bgBildOk = false; box.querySelector('.bg-fehlt').hidden = false; };
-    bgCanvas = box.querySelector('.bg-cv');
-    bgCtx = bgCanvas.getContext('2d');
-    box.querySelectorAll('.bg-room[data-dept]').forEach(b => b.onclick = () => setShipSelection('dept', b.dataset.dept));
-    box.querySelectorAll('.bg-room[data-common]').forEach(b => b.onclick = () => setShipSelection(b.dataset.common));
-    box.querySelectorAll('.bg-room[data-pause]').forEach(b => b.onclick = () => setShipSelection('pause', b.dataset.pause));
-    applyShipTransform();
-    setTimeout(() => { if(!shipZoomInit) fitShip(true); }, 0);
-  }
   const s = (companyDaten.overview && companyDaten.overview.agenten_status) || {};
   const aufgaben = (companyDaten.overview && companyDaten.overview.aufgaben) || {};
-  const status = $('#bgStatus');
-  if(status) status.innerHTML = `<i></i>${agenten.length} CREW · ${Number(s.aktiv) || 0} AKTIV · ${Number(s.blockiert) || 0} BLOCKIERT · ${Number(aufgaben.offen) || 0} OFFEN`;
-  bgZaehlerAktualisieren();
-  syncShipRaumAuswahl();
-  renderShipLegend(depts, agenten);
-  bgStarteAnimation();
-  renderShipDetail();
-  bgErsterAufbau = false;
-}
+  const konf = R && R.konferenz;
+  const commonOn = typ => shipAuswahl.typ === typ;
+  const liste = [];
+  const gross = shipGrossAktiv();
+  box.classList.toggle('px-gross', gross);
+  shipGrossGerendert = gross;
+  const kunstMap = new Map();
+  let kunstNr = 0;
+  const leinwand = eintrag => {
+    const key = 'k' + (kunstNr++);
+    kunstMap.set(key, { ...eintrag, gross });
+    return `<canvas class="px-cv" data-kunst="${key}" aria-hidden="true"></canvas>`;
+  };
 
-function syncShipRaumAuswahl(){
-  document.querySelectorAll('#shipWorld .bg-room').forEach(b => {
-    const on = (shipAuswahl.typ === 'dept' && b.dataset.dept === shipAuswahl.id)
-      || (shipAuswahl.typ === 'pause' && b.dataset.pause === shipAuswahl.id)
-      || ((shipAuswahl.typ === 'agents' || shipAuswahl.typ === 'konf') && b.dataset.common === shipAuswahl.typ);
-    b.classList.toggle('on', on);
-    if(b.tagName === 'BUTTON') b.setAttribute('aria-pressed', on ? 'true' : 'false');
-  });
+  const tuerHtml = (typ, farbe, seed) => `<span class="px-door" aria-hidden="true">${gross ? leinwand({ art:'tuer', typ, farbe, seed }) : ''}</span>`;
+  const raumHtml = (a, gewicht, dIdx) => {
+    const st = shipStatusKey(a);
+    const offenA = Number(a.offene_aufgaben) || 0;
+    const on = shipAuswahl.typ === 'agent' && shipAuswahl.id === a.agent_id;
+    const titel = `${a.rufname} · ${a.role} · ${a.dept_name} · ${a.status_text || a.status}${offenA ? ` · ${offenA} offen` : ''}`;
+    const seed = pxHash(a.agent_id || a.rufname);
+    const cv = leinwand({ art:'agent', typ:SHIP_ROOM_TYPEN[a.dept] || 'command', farbe:shipDeptFarbe(a.dept), st, look:pxLook(a), seed, spiegel:(seed >> 3) % 3 === 0, on, agent:a.agent_id });
+    return `<button type="button" class="px-room status-${st}${on ? ' on' : ''}" style="flex-grow:${gewicht}" data-agent="${esc(a.agent_id)}"
+      aria-pressed="${on ? 'true' : 'false'}" title="${esc(titel)}" aria-label="${esc(titel)}">${cv}
+      <span class="px-tag"><i></i>${esc(a.rufname)}</span>${offenA ? `<span class="px-task">+${offenA}</span>` : ''}</button>`;
+  };
+  const leerHtml = (art, gewicht, titel, extra = '') => `<span class="px-room px-void${extra}" style="flex-grow:${gewicht}" aria-hidden="true">${leinwand({ art, seed:pxHash(art + titel), farbe:'#38e8ff' })}<span class="px-tag px-tag-dim">${titel}</span></span>`;
+
+  const deptHtml = (d, dIdx, pos) => {
+    const farbe = shipDeptFarbe(d.code);
+    const offen = d.liste.reduce((n,a) => n + (Number(a.offene_aufgaben) || 0), 0);
+    const reihen = [];
+    for(let i = 0; i < d.liste.length; i += 5) reihen.push(d.liste.slice(i, i + 5));
+    if(!reihen.length) reihen.push([]);
+    const floors = reihen.map((reihe, rIdx) => {
+      const muster = PX_MUSTER[(dIdx + rIdx * 2) % PX_MUSTER.length];
+      const teile = reihe.map((a, i) => raumHtml(a, muster[i % 5], dIdx));
+      if(d.code === 'S' || reihe.length < 5){
+        const fehlt = Math.max(0, 5 - reihe.length);
+        for(let i = 0; i < fehlt; i++) teile.push(leerHtml(i % 2 ? 'lager' : 'lounge', 3, i % 2 ? 'LAGER' : 'CREW-LOUNGE'));
+      }
+      const typ = SHIP_ROOM_TYPEN[d.code] || 'command';
+      const html = teile.map((t, i) => (i ? tuerHtml(typ, farbe, pxHash(d.code + rIdx + '-' + i)) : '') + t).join('');
+      return `<div class="px-floor">${html || '<div class="empty">Keine Agenten.</div>'}</div>`;
+    }).join('');
+    return `<section class="px-dept${d.code === 'S' ? ' px-dept-wide' : ''}" data-dept="${esc(d.code)}" style="--dept:${farbe};${pos}">
+      <header class="px-dept-head"><b>${esc(d.code)}</b><span>${esc(d.name)}</span><em>${d.liste.length} CREW · ${offen} OFFEN</em></header>
+      ${floors}</section>`;
+  };
+
+  const normal = depts.filter(d => d.code !== 'S'), exec = depts.filter(d => d.code === 'S');
+  const zeilen = Math.max(1, Math.ceil(normal.length / 2));
+  const deckHtml = normal.map((d, i) => deptHtml(d, i, `grid-column:${i % 2 ? 3 : 1};grid-row:${Math.floor(i / 2) + 1}`)).join('');
+
+  box.innerHTML = `
+    <div class="px-ship">
+      <div class="px-bridge">
+        <span class="px-fin px-fin-l" aria-hidden="true"></span><span class="px-fin px-fin-r" aria-hidden="true"></span>
+        <div class="px-brand"><span>ORAKEL // DECK 07</span><b>INTERSTELLAR OPERATIONS</b><small><i></i>${agenten.length} CREW · ${depts.length} DIVISIONEN</small></div>
+        <div class="px-common">
+          <button type="button" class="px-room px-common-room${commonOn('agents') ? ' on' : ''}" data-common="agents" aria-pressed="${commonOn('agents')}">
+            ${leinwand({ art:'agents', seed:11, anzahl:Number(s.aktiv) || 4, on:commonOn('agents') })}
+            <span class="px-tag px-tag-big"><i></i>AGENTENRAUM · ${agenten.length} AGENTEN</span></button>
+          ${tuerHtml('meeting', '#ffb84d', 5)}
+          <button type="button" class="px-room px-common-room${commonOn('konf') ? ' on' : ''}" data-common="konf" aria-pressed="${commonOn('konf')}">
+            ${leinwand({ art:'konf', seed:23, anzahl:konf ? Math.max(4, (konf.berichte || []).length) : 6, on:commonOn('konf') })}
+            <span class="px-tag px-tag-big px-tag-gold"><i></i>KONFERENZ · ${konf ? `${(konf.berichte || []).length} BERICHTE · ${(konf.massnahmen || []).length} MASSNAHMEN` : 'KEINE KONFERENZ'}</span></button>
+        </div>
+      </div>
+      <div class="px-hull">
+        <span class="px-pipe px-pipe-l" aria-hidden="true"></span><span class="px-pipe px-pipe-r" aria-hidden="true"></span>
+        <div class="px-decks">
+          ${deckHtml}
+          <div class="px-shaft" style="grid-column:2;grid-row:1 / span ${zeilen}" aria-hidden="true"><span class="px-lift"></span></div>
+        </div>
+        ${exec.map((d) => deptHtml(d, 7, '')).join('')}
+        <section class="px-engdeck" style="--dept:#5aa9ff">
+          <header class="px-dept-head"><b>T</b><span>Technik · Antrieb</span><em>HANGAR 07 · WARP CORE</em></header>
+          <div class="px-floor">${leerHtml('hangar', 3, 'HANGAR 07', ' px-big')}${tuerHtml('workshop', '#5aa9ff', 77)}${leerHtml('warp', 2, 'WARP CORE', ' px-big')}</div>
+        </section>
+      </div>
+      <div class="px-engine">
+        <span class="px-eng-state">● ${Number(s.aktiv) || 0} AKTIV · ${Number(s.blockiert) || 0} BLOCKIERT · ${Number(aufgaben.offen) || 0} OFFEN</span>
+        <span class="px-nozzle"></span><span class="px-nozzle"></span><span class="px-nozzle"></span>
+      </div>
+      <span class="px-loop" aria-hidden="true"></span>
+    </div>`;
+
+  pxRaeume = [...box.querySelectorAll('canvas[data-kunst]')]
+    .map(cv => {
+      const eintrag = kunstMap.get(cv.dataset.kunst);
+      return eintrag ? { ...eintrag, cv } : null;
+    })
+    .filter(Boolean);
+  renderShipLegend(depts, agenten);
+  box.querySelectorAll('[data-agent]').forEach(b => b.onclick = () => setShipSelection('agent', b.dataset.agent));
+  box.querySelectorAll('[data-common]').forEach(b => b.onclick = () => setShipSelection(b.dataset.common));
+  applyShipTransform();
+  setTimeout(() => { pxGroessen(); if(!shipZoomInit) fitShip(); }, 0);
+  pxStarteAnimation();
+  renderShipDetail();
 }
 
 function shipWertText(wert){
@@ -1493,14 +1530,15 @@ async function quittiereShipNachricht(a, id, knopf){
 
 function setShipSelection(typ, id){
   if(shipDeptFilter){
-    const f = typ === 'agent' ? bgAgenten.get(id) : null;
-    const passt = (f && f.a.dept === shipDeptFilter) || (typ === 'dept' && id === shipDeptFilter);
-    if(!passt){
+    const raum = typ === 'agent'
+      ? [...document.querySelectorAll('#shipWorld [data-agent]')].find(b => b.dataset.agent === id)
+      : null;
+    if(!raum || raum.closest('.px-dept')?.dataset.dept !== shipDeptFilter){
       shipDeptFilter = null;
       syncShipDeptFilter();
     }
   }
-  shipAuswahl = (typ === 'agent' || typ === 'dept' || typ === 'pause') ? { typ, id } : { typ };
+  shipAuswahl = typ === 'agent' ? { typ:'agent', id } : { typ };
   if(typ === 'agent'){
     const a = ((companyDaten && companyDaten.agents && companyDaten.agents.agenten) || []).find(x => x.agent_id === id);
     if(shipDetailFuer !== id || !shipDetail){
@@ -1519,7 +1557,20 @@ function setShipSelection(typ, id){
     shipNachrichtStatus = null;
     shipDraft = null;
   }
-  syncShipRaumAuswahl();
+  document.querySelectorAll('#shipWorld [data-agent]').forEach(b => {
+    const on = typ === 'agent' && b.dataset.agent === id;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+  document.querySelectorAll('#shipWorld [data-common]').forEach(b => {
+    const on = b.dataset.common === typ;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+  pxRaeume.forEach(e => {
+    const on = e.agent ? (typ === 'agent' && e.agent === id) : (e.art === 'agents' ? typ === 'agents' : e.art === 'konf' ? typ === 'konf' : false);
+    if(e.on !== on){ e.on = on; pxZeichne(e); }
+  });
   syncShipDeptFilter();
   renderShipDetail();
   const side = $('#shipSideInhalt'); if(side) side.scrollTop = 0;
@@ -1548,51 +1599,6 @@ function renderShipDetail(force = false){
       <div class="sd-block"><small>ABTEILUNGEN</small>${shipDeptKnoepfe(depts)}</div>`;
     bindeShipDeptKnoepfe(side, agenten);
     return;
-  }
-
-  if(shipAuswahl.typ === 'dept'){
-    const d = depts.find(x => x.code === shipAuswahl.id);
-    if(d){
-      const farbe = shipDeptFarbe(d.code);
-      const raum = bgHeimRaum(d.code);
-      const offen = d.liste.reduce((n, a) => n + (Number(a.offene_aufgaben) || 0), 0);
-      const zahl = st => d.liste.filter(a => shipStatusKey(a) === st).length;
-      const pill = st => st === 'blockiert' ? 'r' : st === 'laeuft' ? 'b' : st === 'wartet' ? 'w' : 'g';
-      side.innerHTML = `<span class="sd-kicker">ABTEILUNG ${esc(d.code)} · ${esc(raum.bild)}</span>
-        <div class="sd-head"><span class="sd-avatar" style="--dept:${farbe}">${esc(d.code)}</span>
-          <span class="sd-head-txt"><small>${d.liste.length} CREW · ${offen} OFFEN</small><b>${esc(d.name)}</b></span></div>
-        <div class="sd-kpis"><div class="sd-kpi"><small>LÄUFT</small><b>${zahl('laeuft')}</b></div>
-          <div class="sd-kpi"><small>BLOCKIERT</small><b>${zahl('blockiert')}</b></div><div class="sd-kpi"><small>IN PAUSE</small><b>${zahl('frei')}</b></div></div>
-        <div class="sd-block"><small>CREW · AGENT ANTIPPEN</small>
-          <div class="sd-crew">${d.liste.map(a => {
-            const st = shipStatusKey(a);
-            return `<button type="button" class="sd-crew-row" data-crew="${esc(a.agent_id)}" style="--dept:${farbe}">
-              <span class="sd-crew-av">${esc((a.rufname || '?').slice(0, 1).toUpperCase())}</span>
-              <span class="sd-crew-txt"><b>${esc(a.rufname)}</b><small>${esc(a.role || '')}</small></span>
-              <span class="pill ${pill(st)}">${esc(a.status_text || st)}</span></button>`;
-          }).join('') || '<p class="sd-leer">Keine Agenten.</p>'}</div></div>`;
-      side.querySelectorAll('[data-crew]').forEach(b => b.onclick = () => setShipSelection('agent', b.dataset.crew));
-      return;
-    }
-    shipAuswahl = { typ:'overview' };
-  }
-
-  if(shipAuswahl.typ === 'pause'){
-    const raum = BG_RAUM[shipAuswahl.id];
-    if(raum){
-      const gaeste = [...bgAgenten.values()].filter(f => f.raum === raum && f.modus === 'pause');
-      side.innerHTML = `<span class="sd-kicker">PAUSENRAUM · ${esc(BG_PAUSE_TEXT[raum.pause] || 'Pause')}</span><h2>${esc(raum.bild)}</h2>
-        <p>Hier erholen sich freie Agenten. Sobald ein Agent eine Aufgabe bekommt, fährt er mit dem Lift zurück in seine Abteilung.</p>
-        <div class="sd-kpis"><div class="sd-kpi"><small>HIER</small><b>${gaeste.length}</b></div>
-          <div class="sd-kpi"><small>FREI GESAMT</small><b>${Number(s.frei) || [...bgAgenten.values()].filter(f => f.st === 'frei').length}</b></div><div class="sd-kpi"><small>AKTIV</small><b>${Number(s.aktiv) || 0}</b></div></div>
-        <div class="sd-block"><small>GÄSTE</small>
-          <div class="sd-crew">${gaeste.map(f => `<button type="button" class="sd-crew-row" data-crew="${esc(f.id)}" style="--dept:${shipDeptFarbe(f.a.dept)}">
-            <span class="sd-crew-av">${esc((f.a.rufname || '?').slice(0, 1).toUpperCase())}</span>
-            <span class="sd-crew-txt"><b>${esc(f.a.rufname)}</b><small>${esc(f.a.dept)} · ${esc(SHIP_DEPT_NAMEN[f.a.dept] || f.a.dept_name || '')}</small></span></button>`).join('') || '<p class="sd-leer">Gerade niemand in Pause.</p>'}</div></div>`;
-      side.querySelectorAll('[data-crew]').forEach(b => b.onclick = () => setShipSelection('agent', b.dataset.crew));
-      return;
-    }
-    shipAuswahl = { typ:'overview' };
   }
 
   if(shipAuswahl.typ === 'konf'){
@@ -1635,10 +1641,10 @@ function renderShipDetail(force = false){
   }
 
   side.innerHTML = `<span class="sd-kicker">SCHIFFSLAGE</span><h2>${agenten.length} Agenten an Bord</h2>
-    <p>${depts.length} Abteilungen auf ${BG_RAEUME.length} Räumen verteilt.</p>
+    <p>${depts.length} Abteilungen. Ein Raum öffnet rechts Rolle, Status und Aufgabe.</p>
     <div class="sd-kpis"><div class="sd-kpi"><small>AKTIV</small><b>${Number(s.aktiv)||0}</b></div>
       <div class="sd-kpi"><small>BLOCKIERT</small><b>${Number(s.blockiert)||0}</b></div><div class="sd-kpi"><small>OFFEN</small><b>${Number(aufgaben.offen)||0}</b></div></div>
-    <div class="sd-block"><small>BEDIENUNG</small><b>Figur oder Raum antippen</b><p>Eine Figur öffnet den Agenten, ein Raum die ganze Abteilung. Freie Agenten machen Pause in Kitchen, Lounge, Gym und Quartieren. Ziehen verschiebt das Schiff. Mit +/−, Mausrad oder zwei Fingern zoomen; «Fit» zeigt alles.</p></div>
+    <div class="sd-block"><small>BEDIENUNG</small><b>Raum antippen</b><p>Ziehen verschiebt das Schiff. Mit +/−, Mausrad oder zwei Fingern zoomen; «Fit» zeigt alles.</p></div>
     <div class="sd-block"><small>COMMON ROOMS</small><p>Agentenraum und Konferenz liegen als eigene Räume oben im Querschnitt.</p></div>`;
 }
 
@@ -1648,7 +1654,7 @@ function applyShipTransform(){
   /* Mindestens 72 px des Schiffskörpers bleiben an jedem Rand im Viewport;
      der Innenabstand der Welt zählt nicht als Schiff. Gilt für
      Ziehen, Pinch, Mausrad, +/− und Fit, weil alle über diese Funktion laufen. */
-  const schiff = w.querySelector('.bg-ship');
+  const schiff = w.querySelector('.px-ship');
   if(vp && vp.clientWidth && schiff && schiff.offsetWidth && schiff.offsetHeight){
     const breite = schiff.offsetWidth * shipZoom;
     const hoehe = schiff.offsetHeight * shipZoom;
@@ -1668,7 +1674,7 @@ function applyShipTransform(){
 function fitShip(start = false){
   const vp = $('#shipViewport'), w = $('#shipWorld');
   if(!vp || !w || !vp.clientWidth || !w.offsetWidth) return;
-  if(!w.querySelector('.bg-ship')) return;
+  if(!w.querySelector('.px-room')) return;
   const faktor = Math.min((vp.clientWidth - 18) / w.offsetWidth, (vp.clientHeight - 18) / w.offsetHeight, 1);
   /* Bei 240 px ist der feste Mindestzoom 0,16 breiter als der Viewport.
      Dort darf der Fit-Zoom bis auf den tatsächlichen Faktor sinken. */
@@ -1761,13 +1767,6 @@ function initShipControls(){
   }, { passive:true });
 
   vp.addEventListener('pointermove', e => {
-    if(e.pointerType === 'mouse' && !drag){
-      const id = bgAgentAmPunkt(e.clientX, e.clientY);
-      if(id !== bgHover){
-        bgHover = id;
-        vp.classList.toggle('ist-figur', !!id);
-      }
-    }
     if(!zeiger.has(e.pointerId)) return;
     zeiger.set(e.pointerId, { x:e.clientX, y:e.clientY });
     if(pinch && zeiger.size >= 2){
@@ -1800,19 +1799,13 @@ function initShipControls(){
     const warDrag = !!(drag && drag.bewegt);
     // Pointer-Capture leitet den Klick auf den Viewport um. Für einen echten
     // Mausklick ohne Ziehen wählen wir deshalb den Raum unter dem Zeiger.
-    if(e.type === 'pointerup' && !warDrag && !pinch && !e.target.closest('.ship-zoom')){
-      // Zuerst eine Figur unter dem Zeiger, sonst der Raum darunter.
-      const agentId = bgAgentAmPunkt(e.clientX, e.clientY);
-      const ziel = agentId ? null : document.elementFromPoint(e.clientX, e.clientY)
-        ?.closest('#shipWorld .bg-room[data-bgraum]:not([data-bgraum="deko"])');
-      if(agentId){
+    if(e.type === 'pointerup' && e.pointerType === 'mouse' && !warDrag){
+      const ziel = document.elementFromPoint(e.clientX, e.clientY)
+        ?.closest('#shipWorld [data-agent], #shipWorld [data-common]');
+      if(ziel){
         sperreKlick();
-        setShipSelection('agent', agentId);
-      }else if(ziel){
-        sperreKlick();
-        if(ziel.dataset.dept) setShipSelection('dept', ziel.dataset.dept);
-        else if(ziel.dataset.pause) setShipSelection('pause', ziel.dataset.pause);
-        else if(ziel.dataset.common) setShipSelection(ziel.dataset.common);
+        if(ziel.dataset.agent) setShipSelection('agent', ziel.dataset.agent);
+        else setShipSelection(ziel.dataset.common);
       }
     }
     zeiger.delete(e.pointerId);
@@ -1832,6 +1825,11 @@ function initShipControls(){
     resizeTimer = setTimeout(() => {
       const bereich = $('#v-ship');
       syncShipLegend();
+      if(shipGrossAktiv() !== shipGrossGerendert){
+        shipZoomInit = false;
+        renderShipWorld();
+        return;
+      }
       if(bereich && !bereich.hidden && performance.now() - shipStartZeit > 1200) fitShip();
     }, 160);
   });
