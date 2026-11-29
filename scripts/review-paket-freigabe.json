@@ -215,6 +215,14 @@
       "ziel": "dateien/scripts/pruefe-text250.mjs"
     },
     {
+      "quelle": "scripts/pruefe-globe-robustheit.mjs",
+      "ziel": "dateien/scripts/pruefe-globe-robustheit.mjs"
+    },
+    {
+      "quelle": "scripts/messe-globe-frames.mjs",
+      "ziel": "dateien/scripts/messe-globe-frames.mjs"
+    },
+    {
       "quelle": "scripts/pruefe-sidebar-navigation.mjs",
       "ziel": "dateien/scripts/pruefe-sidebar-navigation.mjs"
     },
