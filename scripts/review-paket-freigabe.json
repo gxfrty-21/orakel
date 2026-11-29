@@ -1111,6 +1111,10 @@
       "ziel": "dateien/docs/ROBUSTHEIT.md"
     },
     {
+      "quelle": "docs/PERFORMANCE-SLO.md",
+      "ziel": "dateien/docs/PERFORMANCE-SLO.md"
+    },
+    {
       "quelle": "orakel/kern/robustheit.py",
       "ziel": "dateien/orakel/kern/robustheit.py"
     },
