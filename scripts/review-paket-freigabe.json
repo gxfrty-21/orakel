@@ -991,6 +991,10 @@
       "ziel": "dateien/web/static/js/ansichten/lab.js"
     },
     {
+      "quelle": "orakel/web/static/js/ansichten/lernen.js",
+      "ziel": "dateien/web/static/js/ansichten/lernen.js"
+    },
+    {
       "quelle": "orakel/web/static/js/ansichten/raumschiff.js",
       "ziel": "dateien/web/static/js/ansichten/raumschiff.js"
     },

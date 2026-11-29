@@ -1,6 +1,7 @@
-/* Research: Ablauf von Daten bis Ausführung mit Grenzen je Station. */
+/* Research: Ablauf von Daten bis Ausführung und Selbstlernschleife. */
 import { R } from '../kern/daten.js';
 import { $, esc } from '../kern/helfer.js';
+import { lernAktiviere, lernDeaktiviere, renderLernPanel } from './lernen.js?v=2';
 
 function renderFlow(){
   const v = R.validierungen||[], dq = R.datenqualitaet||[], P = R.plan||[];
@@ -22,6 +23,15 @@ function renderFlow(){
     'Keine Regeländerung ohne deine Freigabe.',
     'Paper-Trading, bis du es ausdrücklich anders entscheidest.']
     .map(t=>`<div class="reasons"><span class="i">${esc(t)}</span></div>`).join('');
+  renderLernPanel();
+}
+
+export function researchAktiviere(){
+  lernAktiviere();
+}
+
+export function researchDeaktiviere(){
+  lernDeaktiviere();
 }
 
 export { renderFlow };
