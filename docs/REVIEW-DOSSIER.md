@@ -91,8 +91,8 @@ Details: [ARCHITEKTUR-KERN.md](ARCHITEKTUR-KERN.md).
 | Betriebssystem | Windows 11 (Build 10.0.26300), AMD64 |
 | Python | 3.12.10 im lokalen `.venv` |
 | CPUs | 14 |
-| Messzeitpunkt | 28.11.2026, Commit `136e13e` |
-| Suite | 827 Tests, 141,61 s Wanduhrzeit |
+| Messzeitpunkt | 29.11.2026, Commit `d900246` |
+| Suite | 828 Tests, 142,17 s Wanduhrzeit |
 | Datenbank | SQLite, WAL, ein schreibender Prozess |
 
 Die Laufzeit ist maschinen- und cacheabhängig. Sie ist keine Zusage für CI
@@ -107,11 +107,11 @@ erhoben. Coverage zählt Statements, nicht Verhalten.
 
 | Kennzahl | Wert |
 |---|---|
-| Tests | **827 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
+| Tests | **828 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
 | Testdateien | 76 |
-| Statements gesamt (`orakel/` + `scripts/`) | 15.136 |
-| Coverage gesamt (Linux/CI) | **76,92 %** |
-| Coverage gesamt (Windows/lokal) | **76,95 %** |
+| Statements gesamt (`orakel/` + `scripts/`) | 15.145 |
+| Coverage gesamt (Linux/CI) | **76,93 %** |
+| Coverage gesamt (Windows/lokal) | **76,96 %** |
 | Coverage der vier Kernmodule zusammen | **93,71 %** |
 | CI-Untergrenze Kern | 85 % |
 | Skip-/Xfail-Marker in Tests | 0 |
@@ -178,7 +178,7 @@ Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
 |---|---|
 | Versionierte Dateien (Mess-Commit) | 298 |
 | Python-Dateien | 156 |
-| Python-Zeilen | 45.521 |
+| Python-Zeilen | 45.563 |
 | Testdateien | 76 |
 | JavaScript / ES-Module | 22 / 10 |
 | CSS / HTML | 10 / 1 |
@@ -459,8 +459,8 @@ Linux/macOS im Projekt:
 git diff --check
 ```
 
-Erwartete Größenordnung auf dieser Maschine: 827 Tests in rund 142 s,
-Gesamt-Coverage 76,95 %, Kern 93,71 %. Abweichungen sind möglich und selbst
+Erwartete Größenordnung auf dieser Maschine: 828 Tests in rund 142 s,
+Gesamt-Coverage 76,96 %, Kern 93,71 %. Abweichungen sind möglich und selbst
 ein Prüfpunkt.
 
 ## 9. Offene Datenlücken
