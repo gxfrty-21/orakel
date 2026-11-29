@@ -682,11 +682,15 @@ export class IntelligenceGlobe {
     const counts = d.counts || {};
     const activity = d.activity || {};
     if (this.dom.sources) {
-      this.dom.sources.innerHTML = quellen.map(q => `<div class="globe-rail-item${Number(q.count) > 0 ? ' is-live' : ''}" data-node="source:${esc(q.id)}">
+      this.dom.sources.innerHTML = quellen.map(q => {
+        const ohneFeed = q.feed_configured === false;
+        const anzeige = ohneFeed && Number(q.count) === 0 ? '–' : (q.count ?? 0);
+        return `<div class="globe-rail-item${Number(q.count) > 0 ? ' is-live' : ''}${ohneFeed ? ' is-no-feed' : ''}" data-node="source:${esc(q.id)}">
         <span class="globe-rail-dot" style="background:${esc(q.color || '#38e8ff')}"></span>
-        <span class="globe-rail-name">${esc(q.name)}</span>
-        <span class="globe-rail-count">${q.count ?? 0}</span>
-      </div>`).join('') || '<div class="globe-rail-empty">Keine Quelle verbunden.</div>';
+        <span class="globe-rail-name">${esc(q.name)}${ohneFeed ? '<small>kein Feed konfiguriert</small>' : ''}</span>
+        <span class="globe-rail-count">${anzeige}</span>
+      </div>`;
+      }).join('') || '<div class="globe-rail-empty">Keine Quelle verbunden.</div>';
       this.dom.sources.onscroll = () => { this._anker(); this._weiter(); };
     }
     if (this.dom.departments) {

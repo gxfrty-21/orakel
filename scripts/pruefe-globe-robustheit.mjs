@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /**
- * Regressionstest für die vier Robustheitsfälle der 2D-Weltkugel:
+ * Regressionstest für die Robustheitsfälle und die Quellenkennzeichnung der
+ * 2D-Weltkugel:
  *
  *   - Eine Bühne schmaler als 320 px behält ihre echte CSS-Breite; die
  *     interne Canvas-Breite wird nicht mehr auf 320 px aufgeblasen.
@@ -10,6 +11,7 @@
  *     null teilen.
  *   - Quellen-Links werden nur für http(s) gerendert; javascript:- und
  *     data:-URLs erzeugen keinen anklickbaren Link.
+ *   - Kanäle ohne Feed zeigen «kein Feed konfiguriert» statt einer 0.
  *
  * Der Test braucht nur die statische Oberfläche und die Seed-Datenbank.
  *
@@ -89,6 +91,25 @@ try {
     const dataLink = linkFuer('data:text/html,<b>x</b>');
     const sichererLink = linkFuer('https://example.test/quelle');
 
+    const quellenTest = [
+      { id: 'science', name: 'Scientific Research', count: 0, color: '#9fb7ff', feed_configured: false },
+      { id: 'news', name: 'News Intelligence', count: 2, color: '#6fd9ff', feed_configured: true },
+    ];
+    globe.setData({
+      sources: quellenTest,
+      departments: [], nodes: [], edges: [], counts: {},
+      activity: { label: 'TEST' }, window: { label: '24 h' },
+      generated_at: '2026-11-29T12:00:00+00:00',
+    });
+    const scienceRail = document.querySelector('#globeSources [data-node="source:science"]');
+    const newsRail = document.querySelector('#globeSources [data-node="source:news"]');
+    const quellen = {
+      scienceLabel: scienceRail?.querySelector('.globe-rail-name small')?.textContent || '',
+      scienceCount: scienceRail?.querySelector('.globe-rail-count')?.textContent.trim() || '',
+      newsLabel: newsRail?.querySelector('.globe-rail-name small')?.textContent || '',
+      newsCount: newsRail?.querySelector('.globe-rail-count')?.textContent.trim() || '',
+    };
+
     const ergebnis = {
       canvas: {
         cssBreite: canvas.getBoundingClientRect().width,
@@ -100,6 +121,7 @@ try {
         internHoehe: canvas.height / dpr,
       },
       slerp,
+      quellen,
       url: {
         javascriptLink: Boolean(javascriptLink),
         dataLink: Boolean(dataLink),
@@ -135,6 +157,13 @@ try {
     stand.url.sichererHref === 'https://example.test/quelle',
     'Die Detailansicht rendert für https:-URLs den Quellen-Link.',
   );
+  pruefe(stand.quellen.scienceLabel === 'kein Feed konfiguriert',
+    `Quelle ohne Feed nennt «${stand.quellen.scienceLabel}» statt «kein Feed konfiguriert».`);
+  pruefe(stand.quellen.scienceCount === '–',
+    `Quelle ohne Feed zeigt «${stand.quellen.scienceCount}» statt «–».`);
+  pruefe(stand.quellen.newsLabel === '', 'Quelle mit Feed erhält keinen Ohne-Feed-Hinweis.');
+  pruefe(stand.quellen.newsCount === '2',
+    `Quelle mit Feed zeigt «${stand.quellen.newsCount}» statt «2».`);
 
   if (opts.ergebnis) {
     mkdirSync(dirname(opts.ergebnis), { recursive: true });

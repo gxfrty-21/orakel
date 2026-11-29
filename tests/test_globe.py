@@ -23,6 +23,20 @@ def test_leere_datenbank_ist_klar_als_demo_markiert(tmp_path):
     assert graph["activity"]["state"] in {"ruhig", "leer"}
 
 
+def test_alle_kanaele_haben_einen_feed(tmp_path):
+    db = Facts(tmp_path / "leer.db")
+    graph = baue_globe(_cfg(tmp_path), db)
+    quellen = {q["id"]: q for q in graph["sources"]}
+
+    for kanaele in ("news", "market", "science", "books", "video", "macro", "external"):
+        quelle = quellen[kanaele]
+        assert quelle["feed_configured"] is True
+        assert quelle["status"] != "kein Feed konfiguriert"
+        knoten = next(n for n in graph["nodes"] if n["id"] == f"source:{kanaele}")
+        assert knoten["feed_configured"] is True
+        assert knoten["status"] != "kein Feed konfiguriert"
+
+
 def test_echte_daten_erzeugen_knoten_kanten_und_flows(tmp_path):
     vault = tmp_path / "vault" / "70-Wissen"
     vault.mkdir(parents=True)
@@ -115,6 +129,10 @@ def test_kanal_und_thema_sind_nachvollziehbar():
     assert _kanal("notenbank", "Federal Reserve Press") == "macro"
     assert _kanal("unternehmensbericht", "SEC Press") == "market"
     assert _kanal("nachrichten", "BBC Business") == "news"
+    assert _kanal("wissenschaft", "ScienceDaily Forschung") == "science"
+    assert _kanal("buch", "Guardian Books") == "books"
+    assert _kanal("video", "Vimeo Staff Picks") == "video"
+    assert _kanal("extern", "NBER") == "external"
     assert _thema("Die Notenbank senkt den Zins") == "makro"
     assert _thema("Neues Backtest-Modell") == "strategie"
     assert _thema("Ein unbekannter Text") == "allgemein"
