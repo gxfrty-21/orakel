@@ -60,7 +60,7 @@ die Legende per Tap aufgeklappt wurde.
 
 Ab 1100 px Viewportbreite verwendet die Schiffsansicht die 2400-px-Fassung aus
 dem Anhang: 150 px hohe Agentenräume, 180 px hohe Gemeinschaftsräume, 270 px
-hohe Hangar-/Warp-Räume und 48 px breite Türen. Die reichere Anhang-Kunst wird
+hohe Hangar-/Warp-Räume und 18 px breite Türen. Die reichere Anhang-Kunst wird
 aus `ship-gross.js` geladen; die kompakte Fassung unter 1100 px bleibt bei ihrer
 bisherigen Kunst. Der Wechsel löst ein Neuzeichnen und ein neues «Fit» aus.
 

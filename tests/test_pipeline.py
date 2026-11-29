@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import json
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -52,6 +54,43 @@ def test_agenten_kontext_enthaelt_schema_2_bericht(cfg, monkeypatch, tmp_path):
                   mit_agenten=True, mit_konferenz=False, mit_spider=False)
 
     assert gesehen["bericht"]["schema"] == 2
+
+
+def test_lernfehler_ist_im_bericht_und_im_live_report_sichtbar(cfg, monkeypatch, tmp_path):
+    from fastapi.testclient import TestClient
+
+    from orakel import pipeline, web
+    from orakel.company import learning
+
+    def kaputt(_pfad):
+        raise RuntimeError("Lernspeicher gesperrt")
+
+    monkeypatch.setattr(pipeline, "load_config", lambda pfad="config.toml": cfg)
+    monkeypatch.setattr(
+        pipeline, "sicherstellen_daten",
+        lambda cfg, db, quelle=None, **_kwargs: (["EURUSD"], "synthetisch"),
+    )
+    monkeypatch.setattr(learning, "aktualisiere", kaputt)
+
+    bericht = pipeline.lauf(
+        bericht_pfad=str(tmp_path / "dashboard.json"),
+        mit_agenten=False, mit_konferenz=False, mit_spider=False,
+    )
+
+    erwartet = "Lernen: Lernspeicher gesperrt"
+    assert erwartet in bericht["fehler"]
+    gespeichert = json.loads((tmp_path / "dashboard.json").read_text(encoding="utf-8"))
+    assert erwartet in gespeichert["fehler"]
+
+    db = Facts(cfg.db_pfad)
+    assert any("Selbstlernschleife fehlgeschlagen: Lernspeicher gesperrt" in e["text"]
+               for e in db.ereignisse())
+
+    monkeypatch.setattr(web, "load_config", lambda _pfad: cfg)
+    antwort = TestClient(web.create_app()).get("/api/report")
+
+    assert antwort.status_code == 200
+    assert erwartet in antwort.json()["fehler"]
 
 
 def test_h1_datei_wird_importiert_wenn_der_richter_h1_liest(cfg):

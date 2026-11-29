@@ -252,6 +252,13 @@ def lauf(
     grenzen = RisikoGrenzen.aus_config(cfg)
     vault = Vault(cfg.vault_ordner)
     fehler: list[str] = []
+    # Einmal je Lauf laden: Die Selbstlernschleife wirkt nur als Rangfolge
+    # unter bereits bestandenen Kandidaten.
+    from .company.learning import gewichte as lernen_gewichte
+    from .company.learning import neutralgewicht as lernen_neutralgewicht
+
+    strategie_gewichte = lernen_gewichte(cfg.db_pfad)
+    neutral_gewicht = lernen_neutralgewicht(strategie_gewichte)
 
     zeitrahmen = cfg.richter_zeitrahmen
     # Sharpe und Mindestkerzen skalieren mit dem Raster; die Basis gilt für M15.
@@ -304,9 +311,13 @@ def lauf(
         bestanden = [(u, s) for u, s in kandidaten if u.urteil == "bestanden"]
         if not bestanden:
             continue
+        # Ohne gespeichertes Gewicht gilt das mittlere Gewicht (bei N
+        # Strategien 1/N); Richter, Holdout und Risikogrenzen bleiben
+        # unverändert.
         bester, strategie = max(
             bestanden,
             key=lambda paar: (
+                strategie_gewichte.get(paar[1].name, neutral_gewicht),
                 ((paar[0].out_of_sample or {}).get("profit_factor") or 0.0),
                 ((paar[0].out_of_sample or {}).get("netto") or 0.0),
             ),
@@ -480,6 +491,18 @@ def lauf(
             db.ereignis("fehler", "Konferenz", f"Konferenz fehlgeschlagen: {exc}")
             fehler.append(f"Konferenz: {exc}")
 
+    # Selbstlernschleife: Gewichte aus den soeben geschriebenen Trades und
+    # Validierungen aktualisieren. Ein Fehler hier darf den Handelslauf nicht
+    # verändern, wird aber im Bericht und als Ereignis sichtbar protokolliert.
+    selbstlernen: dict[str, Any] | None = None
+    try:
+        from .company.learning import aktualisiere as lernen_aktualisieren
+
+        selbstlernen = lernen_aktualisieren(cfg.db_pfad)
+    except Exception as exc:
+        db.ereignis("fehler", "Lernen", f"Selbstlernschleife fehlgeschlagen: {exc}")
+        fehler.append(f"Lernen: {exc}")
+
     bericht = ctx["bericht"]
     bericht["ereignisse"] = [
         {"zeit": r["zeit"], "stufe": r["stufe"], "quelle": r["quelle"], "text": r["text"]}
@@ -488,6 +511,14 @@ def lauf(
     bericht["fehler"] = fehler
     bericht["agenten"] = agenten_ergebnisse
     bericht["konferenz"] = protokoll
+    if selbstlernen is not None:
+        bericht["selbstlernen"] = {
+            "data_state": selbstlernen["data_state"],
+            "strategien": len(selbstlernen["strategien"]),
+            "trades": selbstlernen["quellen"]["trades"],
+            "validierungen": selbstlernen["quellen"]["validierungen"],
+            "hinweis": selbstlernen["hinweis"],
+        }
     bericht["markt"] = markt
     bericht["spider"] = spider_ergebnis or db.zustand("spider_letzter_lauf", {})
     bericht["dauer_sekunden"] = round(time.perf_counter() - start, 2)

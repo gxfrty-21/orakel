@@ -13,7 +13,7 @@
  */
 const TILT_START = -0.38;      // leichte Neigung nach vorne (3D-Eindruck)
 const SPIN = 0.0019;           // Rotation pro Bild
-const PUNKTE = 1500;           // Punkte der Kugeloberfläche
+const PUNKTE = 2400;           // Punkte der Kugeloberfläche
 
 export class IntelligenceGlobe {
   constructor(stage) {
@@ -315,11 +315,42 @@ export class IntelligenceGlobe {
     ctx.ellipse(cx, cy, r * 1.32, r * 1.32 * Math.max(0.18, Math.abs(Math.sin(this.tilt)) + 0.12), 0, 0, Math.PI * 2);
     ctx.stroke();
     ctx.restore();
+
+    // Zwei Gegenringe und Lichtpartikel auf den Bahnen: die Video-Optik
+    // lebt von mehreren dünnen Orbits, nicht von einer einzelnen Linie.
+    const flach = Math.max(0.16, Math.abs(Math.sin(this.tilt)) + 0.1);
+    ctx.save();
+    for (let i = 0; i < 2; i++) {
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, r * (1.14 + i * 0.11), r * (1.14 + i * 0.11) * flach, -0.42 + i * 0.88, 0, Math.PI * 2);
+      ctx.strokeStyle = i ? 'rgba(255,63,164,.22)' : 'rgba(120,235,255,.24)';
+      ctx.lineWidth = 0.8;
+      ctx.setLineDash(i ? [1, 9] : [7, 12]);
+      ctx.lineDashOffset = (i ? 1 : -1) * this.zeit * 0.22;
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);
+    if (!this.ruhig) {
+      for (let i = 0; i < 14; i++) {
+        const a = this.zeit * 0.003 + (i / 14) * Math.PI * 2;
+        const rr = r * 1.34;
+        const px = cx + Math.cos(a) * rr;
+        const py = cy + Math.sin(a) * rr * flach;
+        const vorn = Math.sin(a) > 0 ? 0.9 : 0.28;
+        ctx.globalAlpha = vorn * (0.45 + (i % 3) * 0.18);
+        ctx.fillStyle = i % 4 === 0 ? '#ff62b8' : '#8ffcff';
+        ctx.shadowColor = ctx.fillStyle;
+        ctx.shadowBlur = 7;
+        ctx.fillRect(px, py, 1.6, 1.6);
+      }
+    }
+    ctx.restore();
+    ctx.globalAlpha = 1;
   }
 
   _sterne(ctx) {
     ctx.save();
-    for (let i = 0; i < 110; i++) {
+    for (let i = 0; i < 180; i++) {
       const x = (hash('s' + i) % 1000) / 1000 * this.w;
       const y = (hash('t' + i) % 1000) / 1000 * this.h;
       const blink = this.ruhig ? 0 : Math.sin(this.zeit * 0.03 + i) * 0.08;
@@ -352,8 +383,8 @@ export class IntelligenceGlobe {
       const p = this._vektorProjekt(v, cx, cy, r);
       if (vorne ? p.z < 0 : p.z >= 0) continue;
       const tiefe = vorne ? p.z : -p.z;
-      ctx.globalAlpha = vorne ? 0.18 + tiefe * 0.6 : 0.05 + (1 - tiefe) * 0.06;
-      ctx.fillStyle = vorne ? '#bff4ff' : '#4fb6cc';
+      ctx.globalAlpha = vorne ? 0.2 + tiefe * 0.62 : 0.05 + (1 - tiefe) * 0.06;
+      ctx.fillStyle = vorne ? (p.z > 0.55 && (this.zeit + p.x | 0) % 17 === 0 ? '#ff9ad4' : '#bff4ff') : '#4fb6cc';
       const s = vorne ? 0.8 + tiefe * 0.9 : 0.8;
       ctx.fillRect(p.x - s / 2, p.y - s / 2, s, s);
     }

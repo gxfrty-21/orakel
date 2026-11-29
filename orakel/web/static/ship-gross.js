@@ -5,9 +5,9 @@
   const PX_HAUT = ['#f4cfa6','#e2ad7f','#c88a58','#91603c','#5e3b25'];
   const PX_HAAR = ['#2b1b12','#5a3a1e','#d6a94e','#141414','#a0522d','#e9e2d4','#ff5fb0','#3fd0ff','#7b4bff'];
   const PX_HOSE = ['#24223a','#1d2b3c','#30263a','#262626'];
-  const PX_BODEN = { command:'#2f3a52', server:'#2a2e3c', lab:'#d9d9e4', trading:'#3a2f4d', research:'#4a3a30',
-    risk:'#3d2a30', archive:'#5a4330', workshop:'#3a3a3a', observatory:'#232a44', security:'#2d2a2a', meeting:'#4b2f3d',
-    hangar:'#2c3040', warp:'#262a3a', lounge:'#4a3a46', lager:'#3a3630' };
+  const PX_BODEN = { command:'#414e6e', server:'#3a4562', lab:'#e6e6f0', trading:'#51426b', research:'#624e40',
+    risk:'#553c44', archive:'#735744', workshop:'#505050', observatory:'#303a5e', security:'#413a3a', meeting:'#65404f',
+    hangar:'#3c455e', warp:'#333a52', lounge:'#624d5c', lager:'#504c42' };
   const PX_BUNT = ['#c94f4f','#4f7fc9','#d6b04a','#4fb08a','#9a5fc9','#e8e0d0'];
   const PX_ZIFFERN = { '0':['111','101','101','101','111'], '1':['010','110','010','010','111'], '2':['111','001','111','100','111'],
     '3':['111','001','011','001','111'], '4':['101','101','111','001','001'], '5':['111','100','111','001','111'],
@@ -40,22 +40,27 @@
 
 function pxHuelle(g, w, h, farbe, typ, rng, t = 0){
   const fy = h - 7;
-  const wand = pxMix('#2e2a4a', farbe, .2), dunkel = pxMix(wand, '#000000', .38), hell = pxMix(wand, '#ffffff', .09);
+  const wand = pxMix('#3e385c', farbe, .18), dunkel = pxMix(wand, '#000000', .26), hell = pxMix(wand, '#ffffff', .16);
   g.r(0, 0, w, h, wand);
+  // Zarte Wandstreifen in Magenta/Cyan, wie die Neonadern der Videos.
+  g.a(.12, () => { g.r(0, 7, w, 1, '#ff3fa4'); g.r(0, 8, w, 1, '#38e8ff'); });
   const schritt = 9 + Math.floor(rng() * 4);
   for(let x = 3 + Math.floor(rng() * schritt); x < w; x += schritt){ g.r(x, 6, 1, fy - 9, dunkel); g.r(x + 1, 6, 1, fy - 9, hell); }
   g.r(0, fy - 3, w, 1, hell); g.r(0, fy - 2, w, 2, dunkel);
-  g.r(0, 0, w, 3, '#0a0812'); g.r(0, 3, w, 1, pxMix(farbe, '#000000', .5));
-  for(let x = 2; x < w; x += 7) g.p(x, 1, '#2a2638');
+  g.r(0, 0, w, 3, '#100b1a'); g.r(0, 3, w, 1, pxMix(farbe, '#ffffff', .18));
+  for(let x = 2; x < w; x += 7) g.p(x, 1, '#4a4262');
+  // Neonkante über dem Boden: magenta aussen, cyan innen.
+  g.r(0, fy - 2, w, 1, pxMix('#ff3fa4', farbe, .5));
+  g.r(0, fy - 1, w, 1, pxMix('#38e8ff', farbe, .55));
   // Deckenrohr mit Muffen und Fluss-Licht
-  g.r(0, 4, w, 2, '#3a3f56'); g.r(0, 4, w, 1, '#565c78');
-  for(let x = 5 + Math.floor(rng() * 9); x < w; x += 15){ g.r(x, 3, 2, 4, '#262a3c'); g.p(x, 3, '#4a5068'); }
+  g.r(0, 4, w, 2, '#4a4f68'); g.r(0, 4, w, 1, '#737a98');
+  for(let x = 5 + Math.floor(rng() * 9); x < w; x += 15){ g.r(x, 3, 2, 4, '#30344a'); g.p(x, 3, '#6a7190'); }
   const fx = (t * 2) % (w + 20) - 10;
-  g.p(fx, 5, pxMix(farbe, '#ffffff', .55)); g.p(fx - 1, 5, farbe); g.p(fx - 2, 5, pxMix(farbe, '#3a3f56', .5));
-  const boden = PX_BODEN[typ] || '#3b3448';
-  g.r(0, fy, w, h - fy, boden); g.r(0, fy, w, 1, pxMix(boden, '#ffffff', .28));
-  for(let x = Math.floor(rng() * 6); x < w; x += 6) g.r(x, fy + 2 + ((x / 6) & 1) * 2, 1, 2, pxMix(boden, '#000000', .28));
-  g.r(0, h - 1, w, 1, '#06050a');
+  g.p(fx, 5, pxMix(farbe, '#ffffff', .7)); g.p(fx - 1, 5, farbe); g.p(fx - 2, 5, pxMix(farbe, '#ffffff', .25));
+  const boden = PX_BODEN[typ] || '#45405a';
+  g.r(0, fy, w, h - fy, boden); g.r(0, fy, w, 1, pxMix(boden, '#ffffff', .4));
+  for(let x = Math.floor(rng() * 6); x < w; x += 6) g.r(x, fy + 2 + ((x / 6) & 1) * 2, 1, 2, pxMix(boden, '#000000', .2));
+  g.r(0, h - 1, w, 1, '#0e0a16');
   return fy;
 }
 function pxLampe(g, x, fy, farbe){

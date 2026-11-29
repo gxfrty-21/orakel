@@ -76,7 +76,7 @@ async function ensureGlobe(){
   if(!stage) return null;
   globeLoading = (async () => {
     try{
-      const mod = await import('/static/globe2d.js?v=2');
+      const mod = await import('/static/globe2d.js?v=3');
       globeView = new mod.IntelligenceGlobe(stage);
       if(aktiv) globeView.setActive(true);
       return globeView;
