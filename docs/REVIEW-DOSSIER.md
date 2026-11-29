@@ -91,8 +91,8 @@ Details: [ARCHITEKTUR-KERN.md](ARCHITEKTUR-KERN.md).
 | Betriebssystem | Windows 11 (Build 10.0.26300), AMD64 |
 | Python | 3.12.10 im lokalen `.venv` |
 | CPUs | 14 |
-| Messzeitpunkt | 29.11.2026, Commit `d900246` |
-| Suite | 828 Tests, 142,17 s Wanduhrzeit |
+| Messzeitpunkt | 29.11.2026, Commit `f986603` |
+| Suite | 829 Tests, 273,03 s Wanduhrzeit |
 | Datenbank | SQLite, WAL, ein schreibender Prozess |
 
 Die Laufzeit ist maschinen- und cacheabhängig. Sie ist keine Zusage für CI
@@ -107,11 +107,11 @@ erhoben. Coverage zählt Statements, nicht Verhalten.
 
 | Kennzahl | Wert |
 |---|---|
-| Tests | **828 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
+| Tests | **829 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
 | Testdateien | 76 |
 | Statements gesamt (`orakel/` + `scripts/`) | 15.145 |
-| Coverage gesamt (Linux/CI) | **76,93 %** |
-| Coverage gesamt (Windows/lokal) | **76,96 %** |
+| Coverage gesamt (Linux/CI) | **76,95 %** |
+| Coverage gesamt (Windows/lokal) | **76,98 %** |
 | Coverage der vier Kernmodule zusammen | **93,71 %** |
 | CI-Untergrenze Kern | 85 % |
 | Skip-/Xfail-Marker in Tests | 0 |
@@ -139,13 +139,13 @@ Niedrige Coverage außerhalb des Kerns (nur Dateien ab 40 Statements):
 | `scripts/soak_monitor.py` | 42,0 % | 232 | 135 |
 | `orakel/scheduler.py` | 43,0 % | 70 | 40 |
 | `scripts/soak_abnahme.py` | 46,0 % | 238 | 128 |
-| `orakel/web.py` | 47,0 % | 568 | 301 |
+| `orakel/web.py` | 48,0 % | 578 | 301 |
 | `orakel/sekretariat.py` | 49,0 % | 450 | 231 |
 | `scripts/messe_synthetisch.py` | 50,0 % | 274 | 137 |
 | `scripts/pruefe_doku.py` | 54,0 % | 337 | 154 |
 | `orakel/watchdog.py` | 55,0 % | 93 | 42 |
 | `orakel/agents.py` | 62,0 % | 268 | 103 |
-| `orakel/pipeline.py` | 65,0 % | 287 | 100 |
+| `orakel/pipeline.py` | 67,0 % | 300 | 100 |
 | `orakel/company/handlers.py` | 69,0 % | 246 | 77 |
 | `scripts/transport_client.py` | 77,0 % | 970 | 226 |
 | `orakel/transport.py` | 85,0 % | 277 | 41 |
@@ -178,7 +178,7 @@ Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
 |---|---|
 | Versionierte Dateien (Mess-Commit) | 298 |
 | Python-Dateien | 156 |
-| Python-Zeilen | 45.563 |
+| Python-Zeilen | 45.602 |
 | Testdateien | 76 |
 | JavaScript / ES-Module | 22 / 10 |
 | CSS / HTML | 10 / 1 |
@@ -459,8 +459,8 @@ Linux/macOS im Projekt:
 git diff --check
 ```
 
-Erwartete Größenordnung auf dieser Maschine: 828 Tests in rund 142 s,
-Gesamt-Coverage 76,96 %, Kern 93,71 %. Abweichungen sind möglich und selbst
+Erwartete Größenordnung auf dieser Maschine: 829 Tests in rund 273 s,
+Gesamt-Coverage 76,98 %, Kern 93,71 %. Abweichungen sind möglich und selbst
 ein Prüfpunkt.
 
 ## 9. Offene Datenlücken
