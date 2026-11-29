@@ -1,7 +1,7 @@
 # Orakel Raumschiff — Planung und 2D-Umsetzung
 
-**Status:** Phase 1 umgesetzt (Company-Schicht); aktuelle Raumschiff-Ansicht ist der 2D-Agenten-Querschnitt `#v-ship` mit 103 Räumen in elf Abteilungen; Selbstlernschleife in Research, Trade-Marker in Strategien, HUD, Comms und Agenten-Mesh im Schiff<br>
-**Stand:** 28. November 2026
+**Status:** Phase 1 umgesetzt (Company-Schicht); aktuelle Raumschiff-Ansicht ist der 2D-Agenten-Querschnitt `#v-ship` mit 103 Räumen in elf Abteilungen; Selbstlernschleife in Research, Trade-Marker in Strategien, HUD und Comms im Schiff<br>
+**Stand:** 29. November 2026
 **Grundlage:** bestehendes Orakel-Projekt in diesem Repository  
 **Entscheidung des Owners:** Phase 1 freigegeben; 2D ist die aktuelle Darstellung
 
@@ -233,10 +233,10 @@ API (nur lesend bzw. neu berechnend, `Cache-Control: no-store`):
 Beim Öffnen von Research lädt `orakel/web/static/js/ansichten/lernen.js` den Lernstand frisch von
 `/api/company/learning`; HUD, Comms und Trade-Marker lesen denselben Cache.
 Research zeigt Brain, Gewichte, Heatmap und Lernstufen, Strategien zeigen die
-Trade-Marker, das Schiff behält HUD, Comms und Agenten-Mesh.
+Trade-Marker, das Schiff behält HUD und Comms.
 
-Die sechs Add-ons aus Video 5 sind auf Research, Strategien und das Schiff
-verteilt:
+Fünf der sechs Add-ons aus Video 5 sind umgesetzt und auf Research,
+Strategien und das Schiff verteilt:
 
 1. **Trefferquoten-Heatmap:** in Research. Anteil der Gewinn-Trades an den
    geschlossenen Paper-Trades je Strategie und Markt. Die Zellen zeigen
@@ -256,8 +256,6 @@ verteilt:
    Darunter der kumulierte Paper-Verlauf als Linie mit Gewinn-/Verlustpunkten
    und den letzten vier geschlossenen Trades. Alle Werte stammen aus SQLite;
    fehlt ein Kurs, bleibt die Zelle leer.
-6. **Agenten-Mesh:** bleibt im Schiff. Elf Abteilungen, ihre Agenten und
-   Statusfarben aus der Company-API; keine erfundenen Verbindungen.
 
 Der dauerhafte Browser-Test dafür ist `scripts/pruefe-trade-panel.mjs`; er
 vergleicht eine leere und eine mit zwei Paper-Positionen bestückte Seed-Kopie
