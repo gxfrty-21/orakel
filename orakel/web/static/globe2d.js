@@ -62,6 +62,8 @@ export class IntelligenceGlobe {
     this.ruhig = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.kugel = fibonacci(PUNKTE);
     this.gitter = gitterLinien();
+    this._hintergrundCache = null;      // Gradienten haengen an cx/cy/r
+    this._leuchtspurCache = new Map();  // vorgelagerte Halo-Sprites je Farbe
 
     this._resize = this._resize.bind(this);
     this._tick = this._tick.bind(this);
@@ -189,7 +191,17 @@ export class IntelligenceGlobe {
       k.lon = v * Math.PI * 2;
       this.nodes.push(k);
     });
-    this.edgeListe = ((this.data && this.data.edges) || []).map((e, i) => ({ ...e, phase: (hash(e.from + '>' + e.to + i) % 1000) / 1000 }));
+    // Die Slerp-Punkte einer Kante haengen nur von ihren Endknoten ab und
+    // werden deshalb einmal beim Datenaufbau berechnet, nicht pro Frame.
+    this.edgeListe = ((this.data && this.data.edges) || []).map((e, i) => {
+      const a = this.byId.get(e.from), b = this.byId.get(e.to);
+      let punkte = null;
+      if (a && b && a.lat !== undefined && b.lat !== undefined) {
+        const va = einheit(a.lat, a.lon), vb = einheit(b.lat, b.lon);
+        punkte = Array.from({ length: 25 }, (_, k) => slerp(va, vb, k / 24));
+      }
+      return { ...e, phase: (hash(e.from + '>' + e.to + i) % 1000) / 1000, punkte };
+    });
   }
 
   /* ---------- Geometrie ---------- */
@@ -247,6 +259,7 @@ export class IntelligenceGlobe {
     this.dpr = dpr;
     this.canvas.width = Math.round(this.w * dpr);
     this.canvas.height = Math.round(this.h * dpr);
+    this._hintergrundCache = null;
     this._anker();
     this._zeichnen();
   }
@@ -277,25 +290,20 @@ export class IntelligenceGlobe {
 
     this._sterne(ctx);
 
+    const flaechen = this._hintergrund(cx, cy, r);
     // Atmosphäre hinter der Kugel
-    let g = ctx.createRadialGradient(cx, cy, r * 0.2, cx, cy, r * 1.45);
-    g.addColorStop(0, 'rgba(56,232,255,.10)');
-    g.addColorStop(0.62, 'rgba(56,232,255,.05)');
-    g.addColorStop(0.72, 'rgba(56,232,255,.08)');
-    g.addColorStop(1, 'rgba(56,232,255,0)');
-    ctx.fillStyle = g;
+    ctx.fillStyle = flaechen.atmosphaere;
     ctx.beginPath(); ctx.arc(cx, cy, r * 1.45, 0, Math.PI * 2); ctx.fill();
 
-    // Rückseite (schwach), dann Kanäle, dann Vorderseite
-    this._oberflaeche(ctx, cx, cy, r, false);
+    // Rückseite (schwach), dann Kanäle, dann Vorderseite. Die Projektionen
+    // beider Passagen entstehen nur einmal pro Frame.
+    const flaeche = this._flaeche(cx, cy, r);
+    this._oberflaeche(ctx, flaeche, false);
     this._kanaele(ctx, cx, cy, r);
     // Kugelkörper leicht abdunkeln, damit die Vorderseite klar wirkt
-    g = ctx.createRadialGradient(cx - r * 0.3, cy - r * 0.35, r * 0.1, cx, cy, r);
-    g.addColorStop(0, 'rgba(20,60,78,.35)');
-    g.addColorStop(1, 'rgba(4,12,16,.55)');
-    ctx.fillStyle = g;
+    ctx.fillStyle = flaechen.koerper;
     ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
-    this._oberflaeche(ctx, cx, cy, r, true);
+    this._oberflaeche(ctx, flaeche, true);
 
     // Rand-Leuchten
     ctx.save();
@@ -351,6 +359,52 @@ export class IntelligenceGlobe {
     ctx.globalAlpha = 1;
   }
 
+  _hintergrund(cx, cy, r) {
+    const schluessel = `${cx}|${cy}|${r}`;
+    if (this._hintergrundCache && this._hintergrundCache.schluessel === schluessel) {
+      return this._hintergrundCache;
+    }
+    const ctx = this.ctx;
+    const atmosphaere = ctx.createRadialGradient(cx, cy, r * 0.2, cx, cy, r * 1.45);
+    atmosphaere.addColorStop(0, 'rgba(56,232,255,.10)');
+    atmosphaere.addColorStop(0.62, 'rgba(56,232,255,.05)');
+    atmosphaere.addColorStop(0.72, 'rgba(56,232,255,.08)');
+    atmosphaere.addColorStop(1, 'rgba(56,232,255,0)');
+    const koerper = ctx.createRadialGradient(cx - r * 0.3, cy - r * 0.35, r * 0.1, cx, cy, r);
+    koerper.addColorStop(0, 'rgba(20,60,78,.35)');
+    koerper.addColorStop(1, 'rgba(4,12,16,.55)');
+    this._hintergrundCache = { schluessel, atmosphaere, koerper };
+    return this._hintergrundCache;
+  }
+
+  /* Oberflächenprojektionen einmal je Frame, damit Rück- und Vorderseite
+     nicht getrennt 2400 Punkte und das Gitter durchrechnen. */
+  _flaeche(cx, cy, r) {
+    return {
+      gitter: this.gitter.map(linie => linie.map(([lat, lon]) => this._projekt(lat, lon, cx, cy, r))),
+      kugel: this.kugel.map(v => this._vektorProjekt(v, cx, cy, r)),
+    };
+  }
+
+  /* Halo-Sprite je Farbe: ein vorgelagerter Gradient statt eines neuen
+     CanvasGradient pro Knoten und Frame. */
+  _leuchtspur(farbe) {
+    let sprite = this._leuchtspurCache.get(farbe);
+    if (sprite) return sprite;
+    const kante = 128;
+    sprite = document.createElement('canvas');
+    sprite.width = kante;
+    sprite.height = kante;
+    const c = sprite.getContext('2d');
+    const g = c.createRadialGradient(kante / 2, kante / 2, 0, kante / 2, kante / 2, kante / 2);
+    g.addColorStop(0, hexA(farbe, .5));
+    g.addColorStop(1, hexA(farbe, 0));
+    c.fillStyle = g;
+    c.fillRect(0, 0, kante, kante);
+    this._leuchtspurCache.set(farbe, sprite);
+    return sprite;
+  }
+
   _sterne(ctx) {
     ctx.save();
     for (let i = 0; i < 180; i++) {
@@ -364,15 +418,14 @@ export class IntelligenceGlobe {
     ctx.restore();
   }
 
-  _oberflaeche(ctx, cx, cy, r, vorne) {
+  _oberflaeche(ctx, flaeche, vorne) {
     // Längen- und Breitengrade
     ctx.save();
     ctx.lineWidth = vorne ? 0.7 : 0.5;
-    for (const linie of this.gitter) {
+    for (const linie of flaeche.gitter) {
       ctx.beginPath();
       let offen = false;
-      for (const [lat, lon] of linie) {
-        const p = this._projekt(lat, lon, cx, cy, r);
+      for (const p of linie) {
         const sichtbar = vorne ? p.z >= 0 : p.z < 0;
         if (sichtbar) {
           if (!offen) { ctx.moveTo(p.x, p.y); offen = true; } else ctx.lineTo(p.x, p.y);
@@ -382,8 +435,7 @@ export class IntelligenceGlobe {
       ctx.stroke();
     }
     // Punktwolke der Oberfläche
-    for (const v of this.kugel) {
-      const p = this._vektorProjekt(v, cx, cy, r);
+    for (const p of flaeche.kugel) {
       if (vorne ? p.z < 0 : p.z >= 0) continue;
       const tiefe = vorne ? p.z : -p.z;
       ctx.globalAlpha = vorne ? 0.2 + tiefe * 0.62 : 0.05 + (1 - tiefe) * 0.06;
@@ -475,26 +527,44 @@ export class IntelligenceGlobe {
     ctx.save();
     for (const e of this.edgeListe) {
       const a = this.byId.get(e.from), b = this.byId.get(e.to);
-      if (!a || !b || a.lat === undefined || b.lat === undefined) continue;
-      const va = einheit(a.lat, a.lon), vb = einheit(b.lat, b.lon);
+      if (!a || !b || a.lat === undefined || b.lat === undefined || !e.punkte) continue;
       const hervor = fokus && (e.from === fokus || e.to === fokus);
       const schritte = 24;
       let vorher = null;
+      // Segmente je Kante sammeln: ein stroke() statt 24. Vorder- und
+      // Rueckseite brauchen getrennte Pfade wegen ihrer Alpha-Werte.
+      let vornePfad = null, hintenPfad = null;
       for (let i = 0; i <= schritte; i++) {
         const t = i / schritte;
-        const v = slerp(va, vb, t);
+        const v = e.punkte[i];
         const p = this._vektorProjekt(v, cx, cy, r, 1 + Math.sin(t * Math.PI) * 0.12);
         if (vorher && (p.z >= -0.05 || vorher.z >= -0.05)) {
           const vorne = p.z >= 0 && vorher.z >= 0;
-          ctx.strokeStyle = e.active ? `rgba(255,63,164,${hervor ? .95 : vorne ? .6 : .15})` : `rgba(56,232,255,${hervor ? .9 : vorne ? .35 : .08})`;
-          ctx.lineWidth = hervor ? 1.6 : 1;
-          ctx.beginPath(); ctx.moveTo(vorher.x, vorher.y); ctx.lineTo(p.x, p.y); ctx.stroke();
+          if (vorne) {
+            if (!vornePfad) vornePfad = new Path2D();
+            vornePfad.moveTo(vorher.x, vorher.y);
+            vornePfad.lineTo(p.x, p.y);
+          } else {
+            if (!hintenPfad) hintenPfad = new Path2D();
+            hintenPfad.moveTo(vorher.x, vorher.y);
+            hintenPfad.lineTo(p.x, p.y);
+          }
         }
         vorher = p;
       }
+      const farbe = e.active ? '255,63,164' : '56,232,255';
+      ctx.lineWidth = hervor ? 1.6 : 1;
+      if (hintenPfad) {
+        ctx.strokeStyle = `rgba(${farbe},${hervor ? (e.active ? .95 : .9) : (e.active ? .15 : .08)})`;
+        ctx.stroke(hintenPfad);
+      }
+      if (vornePfad) {
+        ctx.strokeStyle = `rgba(${farbe},${hervor ? (e.active ? .95 : .9) : (e.active ? .6 : .35)})`;
+        ctx.stroke(vornePfad);
+      }
       if (e.active && !this.ruhig) {
         const t = ((this.zeit * 0.006) + e.phase) % 1;
-        const p = this._vektorProjekt(slerp(va, vb, t), cx, cy, r, 1 + Math.sin(t * Math.PI) * 0.12);
+        const p = this._vektorProjekt(slerp(e.punkte[0], e.punkte[24], t), cx, cy, r, 1 + Math.sin(t * Math.PI) * 0.12);
         if (p.z >= 0) { ctx.fillStyle = '#ff7ac4'; ctx.beginPath(); ctx.arc(p.x, p.y, 1.8, 0, Math.PI * 2); ctx.fill(); }
       }
     }
@@ -512,10 +582,7 @@ export class IntelligenceGlobe {
       ctx.globalAlpha = vorne ? 0.6 + p.z * 0.4 : 0.14;
       if (vorne) {
         const R = groesse * (n.id === fokus ? 6 : 3.6);
-        const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, R);
-        g.addColorStop(0, hexA(farbe, .5)); g.addColorStop(1, hexA(farbe, 0));
-        ctx.fillStyle = g;
-        ctx.beginPath(); ctx.arc(p.x, p.y, R, 0, Math.PI * 2); ctx.fill();
+        ctx.drawImage(this._leuchtspur(farbe), p.x - R, p.y - R, R * 2, R * 2);
         if (n.active && !this.ruhig) {
           const puls = (this.zeit * 0.02 + (n.idx % 10) / 10) % 1;
           ctx.globalAlpha = (1 - puls) * 0.6;
