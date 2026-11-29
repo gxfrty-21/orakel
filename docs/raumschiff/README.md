@@ -224,9 +224,14 @@ Handelslauf zu verändern.
 
 API (nur lesend bzw. neu berechnend, `Cache-Control: no-store`):
 
-- `GET /api/company/learning` liefert Quellen, Strategien, Trefferquoten-Heatmap,
-  Verlauf, Schleifenstufen und Hinweis. Die Heatmap trägt `art: trefferquote`
-  und `basis: geschlossene Paper-Trades`; sie ist keine Signalquelle.
+- `GET /api/company/learning` liefert den HUD-Block (`hud`, letzter
+  abgeschlossener und deduplizierter Lauf), Quellen, Strategien,
+  Trefferquoten-Heatmap, Verlauf, Schleifenstufen und Hinweis. Die Heatmap
+  trägt `art: trefferquote` und `basis: geschlossene Paper-Trades`; sie ist
+  keine Signalquelle. `quellen` bleibt die Gesamtsumme aller Trades. Fehlen zum
+  markierten Lauf passende Validierungen, meldet `hud.status`
+  `unvollstaendig`; das HUD zeigt dann `UNVOLLSTÄNDIGER LAUF` statt einer
+  Ersatzsumme.
 - `POST /api/company/learning/refresh` berechnet und speichert die Gewichte neu.
   Der Knopf «Neu berechnen» in Research ruft genau diese Route auf.
 
@@ -248,8 +253,9 @@ Strategien und das Schiff verteilt:
    Orbitalringen und einem beschrifteten Strategieorbit; ohne Daten dimmt sie
    und schreibt «KEINE LERNDATEN». Die Lernstufen stehen als Overlay darunter.
 4. **Agenten-Aktivitätsstrom:** «SHIP COMMS» bleibt im Schiff und zeigt offene
-   Aufgaben und die letzten geschlossenen Trades; ohne Aktivität bleibt der
-   Strom leer.
+   Aufgaben und die letzten geschlossenen Trades; die Trade-Zeilen sind als
+   «LETZTE GESCHLOSSENE» markiert. Der Kopf nennt den Datenstatus samt
+   Zeitpunkt statt «LIVE»; ohne Aktivität bleibt der Strom leer.
 5. **Trade-Marker:** in Strategien. Oben die offenen Paper-Positionen aus
    `cockpit.positionen` mit Einstieg, letztem Schlusskurs, Stop, unrealisiertem
    Ergebnis in Prozent und USD sowie einer ehrlichen Leerzeile ohne Position.
@@ -262,12 +268,20 @@ vergleicht eine leere und eine mit zwei Paper-Positionen bestückte Seed-Kopie
 gegen `/api/report`, prüft die Trade-Marker unter `#/strat`, die Heatmap unter
 `#/research`, bei 1099 px das Ausblenden von HUD und Comms im Schiff bei
 sichtbarer Trade-Tabelle sowie bei 1100 px alle sechs Spalten und den
-horizontalen Überlauf der Tabelle. Er ist als CI-Job
+horizontalen Überlauf der Tabelle. Bei 1100 px prüft er zusätzlich die
+Beschriftungen «P&L LETZTER LAUF (USD)», «34 GESCHLOSSENE TRADES»,
+«LETZTE GESCHLOSSENE» und den Datenstatus statt «LIVE». Er ist als CI-Job
 `Trade- und Lern-Panel-Test` verdrahtet. HUD und Comms sind ab 1100 px sichtbar;
 Research und Strategien bleiben auch darunter ihre eigenen, responsiven
 Ansichten. Das HUD zeigt Crew, aktive Agenten, offene Aufgaben, Schleifenstatus
-und Paper-P&L; die Weltkugel wurde nur dekorativ verdichtet (mehr
-Oberflächenpunkte, Gegenringe, Partikel), ihre Daten bleiben `/api/globe`.
+und die P&L des letzten abgeschlossenen, deduplizierten Laufs in USD; die
+Gesamtsumme aller Trades bleibt im Lernstand und in `hud-pnl` getrennt. Die
+Weltkugel wurde nur dekorativ verdichtet (mehr Oberflächenpunkte, Gegenringe,
+Partikel), ihre Daten bleiben `/api/globe`.
+Die Quellenliste der Weltkugel führt Scientific Research (ScienceDaily),
+Books & Publications (Guardian Books), Video Intelligence (Vimeo Staff Picks)
+und External Research (NBER) über eigene RSS-Feeds und zeigt ihren
+Datenstatus statt «kein Feed konfiguriert».
 
 ### Verworfener 3-Spalten-Stand
 
