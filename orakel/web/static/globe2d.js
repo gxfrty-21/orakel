@@ -734,11 +734,10 @@ function esc(text) {
   return String(text ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
-export function sichereUrl(url) {
+function sichereUrl(url) {
   if (typeof url !== 'string' || !url.trim()) return null;
   try {
-    const basis = typeof window !== 'undefined' && window.location ? window.location.href : undefined;
-    const ziel = new URL(url.trim(), basis);
+    const ziel = new URL(url.trim(), window.location.href);
     return ziel.protocol === 'http:' || ziel.protocol === 'https:' ? ziel.href : null;
   } catch (_) {
     return null;
