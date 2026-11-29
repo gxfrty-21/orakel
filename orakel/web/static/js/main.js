@@ -12,7 +12,7 @@ import { renderAgents } from './ansichten/agenten.js';
 import { renderKonf } from './ansichten/konferenz.js';
 import { renderGlobe, globeAktiviere, globeDeaktiviere } from './ansichten/globe.js';
 import { renderBetrieb, betriebAktiviere, betriebDeaktiviere } from './ansichten/betrieb.js';
-import { renderShip, shipAktiviere, shipDeaktiviere } from './ansichten/raumschiff.js?v=15';
+import { renderShip, shipAktiviere, shipDeaktiviere } from './ansichten/raumschiff.js?v=12';
 import { renderSpider, zeichneBewertung } from './ansichten/spider.js';
 
 registriereAnsicht('overview', {render: renderOverview});

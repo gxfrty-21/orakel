@@ -2,7 +2,7 @@
 
 **Status:** P0 und P1 umgesetzt; P2 teilweise umgesetzt: Company-API,
 Agentenkommunikation, persönliche Gedächtnisse und 2D-Agenten-Querschnitt
-(25 Schauplätze für 103 Agenten, elf Abteilungen); 3D-Hülle und P3–P7 nicht begonnen<br>
+(103 Räume, elf Abteilungen); 3D-Hülle und P3–P7 nicht begonnen<br>
 **Gehört zu:** [README.md](README.md), [RAUMBUCH.md](RAUMBUCH.md), [AGENTEN.md](AGENTEN.md)  
 **Grundsatz:** erst echte Unternehmenssubstanz, dann 3D; Paper-only bleibt unverhandelbar.
 
@@ -81,7 +81,7 @@ Agentenkommunikation, persönliche Gedächtnisse und 2D-Agenten-Querschnitt
 | bestehende Konferenz | bleibt als Archiv; wird um normierte Sitzung, Anträge und Beschlüsse erweitert |
 | bestehendes Dashboard | bleibt; neue Unternehmenssicht und 3D werden integriert |
 | bestehende Weltkugel | bleibt; zieht als Hologramm in die Observatory |
-| `#v-ship` | aktuell 2D-Agenten-Querschnitt mit 25 Schauplätzen für 103 Agenten; 3D-Ausbau nur nach Freigabe |
+| `#v-ship` | aktuell 2D-Agenten-Querschnitt mit 103 Räumen; 3D-Ausbau nur nach Freigabe |
 | React Three Fiber | wird nicht eingeführt |
 | Redis/Postgres | nicht in Phase 1; erst nach Messung |
 | 100 LLMs | nicht vorgesehen |
@@ -1095,7 +1095,7 @@ Datenbindung gehen vor Tempo.
 |---|---|---:|---|
 | P0 | Analyse, Grundriss, Architektur, dieses Dossier | erledigt | Freigabevorlage |
 | P1 | Unternehmensfundament: Profile, Queue, Policy, DB, Tests | umgesetzt | 103 Profile, echte Tasks, keine 3D |
-| P2 | Company-API + 3D-Hülle: Atrium, ein Deck, Karte, Steuerung | 2–3 Wochen | Company-API, Kommunikation/Gedächtnisse und 2D-Agenten-Querschnitt mit 25 Schauplätzen umgesetzt; 3D-Hülle offen |
+| P2 | Company-API + 3D-Hülle: Atrium, ein Deck, Karte, Steuerung | 2–3 Wochen | Company-API, Kommunikation/Gedächtnisse und 2D-Agenten-Querschnitt mit 103 Räumen umgesetzt; 3D-Hülle offen |
 | P3 | Erste zwei Abteilungen: A + D, 20 Agenten, echte Arbeit | 3–4 Wochen | vertikaler Funktionsbeweis |
 | P4 | Executive Deck, Sekretariat, CEO-Sicht und Fragen | 2–3 Wochen | S1–S3 + CEO-Büro |
 | P5 | Alle Abteilungen, 103 Agenten, alle Räume, Kommunikation | 4–6 Wochen | vollständiges Unternehmen |
