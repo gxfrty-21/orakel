@@ -170,12 +170,32 @@ function realStatistik(roh) {
   const zeiten = [...new Set((roh.zeiten || []).map(Number))].sort((a, b) => a - b);
   const intervalle = zeiten.slice(1).map((zeit, i) => zeit - zeiten[i]);
   const frameMs = statistik(intervalle);
+  // Mehrere rAF-Callbacks können denselben Frame-Zeitstempel tragen. Ihre
+  // Dauern addieren sich zur JS-Zeit dieses Frames; der Rest des Abstands ist
+  // VSync-Warten plus Rasterisierung/Compositing.
+  const jsProFrame = new Map();
+  for (const frame of roh.frames || []) {
+    const zeit = Number(frame.zeit);
+    const dauer = Number(frame.dauer);
+    if (!Number.isFinite(zeit) || !Number.isFinite(dauer)) continue;
+    jsProFrame.set(zeit, (jsProFrame.get(zeit) || 0) + dauer);
+  }
+  const jsWerte = [...jsProFrame.values()];
+  const restWerte = intervalle
+    .map((abstand, i) => {
+      const js = jsProFrame.get(zeiten[i]);
+      return js === undefined ? null : Math.max(0, abstand - js);
+    })
+    .filter(wert => wert !== null);
   const loaf = relevanteLoaf(roh.loaf, roh.start, roh.ende);
   return {
     frames: zeiten.length,
     beobachteteHz: runde(bildrate(zeiten)),
     frameMs,
     intervalle,
+    jsProFrameMs: statistik(jsWerte),
+    restMs: statistik(restWerte),
+    restDefinition: 'Frame-Abstand minus JS-Zeit; enthält VSync-Warten und Rasterisierung',
     verworfeneDefinition: 'Frame-Abstand > 1,5 × Budget',
     loaf: loafStatistik(loaf),
     loafUnterstuetzt: Boolean(roh.loafUnterstuetzt),
@@ -599,6 +619,7 @@ try {
               start,
               ende: performance.now(),
               zeiten,
+              frames,
               loaf: window.__globeReal.loaf.slice(),
               loafUnterstuetzt: window.__globeReal.loafUnterstuetzt,
             };
@@ -718,7 +739,8 @@ try {
         );
         console.log(
           `  real: Zeichnen ${echt.zeichnen.frameMs.p95} ms p95, Ziehen ${echt.ziehen.frameMs.p95} ms, `
-          + `Zoom ${echt.zoom.frameMs.p95} ms; LoAF ${echt.zeichnen.loaf.anzahl}/${echt.ziehen.loaf.anzahl}/${echt.zoom.loaf.anzahl}; `
+          + `Zoom ${echt.zoom.frameMs.p95} ms; JS ${echt.zeichnen.jsProFrameMs.p95}/${echt.ziehen.jsProFrameMs.p95}/${echt.zoom.jsProFrameMs.p95} ms; `
+          + `LoAF ${echt.zeichnen.loaf.anzahl}/${echt.ziehen.loaf.anzahl}/${echt.zoom.loaf.anzahl}; `
           + `SLO ${sloKurz}`,
         );
       }
@@ -794,6 +816,20 @@ try {
   const abnahmeBestanden = referenz.length > 0 && referenz.every(e =>
     ['zeichnen', 'ziehen', 'zoom'].every(art => e.slo[abnahmeHz][art].status === 'bestanden'));
   console.log(`  Abnahme ${abnahmeHz}Hz: ${abnahmeBestanden ? 'bestanden' : 'nicht bestanden'}`);
+
+  const jsZellen = ergebnisse.filter(e => e.cpuDrosselung === 1 && e.dprAngefordert === 2
+    && (e.graphKnoten === 300 || e.graphKnoten === 600));
+  if (jsZellen.length) {
+    const namen = { zeichnen: 'Zeichnen', ziehen: 'Ziehen', zoom: 'Zoom' };
+    console.log('\nJS-Zeit pro Frame vs. Rest (CPU 1x, dpr 2; Rest = Frame-Abstand minus JS, enthält VSync-Warten und Rasterisierung):');
+    for (const e of jsZellen) {
+      const teile = Object.keys(namen).map(art => {
+        const real = e.real[art];
+        return `${namen[art]} JS ${real.jsProFrameMs.p95}, Rest ${real.restMs.p95} (Frame ${real.frameMs.p95}) ms`;
+      });
+      console.log(`  ${e.breite}px / ${e.graphKnoten} Knoten: ${teile.join(' · ')}`);
+    }
+  }
 
   const vergleich = ergebnisse.filter(e => e.cpuDrosselung === 1 && e.dprAngefordert === 2);
   if (vergleich.length) {

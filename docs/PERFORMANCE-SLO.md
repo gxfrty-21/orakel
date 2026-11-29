@@ -49,6 +49,14 @@ Die Kriterien gelten für jedes der drei Szenarien separat.
 - **LoAF:** Long Animation Frame mit `duration > 50 ms` gemäss
   `PerformanceObserver` (`long-animation-frame`).
 - **p95/p99:** Perzentile der Frame-Abstände im Messfenster.
+- **JS-Zeit pro Frame:** Summe der instrumentierten rAF-Callback-Dauern je
+  Frame-Zeitstempel. Sie enthält die Zeichenbefehle, aber keine
+  Rasterisierung.
+- **Rest pro Frame:** Frame-Abstand minus JS-Zeit desselben Frames. Bei
+  gesättigter Bildrate ist das überwiegend Rasterisierung/Compositing, bei
+  voller Bildrate überwiegend VSync-Warten. Der Wert trennt die beiden
+  Anteile nur dort, wo die Zielrate nicht erreicht wird, und ist reine
+  Diagnose, kein SLO-Kriterium.
 - **Messtoleranz:** p95 und p99 werden mit **0,5 ms** Toleranz gegen das
   Budget verglichen. `requestAnimationFrame`-Zeitstempel liegen auf dem
   VSync-Raster; ein perfekter 60-Hz-Lauf meldet 16,7 ms statt 16,666… ms
