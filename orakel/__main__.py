@@ -491,6 +491,89 @@ def cmd_status(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_hud_pnl(args: argparse.Namespace) -> int:
+    """Zeigt die HUD-P&L-Aufteilung, ohne die Datenbank zu verändern."""
+    from .company.learning import HudPnlFehler, validierungs_pnl
+
+    cfg = _cfg(args.config)
+    pfad = Path(args.db) if args.db else Path(cfg.db_pfad)
+    try:
+        daten = validierungs_pnl(pfad)
+    except HudPnlFehler as exc:
+        print(f"FEHLER {exc}", file=sys.stderr)
+        return 1
+
+    if args.json:
+        print(json.dumps(daten, ensure_ascii=False, indent=2))
+        return 0
+
+    hud = daten["hud"]
+    if hud.get("status") == "abgeschlossen":
+        print(f"HUD-P&L (letzter abgeschlossener Lauf: {hud['lauf']}): "
+              f"{hud['trades']} Trades · {hud['netto_summe']:+.2f} USD")
+    else:
+        print(f"HUD-P&L (letzter abgeschlossener Lauf): keine Daten "
+              f"({hud.get('status', 'unbekannt')})")
+    gesamt = daten["gesamt"]
+    print(f"Gesamt (alle Trades, nicht HUD): {gesamt['trades']} Trades · "
+          f"{gesamt['netto_summe']:+.2f} USD")
+    print(f"Validierungen: {daten['validierungen']} · mit Trades: {daten['mit_trades']} · "
+          f"ohne Trades: {daten['ohne_trades']} · Läufe: {len(daten['laeufe'])}")
+    print(f"HUD-Basis: {hud['validierungen']} Validierungen · "
+          f"{hud['dedupliziert']} Duplikate entfernt · "
+          f"{hud['nicht_im_hud']} Trades nicht in der HUD-Summe")
+    print("Hinweis: Die HUD-P&L zeigt nur den letzten abgeschlossenen Lauf; "
+          "Alt/doppelt/verwaist markierte Trades sind nicht automatisch enthalten.")
+
+    gezeigt = [zeile for zeile in daten["zeilen"] if args.alle or zeile["im_hud"]]
+    print()
+    print(f"{'ID':>5}  {'Lauf':<25}  {'Symbol':<8}  {'Strategie':<16}  "
+          f"{'Schluessel':<32}  {'Trades':>6}  {'Netto':>10}  Flaggen")
+    for zeile in gezeigt:
+        ident = "—" if zeile["id"] is None else str(zeile["id"])
+        lauf = str(zeile["lauf"] or "—")[:25]
+        symbol = str(zeile["symbol"] or "—")[:8]
+        strategie = str(zeile["strategie"] or "—")[:16]
+        schluessel = str(zeile["schluessel"] or "—")[:32]
+        flaggen = ", ".join(str(flag).upper() for flag in zeile["flags"]) or "—"
+        print(f"{ident:>5}  {lauf:<25}  {symbol:<8}  {strategie:<16}  "
+              f"{schluessel:<32}  {zeile['trades']:>6}  "
+              f"{float(zeile['netto_summe']):>10.2f}  {flaggen}")
+    if not gezeigt:
+        print("Keine HUD-Zeilen im letzten abgeschlossenen Lauf."
+              if not args.alle else "Keine Validierungen gespeichert.")
+
+    for flag in ("alt", "doppelt", "verwaist"):
+        summe = daten["flaggen"][flag]
+        if summe["zeilen"]:
+            print(f"  {flag.upper()}: {summe['zeilen']} Zeilen · {summe['trades']} Trades · "
+                  f"{summe['netto_summe']:+.2f} USD")
+    if daten["doppelte_gruppen"]:
+        gruppen = "; ".join(",".join(str(i) for i in gruppe["ids"])
+                            for gruppe in daten["doppelte_gruppen"])
+        print(f"  Doppelte Gruppen: {gruppen}")
+    if daten["ohne_trades"]:
+        ids = ", ".join(str(i) for i in daten["ohne_trades_ids"])
+        print(f"  Ohne Trades (nicht in HUD): {daten['ohne_trades']} Validierungen"
+              + (f" (IDs {ids})" if ids else ""))
+    if daten["verwaist"]["trades"]:
+        ids = ", ".join(str(i) for i in daten["verwaist"]["trade_ids"])
+        print(f"  Verwaiste Trades: IDs {ids}")
+
+    abgleich = daten["abgleich"]
+    hud_abgleich = daten["hud_abgleich"]
+    if hud["status"] == "abgeschlossen":
+        print(f"HUD-Abgleich: {hud_abgleich['trades']} Trades · "
+              f"{hud_abgleich['netto_summe']:+.2f} USD "
+              f"-> {'OK' if hud_abgleich['stimmt'] else 'ABWEICHUNG'}")
+    else:
+        print(f"HUD-Abgleich: kein abgeschlossener Lauf ({hud['status']})")
+    print(f"Gesamt-Abgleich: {abgleich['trades']} Trades · "
+          f"{abgleich['netto_summe']:+.2f} USD "
+          f"-> {'OK' if abgleich['stimmt'] else 'ABWEICHUNG'}")
+    return 0
+
+
 def cmd_spider(args: argparse.Namespace) -> int:
     from .spider import Spider
 
@@ -799,6 +882,15 @@ def main(argv: list[str] | None = None) -> int:
 
     st = sub.add_parser("status", help="Zustand aus der Fakten-Datenbank")
     st.set_defaults(func=cmd_status)
+
+    hp = sub.add_parser("hud-pnl",
+                        help="HUD-P&L und Gesamtsumme schreibgeschützt prüfen")
+    hp.add_argument("--db", default=None,
+                    help="Datenbank (Standard: config.toml/ORAKEL_DB_PFAD)")
+    hp.add_argument("--alle", action="store_true",
+                    help="auch Validierungen ohne Trades anzeigen")
+    hp.add_argument("--json", action="store_true", help="vollständige Auswertung als JSON")
+    hp.set_defaults(func=cmd_hud_pnl)
 
     u = sub.add_parser("unternehmen", help="Company-Schicht: 103 Profile, Queue, Policy")
     u.add_argument("--status", action="store_true", help="nur Profile und Queue anzeigen")

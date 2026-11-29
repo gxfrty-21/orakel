@@ -4,6 +4,7 @@ import json
 import sqlite3
 from pathlib import Path
 
+import pytest
 from fastapi.testclient import TestClient
 
 from orakel import web
@@ -17,7 +18,9 @@ def _db(tmp_path: Path) -> Path:
     return pfad
 
 
-def _validierung(pfad: Path, strategie: str, urteil: str, pf: float) -> int:
+def _validierung(
+    pfad: Path, strategie: str, urteil: str, pf: float, *, lauf: str = "test",
+) -> int:
     with sqlite3.connect(pfad) as conn:
         cur = conn.execute(
             """
@@ -28,7 +31,7 @@ def _validierung(pfad: Path, strategie: str, urteil: str, pf: float) -> int:
             """,
             (
                 "2026-11-28T00:00:00+00:00",
-                "test",
+                lauf,
                 "EURUSD",
                 strategie,
                 strategie + ":1",
@@ -39,6 +42,14 @@ def _validierung(pfad: Path, strategie: str, urteil: str, pf: float) -> int:
             ),
         )
         return int(cur.lastrowid)
+
+
+def _abschluss(pfad: Path, lauf: str) -> None:
+    with sqlite3.connect(pfad) as conn:
+        conn.execute(
+            "INSERT OR REPLACE INTO zustand(schluessel, wert) VALUES (?, ?)",
+            ("letzter_lauf_id", json.dumps(lauf)),
+        )
 
 
 def _trade(pfad: Path, validierung_id: int, netto: float, rendite: float) -> None:
@@ -62,6 +73,8 @@ def test_leerstand_erfindet_keine_gewichte(tmp_path):
 
     assert ergebnis["ok"] is True
     assert ergebnis["data_state"] == "empty"
+    assert ergebnis["hud"]["status"] == "kein_abschluss"
+    assert ergebnis["hud"]["trades"] == 0
     assert ergebnis["strategien"] == []
     assert ergebnis["verlauf"] == []
     assert ergebnis["quellen"] == {
@@ -74,6 +87,17 @@ def test_leerstand_erfindet_keine_gewichte(tmp_path):
     assert ergebnis["heatmap"]["basis"] == "geschlossene Paper-Trades"
     assert "Trefferquoten" in ergebnis["heatmap"]["hinweis"]
     assert "wartet auf echte Daten" in ergebnis["hinweis"]
+
+
+def test_leerstand_mit_abschluss_ohne_validierungen(tmp_path):
+    pfad = _db(tmp_path)
+    _abschluss(pfad, "leer")
+
+    ergebnis = learning.berechne(pfad)
+
+    assert ergebnis["hud"]["status"] == "unvollstaendig"
+    assert ergebnis["hud"]["lauf"] == "leer"
+    assert ergebnis["hud"]["trades"] == 0
 
 
 def test_gewichte_aus_trades_und_richter(tmp_path):
@@ -153,6 +177,7 @@ def test_learning_api_liefert_und_aktualisiert(tmp_path, monkeypatch):
     gut = _validierung(pfad, "gut", "bestanden", 2.0)
     for _ in range(6):
         _trade(pfad, gut, 100.0, 1.0)
+    _abschluss(pfad, "test")
     monkeypatch.setenv("ORAKEL_DB_PFAD", str(pfad))
 
     app = web.create_app("config.toml", hintergrund=False)
@@ -163,6 +188,9 @@ def test_learning_api_liefert_und_aktualisiert(tmp_path, monkeypatch):
         assert daten["ok"] is True
         assert daten["data_state"] == "live"
         assert daten["strategien"][0]["strategie"] == "gut"
+        assert daten["hud"]["status"] == "abgeschlossen"
+        assert daten["hud"]["trades"] == 6
+        assert daten["hud"]["netto_summe"] == 600.0
         assert antwort.headers["cache-control"] == "no-store"
 
         aktualisiert = client.post("/api/company/learning/refresh")
@@ -170,3 +198,159 @@ def test_learning_api_liefert_und_aktualisiert(tmp_path, monkeypatch):
         assert aktualisiert.json()["strategien"][0]["gewicht"] > 0.0
     with sqlite3.connect(pfad) as conn:
         assert conn.execute("SELECT COUNT(*) FROM lern_laeufe").fetchone()[0] == 1
+
+
+def test_validierungs_pnl_ordnet_trades_und_markiert_flags(tmp_path):
+    pfad = _db(tmp_path)
+    alt = _validierung(pfad, "gut", "bestanden", 2.0)
+    neu = _validierung(pfad, "gut", "bestanden", 2.0)
+    _trade(pfad, alt, 100.0, 1.0)
+    _trade(pfad, neu, 100.0, 1.0)
+    with sqlite3.connect(pfad) as conn:
+        conn.execute(
+            """
+            INSERT INTO trades
+                (validierung_id, symbol, einstieg, ausstieg, stueck, netto,
+                 rendite_pct, grund)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (None, "EURUSD", "2026-01-01", "2026-01-02", 1.0, -25.0, -1.0, "Test"),
+        )
+    _abschluss(pfad, "test")
+
+    ergebnis = learning.validierungs_pnl(pfad)
+    zeilen = {z["id"]: z for z in ergebnis["zeilen"] if z["id"] is not None}
+
+    assert ergebnis["hud"]["status"] == "abgeschlossen"
+    assert ergebnis["hud"]["trades"] == 1
+    assert ergebnis["hud"]["netto_summe"] == 100.0
+    assert ergebnis["hud"]["validierungen"] == 1
+    assert ergebnis["hud"]["dedupliziert"] == 1
+    assert ergebnis["gesamt"] == {"trades": 3, "netto_summe": 175.0}
+    assert ergebnis["abgleich"]["stimmt"] is True
+    assert ergebnis["hud_abgleich"] == {
+        "trades": 1, "netto_summe": 100.0, "stimmt": True
+    }
+    assert zeilen[alt]["flags"] == ["alt", "doppelt"]
+    assert zeilen[neu]["flags"] == ["doppelt"]
+    assert zeilen[alt]["im_hud"] is False
+    assert zeilen[neu]["im_hud"] is True
+    assert zeilen[alt]["trades"] == 1
+    assert zeilen[neu]["trades"] == 1
+    assert ergebnis["doppelte_gruppen"] == [
+        {"ids": [alt, neu], "trades": 2, "netto_summe": 200.0}
+    ]
+    assert ergebnis["verwaist"] == {"trades": 1, "netto_summe": -25.0, "trade_ids": [3]}
+    verwaist = next(z for z in ergebnis["zeilen"] if z["id"] is None)
+    assert verwaist["flags"] == ["verwaist"]
+    assert verwaist["im_hud"] is False
+    assert ergebnis["flaggen"]["verwaist"] == {
+        "zeilen": 1, "trades": 1, "netto_summe": -25.0
+    }
+
+
+def test_hud_pnl_aendert_die_datenbank_nicht(tmp_path):
+    pfad = _db(tmp_path)
+    vid = _validierung(pfad, "gut", "bestanden", 2.0)
+    _trade(pfad, vid, 10.0, 0.1)
+    _abschluss(pfad, "test")
+    vorher = pfad.read_bytes()
+
+    ergebnis = learning.validierungs_pnl(pfad)
+
+    assert ergebnis["hud"]["trades"] == 1
+    assert ergebnis["hud"]["netto_summe"] == 10.0
+    assert pfad.read_bytes() == vorher
+
+
+def test_hud_pnl_nutzt_nur_letzten_abgeschlossenen_lauf(tmp_path):
+    pfad = _db(tmp_path)
+    alt = _validierung(pfad, "gut", "bestanden", 2.0, lauf="L1")
+    neu = _validierung(pfad, "gut", "bestanden", 2.0, lauf="L2")
+    _trade(pfad, alt, 100.0, 1.0)
+    _trade(pfad, neu, 50.0, 0.5)
+    _abschluss(pfad, "L2")
+
+    ergebnis = learning.validierungs_pnl(pfad)
+    zeilen = {z["id"]: z for z in ergebnis["zeilen"] if z["id"] is not None}
+
+    assert ergebnis["hud"]["status"] == "abgeschlossen"
+    assert ergebnis["hud"]["lauf"] == "L2"
+    assert ergebnis["hud"]["trades"] == 1
+    assert ergebnis["hud"]["netto_summe"] == 50.0
+    assert ergebnis["gesamt"] == {"trades": 2, "netto_summe": 150.0}
+    assert zeilen[alt]["im_hud"] is False
+    assert zeilen[neu]["im_hud"] is True
+    assert ergebnis["hud_abgleich"]["stimmt"] is True
+
+    gelernt = learning.berechne(pfad)
+    assert gelernt["hud"] == ergebnis["hud"]
+
+
+def test_hud_pnl_nutzt_abschlussmarker_statt_max_lauf(tmp_path):
+    pfad = _db(tmp_path)
+    alt = _validierung(pfad, "gut", "bestanden", 2.0, lauf="L1")
+    neu = _validierung(pfad, "gut", "bestanden", 2.0, lauf="L2")
+    _trade(pfad, alt, 100.0, 1.0)
+    _trade(pfad, neu, 50.0, 0.5)
+    _abschluss(pfad, "L1")
+
+    ergebnis = learning.validierungs_pnl(pfad)
+
+    assert ergebnis["hud"]["status"] == "abgeschlossen"
+    assert ergebnis["hud"]["lauf"] == "L1"
+    assert ergebnis["hud"]["trades"] == 1
+    assert ergebnis["hud"]["netto_summe"] == 100.0
+    assert ergebnis["gesamt"] == {"trades": 2, "netto_summe": 150.0}
+
+
+def test_hud_pnl_ohne_abschluss_zeigt_keine_ersatzsumme(tmp_path):
+    pfad = _db(tmp_path)
+    vid = _validierung(pfad, "gut", "bestanden", 2.0)
+    _trade(pfad, vid, 10.0, 0.1)
+
+    ergebnis = learning.validierungs_pnl(pfad)
+
+    assert ergebnis["hud"]["status"] == "kein_abschluss"
+    assert ergebnis["hud"]["trades"] == 0
+    assert ergebnis["hud"]["netto_summe"] == 0.0
+    assert ergebnis["gesamt"] == {"trades": 1, "netto_summe": 10.0}
+
+
+def test_hud_pnl_meldet_unvollstaendigen_abschluss(tmp_path):
+    pfad = _db(tmp_path)
+    vid = _validierung(pfad, "gut", "bestanden", 2.0, lauf="L1")
+    _trade(pfad, vid, 10.0, 0.1)
+    _abschluss(pfad, "L2")
+
+    ergebnis = learning.validierungs_pnl(pfad)
+
+    assert ergebnis["hud"]["status"] == "unvollstaendig"
+    assert ergebnis["hud"]["lauf"] == "L2"
+    assert ergebnis["hud"]["trades"] == 0
+    assert ergebnis["gesamt"] == {"trades": 1, "netto_summe": 10.0}
+
+
+def test_hud_pnl_cli_liefert_json(tmp_path, capsys):
+    pfad = _db(tmp_path)
+    vid = _validierung(pfad, "gut", "bestanden", 2.0)
+    _trade(pfad, vid, 10.0, 0.1)
+    _abschluss(pfad, "test")
+    from orakel import __main__ as cli
+
+    assert cli.main(["hud-pnl", "--db", str(pfad), "--json"]) == 0
+
+    daten = json.loads(capsys.readouterr().out)
+    assert daten["hud"]["trades"] == 1
+    assert daten["hud"]["netto_summe"] == 10.0
+    assert daten["gesamt"] == {"trades": 1, "netto_summe": 10.0}
+    assert daten["hud_abgleich"]["stimmt"] is True
+
+
+def test_hud_pnl_meldet_fehlende_tabellen(tmp_path):
+    pfad = tmp_path / "leer.db"
+    with sqlite3.connect(pfad) as conn:
+        conn.execute("CREATE TABLE nur_so (id INTEGER)")
+
+    with pytest.raises(learning.HudPnlFehler, match="validierungen, trades"):
+        learning.validierungs_pnl(pfad)

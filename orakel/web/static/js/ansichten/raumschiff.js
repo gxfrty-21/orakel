@@ -342,16 +342,31 @@ function renderShipHud(){
   const s = o.agenten_status || {};
   const auf = o.aufgaben || {};
   const l = getLernDaten() || {};
-  const q = l.quellen || {};
-  const pnl = Number(q.netto_summe);
-  const pnlText = Number.isFinite(pnl) ? (pnl >= 0 ? '+' : '') + num(pnl, 2) : '–';
+  const hud = l.hud || {};
+  const pnl = Number(hud.netto_summe);
+  const hudAbgeschlossen = hud.status === 'abgeschlossen';
+  const pnlText = hudAbgeschlossen && Number.isFinite(pnl)
+    ? (pnl >= 0 ? '+' : '') + num(pnl, 2) : '–';
+  const hudTrades = hudAbgeschlossen ? `${lernZahl(hud.trades)} GESCHLOSSENE TRADES`
+    : hud.status === 'unvollstaendig' ? 'UNVOLLSTÄNDIGER LAUF'
+    : 'KEIN ABGESCHLOSSENER LAUF';
   const strategien = Array.isArray(l.strategien) ? l.strategien.length : null;
   box.innerHTML = `
     <div class="hud-cell hud-brand"><small>ORAKEL // DECK 07</small><b>SHIP COMMAND</b><span><i></i>${lernZahl(a.gesamt)} CREW · ${shipDeptList().length || 11} SEKTOREN</span></div>
     <div class="hud-cell"><small>AKTIV</small><b>${lernZahl(s.aktiv)}</b><span>von ${lernZahl(a.gesamt)}</span></div>
     <div class="hud-cell"><small>OFFEN</small><b>${lernZahl(auf.offen)}</b><span>${lernZahl(s.wartend)} wartend</span></div>
     <div class="hud-cell"><small>LOOP</small><b>${strategien === null ? '–' : strategien}</b><span>${l.data_state === 'live' ? 'GEWICHTET' : l.data_state === 'partial' ? 'TEILSTAND' : 'WARTET'}</span></div>
-    <div class="hud-cell hud-pnl ${Number.isFinite(pnl) && pnl < 0 ? 'is-neg' : ''}"><small>P&amp;L PAPER</small><b>${pnlText}</b><span>${lernZahl(q.trades)} TRADES</span></div>`;
+    <div class="hud-cell hud-pnl ${hudAbgeschlossen && Number.isFinite(pnl) && pnl < 0 ? 'is-neg' : ''}"><small>P&amp;L LETZTER LAUF (USD)</small><b>${pnlText}</b><span>${hudTrades}</span></div>`;
+}
+
+function commsDatenStatus(lern){
+  const state = lern && lern.data_state;
+  const basis = state === 'live' ? 'GELADEN'
+    : state === 'partial' ? 'TEILSTAND'
+    : state === 'empty' ? 'KEINE DATEN'
+    : 'NICHT GELADEN';
+  const stand = lern && lern.generated_at ? ` · ${kurzZeit(lern.generated_at)}` : '';
+  return `DATEN: ${basis}${stand}`;
 }
 
 function renderShipComms(){
@@ -362,9 +377,9 @@ function renderShipComms(){
   const trades = (lern.verlauf || []).slice(-2).reverse();
   const zeilen = [
     ...aufgaben.map(t => `<div class="comms-row"><span class="comms-art">TASK</span><b>${esc(t.rufname || t.assigned_to || '–')}</b><span>${esc(t.title || '')}</span><em>${esc(t.state_text || t.state || '')}</em></div>`),
-    ...trades.map(t => `<div class="comms-row"><span class="comms-art is-trade">TRADE</span><b>${esc(t.strategie || '–')}</b><span>${esc(t.symbol || '')}</span><em class="${Number(t.netto) < 0 ? 'is-neg' : 'is-pos'}">${Number(t.netto) >= 0 ? '+' : ''}${num(t.netto, 2)}</em></div>`),
+    ...trades.map(t => `<div class="comms-row"><span class="comms-art is-trade">LETZTE GESCHLOSSENE</span><b>${esc(t.strategie || '–')}</b><span>${esc(t.symbol || '')}</span><em class="${Number(t.netto) < 0 ? 'is-neg' : 'is-pos'}">${Number(t.netto) >= 0 ? '+' : ''}${num(t.netto, 2)}</em></div>`),
   ];
-  box.innerHTML = `<div class="comms-head"><span><i></i>SHIP COMMS</span><small>${aufgaben.length + trades.length ? 'LIVE' : 'KEINE AKTIVITÄT'}</small></div>
+  box.innerHTML = `<div class="comms-head"><span><i></i>SHIP COMMS</span><small>${esc(commsDatenStatus(lern))}</small></div>
     <div class="comms-liste">${zeilen.join('') || '<div class="comms-row is-empty">Wartet auf Aufgaben oder geschlossene Trades.</div>'}</div>`;
 }
 

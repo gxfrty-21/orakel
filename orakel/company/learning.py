@@ -156,12 +156,395 @@ def _lade(pfad: str | Path) -> tuple[list[sqlite3.Row], list[Trade]]:
     return list(validierungen), trades
 
 
-def _leerstand() -> dict[str, Any]:
+HUD_PNL_SCHEMA = "hud-pnl.v2"
+
+
+class HudPnlFehler(ValueError):
+    """Die HUD-P&L-Auswertung kann die Datenbank nicht lesend öffnen."""
+
+
+def _netto_wert(wert: Any) -> float:
+    if wert is None:
+        return 0.0
+    try:
+        return float(wert)
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def _trades_signatur(trades: list[sqlite3.Row]) -> tuple[str, ...]:
+    """Inhalt einer Trade-Liste; Reihenfolge und Werte zählen wie beim Seed."""
+    return tuple(
+        repr((
+            zeile["einstieg"], zeile["ausstieg"], zeile["stueck"],
+            zeile["netto"], zeile["rendite_pct"], zeile["grund"],
+        ))
+        for zeile in trades
+    )
+
+
+HUD_SCHEMA = "company-hud-pnl.v1"
+HUD_BASIS = "letzter_abgeschlossener_lauf"
+
+
+def _leerer_hud(status: str, lauf: str | None = None) -> dict[str, Any]:
+    """Leerer HUD-Befund ohne erfundene Trades oder P&L."""
+    if status == "unvollstaendig":
+        hinweis = (
+            "Der letzte Lauf ist als abgeschlossen markiert, hat aber keine "
+            "passenden Validierungen. Die HUD-P&L bleibt leer."
+        )
+    elif status == "kein_abschluss":
+        hinweis = (
+            "Kein abgeschlossener Lauf in `letzter_lauf_id`. Die HUD-P&L "
+            "bleibt leer; die Gesamtsumme aller Trades wird nicht ersatzweise gezeigt."
+        )
+    else:
+        hinweis = (
+            "HUD-P&L aus dem letzten abgeschlossenen Lauf; inhaltsgleiche "
+            "Validierungen zählen einmal. Nicht die Paper-Konto-Equity."
+        )
+    return {
+        "schema": HUD_SCHEMA,
+        "basis": HUD_BASIS,
+        "status": status,
+        "lauf": lauf,
+        "trades": 0,
+        "netto_summe": 0.0,
+        "validierungen": 0,
+        "dedupliziert": 0,
+        "nicht_im_hud": 0,
+        "validierung_ids": [],
+        "hinweis": hinweis,
+    }
+
+
+def _zustand_lauf(conn: sqlite3.Connection) -> str | None:
+    """Liest den Abschlussmarker defensiv; ohne Zustand gibt es keinen Lauf."""
+    try:
+        zeile = conn.execute(
+            "SELECT wert FROM zustand WHERE schluessel='letzter_lauf_id'"
+        ).fetchone()
+    except sqlite3.Error:
+        return None
+    if zeile is None:
+        return None
+    wert = zeile["wert"] if isinstance(zeile, sqlite3.Row) else zeile[0]
+    try:
+        wert = json.loads(wert)
+    except (TypeError, ValueError):
+        pass
+    if not isinstance(wert, str):
+        return None
+    wert = wert.strip()
+    return wert or None
+
+
+def _hud_aus_zeilen(
+    validierungen: list[sqlite3.Row],
+    trades: list[sqlite3.Row],
+    abschluss: str | None,
+) -> dict[str, Any]:
+    """Bildet die HUD-P&L aus einem abgeschlossenen, deduplizierten Lauf.
+
+    Der Lauf wird über den Abschlussmarker ``letzter_lauf_id`` gewählt, nicht
+    über ``MAX(lauf)``. Nur Validierungen mit genau diesem Lauf zählen.
+    Innerhalb des Laufs bleibt je Symbol/Strategie/Schlüssel/Urteil und
+    Trade-Liste die jüngste Zeile erhalten; ältere Kopien zählen nicht mit.
+    """
+    if not abschluss:
+        return _leerer_hud("kein_abschluss")
+    ausgewaehlt = [
+        zeile for zeile in validierungen
+        if str(zeile["lauf"] or "") == abschluss
+    ]
+    if not ausgewaehlt:
+        return _leerer_hud("unvollstaendig", abschluss)
+
+    pro_validierung: dict[int, list[sqlite3.Row]] = {}
+    for trade in trades:
+        vid = trade["validierung_id"]
+        if vid is not None:
+            pro_validierung.setdefault(int(vid), []).append(trade)
+
+    signaturen: dict[tuple[Any, ...], int] = {}
+    for zeile in ausgewaehlt:
+        vid = int(zeile["id"])
+        signatur = (
+            zeile["symbol"],
+            zeile["strategie"],
+            zeile["schluessel"],
+            zeile["urteil"],
+            _trades_signatur(pro_validierung.get(vid, [])),
+        )
+        signaturen[signatur] = max(signaturen.get(signatur, 0), vid)
+    behalten = set(signaturen.values())
+    eigene_trades = [
+        trade for trade in trades
+        if trade["validierung_id"] is not None
+        and int(trade["validierung_id"]) in behalten
+    ]
+    netto = round(sum(_netto_wert(t["netto"]) for t in eigene_trades), 2)
+    return {
+        "schema": HUD_SCHEMA,
+        "basis": HUD_BASIS,
+        "status": "abgeschlossen",
+        "lauf": abschluss,
+        "trades": len(eigene_trades),
+        "netto_summe": netto,
+        "validierungen": len(behalten),
+        "dedupliziert": len(ausgewaehlt) - len(behalten),
+        "nicht_im_hud": len(trades) - len(eigene_trades),
+        "validierung_ids": sorted(behalten),
+        "hinweis": (
+            "HUD-P&L aus dem letzten abgeschlossenen Lauf; inhaltsgleiche "
+            "Validierungen zählen einmal. Nicht die Paper-Konto-Equity."
+        ),
+    }
+
+
+def hud_pnl(pfad: str | Path) -> dict[str, Any]:
+    """Liest die HUD-P&L-Basis ausschliesslich lesend."""
+    datei = Path(pfad)
+    if not datei.is_file():
+        raise HudPnlFehler(f"Datenbank nicht gefunden: {datei}")
+    conn = None
+    try:
+        conn = sqlite3.connect(f"{datei.resolve().as_uri()}?mode=ro", uri=True, timeout=15)
+        conn.row_factory = sqlite3.Row
+        conn.execute("PRAGMA query_only=ON")
+        tabellen = {
+            str(zeile["name"])
+            for zeile in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")
+        }
+        fehlend = [name for name in ("validierungen", "trades") if name not in tabellen]
+        if fehlend:
+            raise HudPnlFehler(
+                "Datenbank ohne " + ", ".join(fehlend) + ": keine HUD-P&L-Auswertung möglich."
+            )
+        validierungen = list(conn.execute(
+            "SELECT id, lauf, symbol, strategie, schluessel, urteil"
+            " FROM validierungen ORDER BY id"
+        ))
+        trades = list(conn.execute(
+            "SELECT id, validierung_id, symbol, einstieg, ausstieg, stueck, netto,"
+            " rendite_pct, grund FROM trades ORDER BY id"
+        ))
+        abschluss = _zustand_lauf(conn)
+    except sqlite3.Error as exc:
+        raise HudPnlFehler(f"Datenbank nicht lesbar: {exc}") from exc
+    finally:
+        if conn is not None:
+            conn.close()
+    return _hud_aus_zeilen(validierungen, trades, abschluss)
+
+
+def validierungs_pnl(pfad: str | Path) -> dict[str, Any]:
+    """Liest HUD- und Gesamt-P&L ausschliesslich lesend aus SQLite.
+
+    Die HUD-P&L in ``/api/company/learning`` stammt aus dem letzten
+    abgeschlossenen Lauf (``letzter_lauf_id``) und ist innerhalb dieses Laufs
+    dedupliziert. Die Auswertung zeigt zusätzlich die Gesamtsumme aller Trades
+    als getrennten Diagnosewert und markiert alte, doppelte und verwaiste
+    Zeilen. Die Datenbank wird mit ``mode=ro`` und ``query_only`` geöffnet; es
+    werden keine Migrationen angewendet und keine Zeilen verändert.
+    """
+    datei = Path(pfad)
+    if not datei.is_file():
+        raise HudPnlFehler(f"Datenbank nicht gefunden: {datei}")
+    conn = None
+    try:
+        conn = sqlite3.connect(f"{datei.resolve().as_uri()}?mode=ro", uri=True, timeout=15)
+        conn.row_factory = sqlite3.Row
+        conn.execute("PRAGMA query_only=ON")
+    except sqlite3.Error as exc:
+        raise HudPnlFehler(f"Datenbank nicht lesbar: {exc}") from exc
+    try:
+        tabellen = {
+            str(zeile["name"])
+            for zeile in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")
+        }
+        fehlend = [name for name in ("validierungen", "trades") if name not in tabellen]
+        if fehlend:
+            raise HudPnlFehler(
+                "Datenbank ohne " + ", ".join(fehlend) + ": keine HUD-P&L-Auswertung möglich."
+            )
+        validierungen = list(conn.execute(
+            "SELECT id, erstellt, lauf, symbol, strategie, schluessel, urteil"
+            " FROM validierungen ORDER BY id"
+        ))
+        trades = list(conn.execute(
+            "SELECT id, validierung_id, symbol, einstieg, ausstieg, stueck, netto,"
+            " rendite_pct, grund FROM trades ORDER BY id"
+        ))
+        abschluss = _zustand_lauf(conn)
+    except sqlite3.Error as exc:
+        raise HudPnlFehler(f"Datenbank nicht lesbar: {exc}") from exc
+    finally:
+        if conn is not None:
+            conn.close()
+
+    ids = {int(zeile["id"]) for zeile in validierungen}
+    pro_validierung: dict[int, list[sqlite3.Row]] = {vid: [] for vid in ids}
+    verwaiste_trades: list[sqlite3.Row] = []
+    for trade in trades:
+        vid = trade["validierung_id"]
+        if vid is None or int(vid) not in ids:
+            verwaiste_trades.append(trade)
+        else:
+            pro_validierung[int(vid)].append(trade)
+
+    letzte_je_schluessel: dict[tuple[str, str, str], int] = {}
+    for zeile in validierungen:
+        schluessel = (str(zeile["symbol"]), str(zeile["strategie"]), str(zeile["schluessel"]))
+        letzte_je_schluessel[schluessel] = max(
+            letzte_je_schluessel.get(schluessel, 0), int(zeile["id"])
+        )
+
+    signaturen: dict[tuple[Any, ...], list[int]] = {}
+    for zeile in validierungen:
+        vid = int(zeile["id"])
+        signatur = (
+            zeile["symbol"],
+            zeile["strategie"],
+            zeile["schluessel"],
+            zeile["urteil"],
+            _trades_signatur(pro_validierung[vid]),
+        )
+        signaturen.setdefault(signatur, []).append(vid)
+
+    hud = _hud_aus_zeilen(validierungen, trades, abschluss)
+    hud_ids = set(hud.get("validierung_ids") or [])
+
+    zeilen: list[dict[str, Any]] = []
+    for zeile in validierungen:
+        vid = int(zeile["id"])
+        eigene_trades = pro_validierung[vid]
+        schluessel = (str(zeile["symbol"]), str(zeile["strategie"]), str(zeile["schluessel"]))
+        signatur = (
+            zeile["symbol"],
+            zeile["strategie"],
+            zeile["schluessel"],
+            zeile["urteil"],
+            _trades_signatur(eigene_trades),
+        )
+        flags: list[str] = []
+        if vid < letzte_je_schluessel[schluessel]:
+            flags.append("alt")
+        if len(signaturen[signatur]) > 1:
+            flags.append("doppelt")
+        netto = round(sum(_netto_wert(t["netto"]) for t in eigene_trades), 2)
+        zeilen.append({
+            "id": vid,
+            "lauf": str(zeile["lauf"] or ""),
+            "erstellt": str(zeile["erstellt"] or ""),
+            "symbol": str(zeile["symbol"] or ""),
+            "strategie": str(zeile["strategie"] or ""),
+            "schluessel": str(zeile["schluessel"] or ""),
+            "urteil": str(zeile["urteil"] or ""),
+            "trades": len(eigene_trades),
+            "netto_summe": netto,
+            "im_hud": vid in hud_ids and bool(eigene_trades),
+            "flags": flags,
+        })
+
+    verwaist_netto = round(sum(_netto_wert(t["netto"]) for t in verwaiste_trades), 2)
+    if verwaiste_trades:
+        zeilen.append({
+            "id": None,
+            "lauf": "",
+            "erstellt": "",
+            "symbol": "",
+            "strategie": "unbekannt",
+            "schluessel": "",
+            "urteil": "",
+            "trades": len(verwaiste_trades),
+            "netto_summe": verwaist_netto,
+            "im_hud": False,
+            "flags": ["verwaist"],
+            "trade_ids": [int(t["id"]) for t in verwaiste_trades],
+        })
+
+    gesamt_trades = len(trades)
+    gesamt_netto = round(sum(_netto_wert(t["netto"]) for t in trades), 2)
+    zeilen_trades = sum(int(zeile["trades"]) for zeile in zeilen)
+    zeilen_netto = round(sum(float(zeile["netto_summe"]) for zeile in zeilen), 2)
+    hud_zeilen = [zeile for zeile in zeilen if zeile["im_hud"]]
+    hud_zeilen_trades = sum(int(zeile["trades"]) for zeile in hud_zeilen)
+    hud_zeilen_netto = round(sum(float(zeile["netto_summe"]) for zeile in hud_zeilen), 2)
+
+    def flaggen_summe(flag: str) -> dict[str, Any]:
+        betroffen = [zeile for zeile in zeilen if flag in zeile["flags"]]
+        return {
+            "zeilen": len(betroffen),
+            "trades": sum(int(zeile["trades"]) for zeile in betroffen),
+            "netto_summe": round(sum(float(zeile["netto_summe"]) for zeile in betroffen), 2),
+        }
+
+    doppelte_gruppen = [
+        {
+            "ids": sorted(ids_),
+            "trades": sum(int(zeile["trades"]) for zeile in zeilen if zeile["id"] in ids_),
+            "netto_summe": round(sum(float(zeile["netto_summe"]) for zeile in zeilen
+                                     if zeile["id"] in ids_), 2),
+        }
+        for ids_ in signaturen.values()
+        if len(ids_) > 1
+    ]
+    ohne_trades = [
+        zeile for zeile in zeilen
+        if zeile["id"] is not None and int(zeile["trades"]) == 0
+    ]
+
+    return {
+        "schema": HUD_PNL_SCHEMA,
+        "db": str(datei),
+        "data_state": "live" if trades else "empty",
+        "generated_at": jetzt(),
+        "hud": hud,
+        "gesamt": {"trades": gesamt_trades, "netto_summe": gesamt_netto},
+        "validierungen": len(validierungen),
+        "mit_trades": sum(1 for zeile in zeilen
+                          if zeile["id"] is not None and int(zeile["trades"]) > 0),
+        "ohne_trades": len(ohne_trades),
+        "ohne_trades_ids": [int(zeile["id"]) for zeile in ohne_trades],
+        "laeufe": sorted({str(zeile["lauf"]) for zeile in validierungen if str(zeile["lauf"])}),
+        "zeilen": zeilen,
+        "verwaist": {
+            "trades": len(verwaiste_trades),
+            "netto_summe": verwaist_netto,
+            "trade_ids": [int(t["id"]) for t in verwaiste_trades],
+        },
+        "doppelte_gruppen": doppelte_gruppen,
+        "flaggen": {flag: flaggen_summe(flag) for flag in ("alt", "doppelt", "verwaist")},
+        "abgleich": {
+            "trades": zeilen_trades,
+            "netto_summe": zeilen_netto,
+            "stimmt": zeilen_trades == gesamt_trades and zeilen_netto == gesamt_netto,
+        },
+        "hud_abgleich": {
+            "trades": hud_zeilen_trades,
+            "netto_summe": hud_zeilen_netto,
+            "stimmt": (
+                hud_zeilen_trades == int(hud["trades"])
+                and hud_zeilen_netto == float(hud["netto_summe"])
+            ),
+        },
+        "hinweis": (
+            "Die HUD-P&L zeigt den letzten abgeschlossenen, deduplizierten "
+            "Lauf. Die Gesamtsumme aller Trades steht unter `gesamt`; die "
+            "Flaggen ändern keine Summe."
+        ),
+    }
+
+
+def _leerstand(hud: dict[str, Any] | None = None) -> dict[str, Any]:
     return {
         "ok": True,
         "schema": SCHEMA,
         "data_state": "empty",
         "generated_at": jetzt(),
+        "hud": hud if hud is not None else _leerer_hud("kein_abschluss"),
         "quellen": {
             "trades": 0,
             "validierungen": 0,
@@ -200,7 +583,16 @@ def berechne(pfad: str | Path) -> dict[str, Any]:
     """Berechnet die aktuelle Gewichtung, ohne etwas zu speichern."""
     validierungen, trades = _lade(pfad)
     if not validierungen and not trades:
-        return _leerstand()
+        try:
+            hud = hud_pnl(pfad)
+        except HudPnlFehler:
+            hud = None
+        return _leerstand(hud)
+
+    try:
+        hud = hud_pnl(pfad)
+    except HudPnlFehler:
+        hud = _leerer_hud("kein_abschluss")
 
     strategien: dict[str, Strategie] = {}
 
@@ -391,6 +783,7 @@ def berechne(pfad: str | Path) -> dict[str, Any]:
         "schema": SCHEMA,
         "data_state": data_state,
         "generated_at": jetzt(),
+        "hud": hud,
         "quellen": {
             "trades": len(trades),
             "validierungen": len(validierungen),
