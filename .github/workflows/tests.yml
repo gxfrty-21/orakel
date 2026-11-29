@@ -364,8 +364,9 @@ jobs:
           fi
           cat artifacts/text250/navigation.log
 
-          # Die drei Robustheitsfälle der Weltkugel nutzen denselben Seed-Server:
-          # Canvas-Breite unter 320 px, Slerp an Gegenpolen und Quellen-Links.
+          # Die vier Robustheitsfälle der Weltkugel nutzen denselben Seed-Server:
+          # Canvas-Breite unter 320 px, Produktiv-Cap 1,0, Slerp an Gegenpolen
+          # und Quellen-Links.
           if ! node scripts/pruefe-globe-robustheit.mjs --url http://127.0.0.1:3000 \
                > artifacts/text250/globe-robustheit.log 2>&1; then
             echo "--- Weltkugel-Robustheitstest fehlgeschlagen ---"

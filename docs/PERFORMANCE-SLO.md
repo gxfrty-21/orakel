@@ -1,6 +1,9 @@
 # Performance-SLO für die 2D-Weltkugel
 
-**Version 1 · 29. November 2026**
+**Version 2 · 29. November 2026**
+
+**Änderung in Version 2:** Der Canvas-DPR-Cap 1,0 ist Produktivstandard;
+Abnahmelast und Budgets bleiben unverändert.
 
 Dieses Dokument definiert das verbindliche Performance-Ziel für die
 2D-Weltkugel (`IntelligenceGlobe`). Es trennt die synthetische
@@ -18,13 +21,13 @@ Das SLO gilt für die drei Nutzungsszenarien:
 Referenzlast:
 
 - **600 Graphknoten** (ohne Quellen- und Abteilungsanker)
-- dpr 2
+- dpr 2 angefordert, **Canvas-DPR-Cap 1,0** (Produktivstandard)
 - Viewports **390 × 844** und **1100 × 800**
 - Chromium, Headless, ohne Compositor-Hardwarebeschleunigung
 
 Die Größen 100, 300 und 1000 Graphknoten sind Diagnosewerte. Sie werden
-berichtet, sind aber nicht die Abnahmelast. Weitere dpr-Werte sind ebenfalls
-diagnostisch.
+berichtet, sind aber nicht die Abnahmelast. Weitere dpr-Werte und der Cap 2
+sind ebenfalls diagnostisch.
 
 ## 2. Refresh-Profile
 
@@ -81,6 +84,41 @@ Das SLO wird ausschliesslich aus der **realen Frame-Messung** bewertet:
 Damit wird geprüft, ob die synthetischen Werte tatsächlich sichtbares
 Ruckeln abbilden.
 
+### 3.1 Kalibrierung und Drift-Toleranz
+
+Absolute Millisekunden sind zwischen Sessions nur vergleichbar, wenn die
+Maschine gleich schnell arbeitet. Deshalb läuft in
+`scripts/messe-globe-synthetisch.mjs` vor und nach jeder Messmatrix einer
+Breite/dpr-Kombination eine feste, vom Globe-Code unabhängige Kontrolllast.
+Die Messung nutzt standardmässig den Produktiv-Cap 1,0; `--dpr-cap 2` misst
+die alte Vergleichsbasis.
+
+- 712 × 1040 Pixel, 540 Halos, 600 Rauten und 120 Linien
+- p50 aus 21 Läufen nach 8 Aufwärmläufen
+- Ausführung bei CPU 1×, auch wenn die Matrix zuvor gedrosselt wurde
+
+Die **Drift** ist die relative Änderung des Kontroll-p50 zwischen Start und
+Ende:
+
+`Drift = (p50_nachher − p50_vorher) / p50_vorher × 100 %`
+
+Die Standardtoleranz beträgt **±10 %** und ist über `--drift-toleranz`
+einstellbar. Liegt die Drift ausserhalb, setzt die Messung
+`referenzfaehig: false`, markiert den Lauf als nicht referenzfähig und
+verweigert die sessionsübergreifende Rohwertung. Mit `--streng` endet der
+Lauf zusätzlich mit Exitcode 1.
+
+Für den Vergleich über Sessions wird jeder Messwert zusätzlich als
+**Verhältnis** ausgegeben:
+
+`Verhältnis = Messwert / Kontroll-p50`
+
+Das Verhältnis ist dimensionslos und bleibt lesbar, wenn die Maschine
+insgesamt langsamer oder schneller ist. 300/600 Knoten werden deshalb über
+ihr Verhältnis verglichen; rohe Millisekunden nur innerhalb eines
+referenzfähigen Laufs. Die Kontrolllast verändert weder SLO-Status noch
+Budget und ersetzt keinen Safari-Hardwaretest.
+
 ## 4. CPU-Profile
 
 | Profil | Verwendung |
@@ -110,9 +148,11 @@ Vergleichswerte werden trotzdem gegen das 120-Hz-Budget ausgewiesen.
 ## 6. Abnahmeregel
 
 Ein Referenzlauf ist bestanden, wenn für **Zeichnen, Ziehen und Zoom** bei
-600 Graphknoten, dpr 2 und beiden Referenz-Viewports jeweils das
-60-Hz-Profil `bestanden` ist. Das 120-Hz-Profil wird zusätzlich berichtet;
-auf 60-Hz-Hardware ist es nicht abnehmbar.
+600 Graphknoten, dpr 2 angefordert, Canvas-Cap 1,0 und beiden
+Referenz-Viewports jeweils das 60-Hz-Profil `bestanden` ist. Das
+120-Hz-Profil wird zusätzlich berichtet; auf 60-Hz-Hardware ist es nicht
+abnehmbar. Der aktuelle Messbericht steht in
+[performance/GLOBE-DPR-CAP-2026-11-29.md](performance/GLOBE-DPR-CAP-2026-11-29.md).
 
 Die 1000-Knoten-Messung und die CPU-Stressprofile sind Diagnose und dürfen
 nicht als Produktivlastnachweis interpretiert werden.

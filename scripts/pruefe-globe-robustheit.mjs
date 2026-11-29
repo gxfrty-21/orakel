@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 /**
- * Regressionstest für die drei Robustheitsfälle der 2D-Weltkugel:
+ * Regressionstest für die vier Robustheitsfälle der 2D-Weltkugel:
  *
  *   - Eine Bühne schmaler als 320 px behält ihre echte CSS-Breite; die
  *     interne Canvas-Breite wird nicht mehr auf 320 px aufgeblasen.
+ *   - Der Produktiv-Cap 1,0 begrenzt auch bei dpr 2 die Canvas-Auflösung.
  *   - slerp() bleibt bei exakt gegenüberliegenden Punkten endlich und
  *     normalisiert; die klassische sin(w)-Division würde dort durch fast
  *     null teilen.
@@ -53,7 +54,10 @@ function einheitsvektoren(werte) {
 let browser;
 try {
   browser = await chromium.launch({ headless: true });
-  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  const page = await browser.newPage({
+    viewport: { width: 1280, height: 900 },
+    deviceScaleFactor: 2,
+  });
   await page.goto(`${opts.url}/?pruefung=globe-robustheit#/overview`, { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('#globeDetail', { state: 'attached' });
 
@@ -66,7 +70,7 @@ try {
     const mod = await import('/static/globe2d.js?pruefung=globe-robustheit');
     const globe = new mod.IntelligenceGlobe(stage);
     const canvas = stage.querySelector('#globeCanvas');
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const dpr = globe.dpr;
 
     const a = [1, 0, 0];
     const slerpPunkte = b => [0.25, 0.5, 0.75].map(t => mod.slerp(a, b, t));
@@ -89,6 +93,9 @@ try {
       canvas: {
         cssBreite: canvas.getBoundingClientRect().width,
         cssHoehe: canvas.getBoundingClientRect().height,
+        windowDpr: window.devicePixelRatio,
+        canvasDpr: dpr,
+        maxDpr: globe.maxDpr,
         internBreite: canvas.width / dpr,
         internHoehe: canvas.height / dpr,
       },
@@ -109,6 +116,12 @@ try {
     Math.abs(stand.canvas.internBreite - stand.canvas.cssBreite) <= 1
       && Math.abs(stand.canvas.internHoehe - stand.canvas.cssHoehe) <= 1,
     `Canvas-Innenmass ${stand.canvas.internBreite}x${stand.canvas.internHoehe} folgt der CSS-Grösse ${stand.canvas.cssBreite}x${stand.canvas.cssHoehe} unter 320 px.`,
+  );
+  pruefe(
+    stand.canvas.windowDpr === 2
+      && stand.canvas.maxDpr === 1
+      && stand.canvas.canvasDpr === 1,
+    `Produktiv-Cap 1,0 rendert bei window.dpr ${stand.canvas.windowDpr} mit Canvas-dpr ${stand.canvas.canvasDpr}.`,
   );
   pruefe(einheitsvektoren(stand.slerp.gegenpol),
     'slerp() bleibt bei gegenüberliegenden Punkten endlich und normalisiert.');
