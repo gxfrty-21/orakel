@@ -46,7 +46,10 @@ function halteAktivenLinkSichtbar(link){
   if(nav.scrollWidth > nav.clientWidth + 1){
     const navKasten = nav.getBoundingClientRect();
     const linkKasten = link.getBoundingClientRect();
-    if(linkKasten.left < navKasten.left || linkKasten.right > navKasten.right){
+    // Die mobilen Rand-Fades sind 28 px breit. Ein Link, der nur knapp
+    // innerhalb des Ausschnitts liegt, soll nicht unter dem Fade verschwinden.
+    const fadeRand = 28;
+    if(linkKasten.left < navKasten.left + fadeRand || linkKasten.right > navKasten.right - fadeRand){
       const ziel = Math.max(0, Math.min(
         nav.scrollLeft + linkKasten.left - navKasten.left - (nav.clientWidth - linkKasten.width) / 2,
         nav.scrollWidth - nav.clientWidth,
@@ -73,7 +76,10 @@ function aktualisiereNavHoehe(){
   if(!hauptnav) return;
   const liste = hauptnav.querySelector('.nav-liste');
   if(!liste) return;
-  const abstand = Math.max(0, liste.offsetTop);
+  // offsetTop der Liste wandert, sobald sie sticky am Viewport klebt.
+  // Die verfügbare Höhe hängt deshalb am festen Layoutabstand der Sidebar.
+  const polster = parseFloat(getComputedStyle(hauptnav).paddingTop) || 0;
+  const abstand = Math.max(0, hauptnav.offsetTop + polster);
   const verfuegbar = Math.max(0, window.innerHeight - abstand);
   hauptnav.style.setProperty('--nav-sticky-max', `${verfuegbar}px`);
 }

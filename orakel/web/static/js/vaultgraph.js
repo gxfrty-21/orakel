@@ -142,6 +142,9 @@ function init() {
   });
   if (window.ResizeObserver) new ResizeObserver(() => resize()).observe(el.stage);
   else window.addEventListener('resize', resize);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && !document.getElementById('v-kb')?.hidden) { resize(); wecke(0.02); }
+  });
   resize();
 }
 
@@ -577,6 +580,7 @@ function fitToVisible() {
     minX = Math.min(minX, n.x); maxX = Math.max(maxX, n.x);
     minY = Math.min(minY, n.y); maxY = Math.max(maxY, n.y);
   }
+  if (![minX, minY, maxX, maxY].every(Number.isFinite)) return;
   const dx = Math.max(1, maxX - minX), dy = Math.max(1, maxY - minY);
   const k = clamp(Math.min((state.width - 70) / dx, (state.height - 64) / dy), 0.3, 1.6);
   state.t.k = k;
@@ -585,15 +589,25 @@ function fitToVisible() {
   state.userMoved = false;
 }
 
+function hatSichtbarenKnoten() {
+  if (!state.knoten.length || !state.width || !state.height) return false;
+  const a = world({ x: 0, y: 0 });
+  const b = world({ x: state.width, y: state.height });
+  return state.knoten.some(n => sichtbar(n)
+    && Number.isFinite(n.x) && Number.isFinite(n.y)
+    && n.x >= a.x && n.x <= b.x && n.y >= a.y && n.y <= b.y);
+}
+
 function resize() {
   if (!el.stage || !el.canvas) return;
   const r = el.stage.getBoundingClientRect();
+  if (!r.width || !r.height) return;
   state.width = Math.max(240, Math.round(r.width));
   state.height = Math.max(280, Math.round(r.height));
   state.dpr = Math.min(2, window.devicePixelRatio || 1);
   el.canvas.width = Math.round(state.width * state.dpr);
   el.canvas.height = Math.round(state.height * state.dpr);
-  if (state.geladen && !state.userMoved) fitToVisible();
+  if (state.geladen && (!state.userMoved || !hatSichtbarenKnoten())) fitToVisible();
   draw();
 }
 

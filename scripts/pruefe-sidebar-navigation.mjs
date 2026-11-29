@@ -108,6 +108,7 @@ async function zustand(page, erwartet) {
       fokusId: fokus?.id || '',
       fokusKlasse: typeof fokus?.className === 'string' ? fokus.className : '',
       fokusIstUeberschrift: fokus === überschrift,
+      fokusOutline: fokus ? getComputedStyle(fokus).outlineStyle : '',
       ueberschrift: überschrift?.textContent?.trim() || '',
     };
   }, erwartet);
@@ -452,6 +453,42 @@ async function pruefeStickySidebar(page) {
       `Auf #/${route} sind nach dem Scrollen nur ${stand.sichtbareLinks}/${stand.links} Links sichtbar`);
   }
 
+  // Regression: Am Seitenende wurde die sticky Liste zuvor mit max-height 0
+  // gemessen und blieb danach auch am Seitenanfang unsichtbar.
+  await page.setViewportSize({ width: 1280, height: 500 });
+  await page.goto(`${opts.url}/?v=sticky-kurz#/kb`, { waitUntil: 'networkidle' });
+  await page.waitForFunction(() => document.querySelectorAll('#hauptnav .nav[data-v]').length === 10);
+  await warteAufRoute(page, 'kb');
+  await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+  await page.waitForTimeout(100);
+  const kurzUnten = await page.evaluate(() => {
+    const liste = document.querySelector('.nav-liste');
+    const kasten = liste.getBoundingClientRect();
+    return {
+      hoehe: Math.round(kasten.height),
+      maxHoehe: Math.round(parseFloat(getComputedStyle(liste).maxHeight)),
+    };
+  });
+  pruefe(kurzUnten.hoehe > 0 && kurzUnten.maxHoehe > 0,
+    `Sidebar kollabiert am Seitenende bei 1280 × 500 (Höhe ${kurzUnten.hoehe}, max-height ${kurzUnten.maxHoehe})`);
+  await page.evaluate(() => scrollTo(0, 0));
+  await page.waitForTimeout(100);
+  const kurzOben = await page.evaluate(() => {
+    const liste = document.querySelector('.nav-liste');
+    const aktiv = liste.querySelector('.nav[aria-current="page"]');
+    const kasten = liste.getBoundingClientRect();
+    const linkKasten = aktiv.getBoundingClientRect();
+    return {
+      hoehe: Math.round(kasten.height),
+      maxHoehe: Math.round(parseFloat(getComputedStyle(liste).maxHeight)),
+      aktivSichtbar: linkKasten.top >= kasten.top - 1 && linkKasten.bottom <= kasten.bottom + 1,
+    };
+  });
+  pruefe(kurzOben.hoehe > 0 && kurzOben.maxHoehe > 0 && kurzOben.aktivSichtbar,
+    `Sidebar bleibt nach dem Zurückscrollen bei 1280 × 500 nicht sichtbar (Höhe ${kurzOben.hoehe}, max-height ${kurzOben.maxHoehe}, aktiv sichtbar: ${kurzOben.aktivSichtbar})`);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  notiere('kurzer Viewport: Sidebar bleibt am Seitenende und nach dem Zurückscrollen sichtbar');
+
   await page.locator('.nav[data-v="overview"]').click();
   await warteAufRoute(page, 'overview');
 
@@ -496,7 +533,6 @@ async function pruefeStickySidebar(page) {
       oben: liste.classList.contains('fade-oben'),
       unten: liste.classList.contains('fade-unten'),
       scrollbarWidth: stil.scrollbarWidth,
-      scrollbarColor: stil.scrollbarColor,
       scrollTop: Math.round(liste.scrollTop),
     };
   });
@@ -514,9 +550,7 @@ async function pruefeStickySidebar(page) {
   const pruefeVertikaleAffordanz = async kontext => {
     let fade = await fadeStand();
     pruefe(fade.ueberlaeuft, `${kontext}: Linkliste überläuft nicht für den Fade-Test`);
-    pruefe(fade.scrollbarWidth === 'thin', `${kontext}: Scrollbar ist nicht schmal (${fade.scrollbarWidth})`);
-    pruefe(fade.scrollbarColor !== 'auto' && fade.scrollbarColor !== '',
-      `${kontext}: Scrollbar hat keine sichtbare Farbe (${fade.scrollbarColor})`);
+    pruefe(fade.scrollbarWidth === 'none', `${kontext}: Scrollbar ist sichtbar (${fade.scrollbarWidth})`);
 
     await setzeListeScroll('oben');
     fade = await fadeStand();
@@ -1108,6 +1142,7 @@ async function main() {
     pruefe(stand.currentBereiche.length === 1 && stand.currentBereiche[0] === 'lab',
       `aria-current nach Lab-Klick: ${stand.currentBereiche.join(', ') || 'fehlt'}`);
     pruefe(stand.fokusIstUeberschrift, 'Fokus liegt nach dem Lab-Klick nicht auf der Lab-Überschrift');
+    pruefe(stand.fokusOutline === 'none', `Mausklick zeigt noch einen Fokusrahmen (${stand.fokusOutline})`);
     pruefe(stand.titel.includes('Lab'), `Dokumenttitel nennt nicht Lab: ${stand.titel}`);
     notiere('Mausklick setzt Route, aria-current und Fokus auf die Überschrift');
 
