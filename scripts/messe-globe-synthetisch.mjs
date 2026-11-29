@@ -44,6 +44,7 @@ for (let i = 0; i < argv.length; i++) {
   else if (argv[i] === '--ergebnis') opts.ergebnis = argv[++i];
   else if (argv[i] === '--hilfe' || argv[i] === '-h') {
     console.log('Aufruf: node scripts/messe-globe-synthetisch.mjs [--url URL] [--breiten 390,1100] [--dprs 1,2] [--groessen 14,50,100,200,400,800] [--wiederholungen 80] [--interaktionen 50] [--ergebnis DATEI]');
+    console.log('Die Grössen werden numerisch sortiert. Die 8-ms-Grenze gilt erst ab mindestens zwei aufeinanderfolgenden Grössen >8 ms, alle grösseren ebenfalls >8.');
     process.exit(0);
   } else {
     console.error(`Unbekannte Option: ${argv[i]}`);
@@ -72,6 +73,12 @@ if (!Number.isFinite(opts.interaktionen) || opts.interaktionen < 10) {
   process.exit(2);
 }
 
+// Die Reihenfolge der CLI-Argumente darf die Messmatrix und die Auswertung
+// nicht verändern. Gleiche Werte werden nur einmal gemessen.
+opts.breiten = [...new Set(opts.breiten)].sort((a, b) => a - b);
+opts.dprs = [...new Set(opts.dprs)].sort((a, b) => a - b);
+opts.groessen = [...new Set(opts.groessen)].sort((a, b) => a - b);
+
 function quantil(werte, p) {
   if (!werte.length) return 0;
   const sortiert = [...werte].sort((a, b) => a - b);
@@ -92,8 +99,79 @@ function statistik(werte) {
   };
 }
 
-function ersteUeber8(ergebnisse, filter, feld) {
-  return ergebnisse.find(e => filter(e) && e[feld].p95 > 8) || null;
+const MIN_BESTAETIGUNGEN = 2;
+
+/**
+ * Sucht nicht den ersten p95-Ausreisser, sondern den Beginn eines stabilen
+ * Suffixes: mindestens zwei aufeinanderfolgende gemessene Grössen müssen über
+ * 8 ms liegen, und alle grösseren Messpunkte ebenfalls. Der letzte Messpunkt
+ * davor begrenzt den Übergangsbereich nach unten.
+ */
+function pruefeCanvasUndDpr(stand, angefordert, zelle) {
+  const dprAbweichung = Math.abs(stand.dpr - angefordert);
+  if (dprAbweichung > 1e-9) {
+    throw new Error(
+      `${zelle}: window.devicePixelRatio ist ${stand.dpr}, angefordert war ${angefordert}.`,
+    );
+  }
+  const canvasDpr = Math.min(2, stand.dpr);
+  const erwarteteBreite = Math.round(stand.cssBreite * canvasDpr);
+  const erwarteteHoehe = Math.round(stand.cssHoehe * canvasDpr);
+  if (Math.abs(stand.internBreite - erwarteteBreite) > 1
+    || Math.abs(stand.internHoehe - erwarteteHoehe) > 1) {
+    throw new Error(
+      `${zelle}: Canvas-Innenmass ${stand.internBreite}x${stand.internHoehe} passt nicht `
+      + `zu ${stand.cssBreite}x${stand.cssHoehe} CSS-px bei dpr ${canvasDpr} `
+      + `(erwartet ${erwarteteBreite}x${erwarteteHoehe}).`,
+    );
+  }
+}
+
+function robusteGrenze(ergebnisse, filter, feld) {
+  const werte = ergebnisse
+    .filter(filter)
+    .map(e => ({ graphKnoten: e.graphKnoten, p95: e[feld].p95 }))
+    .sort((a, b) => a.graphKnoten - b.graphKnoten);
+  const ueber8 = werte.filter(w => w.p95 > 8).map(w => w.graphKnoten);
+  let start = -1;
+  for (let i = 0; i < werte.length; i++) {
+    if (werte.slice(i).every(w => w.p95 > 8)) {
+      start = i;
+      break;
+    }
+  }
+
+  if (start === -1) {
+    return {
+      status: ueber8.length ? 'nicht_belastbar' : 'nicht_erreicht',
+      maxGraphKnoten: werte.length ? werte[werte.length - 1].graphKnoten : null,
+      ueber8,
+      werte,
+    };
+  }
+
+  const bestaetigungen = werte.length - start;
+  if (bestaetigungen < MIN_BESTAETIGUNGEN) {
+    return {
+      status: 'nicht_belastbar',
+      abGraphKnoten: werte[start].graphKnoten,
+      bestaetigungen,
+      ueber8,
+      werte,
+    };
+  }
+
+  const vorher = start > 0 ? werte[start - 1] : null;
+  return {
+    status: 'belastbar',
+    vonGraphKnoten: vorher ? vorher.graphKnoten : null,
+    bisGraphKnoten: werte[start].graphKnoten,
+    abGraphKnoten: werte[start].graphKnoten,
+    bestaetigtBisGraphKnoten: werte[werte.length - 1].graphKnoten,
+    bestaetigungen,
+    ueber8,
+    werte,
+  };
 }
 
 const ergebnisse = [];
@@ -125,6 +203,7 @@ try {
 
       await page.evaluate(({ stageBreite, stageHoehe }) => {
         document.body.innerHTML = `
+          <div style="position:fixed;right:8px;top:8px;z-index:10;padding:4px 8px;background:#3a1020;color:#ffb3d1;border:1px solid #ff63b0;font:12px system-ui,sans-serif">TESTDATEN · synthetische Graphmessung · keine Produktivdaten</div>
           <div id="bench" style="display:flex;align-items:flex-start;font:12px system-ui,sans-serif;margin:0">
             <div id="globeSources" style="width:120px;height:${stageHoehe}px;overflow:hidden"></div>
             <div id="globeStage" style="position:relative;flex:0 0 auto;width:${stageBreite}px;height:${stageHoehe}px">
@@ -167,31 +246,37 @@ try {
             const farben = ['#38e8ff', '#e8c46a', '#ff63b0', '#8ffcff', '#c58cff'];
             const quellen = Array.from({ length: 6 }, (_, i) => ({
               id: `q${i}`,
-              name: `Quelle ${i + 1}`,
+              name: `TESTDATEN · Quelle ${i + 1}`,
               color: farben[i % farben.length],
               count: i % 3,
+              demo: true,
+              testdaten: true,
             }));
             const abteilungen = Array.from({ length: 6 }, (_, i) => ({
               id: `d${i}`,
-              name: `Abteilung ${i + 1}`,
+              name: `TESTDATEN · Abteilung ${i + 1}`,
               color: farben[(i + 2) % farben.length],
               agent_runs: i % 4,
               active: i % 3 === 0,
+              demo: true,
+              testdaten: true,
             }));
             const graph = Array.from({ length: anzahl }, (_, i) => ({
               id: `k${i}`,
               type: 'claim',
               category: i % 3 === 0 ? 'Signal' : 'Claim',
-              title: `Synthetischer Knoten ${i + 1}`,
-              summary: 'Nur für die synthetische Messung.',
+              title: `TESTDATEN · Knoten ${i + 1}`,
+              summary: 'Rein synthetische Testdaten; nicht aus SQLite oder dem Produktivgraph.',
               source: quellen[i % quellen.length].name,
               department: abteilungen[i % abteilungen.length].name,
               relevance: 0.2 + (i % 8) * 0.1,
               active: i % 17 === 0,
               color: farben[i % farben.length],
+              demo: true,
+              testdaten: true,
             }));
             const nodes = [
-              { id: 'hub', type: 'hub', title: 'Hub', color: '#38e8ff' },
+              { id: 'hub', type: 'hub', title: 'TESTDATEN · Hub', color: '#38e8ff', demo: true, testdaten: true },
               ...quellen.map(q => ({ ...q, id: `source:${q.id}`, type: 'source', title: q.name })),
               ...abteilungen.map(a => ({ ...a, id: `dept:${a.id}`, type: 'department', title: a.name })),
               ...graph,
@@ -225,12 +310,14 @@ try {
               sources: quellen,
               departments: abteilungen,
               counts: { nodes: nodes.length, edges: edges.length },
-              activity: { label: 'Synthetische Messung', detail: 'Keine Produktivdaten' },
-              window: { label: 'synthetisch' },
+              activity: { label: 'TESTDATEN · synthetische Messung', detail: 'Keine Produktivdaten' },
+              window: { label: 'TESTDATEN · synthetisch' },
               generated_at: '2026-11-29T00:00:00Z',
-              legend: farben.map((color, i) => ({ color, label: `Synthetisch ${i + 1}` })),
+              legend: farben.map((color, i) => ({ color, label: `TESTDATEN · Typ ${i + 1}` })),
               demo: true,
-              demo_hinweis: 'Synthetische Messdaten',
+              testdaten: true,
+              datenquelle: 'messe-globe-synthetisch',
+              demo_hinweis: 'TESTDATEN · ausschliesslich synthetische Messdaten',
             };
             return { data, knoten: anzahl, knotenGesamt: nodes.length, kanten: edges.length };
           },
@@ -294,6 +381,19 @@ try {
           return d;
         }, { anzahl });
 
+        const stand = await page.evaluate(() => {
+          const canvas = document.getElementById('globeCanvas');
+          const rect = canvas.getBoundingClientRect();
+          return {
+            dpr: window.devicePixelRatio || 1,
+            cssBreite: rect.width,
+            cssHoehe: rect.height,
+            internBreite: canvas.width,
+            internHoehe: canvas.height,
+          };
+        });
+        pruefeCanvasUndDpr(stand, dpr, `${anzahl} Knoten bei ${breite}px`);
+
         const roh = await page.evaluate(({ wiederholungen, interaktionen }) => ({
           zeichnen: window.__globeBench.messeZeichnen(wiederholungen),
           ziehen: window.__globeBench.messeZiehen(interaktionen),
@@ -307,7 +407,18 @@ try {
           breite,
           hoehe,
           stage: { breite: stage.breite, hoehe: stage.hoehe },
-          dpr,
+          testdaten: true,
+          dprAngefordert: dpr,
+          dpr: stand.dpr,
+          dprGeprueft: Math.abs(stand.dpr - dpr) <= 1e-9,
+          canvas: {
+            cssBreite: stand.cssBreite,
+            cssHoehe: stand.cssHoehe,
+            internBreite: stand.internBreite,
+            internHoehe: stand.internHoehe,
+            erwarteteInternBreite: Math.round(stand.cssBreite * Math.min(2, stand.dpr)),
+            erwarteteInternHoehe: Math.round(stand.cssHoehe * Math.min(2, stand.dpr)),
+          },
           graphKnoten: graph.knoten,
           knotenGesamt: graph.knotenGesamt,
           kanten: graph.kanten,
@@ -326,8 +437,8 @@ try {
 
         const marke = Object.values(ergebnis.ueber8).some(Boolean) ? ' *' : '';
         console.log(
-          `${String(anzahl).padStart(4)} Knoten (${String(graph.knotenGesamt).padStart(4)} gesamt, `
-          + `${String(graph.kanten).padStart(4)} Kanten) · dpr ${dpr} · ${breite}px: `
+          `[TESTDATEN] ${String(anzahl).padStart(4)} Knoten (${String(graph.knotenGesamt).padStart(4)} gesamt, `
+          + `${String(graph.kanten).padStart(4)} Kanten) · dpr ${stand.dpr} (angefordert ${dpr}) · ${breite}px · Canvas ${stand.internBreite}x${stand.internHoehe}: `
           + `Zeichnen p95 ${ergebnis.zeichnen.p95} ms, `
           + `Ziehen p95 ${ergebnis.ziehen.p95} ms, `
           + `Zoom p95 ${ergebnis.zoom.p95} ms${marke}`,
@@ -338,33 +449,45 @@ try {
     }
   }
 
-  const schwelle = {};
+  const grenzen = {};
   for (const feld of ['zeichnen', 'ziehen', 'zoom']) {
-    schwelle[feld] = [];
+    grenzen[feld] = [];
     for (const breite of opts.breiten) {
       for (const dpr of opts.dprs) {
-        const treffer = ersteUeber8(
-          ergebnisse,
-          e => e.breite === breite && e.dpr === dpr,
-          feld,
-        );
-        schwelle[feld].push({
+        grenzen[feld].push({
           breite,
           dpr,
-          graphKnoten: treffer ? treffer.graphKnoten : null,
+          dprGemessen: [...new Set(
+            ergebnisse
+              .filter(e => e.breite === breite && e.dprAngefordert === dpr)
+              .map(e => e.dpr),
+          )],
+          ...robusteGrenze(
+            ergebnisse,
+            e => e.breite === breite && e.dprAngefordert === dpr,
+            feld,
+          ),
         });
       }
     }
   }
 
-  console.log('\nSchwelle p95 > 8 ms:');
+  console.log('\n8-ms-Grenze (belastbar erst ab mindestens zwei aufeinanderfolgenden Grössen >8 ms, alle grösseren ebenfalls):');
   for (const feld of ['zeichnen', 'ziehen', 'zoom']) {
     console.log(`  ${feld}:`);
-    for (const eintrag of schwelle[feld]) {
-      const text = eintrag.graphKnoten === null
-        ? `im Messbereich bis ${Math.max(...opts.groessen)} Knoten nicht erreicht`
-        : `ab ${eintrag.graphKnoten} Graphknoten`;
-      console.log(`    ${eintrag.breite}px / dpr ${eintrag.dpr}: ${text}`);
+    for (const eintrag of grenzen[feld]) {
+      let text;
+      if (eintrag.status === 'belastbar') {
+        text = eintrag.vonGraphKnoten === null
+          ? `ab ${eintrag.bisGraphKnoten} Graphknoten (bestätigt bis ${eintrag.bestaetigtBisGraphKnoten})`
+          : `zwischen ${eintrag.vonGraphKnoten} und ${eintrag.bisGraphKnoten} Graphknoten (bestätigt bis ${eintrag.bestaetigtBisGraphKnoten})`;
+      } else if (eintrag.status === 'nicht_erreicht') {
+        text = `bis ${eintrag.maxGraphKnoten} Graphknoten nicht erreicht`;
+      } else {
+        text = `nicht belastbar (p95 >8 bei ${eintrag.ueber8.join(', ')} Graphknoten; keine stabile Folge)`;
+      }
+      const roh = eintrag.werte.map(w => `${w.graphKnoten}→${w.p95}`).join(', ');
+      console.log(`    ${eintrag.breite}px / dpr ${eintrag.dpr}: ${text}; p95 ${roh}`);
     }
   }
 
@@ -372,18 +495,24 @@ try {
     mkdirSync(dirname(opts.ergebnis), { recursive: true });
     writeFileSync(opts.ergebnis, JSON.stringify({
       meta: {
+        schwellenregel: 'Belastbar erst ab mindestens zwei aufeinanderfolgenden gemessenen Graphgrössen >8 ms; alle grösseren ebenfalls >8. Einzelne p95-Ausreisser gelten nicht als Grenze.',
         zeit: new Date().toISOString(),
         url: opts.url,
         browser: version,
         headless: true,
         breiten: opts.breiten,
         dprs: opts.dprs,
+        dprGemessen: [...new Set(ergebnisse.map(e => e.dpr))],
+        dprGeprueft: ergebnisse.every(e => e.dprGeprueft),
         groessen: opts.groessen,
         wiederholungen: opts.wiederholungen,
         interaktionen: opts.interaktionen,
-        hinweis: 'Synthetische Daten, direkte _zeichnen()- und Ereigniszeiten ohne Compositor.',
+        testdaten: true,
+        datenquelle: 'synthetisch',
+        minBestaetigungen: MIN_BESTAETIGUNGEN,
+        hinweis: 'TESTDATEN: synthetische Daten, direkte _zeichnen()- und Ereigniszeiten ohne Compositor.',
       },
-      schwelle,
+      grenzen,
       ergebnisse,
     }, null, 2));
   }
