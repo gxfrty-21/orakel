@@ -223,6 +223,10 @@
       "ziel": "dateien/scripts/messe-globe-frames.mjs"
     },
     {
+      "quelle": "scripts/messe-globe-synthetisch.mjs",
+      "ziel": "dateien/scripts/messe-globe-synthetisch.mjs"
+    },
+    {
       "quelle": "scripts/pruefe-sidebar-navigation.mjs",
       "ziel": "dateien/scripts/pruefe-sidebar-navigation.mjs"
     },
