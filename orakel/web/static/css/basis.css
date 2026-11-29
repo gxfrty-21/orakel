@@ -72,7 +72,7 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
   .nav-liste{display:flex;flex-direction:column;gap:3px;position:sticky;top:0;
     max-height:var(--nav-sticky-max,100dvh);overflow-y:auto;
     --nav-fade-oben:0px;--nav-fade-unten:0px;
-    scrollbar-width:thin;scrollbar-color:#6b4a8f transparent;
+    scrollbar-width:none;-ms-overflow-style:none;
     mask-image:linear-gradient(180deg,transparent 0,#000 var(--nav-fade-oben),
       #000 calc(100% - var(--nav-fade-unten)),transparent 100%);
     -webkit-mask-image:linear-gradient(180deg,transparent 0,#000 var(--nav-fade-oben),
@@ -82,7 +82,7 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
   /* Per Tab fokussierte Links bekommen Abstand zu den Fade-Kanten, damit der
      Fokusrahmen nicht in der Ausblendung verschwindet. */
   .nav-liste .nav{scroll-margin-block:20px}
-  .nav-liste::-webkit-scrollbar{width:6px}
+  .nav-liste::-webkit-scrollbar{width:0;height:0}
   .nav-liste::-webkit-scrollbar-track{background:transparent}
   .nav-liste::-webkit-scrollbar-thumb{background:#6b4a8f;border-radius:999px}
   .nav-liste::-webkit-scrollbar-thumb:hover{background:var(--accent2)}
@@ -132,7 +132,10 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 
 main{padding:16px 16px 28px 22px;min-width:0}
 main:focus{outline:none}
-.view h1:focus{outline:2px solid var(--accent2);outline-offset:4px;border-radius:2px}
+.view h1:focus{outline:none}
+/* Der Fokus wird beim Routenwechsel programmatisch gesetzt. Nur bei echter
+   Tastaturbedienung bleibt ein dezenter, violetter Rahmen sichtbar. */
+.view h1:focus-visible{outline:1px solid rgba(192,139,255,.55);outline-offset:4px;border-radius:2px}
 
 .view{display:flex;flex-direction:column;gap:12px;max-width:1280px}
 
