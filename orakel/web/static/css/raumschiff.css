@@ -911,3 +911,90 @@
 @media (prefers-reduced-motion:reduce){
   .comms-head i{animation:none}
 }
+
+/* ==========================================================================
+   BILD-RAUMSCHIFF (static/raumschiff-bg.png)
+   Gemaltes Schiff als Hintergrund, darüber Räume, Schilder und Figuren.
+   ========================================================================== */
+
+#shipWorld.bg-world{width:1084px;padding:30px}
+
+.bg-ship{position:relative;width:1024px;height:1536px;filter:drop-shadow(0 0 40px rgba(255,45,154,.18))}
+
+.bg-bild,.bg-cv{position:absolute;left:0;top:0;width:1024px;height:1536px;pointer-events:none;
+  image-rendering:pixelated;image-rendering:crisp-edges;user-select:none;-webkit-user-drag:none}
+
+.bg-fehlt{position:absolute;left:50%;top:40%;z-index:9;transform:translateX(-50%);padding:14px 18px;
+  border:1px solid var(--bad,#ff3355);background:rgba(20,4,10,.92);font-family:var(--mono);font-size:13px;color:#ffc7ce}
+
+.bg-rooms{position:absolute;inset:0;z-index:2}
+
+.bg-room{--dept:#38e8ff;position:absolute;display:block;padding:0;margin:0;border:1px solid transparent;border-radius:2px;
+  background:transparent;color:inherit;font:inherit;cursor:pointer;transition:background .2s,border-color .2s,box-shadow .2s}
+
+.bg-room.is-deko{pointer-events:none}
+
+.bg-room:hover{border-color:color-mix(in srgb,var(--dept) 70%,transparent);
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--dept) 30%,transparent),inset 0 0 26px color-mix(in srgb,var(--dept) 22%,transparent),0 0 14px color-mix(in srgb,var(--dept) 35%,transparent)}
+
+.bg-room:focus-visible{outline:2px solid #fff;outline-offset:-2px}
+
+.bg-room.on{border-color:#ff3fa4;box-shadow:inset 0 0 0 1px #ff3fa4,inset 0 0 30px rgba(255,63,164,.22),0 0 20px rgba(255,63,164,.55)}
+
+/* Eigenes Schild über dem gemalten Schild */
+.bg-schild{position:absolute;z-index:3;display:flex;align-items:center;justify-content:center;gap:5px;height:19px;padding:0 8px;
+  transform:translate(-50%,-50%);white-space:nowrap;pointer-events:none;
+  border:1px solid color-mix(in srgb,var(--dept) 80%,#fff 10%);border-radius:2px;
+  background:linear-gradient(180deg,#141a2c,#070912);
+  box-shadow:0 0 0 1px #05040a,0 0 9px color-mix(in srgb,var(--dept) 45%,transparent),inset 0 1px 0 rgba(255,255,255,.1);
+  font-family:var(--mono);font-size:9.5px;letter-spacing:.1em;color:#f4f8ff}
+
+.is-dept[data-raum="deck"] .bg-schild{height:30px;padding:0 14px;font-size:14px;letter-spacing:.16em;
+  text-shadow:0 0 8px color-mix(in srgb,var(--dept) 80%,transparent)}
+
+.bg-schild b{font-weight:500}
+
+.bg-schild i{width:5px;height:5px;flex:0 0 5px;border-radius:50%;background:#6d6880}
+
+.has-run .bg-schild i{background:#3dff8f;box-shadow:0 0 6px #3dff8f}
+.has-wait .bg-schild i{background:#ffb84d;box-shadow:0 0 6px #ffb84d}
+.has-block .bg-schild i{background:#ff3355;box-shadow:0 0 7px #ff3355;animation:pxBlink .8s steps(1) infinite}
+.is-common .bg-schild i{background:var(--dept);box-shadow:0 0 6px var(--dept)}
+
+.bg-schild em{font-style:normal;min-width:0;padding:0 4px;font-size:8.5px;line-height:13px;letter-spacing:0;
+  color:#08060d;background:var(--dept);border-radius:1px}
+.bg-schild em:empty{display:none}
+
+/* Pausenräume zeigen nur beim Darüberfahren einen Rahmen */
+.bg-room.is-pause{--dept:#c9b6ff}
+
+/* Filter: andere Räume abdunkeln */
+.bg-world.filter-aktiv .bg-room:not(.is-filter-active){background:rgba(3,2,8,.62);border-color:transparent;box-shadow:none}
+.bg-world.filter-aktiv .bg-room.is-filter-active{border-color:var(--dept);
+  box-shadow:inset 0 0 0 1px var(--dept),0 0 22px color-mix(in srgb,var(--dept) 60%,transparent)}
+
+/* Namensschild über Figur */
+.bg-label{position:absolute;left:0;top:0;z-index:5;pointer-events:none;padding:2px 7px;white-space:nowrap;
+  border:1px solid var(--dept,#38e8ff);border-radius:2px;background:rgba(5,3,10,.92);
+  box-shadow:0 0 10px color-mix(in srgb,var(--dept,#38e8ff) 45%,transparent);
+  font-family:var(--mono);font-size:10px;letter-spacing:.05em;color:#fff}
+
+/* Statuszeile unter dem Hangar */
+.bg-status{position:absolute;left:50%;top:1292px;z-index:4;display:flex;align-items:center;gap:7px;transform:translateX(-50%);
+  padding:4px 12px;white-space:nowrap;pointer-events:none;border:1px solid rgba(56,232,255,.45);background:rgba(4,8,16,.85);
+  box-shadow:0 0 14px rgba(56,232,255,.2);font-family:var(--mono);font-size:10px;letter-spacing:.14em;color:#9ffcff}
+.bg-status i{width:6px;height:6px;border-radius:50%;background:#3dff8f;box-shadow:0 0 6px #3dff8f;animation:pxBlink 2s steps(1) infinite}
+
+#shipViewport.ist-figur{cursor:pointer}
+
+/* Crew-Liste in der Seitenleiste */
+.sd-crew{display:grid;gap:3px;margin-top:4px}
+.sd-crew-row{display:flex;align-items:center;gap:7px;min-width:0;width:100%;padding:5px 6px;text-align:left;cursor:pointer;
+  border:1px solid rgba(56,232,255,.12);border-left:2px solid var(--dept,#38e8ff);border-radius:1px;background:rgba(56,232,255,.025);color:#c8e6e2}
+.sd-crew-row:hover{border-color:var(--dept,#38e8ff);background:rgba(56,232,255,.07)}
+.sd-crew-av{display:grid;place-items:center;width:22px;height:22px;flex:0 0 22px;border:1px solid var(--dept,#38e8ff);
+  background:color-mix(in srgb,var(--dept,#38e8ff) 22%,#071311);font-family:var(--mono);font-size:10px;color:#fff}
+.sd-crew-txt{flex:1;min-width:0}
+.sd-crew-txt b{display:block;font-size:10.5px;font-weight:500;color:#eafffb;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sd-crew-txt small{display:block;font-family:var(--mono);font-size:7px;color:#6e9694;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sd-crew-row .pill{flex:0 0 auto;font-size:8px}

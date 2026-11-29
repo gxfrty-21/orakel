@@ -11,7 +11,7 @@ Broker-Order. `[paper] order_freigabe` bleibt als harte Policy-Sperre auf
 `false`.
 
 **Raumschiff-Doku:** [docs/raumschiff/README.md](docs/raumschiff/README.md)
-— Planung und aktueller 2D-Agenten-Querschnitt (103 Räume, elf Abteilungen, Zoom/Pan, Detailspalte).
+— Planung und aktueller 2D-Agenten-Querschnitt (25 Schauplätze für 103 Agenten, elf Abteilungen, Zoom/Pan, Detailspalte).
 
 **Architektur:** [docs/ARCHITEKTUR-KERN.md](docs/ARCHITEKTUR-KERN.md)
 — Grenze zwischen Handelskern (`orakel/kern/`) und Oberfläche, Prüfung in der
@@ -228,7 +228,7 @@ der erzeugte Rohbericht liegt nach dem Lauf unter
 | Risiko | 1 % je Trade bis Stop, 10 % Not-Stop, max. 15 Positionen, Engagement, Bargeld, Korrelation |
 | Paper-Takt | direkte SQLite-Simulation aus Kerzen; kein Broker-Aufruf, keine echten Orders |
 | Agenten | 80 bestehende Agenten in 8 Abteilungen, jeder mit echter Aufgabe und Ergebnis in der DB |
-| Company-Schicht | Phase 1: 103 Profile, SQLite-Queue mit Lease/Retry, Policy-Engine, Audit-Kette; Company-API für Übersicht, Agenten, Aufgaben, Details, Nachrichten, Räume und Konferenz; Agentenkommunikation mit Threads/Ack und persönliche Gedächtnisse; 2D-Agenten-Querschnitt mit 103 Räumen; Selbstlernschleife mit Strategiegewichten, Trefferquoten-Heatmap, Brain, Trade-Markern inkl. offener Paper-Positionen und Agenten-Mesh; 3D noch nicht |
+| Company-Schicht | Phase 1: 103 Profile, SQLite-Queue mit Lease/Retry, Policy-Engine, Audit-Kette; Company-API für Übersicht, Agenten, Aufgaben, Details, Nachrichten, Räume und Konferenz; Agentenkommunikation mit Threads/Ack und persönliche Gedächtnisse; 2D-Agenten-Querschnitt mit 25 Schauplätzen für 103 Agenten; Selbstlernschleife mit Strategiegewichten, Trefferquoten-Heatmap, Brain, Trade-Markern inkl. offener Paper-Positionen und Agenten-Mesh; 3D noch nicht |
 | Konferenz | 00:00 Europe/Zurich, Nachholen verpasster Termine, Protokoll im Vault |
 | Wissenszentrum | Obsidian-Vault mit Frontmatter, Tags, `[[Links]]` |
 | Dashboard | Orakel-Design, 12 Ansichten, Live-Polling, 2D-Agenten-Querschnitt, «Lauf starten» |
@@ -786,9 +786,9 @@ Job-Namen und `needs`-Ketten aus `tests.yml` bleiben unverändert.
 Für die Abnahme der Schiffsansicht auf echter Safari-Hardware:
 [Checkliste für Pan, Pinch und Tippen](docs/raumschiff/IPHONE-SAFARI-CHECKLISTE.md).
 Sie ergänzt den automatisierten Touch-Test und deckt Porträt, Querformat,
-Safari-Seitenzoom und die Legendenbedienung ab. Der Touch-Test prüft zusätzlich den
-2400-px-Grossmodus bei 1100 px Breite. Die Ergebnisse des letzten
-Chromium-Emulationslaufs stehen in
+Safari-Seitenzoom und die Legendenbedienung ab. Der Touch-Test prüft sechs
+Viewports, darunter zwei breite 1100-px-Ansichten ohne separaten Grossmodus. Die
+Ergebnisse des letzten Chromium-Emulationslaufs stehen in
 [TOUCH-EMULATION.md](docs/raumschiff/TOUCH-EMULATION.md).
 
 ## Trade-Panel-Browser-Test
@@ -1173,14 +1173,15 @@ Artefakt nicht die Namen des Hauptlaufs überschreiben. Schiffscluster-Befunde
 erhalten eigene Bildnamen wie
 `320px-ship-cluster-01-abteilung-b-hat-11-statt-10-agenten.png`; mit Präfix
 entsprechend `seed-tastatur-320px-ship-cluster-01-...png`. Ein CI-Selbsttest
-entfernt absichtlich Cluster S und einen Agenten aus Cluster A, erzeugt damit
-mehrere gleichzeitige Cluster-Befunde, schreibt seine Diagnose mit dem Präfix
-`selbsttest-` und verlangt für jeden Befund einen eigenen, nicht leeren
-Screenshot mit eindeutigem Namen sowie die Befunde in
-`selbsttest-text250-befunde.txt`. Ein eigener CI-Schritt prüft zusätzlich, dass
-mindestens zwei Clusterbefunde im selben Lauf eigene, nicht-leere
-Screenshotdateien mit eindeutigen Namen erhalten haben. Ein zweiter Selbsttest (`--selbsttest-agent`)
-entfernt gezielt einen Agenten aus Cluster A und verlangt den Befund samt Screenshot
+entfernt absichtlich den Abteilungsraum S, setzt den Zähler von A auf 9 und die
+Statuszeile auf 99 und erzeugt damit sechs gleichzeitige Cluster-Befunde. Er
+schreibt seine Diagnose mit dem Präfix `selbsttest-` und verlangt für jeden
+Befund einen eigenen, nicht leeren Screenshot mit eindeutigem Namen sowie die
+Befunde in `selbsttest-text250-befunde.txt`. Ein eigener CI-Schritt prüft
+zusätzlich, dass mindestens zwei Clusterbefunde im selben Lauf eigene,
+nicht-leere Screenshotdateien mit eindeutigen Namen erhalten haben. Ein zweiter
+Selbsttest (`--selbsttest-agent`) setzt den Zähler von A auf 9 und die
+Statuszeile auf 102 und verlangt den Befund samt Screenshot
 `selbsttest-agent-...-abteilung-a-hat-9-statt-10-agenten.png`. In GitHub Actions
 läuft derselbe Prüflauf als eigener
 Job `text250` der Workflow-Datei `.github/workflows/tests.yml`; bei Erfolg lädt
@@ -1294,13 +1295,14 @@ Zwei neue Ansichten im Dashboard, vollständig aus echten Daten:
 
 - **Weltkugel**: Handelsplätze je Symbol, Kurs, 24-h-Änderung, ATR, Regime und Korrelationen
   (letzte 500 Kerzen). Die Kugel ist Darstellung — die Zahlen kommen aus SQLite.
-- **Raumschiff**: Pixel-Art-Agenten-Querschnitt mit 103 Company-Agentenräumen in elf
-  Abteilungen (A–J und S), Zoom/Pan und rechter Detailspalte. Ein Klick öffnet Rolle,
-  Status und Aufgabe; Agentenraum und Konferenz liegen als Gemeinschaftsräume im
-  Schiff, die bisherigen Panels bleiben eingeklappt erhalten. Unter 1100 px
-  Viewportbreite gilt die kompakte 1500-px-Bühne, ab 1100 px der 2400-px-Grossmodus
-  mit 150/180/270 px hohen Räumen, 48-px-Türen und der reicheren Anhang-Pixelkunst.
-  Beim Wechsel wird das Schiff neu gezeichnet und neu eingepasst.
+- **Raumschiff**: Agenten-Querschnitt auf einem 1024 × 1536 grossen Schiffsfeld mit
+  25 Schauplätzen in elf Abteilungen (A–J und S), Zoom/Pan und rechter Detailspalte.
+  Die Abteilungsschilder zählen die 103 Company-Agenten (A–J je zehn, S drei); die
+  Summe und der Status stehen zusätzlich im Schiffskopf. Ein Klick auf eine Abteilung
+  öffnet Rolle, Status und Aufgabe der zugehörigen Agenten; Agentenraum und Konferenz
+  liegen als Gemeinschaftsräume im Schiff, die bisherigen Panels bleiben eingeklappt
+  erhalten. Die Bühne ist ein festes Bildfeld ohne separaten Grossmodus und wird per
+  «Fit» in den Viewport eingepasst.
 
 ### Grenzen dieser Phasen (ehrlich)
 

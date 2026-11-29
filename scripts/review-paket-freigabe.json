@@ -267,8 +267,8 @@
       "ziel": "dateien/web/static/index.html"
     },
     {
-      "quelle": "orakel/web/static/ship-gross.js",
-      "ziel": "dateien/web/static/ship-gross.js"
+      "quelle": "orakel/web/static/raumschiff-bg.png",
+      "ziel": "dateien/web/static/raumschiff-bg.png"
     },
     {
       "quelle": "orakel/web/static/style.css",

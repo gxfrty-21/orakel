@@ -1,7 +1,7 @@
 # Orakel Raumschiff — Planung und 2D-Umsetzung
 
-**Status:** Phase 1 umgesetzt (Company-Schicht); aktuelle Raumschiff-Ansicht ist der 2D-Agenten-Querschnitt `#v-ship` mit 103 Räumen in elf Abteilungen; Selbstlernschleife und die sechs Video-Add-ons sind additiv ergänzt<br>
-**Stand:** 28. November 2026
+**Status:** Phase 1 umgesetzt (Company-Schicht); aktuelle Raumschiff-Ansicht ist der 2D-Agenten-Querschnitt `#v-ship` mit 25 Schauplätzen für 103 Agenten in elf Abteilungen; Selbstlernschleife und die sechs Video-Add-ons sind additiv ergänzt<br>
+**Stand:** 29. November 2026
 **Grundlage:** bestehendes Orakel-Projekt in diesem Repository  
 **Entscheidung des Owners:** Phase 1 freigegeben; 2D ist die aktuelle Darstellung
 
@@ -12,9 +12,10 @@ Mitternachtskonferenz, den Ressourcenplan und einen realistischen Entwicklungspl
 vorlegen. Phase 1 ist inzwischen als additive Company-Schicht umgesetzt: 103 Profile,
 SQLite-Queue, Policy-Engine, Audit-Kette und CLI. Ein begehbarer 3D-Prototyp des
 Hauptzentrale existierte kurzzeitig und wurde am 12. November 2026 wieder
-entfernt. Die aktuelle Umsetzung ist der 2D-Agenten-Querschnitt: 103 Company-Agenten,
-jeder mit einem eigenen Raum, gruppiert nach elf Abteilungen (A–J mit je zehn
-Fachagenten und S mit drei Sekretären). Agentenraum und Konferenz liegen als
+entfernt. Die aktuelle Umsetzung ist der 2D-Agenten-Querschnitt: 25 Schauplätze,
+gruppiert nach elf Abteilungen (A–J mit je zehn Fachagenten und S mit drei
+Sekretären). Die Abteilungsschilder zählen die 103 Company-Agenten; jeder Agent
+bleibt über seine Abteilung erreichbar. Agentenraum und Konferenz liegen als
 Gemeinschaftsräume direkt im Schiff; Meetingraum und Sekretariat bleiben unter einem
 eingeklappten Bereich erhalten. Die Company-API für Übersicht, Agentenstatus, Aufgaben, Detailprofile,
 Nachrichten, Raumstatus und die letzte Konferenz ist umgesetzt. Agenten können
@@ -30,9 +31,9 @@ Fakten-Datenbank, Richter, Risikomanager, Spider Intelligence, Obsidian-Vault,
 80 historischen Lauf-Agenten in acht Abteilungen, einer automatischen
 Mitternachtskonferenz und einem Dashboard. Die „Weltkugel“ ist eine
 2D-Datenvisualisierung des Intelligence-Graphen. Die „Raumschiff“-Ansicht ist der
-2D-Agenten-Querschnitt mit 103 Company-Agentenräumen in elf Abteilungen; die 80
+2D-Agenten-Querschnitt mit 25 Schauplätzen in elf Abteilungen; die 80
 Lauf-Rollen bleiben die Datenbasis für Aktivitäten, die 103 Company-Profile sind die
-sichtbare Schiffsbelegung. Ein begehbarer 3D-Prototyp wurde am 12. November 2026
+sichtbare Schiffsbelegung und werden in den Abteilungsschildern gezählt. Ein begehbarer 3D-Prototyp wurde am 12. November 2026
 entfernt.
 
 Der vorgeschlagene Ausbau ist deshalb **kein Neubau neben dem Projekt**, sondern eine
@@ -127,7 +128,8 @@ Paper-only, SQLite und die Company-Phase 1; die 3D-Punkte sind zurückgestellt.
 1. **Acht Decks, 49 Räume (Planung, nicht die aktuelle 2D-Ansicht).** Executive,
    Command, Research, Intelligence, Trading, Engineering, Security und Knowledge.
    Zentraler Liftschacht und Atrium verbinden alle Ebenen. Der Grundriss steht in
-   `RAUMBUCH.md`; der umgesetzte 2D-Querschnitt nutzt stattdessen 103 Agentenräume.
+   `RAUMBUCH.md`; der umgesetzte 2D-Querschnitt nutzt stattdessen 25 Schauplätze
+   für 103 Agenten.
 2. **Zehn Fachabteilungen mit je zehn Agenten, plus drei Sekretäre.** Insgesamt 103
    Agenten in elf Abteilungsgruppen (A–J und S). Die neuen Abteilungen sind Globale
    Intelligence (I) und Sicherheit (J); S ist das Executive-Sekretariat. Die
@@ -145,8 +147,9 @@ Paper-only, SQLite und die Company-Phase 1; die 3D-Punkte sind zurückgestellt.
    und datengebunden. Ein lokales Open-Source-Modell ist optional für Formulierung,
    Zusammenfassung und CEO-Dialog; es trifft keine Handelsentscheidung und läuft
    nicht auf Railway. Keine kostenpflichtigen APIs.
-7. **Die `#v-ship`-Ansicht ist der aktuelle 2D-Agenten-Querschnitt.** Sie zeigt 103
-   Räume in elf Abteilungen mit Zoom, Verschieben und Detailspalte. Ein begehbarer
+7. **Die `#v-ship`-Ansicht ist der aktuelle 2D-Agenten-Querschnitt.** Sie zeigt 25
+   Schauplätze in elf Abteilungen mit Zoom, Verschieben und Detailspalte; die
+   Abteilungsschilder zählen die 103 Agenten. Ein begehbarer
    Command-Center-Prototyp wurde am 12. November 2026 entfernt; 3D ist zurückgestellt
    und braucht eine neue Freigabe.
 8. **Die Weltkugel bleibt.** Sie wird zum zentralen Exponat der Global Intelligence
@@ -164,14 +167,15 @@ Paper-only, SQLite und die Company-Phase 1; die 3D-Punkte sind zurückgestellt.
 CLI `python -m orakel unternehmen` und sieben neue Tests. Die Scheduler-Anbindung
 ist vorhanden, aber mit `[unternehmen] aktiv = false` standardmäßig aus.
 
-**Phase 2 — sichtbarer 2D-Agenten-Querschnitt (Stand 14.11.2026):** Im Dashboard gibt es
-`#v-ship` als zoombaren, verschiebbaren Querschnitt mit 103 Company-Agentenräumen,
-gruppiert nach elf Abteilungen: A–J mit je zehn Fachagenten und S (Executive
-Secretariat) mit drei Sekretären. Die genaue Zusammensetzung steht in der
+**Phase 2 — sichtbarer 2D-Agenten-Querschnitt (Stand 29.11.2026):** Im Dashboard gibt es
+`#v-ship` als zoombaren, verschiebbaren Querschnitt auf einem 1024 × 1536 grossen
+Schiffsfeld mit 25 Schauplätzen, gruppiert nach elf Abteilungen: A–J mit je zehn
+Fachagenten und S (Executive-Sekretariat) mit drei Sekretären. Die Abteilungsschilder
+zählen die 103 Agenten; ihre Summe und der Status `103 CREW · …` stehen zusätzlich
+im Schiffskopf. Die genaue Zusammensetzung steht in der
 [Abteilungsübersicht der Agentendoku](AGENTEN.md#2-abteilungsübersicht). Jede
-Abteilung hat eine eigene Farbe und Beschriftung; jeder Raum zeigt Name, Rolle,
-Status und offene Aufgaben. Fehlende Werte bleiben leer; es gibt keine
-Ersatzzahlen.
+Abteilung hat eine eigene Farbe und Beschriftung. Fehlende Werte bleiben leer; es
+gibt keine Ersatzzahlen.
 
 Über den Abteilungen liegen die Gemeinschaftsräume **Agentenraum** und **Konferenz**.
 Der Agentenraum führt die elf Abteilungen mit Agentenzahl; die Konferenz zeigt
@@ -180,22 +184,22 @@ Beide sind aus der Hauptnavigation entfernt und nur noch im Schiff erreichbar. D
 bisherigen Panels für Lage, Meetingraum und Sekretariat bleiben unter
 «Lage, Meetingraum und Sekretariat» eingeklappt erhalten.
 
-Ein Klick auf einen Raum öffnet rechts Rolle, Status, offene und laufende Aufgaben,
-Mission, letzte Aufgabe und Berichtslinie. `+`/`−`, Mausrad, Zwei-Finger-Gesten und
-`Fit` steuern den Zoom; Ziehen verschiebt das Schiff, wobei an jedem Rand
-mindestens 72 px des Schiffskörpers im Viewport bleiben; der Innenabstand
-der Bühne zählt dabei nicht als sichtbares Schiff. Die Zoom-/Fit-Leiste liegt in jedem Zoom über
-dem Schiffsinhalt. Die Darstellung ist Pixel-Art auf Canvas ohne 3D-Framework und
-bleibt bei 250 % Schrift in zwölf Ansichten und drei Breiten ohne Überläufe.
+Ein Klick auf einen Abteilungsraum öffnet rechts die zugehörigen Agenten, ihre
+Rolle, Status, offene und laufende Aufgaben, Mission, letzte Aufgabe und
+Berichtslinie. `+`/`−`, Mausrad, Zwei-Finger-Gesten und `Fit` steuern den Zoom;
+Ziehen verschiebt das Schiff, wobei an jedem Rand mindestens 72 px des
+Schiffskörpers im Viewport bleiben; der Innenabstand der Bühne zählt dabei nicht
+als sichtbares Schiff. Die Zoom-/Fit-Leiste liegt in jedem Zoom über dem
+Schiffsinhalt. Die Darstellung ist eine illustrierte Draufsicht ohne 3D-Framework
+und bleibt bei 250 % Schrift in zwölf Ansichten und drei Breiten ohne Überläufe.
 
-Die Schiffsbühne ist responsiv: Bis 1099 px Viewportbreite gilt die kompakte
-1500-px-Fassung. Ab 1100 px aktiviert sich der 2400-px-Grossmodus mit 150 px hohen
-Agentenräumen, 180 px hohen Gemeinschaftsräumen, 270 px hohen Hangar-/Warp-Räumen
-und 18 px breiten Türen. Die reichere Kunst aus dem 2400-px-Anhang liegt im
-eigenen Modul `ship-gross.js`; der kompakte Modus behält seine bisherige Kunst.
-Beim Überschreiten der Grenze werden DOM, Kunst und Zoom neu aufgebaut. Auf
-Desktop startet die Ansicht als grosser, lesbarer Ausschnitt (ca. 64–78 %);
-der «Fit»-Knopf setzt weiterhin den vollständigen Überblick.
+Die Schiffsbühne ist responsiv und hat **einen** festen Aufbau: Das Bildfeld ist
+1024 px breit und 1536 px hoch, die Räume liegen als absolute Trefferflächen
+darüber. Es gibt keinen separaten Grossmodus und keinen Moduswechsel beim
+Überschreiten einer Viewportbreite; «Fit» berechnet für jede Fenstergrösse den
+passenden Zoom. Das Hintergrundbild `raumschiff-bg.png` wird als WebP/PNG-Asset
+mit Cache-Parameter geladen; die Bedienelemente bleiben HTML/CSS und damit
+skalierbar und fokussierbar.
 
 ### Selbstlernschleife und Video-Add-ons (28.11.2026)
 
@@ -301,15 +305,17 @@ Werte bleiben leer. Die Form von Bericht und Übersicht prüfen
 30 Sekunden, solange die Ansicht geöffnet ist. Die Ansicht ist eine Darstellung,
 keine neue Datenquelle und keine Automation.
 
-Geprüft wird der Querschnitt mit 302 pytest-Tests, dem 250-%-Lauf über zwölf
-Ansichten und drei Breiten sowie dem Negativtest, der sechzehn absichtliche
-Fehler — darunter ein fehlender Abteilungstab, ein fehlender und ein
+Geprüft wird der Querschnitt mit der vollständigen pytest-Suite, dem 250-%-Lauf
+über zwölf Ansichten und drei Breiten sowie dem Negativtest, der sechzehn
+absichtliche Fehler — darunter ein fehlender Abteilungstab, ein fehlender und ein
 zusätzlicher Agent, eine doppelte Agenten-ID bei gleicher Agentenzahl, ein
 fehlender Widerspruchsgrund, eine fehlende Widerspruchssicherheit sowie
 abgeschnittener Inhalt, überlappende statische Steuerelemente und ein
-fehlender Fokusring — erkennen muss. Der sichtbare
-Agenten-Querschnitt und die Detailspalte werden zusätzlich im Browser auf 103
-Räume, elf Abteilungen, zwei Gemeinschaftsräume und Zoom ohne Seitenfehler geprüft.
+fehlender Fokusring — erkennen muss. Der sichtbare Agenten-Querschnitt und die
+Detailspalte werden zusätzlich im Browser auf 25 Schauplätze, elf
+Abteilungsräume, 103 Agenten in den Schildern, zwei Gemeinschaftsräume und Zoom
+ohne Seitenfehler geprüft. Der Touch-Test misst sechs Viewports; die kleinsten
+Räume bleiben bei 390 px mindestens 79,7 × 30,0 px gross.
 
 **Noch nicht umgesetzt:** 3D-Welt und begehbare Decks (zurückgestellt),
 autonomes Management, Mitternachtskonferenz als Führungsgremium, LLM und echte
@@ -340,8 +346,8 @@ sind nicht freigegeben.
 Die Freigabe für Phase 1 wurde erteilt; die 2D-Ansicht ist umgesetzt. Die früheren
 3D-Fragen sind damit **zurückgestellt, nicht beantwortet**:
 
-1. Die 8-Deck-/49-Raum-Planung bleibt Planung. Die aktuelle 2D-Ansicht hat 103
-   Agentenräume in elf Abteilungen und ist keine 3D-Umsetzung.
+1. Die 8-Deck-/49-Raum-Planung bleibt Planung. Die aktuelle 2D-Ansicht hat 25
+   Schauplätze für 103 Agenten in elf Abteilungen und ist keine 3D-Umsetzung.
 2. 3D (First-Person, Three.js, restliche Decks) ist nicht freigegeben.
 3. Keine LLM-Pflicht: Die Agenten arbeiten deterministisch und datengebunden.
 4. Offen bleiben autonomes Management und die Konferenz als Führungsgremium;
@@ -349,4 +355,6 @@ Die Freigabe für Phase 1 wurde erteilt; die 2D-Ansicht ist umgesetzt. Die früh
 
 Der aktuelle Arbeitsstand liegt in `orakel/company/` und
 `orakel/migrations/001_company.sql`; der 2D-Agenten-Querschnitt liegt in
-`orakel/web/static/`. Phase 1 ist implementiert, getestet und committet.
+`orakel/web/static/js/ansichten/raumschiff.js`, `orakel/web/static/css/raumschiff.css`
+und `orakel/web/static/raumschiff-bg.png`. Phase 1 ist implementiert, getestet und
+committet.
