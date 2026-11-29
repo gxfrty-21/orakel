@@ -191,7 +191,17 @@ export class IntelligenceGlobe {
       k.lon = v * Math.PI * 2;
       this.nodes.push(k);
     });
-    this.edgeListe = ((this.data && this.data.edges) || []).map((e, i) => ({ ...e, phase: (hash(e.from + '>' + e.to + i) % 1000) / 1000 }));
+    // Die Slerp-Punkte einer Kante haengen nur von ihren Endknoten ab und
+    // werden deshalb einmal beim Datenaufbau berechnet, nicht pro Frame.
+    this.edgeListe = ((this.data && this.data.edges) || []).map((e, i) => {
+      const a = this.byId.get(e.from), b = this.byId.get(e.to);
+      let punkte = null;
+      if (a && b && a.lat !== undefined && b.lat !== undefined) {
+        const va = einheit(a.lat, a.lon), vb = einheit(b.lat, b.lon);
+        punkte = Array.from({ length: 25 }, (_, k) => slerp(va, vb, k / 24));
+      }
+      return { ...e, phase: (hash(e.from + '>' + e.to + i) % 1000) / 1000, punkte };
+    });
   }
 
   /* ---------- Geometrie ---------- */
@@ -517,26 +527,50 @@ export class IntelligenceGlobe {
     ctx.save();
     for (const e of this.edgeListe) {
       const a = this.byId.get(e.from), b = this.byId.get(e.to);
-      if (!a || !b || a.lat === undefined || b.lat === undefined) continue;
-      const va = einheit(a.lat, a.lon), vb = einheit(b.lat, b.lon);
+      if (!a || !b || a.lat === undefined || b.lat === undefined || !e.punkte) continue;
       const hervor = fokus && (e.from === fokus || e.to === fokus);
       const schritte = 24;
       let vorher = null;
+      // Segmente je Kante sammeln: ein stroke() statt 24. Vorder- und
+      // Rueckseite brauchen getrennte Pfade wegen ihrer Alpha-Werte.
+      let vornePfad = null, hintenPfad = null;
+      let vorneOffen = false, hintenOffen = false;
       for (let i = 0; i <= schritte; i++) {
         const t = i / schritte;
-        const v = slerp(va, vb, t);
+        const v = e.punkte[i];
         const p = this._vektorProjekt(v, cx, cy, r, 1 + Math.sin(t * Math.PI) * 0.12);
         if (vorher && (p.z >= -0.05 || vorher.z >= -0.05)) {
           const vorne = p.z >= 0 && vorher.z >= 0;
-          ctx.strokeStyle = e.active ? `rgba(255,63,164,${hervor ? .95 : vorne ? .6 : .15})` : `rgba(56,232,255,${hervor ? .9 : vorne ? .35 : .08})`;
-          ctx.lineWidth = hervor ? 1.6 : 1;
-          ctx.beginPath(); ctx.moveTo(vorher.x, vorher.y); ctx.lineTo(p.x, p.y); ctx.stroke();
+          if (vorne) {
+            if (!vornePfad) vornePfad = new Path2D();
+            if (!vorneOffen) { vornePfad.moveTo(vorher.x, vorher.y); vorneOffen = true; }
+            vornePfad.lineTo(p.x, p.y);
+            hintenOffen = false;
+          } else {
+            if (!hintenPfad) hintenPfad = new Path2D();
+            if (!hintenOffen) { hintenPfad.moveTo(vorher.x, vorher.y); hintenOffen = true; }
+            hintenPfad.lineTo(p.x, p.y);
+            vorneOffen = false;
+          }
+        } else {
+          vorneOffen = false;
+          hintenOffen = false;
         }
         vorher = p;
       }
+      const farbe = e.active ? '255,63,164' : '56,232,255';
+      ctx.lineWidth = hervor ? 1.6 : 1;
+      if (hintenPfad) {
+        ctx.strokeStyle = `rgba(${farbe},${hervor ? (e.active ? .95 : .9) : (e.active ? .15 : .08)})`;
+        ctx.stroke(hintenPfad);
+      }
+      if (vornePfad) {
+        ctx.strokeStyle = `rgba(${farbe},${hervor ? (e.active ? .95 : .9) : (e.active ? .6 : .35)})`;
+        ctx.stroke(vornePfad);
+      }
       if (e.active && !this.ruhig) {
         const t = ((this.zeit * 0.006) + e.phase) % 1;
-        const p = this._vektorProjekt(slerp(va, vb, t), cx, cy, r, 1 + Math.sin(t * Math.PI) * 0.12);
+        const p = this._vektorProjekt(slerp(e.punkte[0], e.punkte[24], t), cx, cy, r, 1 + Math.sin(t * Math.PI) * 0.12);
         if (p.z >= 0) { ctx.fillStyle = '#ff7ac4'; ctx.beginPath(); ctx.arc(p.x, p.y, 1.8, 0, Math.PI * 2); ctx.fill(); }
       }
     }
