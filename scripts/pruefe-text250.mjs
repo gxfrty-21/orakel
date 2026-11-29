@@ -811,7 +811,7 @@ async function messeAnsicht(page, ansicht, breite) {
       if (!el.getClientRects().length) continue;
       if (el.closest('table.tbl')) continue;            // Tabellen werden separat belastet.
       if (el.closest('.vault-zoom')) continue;          // Unsichtbares 44-px-Trefferziel.
-      if (el.closest('.px-ship')) continue;             // Pixel-Art ist eine feste Zeichnung; Agentendetails skalieren rechts.
+      if (el.closest('.bg-ship')) continue;             // Bild- und Canvas-Ebene ist eine feste Zeichnung; Details skalieren rechts.
       const cs = getComputedStyle(el);
       if (['auto', 'scroll'].includes(cs.overflowX)) continue;
       if (cs.textOverflow === 'ellipsis') continue;     // Absichtlich gekürzt.
@@ -2411,39 +2411,36 @@ async function pruefeZoom(page, ansicht) {
 }
 
 /**
- * Prüft, ob alle elf sichtbaren Abteilungscluster des Raumschiffs gerendert
- * sind. Die Cluster kommen aus der Company-API und werden asynchron geladen;
- * ein fehlender oder doppelter Buchstabe sowie ein Agent in mehreren Clustern
+ * Prüft die elf sichtbaren Abteilungsräume und ihre Agentenzähler. Die Zahlen
+ * kommen aus der Company-API und werden asynchron geladen; ein fehlender oder
+ * doppelter Buchstabe, eine falsche Summe oder eine abweichende Statuszeile
  * müssen auffallen.
  */
 async function pruefeSchiffCluster(page) {
   await page.waitForFunction(() => {
     const tag = document.querySelector('#companyTag')?.textContent || '';
-    return document.querySelectorAll('#shipWorld .px-dept').length > 0
+    return document.querySelectorAll('#shipWorld .bg-room[data-dept]').length === 11
       || /API-FEHLER|keine Daten/.test(tag);
   }, null, { timeout: 5000 }).catch(() => {});
 
   const stand = await page.evaluate(() => {
-    const cluster = [...document.querySelectorAll('#shipWorld .px-dept')];
-    const gruppen = cluster.map(el => ({
-      code: (el.querySelector('.px-dept-head b')?.textContent || '').trim(),
-      agenten: el.querySelectorAll('.px-room[data-agent]').length,
-      ids: [...el.querySelectorAll('.px-room[data-agent]')].map(raum => raum.dataset.agent).filter(Boolean),
-    })).filter(g => g.code);
+    const raeume = [...document.querySelectorAll('#shipWorld .bg-room')];
+    const depts = [...document.querySelectorAll('#shipWorld .bg-room[data-dept]')].map(el => {
+      const code = (el.dataset.dept || '').trim();
+      const zaehler = (el.querySelector('.bg-schild em[data-zahl]')?.textContent || '').trim();
+      return {
+        code,
+        zaehler,
+        zahl: /^\d+$/.test(zaehler) ? Number(zaehler) : null,
+      };
+    });
+    const status = (document.querySelector('#bgStatus')?.textContent || '').replace(/\s+/g, ' ').trim();
+    const statusTreffer = status.match(/(\d+)\s*CREW/);
     return {
-      anzahl: cluster.length,
-      sichtbar: cluster.filter(el => el.getClientRects().length > 0).length,
-      codes: gruppen.map(g => g.code),
-      agenten: Object.fromEntries(gruppen.map(g => [g.code, g.agenten])),
-      ids: gruppen.flatMap(g => g.ids),
-      doppeltImCluster: gruppen.flatMap(g => {
-        const gesehen = new Set();
-        return g.ids.filter(id => {
-          if (gesehen.has(id)) return true;
-          gesehen.add(id);
-          return false;
-        }).map(id => ({ id, code: g.code }));
-      }),
+      raeume: raeume.length,
+      depts,
+      status,
+      statusZahl: statusTreffer ? Number(statusTreffer[1]) : null,
     };
   });
 
@@ -2451,32 +2448,35 @@ async function pruefeSchiffCluster(page) {
   const codes = Object.keys(erwartet);
   const erwarteteAgenten = Object.values(erwartet).reduce((summe, anzahl) => summe + anzahl, 0);
   const befunde = [];
-  if (stand.doppeltImCluster.length) {
-    const beschreibung = stand.doppeltImCluster.map(e => `${e.id} (${e.code})`).join(', ');
-    befunde.push(`Raumschiff: Agent ${beschreibung} erscheint doppelt im selben Cluster`);
+  const vorhandene = stand.depts.map(d => d.code);
+  const doppelt = vorhandene.filter((code, index) => code && vorhandene.indexOf(code) !== index);
+  if (stand.depts.length !== codes.length) {
+    befunde.push(`Raumschiff: ${stand.depts.length} statt ${codes.length} Abteilungsräume`);
   }
-  if (stand.ids.length !== erwarteteAgenten) {
-    befunde.push(`Raumschiff: ${stand.ids.length} statt ${erwarteteAgenten} Agenten insgesamt`);
-  }
-  const eindeutigeIds = new Set(stand.ids).size;
-  if (eindeutigeIds !== erwarteteAgenten) {
-    befunde.push(`Raumschiff: ${eindeutigeIds} statt ${erwarteteAgenten} eindeutige Agenten-IDs`);
-  }
-  if (stand.anzahl !== codes.length) befunde.push(`Raumschiff: ${stand.anzahl} statt ${codes.length} Abteilungscluster`);
-  if (stand.sichtbar !== codes.length) befunde.push(`Raumschiff: ${stand.sichtbar} statt ${codes.length} sichtbare Abteilungscluster`);
-  const fehlend = codes.filter(code => !stand.codes.includes(code));
+  if (stand.raeume !== 25) befunde.push(`Raumschiff: ${stand.raeume} statt 25 Schiffsräume`);
+  if (doppelt.length) befunde.push(`Raumschiff: Abteilung ${[...new Set(doppelt)].join(', ')} erscheint doppelt`);
+  const fehlend = codes.filter(code => !vorhandene.includes(code));
   if (fehlend.length) befunde.push(`Raumschiff: Abteilung ${fehlend.join(', ')} fehlt`);
-  const unbekannt = stand.codes.filter(code => !codes.includes(code));
+  const unbekannt = vorhandene.filter(code => !codes.includes(code));
   if (unbekannt.length) befunde.push(`Raumschiff: unbekannte Abteilung ${unbekannt.join(', ')}`);
-  const doppelteImCluster = new Set(stand.doppeltImCluster.map(e => e.id));
-  const mehrfach = [...new Set(stand.ids.filter((id, i) => stand.ids.indexOf(id) !== i))]
-    .filter(id => !doppelteImCluster.has(id));
-  if (mehrfach.length) befunde.push(`Raumschiff: Agent ${mehrfach.join(', ')} erscheint in mehreren Clustern`);
+  let summe = 0;
   for (const [code, soll] of Object.entries(erwartet)) {
-    if (!(code in stand.agenten)) continue;
-    if (stand.agenten[code] !== soll) {
-      befunde.push(`Raumschiff: Abteilung ${code} hat ${stand.agenten[code]} statt ${soll} Agenten`);
+    const dept = stand.depts.find(d => d.code === code);
+    if (!dept) continue;
+    if (!Number.isInteger(dept.zahl)) {
+      befunde.push(`Raumschiff: Abteilung ${code} hat keinen Agentenzähler`);
+      continue;
     }
+    summe += dept.zahl;
+    if (dept.zahl !== soll) {
+      befunde.push(`Raumschiff: Abteilung ${code} hat ${dept.zahl} statt ${soll} Agenten`);
+    }
+  }
+  if (summe !== erwarteteAgenten) {
+    befunde.push(`Raumschiff: ${summe} statt ${erwarteteAgenten} Agenten in den Abteilungen`);
+  }
+  if (stand.statusZahl !== erwarteteAgenten) {
+    befunde.push(`Raumschiff: Statuszeile nennt ${stand.statusZahl ?? '–'} statt ${erwarteteAgenten} Agenten`);
   }
   return befunde;
 }
@@ -2967,11 +2967,16 @@ async function pruefeNegativtest(opt) {
         id: 'text250.negativtest.raumschiff-abteilungscluster',
         name: 'Raumschiff-Abteilungscluster',
         mutieren: () => page.evaluate(() => {
-          const cluster = [...document.querySelectorAll('#shipWorld .px-dept')];
-          if (cluster.length !== 11) throw new Error('Schiffscluster nicht vollständig gefunden');
-          const s = cluster.find(el => (el.querySelector('.px-dept-head b')?.textContent || '').trim() === 'S');
-          if (!s) throw new Error('Schiffscluster S nicht gefunden');
+          const cluster = [...document.querySelectorAll('#shipWorld .bg-room[data-dept]')];
+          if (cluster.length !== 11) throw new Error('Abteilungsräume nicht vollständig gefunden');
+          const s = cluster.find(el => el.dataset.dept === 'S');
+          const a = cluster.find(el => el.dataset.dept === 'A');
+          if (!s || !a) throw new Error('Abteilungsraum S oder A nicht gefunden');
           s.remove();
+          const zaehler = a.querySelector('.bg-schild em[data-zahl]');
+          if (zaehler) zaehler.textContent = '9';
+          const status = document.querySelector('#bgStatus');
+          if (status) status.textContent = status.textContent.replace(/\d+\s*CREW/, '99 CREW');
         }),
       },
       {
@@ -2979,12 +2984,11 @@ async function pruefeNegativtest(opt) {
         id: 'text250.negativtest.raumschiff-abteilung-leer',
         name: 'Raumschiff-Abteilung leer',
         mutieren: () => page.evaluate(() => {
-          const cluster = [...document.querySelectorAll('#shipWorld .px-dept')];
-          const a = cluster.find(el => (el.querySelector('.px-dept-head b')?.textContent || '').trim() === 'A');
-          if (!a) throw new Error('Schiffscluster A nicht gefunden');
-          const raeume = [...a.querySelectorAll('.px-room[data-agent]')];
-          if (!raeume.length) throw new Error('Agentenräume in Cluster A nicht gefunden');
-          raeume.forEach(el => el.remove());
+          const a = document.querySelector('#shipWorld .bg-room[data-dept="A"]');
+          if (!a) throw new Error('Abteilungsraum A nicht gefunden');
+          const zaehler = a.querySelector('.bg-schild em[data-zahl]');
+          if (!zaehler) throw new Error('Agentenzähler in Abteilung A nicht gefunden');
+          zaehler.textContent = '';
         }),
       },
       {
@@ -2992,12 +2996,13 @@ async function pruefeNegativtest(opt) {
         id: 'text250.negativtest.raumschiff-agent-fehlt',
         name: 'Raumschiff-Agent fehlt',
         mutieren: () => page.evaluate(() => {
-          const cluster = [...document.querySelectorAll('#shipWorld .px-dept')];
-          const a = cluster.find(el => (el.querySelector('.px-dept-head b')?.textContent || '').trim() === 'A');
-          if (!a) throw new Error('Schiffscluster A nicht gefunden');
-          const raeume = [...a.querySelectorAll('.px-room[data-agent]')];
-          if (raeume.length !== 10) throw new Error(`Schiffscluster A hat ${raeume.length} statt 10 Agentenräume`);
-          raeume[0].remove();
+          const a = document.querySelector('#shipWorld .bg-room[data-dept="A"]');
+          if (!a) throw new Error('Abteilungsraum A nicht gefunden');
+          const zaehler = a.querySelector('.bg-schild em[data-zahl]');
+          if (!zaehler || zaehler.textContent.trim() !== '10') throw new Error('Abteilung A hat nicht 10 Agenten');
+          zaehler.textContent = '9';
+          const status = document.querySelector('#bgStatus');
+          if (status) status.textContent = status.textContent.replace(/\d+\s*CREW/, '102 CREW');
         }),
       },
       {
@@ -3005,14 +3010,13 @@ async function pruefeNegativtest(opt) {
         id: 'text250.negativtest.raumschiff-agent-zusaetzlich',
         name: 'Raumschiff-Agent zusätzlich',
         mutieren: () => page.evaluate(() => {
-          const cluster = [...document.querySelectorAll('#shipWorld .px-dept')];
-          const a = cluster.find(el => (el.querySelector('.px-dept-head b')?.textContent || '').trim() === 'A');
-          const b = cluster.find(el => (el.querySelector('.px-dept-head b')?.textContent || '').trim() === 'B');
-          if (!a || !b) throw new Error('Schiffscluster A und B nicht gefunden');
-          const raum = a.querySelector('.px-room[data-agent]');
-          const ziel = b.querySelector('.px-floor');
-          if (!raum || !ziel) throw new Error('Agentenraum oder Zielcluster nicht gefunden');
-          ziel.appendChild(raum.cloneNode(true));
+          const a = document.querySelector('#shipWorld .bg-room[data-dept="A"]');
+          if (!a) throw new Error('Abteilungsraum A nicht gefunden');
+          const zaehler = a.querySelector('.bg-schild em[data-zahl]');
+          if (!zaehler) throw new Error('Agentenzähler in Abteilung A nicht gefunden');
+          zaehler.textContent = '11';
+          const status = document.querySelector('#bgStatus');
+          if (status) status.textContent = status.textContent.replace(/\d+\s*CREW/, '104 CREW');
         }),
       },
       {
@@ -3020,18 +3024,11 @@ async function pruefeNegativtest(opt) {
         id: 'text250.negativtest.raumschiff-agent-doppelt',
         name: 'Raumschiff-Agent doppelt',
         mutieren: () => page.evaluate(() => {
-          const cluster = [...document.querySelectorAll('#shipWorld .px-dept')];
-          const a = cluster.find(el => (el.querySelector('.px-dept-head b')?.textContent || '').trim() === 'A');
-          const b = cluster.find(el => (el.querySelector('.px-dept-head b')?.textContent || '').trim() === 'B');
-          if (!a || !b) throw new Error('Schiffscluster A und B nicht gefunden');
-          const raumA = a.querySelector('.px-room[data-agent]');
-          const raumB = b.querySelector('.px-room[data-agent]');
-          if (!raumA || !raumB) throw new Error('Agentenräume in A oder B nicht gefunden');
-          const id = raumA.dataset.agent;
-          if (!id || raumB.dataset.agent === id) throw new Error('Keine unterschiedlichen Agenten-IDs gefunden');
-          raumB.dataset.agent = id;
-          const raeume = document.querySelectorAll('#shipWorld .px-room[data-agent]');
-          if (raeume.length !== 103) throw new Error(`Doppelte ID hat die Agentenzahl auf ${raeume.length} verändert`);
+          const a = document.querySelector('#shipWorld .bg-room[data-dept="A"]');
+          if (!a) throw new Error('Abteilungsraum A nicht gefunden');
+          const raeume = document.querySelectorAll('#shipWorld .bg-room[data-dept]');
+          if (raeume.length !== 11) throw new Error(`Doppelter Raum hat die Abteilungszahl auf ${raeume.length} verändert`);
+          a.parentElement.insertBefore(a.cloneNode(true), a.nextSibling);
         }),
       },
       {
@@ -3039,16 +3036,12 @@ async function pruefeNegativtest(opt) {
         id: 'text250.negativtest.raumschiff-agent-doppelt-im-selben-cluster',
         name: 'Raumschiff-Agent doppelt im selben Cluster',
         mutieren: () => page.evaluate(() => {
-          const cluster = [...document.querySelectorAll('#shipWorld .px-dept')];
-          const a = cluster.find(el => (el.querySelector('.px-dept-head b')?.textContent || '').trim() === 'A');
-          if (!a) throw new Error('Schiffscluster A nicht gefunden');
-          const raeume = [...a.querySelectorAll('.px-room[data-agent]')];
-          if (raeume.length < 2) throw new Error(`Schiffscluster A hat ${raeume.length} statt mindestens 2 Agentenräume`);
-          const id = raeume[0].dataset.agent;
-          if (!id || raeume[1].dataset.agent === id) throw new Error('Keine unterschiedlichen Agenten-IDs im selben Cluster gefunden');
-          raeume[1].dataset.agent = id;
-          const alle = document.querySelectorAll('#shipWorld .px-room[data-agent]');
-          if (alle.length !== 103) throw new Error(`Doppelte ID im selben Cluster hat die Agentenzahl auf ${alle.length} verändert`);
+          const a = document.querySelector('#shipWorld .bg-room[data-dept="A"]');
+          const b = document.querySelector('#shipWorld .bg-room[data-dept="B"]');
+          if (!a || !b) throw new Error('Abteilungsräume A und B nicht gefunden');
+          b.dataset.dept = 'A';
+          const alle = document.querySelectorAll('#shipWorld .bg-room[data-dept]');
+          if (alle.length !== 11) throw new Error(`Doppelter Abteilungscode hat die Raumzahl auf ${alle.length} verändert`);
         }),
       },
       {
@@ -3285,20 +3278,22 @@ async function pruefeScreenshotSelbsttest(url, bilderPfad, bildPraefix = '', opt
       () => (document.querySelector('#cMode')?.textContent || '').trim().length > 2,
       null, { timeout: 10000 },
     );
-    await page.waitForFunction(() => document.querySelectorAll('#shipWorld .px-dept').length === 11,
+    await page.waitForFunction(() => document.querySelectorAll('#shipWorld .bg-room[data-dept]').length === 11,
       null, { timeout: 10000 });
     // Der erste Datenrender darf den absichtlich entfernten Cluster nicht
     // gleich wieder einsetzen; danach bleibt das DOM bis zum 8-s-Refresh stabil.
     await page.waitForTimeout(1000);
     await page.evaluate(() => {
-      const cluster = [...document.querySelectorAll('#shipWorld .px-dept')];
-      const s = cluster.find(el => (el.querySelector('.px-dept-head b')?.textContent || '').trim() === 'S');
-      const a = cluster.find(el => (el.querySelector('.px-dept-head b')?.textContent || '').trim() === 'A');
-      if (!s || !a) throw new Error('Schiffscluster S oder A nicht gefunden');
+      const cluster = [...document.querySelectorAll('#shipWorld .bg-room[data-dept]')];
+      const s = cluster.find(el => el.dataset.dept === 'S');
+      const a = cluster.find(el => el.dataset.dept === 'A');
+      if (!s || !a) throw new Error('Abteilungsraum S oder A nicht gefunden');
       s.remove();
-      const raeume = [...a.querySelectorAll('.px-room[data-agent]')];
-      if (raeume.length !== 10) throw new Error(`Schiffscluster A hat ${raeume.length} statt 10 Agentenräume`);
-      raeume[0].remove();
+      const zaehler = a.querySelector('.bg-schild em[data-zahl]');
+      if (!zaehler || zaehler.textContent.trim() !== '10') throw new Error('Abteilung A hat nicht 10 Agenten');
+      zaehler.textContent = '9';
+      const status = document.querySelector('#bgStatus');
+      if (status) status.textContent = status.textContent.replace(/\d+\s*CREW/, '99 CREW');
     });
     const befunde = await pruefeSchiffCluster(page);
     const fehlend = befunde.find(text => text.includes('Abteilung S fehlt'));
@@ -3357,20 +3352,21 @@ async function pruefeAgentScreenshotSelbsttest(url, bilderPfad, bildPraefix = ''
       () => (document.querySelector('#cMode')?.textContent || '').trim().length > 2,
       null, { timeout: 10000 },
     );
-    await page.waitForFunction(() => document.querySelectorAll('#shipWorld .px-dept').length === 11,
+    await page.waitForFunction(() => document.querySelectorAll('#shipWorld .bg-room[data-dept]').length === 11,
       null, { timeout: 10000 });
     await page.waitForTimeout(1000);
     await page.evaluate(() => {
-      const a = [...document.querySelectorAll('#shipWorld .px-dept')]
-        .find(el => (el.querySelector('.px-dept-head b')?.textContent || '').trim() === 'A');
-      if (!a) throw new Error('Schiffscluster A nicht gefunden');
-      const raeume = [...a.querySelectorAll('.px-room[data-agent]')];
-      if (raeume.length !== 10) throw new Error(`Schiffscluster A hat ${raeume.length} statt 10 Agentenräume`);
-      raeume[0].remove();
+      const a = document.querySelector('#shipWorld .bg-room[data-dept="A"]');
+      if (!a) throw new Error('Abteilungsraum A nicht gefunden');
+      const zaehler = a.querySelector('.bg-schild em[data-zahl]');
+      if (!zaehler || zaehler.textContent.trim() !== '10') throw new Error('Abteilung A hat nicht 10 Agenten');
+      zaehler.textContent = '9';
+      const status = document.querySelector('#bgStatus');
+      if (status) status.textContent = status.textContent.replace(/\d+\s*CREW/, '102 CREW');
     });
     const befunde = await pruefeSchiffCluster(page);
     const fehlend = befunde.find(text => text.includes('Abteilung A hat 9 statt 10 Agenten'));
-    if (!fehlend) throw new Error(`Fehlender Agent in Cluster A wurde nicht gemeldet: ${befunde.join('; ')}`);
+    if (!fehlend) throw new Error(`Abweichender Zähler in Abteilung A wurde nicht gemeldet: ${befunde.join('; ')}`);
     const neue = [`360px/ship: ${fehlend}`];
     const { bilder, html } = await schreibeDiagnose(page, { bilder: bilderPfad, bildPraefix }, 360, 'ship', neue);
     const praefix = bildPraefix ? `${bildPraefix}-` : '';
@@ -3390,7 +3386,7 @@ async function pruefeAgentScreenshotSelbsttest(url, bilderPfad, bildPraefix = ''
     }
     meldeFall('text250.selbsttest.agent', true);
     if (opt) schreibeErgebnis(opt, { selbsttestAgentBefunde: befunde.length, selbsttestAgentScreenshots: bilder.length });
-    console.log(`Selbsttest OK: fehlender Agent in Cluster A · ${erwartet} · ${befundDatei}`);
+    console.log(`Selbsttest OK: Zähler von Abteilung A auf 9 · ${erwartet} · ${befundDatei}`);
   } finally {
     await browser.close();
   }
@@ -3445,7 +3441,7 @@ async function pruefeLegendeDesktop(browser, url) {
     );
     await page.locator('.nav[data-v="ship"]').click();
     await page.waitForFunction(
-      () => document.querySelectorAll('#shipWorld .px-dept').length === 11
+      () => document.querySelectorAll('#shipWorld .bg-room[data-dept]').length === 11
         && document.querySelector('#shipLegend')?.hidden === false,
       null, { timeout: 10000 },
     );
