@@ -106,10 +106,29 @@ def test_gewichte_aus_trades_und_richter(tmp_path):
     assert ergebnis["loop"][-1]["detail"].startswith("Ranking im Paper-Lauf")
 
     assert learning.gewicht_fuer(pfad, "gut") > learning.gewicht_fuer(pfad, "schlecht")
-    assert learning.gewicht_fuer(pfad, "unbekannt") == 1.0
+    gespeichert = learning.gewichte(pfad)
+    mittel = sum(gespeichert.values()) / len(gespeichert)
+    assert abs(learning.gewicht_fuer(pfad, "unbekannt") - mittel) < 1e-12
     with sqlite3.connect(pfad) as conn:
         assert conn.execute("SELECT COUNT(*) FROM strategie_gewichte").fetchone()[0] == 2
         assert conn.execute("SELECT COUNT(*) FROM lern_laeufe").fetchone()[0] == 1
+
+
+def test_ohne_eintrag_gilt_mittleres_gewicht_nicht_1_0(tmp_path):
+    pfad = _db(tmp_path)
+    gut = _validierung(pfad, "gut", "bestanden", 2.0)
+    _validierung(pfad, "schlecht", "abgelehnt", 0.5)
+    for _ in range(6):
+        _trade(pfad, gut, 100.0, 1.0)
+
+    learning.aktualisiere(pfad)
+    gespeichert = learning.gewichte(pfad)
+    mittel = sum(gespeichert.values()) / len(gespeichert)
+
+    assert learning.neutralgewicht({}) == 1.0
+    assert abs(learning.neutralgewicht(gespeichert) - mittel) < 1e-12
+    assert abs(learning.gewicht_fuer(pfad, "neu") - mittel) < 1e-12
+    assert learning.gewicht_fuer(pfad, "neu") < learning.gewicht_fuer(pfad, "gut")
 
 
 def test_richter_allein_ergibt_teilstand(tmp_path):

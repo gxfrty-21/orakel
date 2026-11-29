@@ -17,6 +17,10 @@ Formel (nachvollziehbar, ohne LLM):
 Damit ist die Summe der Gewichte immer 100 %. Ein einzelner Trade kann die
 Rangfolge nicht dominieren; mit wachsender Stichprobe nähert sich das Gewicht
 der tatsächlichen Paper-Leistung.
+
+Eine Strategie ohne gespeichertes Gewicht erhält das mittlere Gewicht aller
+Strategien. Ein fester Wert 1,0 wäre kein neutraler Ersatz, weil er jede
+gelernte Strategie übertreffen würde.
 """
 
 from __future__ import annotations
@@ -487,6 +491,20 @@ def gewichte(pfad: str | Path) -> dict[str, float]:
     return {str(name): float(gewicht) for name, gewicht in zeilen}
 
 
+def neutralgewicht(gewichte: dict[str, float]) -> float:
+    """Mittleres gespeichertes Gewicht als neutraler Ersatz für fehlende Einträge.
+
+    Die Gewichte summieren sich zu 1. Ein fester Wert 1,0 wäre deshalb kein
+    neutraler Ersatz, sondern würde jede gelernte Strategie schlagen. Ohne
+    gespeicherte Gewichte bleibt 1,0 der gemeinsame Wert; dann entscheidet wie
+    bisher der Out-of-Sample-Profit-Faktor.
+    """
+    if not gewichte:
+        return 1.0
+    return sum(gewichte.values()) / len(gewichte)
+
+
 def gewicht_fuer(pfad: str | Path, strategie: str) -> float:
-    """Gibt das gespeicherte Gewicht zurück; ohne Eintrag gilt neutral 1,0."""
-    return gewichte(pfad).get(strategie, 1.0)
+    """Gespeichertes Gewicht oder das mittlere Gewicht als neutraler Ersatz."""
+    gespeichert = gewichte(pfad)
+    return gespeichert.get(strategie, neutralgewicht(gespeichert))
