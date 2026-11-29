@@ -364,6 +364,18 @@ jobs:
           fi
           cat artifacts/text250/navigation.log
 
+          # Die drei Robustheitsfälle der Weltkugel nutzen denselben Seed-Server:
+          # Canvas-Breite unter 320 px, Slerp an Gegenpolen und Quellen-Links.
+          if ! node scripts/pruefe-globe-robustheit.mjs --url http://127.0.0.1:3000 \
+               --ergebnis artifacts/text250/globe-robustheit.json \
+               > artifacts/text250/globe-robustheit.log 2>&1; then
+            echo "--- Weltkugel-Robustheitstest fehlgeschlagen ---"
+            cat artifacts/text250/globe-robustheit.log
+            tail -50 artifacts/text250/server.log
+            exit 1
+          fi
+          cat artifacts/text250/globe-robustheit.log
+
           if ! node scripts/pruefe-text250.mjs --bilder artifacts/text250 \
                --ergebnis artifacts/text250/ergebnis.json | tee artifacts/text250/lauf.log; then
             echo "--- Serverprotokoll ---"

@@ -239,8 +239,11 @@ export class IntelligenceGlobe {
   _resize() {
     const rect = this.stage.getBoundingClientRect();
     const dpr = Math.min(2, window.devicePixelRatio || 1);
-    this.w = Math.max(320, Math.round(rect.width));
-    this.h = Math.max(320, Math.round(rect.height));
+    // Die interne Canvas-Grösse muss der CSS-Grösse folgen. Ein harter
+    // 320-px-Boden würde bei schmalen Bühnen Zeichnung und Trefferkoordinaten
+    // auseinanderlaufen lassen.
+    this.w = Math.max(1, Math.round(rect.width));
+    this.h = Math.max(1, Math.round(rect.height));
     this.dpr = dpr;
     this.canvas.width = Math.round(this.w * dpr);
     this.canvas.height = Math.round(this.h * dpr);
@@ -586,6 +589,7 @@ export class IntelligenceGlobe {
     if (!n) { box.hidden = true; return; }
     const zeit = n.time ? String(n.time).replace('T', ' ').slice(0, 16) : '—';
     const feld = (l, w) => `<span><small>${esc(l)}</small><b>${esc(w ?? '—')}</b></span>`;
+    const quelle = sichereUrl(n.url);
     box.hidden = false;
     box.innerHTML = `<div class="gd-top"><span class="gd-type${n.demo ? ' is-demo' : ''}">${esc(n.category || n.type || 'Knoten')}${n.demo ? ' · Demo' : ''}</span>
         <button type="button" class="gd-close" aria-label="Schliessen">×</button></div>
@@ -593,7 +597,7 @@ export class IntelligenceGlobe {
       ${n.summary ? `<p class="gd-summary">${esc(n.summary)}</p>` : ''}
       <div class="gd-grid">${feld('Quelle', n.source || '—')}${feld('Abteilung', n.department || '—')}${feld('Zeit', zeit)}${feld('Status', n.status || '—')}</div>
       ${n.detail ? `<p class="gd-detail">${esc(n.detail)}</p>` : ''}
-      ${n.url ? `<a class="gd-link" href="${esc(n.url)}" target="_blank" rel="noopener">Quelle öffnen ↗</a>` : ''}`;
+      ${quelle ? `<a class="gd-link" href="${esc(quelle)}" target="_blank" rel="noopener noreferrer">Quelle öffnen ↗</a>` : ''}`;
   }
 
   /* ---------- Listen links/rechts (wie bisher, plus data-node für die Linien) ---------- */
@@ -672,12 +676,28 @@ function einheit(lat, lon) {
   return [Math.cos(lat) * Math.sin(lon), Math.sin(lat), Math.cos(lat) * Math.cos(lon)];
 }
 
-function slerp(a, b, t) {
+export function slerp(a, b, t) {
   const dot = clamp(a[0] * b[0] + a[1] * b[1] + a[2] * b[2], -1, 1);
   const w = Math.acos(dot);
-  if (w < 1e-4) return a;
-  const s = Math.sin(w), fa = Math.sin((1 - t) * w) / s, fb = Math.sin(t * w) / s;
-  return [a[0] * fa + b[0] * fb, a[1] * fa + b[1] * fb, a[2] * fa + b[2] * fb];
+  if (w < 1e-4) return a.slice();
+
+  // Orthogonale Komponente von b relativ zu a. Diese Formulierung bleibt
+  // auch nahe der Gegenpolung stabil; die klassische sin(w)-Division würde
+  // dort durch fast null teilen.
+  let px = b[0] - dot * a[0], py = b[1] - dot * a[1], pz = b[2] - dot * a[2];
+  let laenge = Math.hypot(px, py, pz);
+  if (laenge < 1e-9) {
+    // Exakt gegenüberliegende Punkte: irgendeine stabile Orthogonalachse.
+    const achse = Math.abs(a[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0];
+    px = a[1] * achse[2] - a[2] * achse[1];
+    py = a[2] * achse[0] - a[0] * achse[2];
+    pz = a[0] * achse[1] - a[1] * achse[0];
+    laenge = Math.hypot(px, py, pz);
+    if (laenge < 1e-9) return a.slice();
+  }
+  px /= laenge; py /= laenge; pz /= laenge;
+  const c = Math.cos(t * w), s = Math.sin(t * w);
+  return [a[0] * c + px * s, a[1] * c + py * s, a[2] * c + pz * s];
 }
 
 function bezier(a, b) {
@@ -712,4 +732,15 @@ function hash(text) {
 
 function esc(text) {
   return String(text ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+export function sichereUrl(url) {
+  if (typeof url !== 'string' || !url.trim()) return null;
+  try {
+    const basis = typeof window !== 'undefined' && window.location ? window.location.href : undefined;
+    const ziel = new URL(url.trim(), basis);
+    return ziel.protocol === 'http:' || ziel.protocol === 'https:' ? ziel.href : null;
+  } catch (_) {
+    return null;
+  }
 }
