@@ -497,10 +497,13 @@ def baue_globe(cfg: Config, db: Facts, zeitraum: str = STANDARD_ZEITRAUM) -> dic
     for index, basis_quelle in enumerate(SOURCE_CHANNELS):
         q = quellen[basis_quelle["id"]]
         aktiv = _quelle_aktiv(q["last_seen"], jetzt_utc, stunden) if q["count"] else False
+        feed_configured = bool(basis_quelle.get("feed_configured", True))
         quellen_liste.append({
             **basis_quelle, "slot": index, "count": q["count"],
             "last_seen": q["last_seen"], "active": aktiv,
-            "status": "aktiv" if aktiv else ("verbunden" if q["count"] else "keine Daten"),
+            "feed_configured": feed_configured,
+            "status": ("kein Feed konfiguriert" if not feed_configured else
+                       "aktiv" if aktiv else ("verbunden" if q["count"] else "keine Daten")),
         })
         kanten.append({"from": f"source:{q['id']}", "to": "hub", "kind": "channel",
                        "active": aktiv, "derived": False, "label": "Datenkanal"})
@@ -534,7 +537,7 @@ def baue_globe(cfg: Config, db: Facts, zeitraum: str = STANDARD_ZEITRAUM) -> dic
             "category": "Quelle", "source": q["name"], "time": q["last_seen"],
             "relevance": None, "status": q["status"], "department": "—",
             "department_code": "", "summary": q["hint"], "count": q["count"],
-            "active": q["active"], "demo": False,
+            "feed_configured": q["feed_configured"], "active": q["active"], "demo": False,
         })
     for d in dept_liste:
         knoten.append({
@@ -584,7 +587,8 @@ def baue_globe(cfg: Config, db: Facts, zeitraum: str = STANDARD_ZEITRAUM) -> dic
         knoten.extend(demo_nodes)
         kanten.extend(demo_edges)
         for q in quellen_liste:
-            q["status"] = "Demo"
+            if q["feed_configured"]:
+                q["status"] = "Demo"
         for d in dept_liste:
             d["status"] = "Demo"
 
