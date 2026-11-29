@@ -262,10 +262,10 @@ Ausblendung. Mit «Bewegung reduzieren» bleiben Fades, Scrollen und
 Fokusführung unverändert; die Navigation nutzt keine Animationen oder
 Übergänge. Auf Desktop bleibt die Linkliste beim
 Scrollen langer Ansichten sichtbar; bei kurzen Viewports scrollt sie
-intern. Ihre Höhe ergibt sich aus der tatsächlichen Position der Linkliste
+intern. Ihre Höhe ergibt sich aus dem festen Layoutabstand der Sidebar
 unter Kopfzeile und Banner, und der aktive Link wird auch dort sichtbar
 gehalten. Bei überlaufender Desktop-Liste zeigen dezente Fades an den
-Enden weiteren Inhalt an; eine schlanke, farbige Scrollbar bleibt sichtbar.
+Enden weiteren Inhalt an; die Liste scrollt ohne sichtbaren Scrollbalken.
 Per Tab und Shift+Tab bleiben die fokussierten Links in der Liste und im
 Viewport sichtbar; ein Scroll-Abstand hält Fokusrahmen aus den Fade-Zonen.
 Im Querformat wird die Navigation beim Verlassen des Raumschiffs wieder
@@ -803,10 +803,39 @@ erscheint. Der Grenzlauf prüft bei 1099 px, dass HUD und Comms im Raumschiff
 ausgeblendet sind, während die Trade-Tabelle in Strategien sichtbar bleibt,
 und bei exakt 1100 px, dass HUD und Comms sichtbar sind und alle sechs
 Tabellenspalten sichtbar sind, nicht überlappen und die Tabelle ohne
-horizontalen Überlauf in ihren Scrollbereich passt. Der Lauf ist als CI-Job
+horizontalen Überlauf in ihren Scrollbereich passt. Dabei prüft er auch die
+Beschriftungen `P&L LETZTER LAUF (USD)`, `GESCHLOSSENE TRADES`,
+`LETZTE GESCHLOSSENE` und einen Datenstatus statt `LIVE`. Der Lauf ist als CI-Job
 `Trade- und Lern-Panel-Test` verdrahtet; lokal werden beide Dashboards
 parallel gestartet und das Skript mit `--url-leer` und `--url-positionen`
 aufgerufen.
+
+### HUD-P&L und Gesamtsumme prüfen
+
+Die HUD-P&L zeigt nur den **letzten abgeschlossenen Lauf** aus
+`zustand.letzter_lauf_id`. Innerhalb dieses Laufs werden inhaltsgleiche
+Validierungen (Symbol, Strategie, Schlüssel, Urteil und Trade-Liste) einmal
+gezählt; die jüngste Zeile bleibt erhalten. Ist kein Abschluss vorhanden,
+bleibt die HUD-P&L leer, statt ersatzweise die Gesamtsumme zu zeigen. Fehlen
+zum markierten Lauf passende Validierungen, zeigt das HUD ausdrücklich
+`UNVOLLSTÄNDIGER LAUF`. Die Gesamtsumme aller Trades steht weiterhin im
+Lernstand unter `quellen`.
+
+Der schreibgeschützte Befehl zeigt HUD-Lauf und Gesamtsumme getrennt und
+markiert `ALT` (nicht die jüngste Zeile derselben Symbol/Strategie/Schlüssel-
+Kombination), `DOPPELT` (gleiche Trade-Liste wie eine andere Zeile) und
+`VERWAIST` (Trades ohne vorhandene Validierung):
+
+```bash
+.venv/bin/python -m orakel hud-pnl
+.venv/bin/python -m orakel hud-pnl --db seed/orakel-seed.db --alle
+.venv/bin/python -m orakel hud-pnl --json
+```
+
+Der Befehl öffnet die Datenbank mit `mode=ro` und `query_only`, führt keine
+Migration aus und ändert keine Zeile. `--alle` zeigt auch Validierungen ohne
+Trades; ohne den Schalter erscheinen nur die Zeilen des HUD-Laufs. `HUD-Abgleich`
+muss die HUD-Summe und `Gesamt-Abgleich` die Summe aller Trades exakt bestätigen.
 
 ## Widerspruch von der API bis in die Karte
 
@@ -1296,6 +1325,10 @@ Zwei neue Ansichten im Dashboard, vollständig aus echten Daten:
 
 - **Weltkugel**: Handelsplätze je Symbol, Kurs, 24-h-Änderung, ATR, Regime und Korrelationen
   (letzte 500 Kerzen). Die Kugel ist Darstellung — die Zahlen kommen aus SQLite.
+  Scientific Research (ScienceDaily), Books & Publications (Guardian Books),
+  Video Intelligence (Vimeo Staff Picks) und External Research (NBER) sind
+  über eigene, robots.txt-geprüfte RSS-Feeds angebunden; die Quellenliste
+  zeigt ihren Datenstatus statt «kein Feed konfiguriert».
 - **Raumschiff**: Pixel-Art-Agenten-Querschnitt mit 103 Company-Agentenräumen in elf
   Abteilungen (A–J und S), Zoom/Pan und rechter Detailspalte. Ein Klick öffnet Rolle,
   Status und Aufgabe; Agentenraum und Konferenz liegen als Gemeinschaftsräume im

@@ -5,9 +5,11 @@
 **Umfang:** 32 Quellen mit `sprache = "en"` (31 RSS/Atom, 1 JSON-API)
 
 Diese Matrix prüft die tatsächlich im Nexus-Register konfigurierten englischen
-Quellen. Der alte Spider mit seinen sieben Feeds aus `config.toml` ist nicht
-Teil dieser Messung; die fünf pp-Google-News-Suchen aus dem pp-Probe-Korpus
-sind ebenfalls keine registrierten Feeds.
+Quellen. Der Spider mit seinen elf Feeds aus `config.toml` ist nicht Teil
+dieser Messung; seine vier zusätzlichen Spezialfeeds sind unten im Abschnitt
+[Spider-Feeds](#spider-feeds-in-configtoml) dokumentiert. Die fünf
+pp-Google-News-Suchen aus dem pp-Probe-Korpus sind ebenfalls keine
+registrierten Feeds.
 
 ## Methode
 
@@ -121,4 +123,44 @@ chronologische Sortierung.
   pp-Wert enthalten.
 - HTTP 200 und valides XML belegen die technische Abrufbarkeit, nicht die
   inhaltliche Qualität oder eine Mindestaktualität.
-- Der alte Spider mit `config.toml` ist nicht enthalten.
+- Der Spider mit `config.toml` ist nicht in der Nexus-Matrix enthalten; seine
+  Spezialfeeds werden separat geprüft.
+
+## Spider-Feeds in `config.toml`
+
+**Stand:** 29. November 2026
+**Grundlage:** `config.toml`, `orakel/spider.py`, `orakel/globe.py`
+**User-Agent:** `OrakelResearchBot/0.1 (Paper-Trading-Forschung; kontaktloser Einzelbetrieb)`
+
+Geprüft wurden nur Quellen, die frei zugänglich sind und deren `robots.txt`
+den Projekt-User-Agent nicht ausschließt. Ein Feed gilt hier erst als
+erfolgreich, wenn er HTTP 200 liefert, valides RSS 2.0 ist und der produktive
+Spider-Parser `Spider._parse` mindestens einen Eintrag erkennt. Die
+Eintragszahl ist der Stand des Abrufs; der Spider liest höchstens 40 Einträge
+pro Feed.
+
+| Kanal | Quelle | Typ | Feed-URL | robots.txt | Spider-Einträge |
+|---|---|---|---|---|---:|
+| Scientific Research | ScienceDaily Forschung | `wissenschaft` | `https://www.sciencedaily.com/rss/top.xml` | HTTP 200, erlaubt | 40 |
+| Books & Publications | Guardian Books | `buch` | `https://www.theguardian.com/books/rss` | HTTP 200, erlaubt | 28 |
+| Video Intelligence | Vimeo Staff Picks | `video` | `https://vimeo.com/channels/staffpicks/videos/rss` | HTTP 200, erlaubt | 10 |
+| External Research | NBER | `extern` | `https://www.nber.org/rss/new.xml` | HTTP 200, erlaubt | 24 |
+
+Die Typen werden in `orakel/globe.py` über `_kanal` den vier Kanälen
+zugeordnet: `wissenschaft` → `science`, `buch` → `books`, `video` → `video`,
+`extern` → `external`. ScienceDaily liefert 60 Einträge im Feed; der Spider
+verarbeitet die ersten 40. NBER leitet auf `back.nber.org/rss/new.xml` weiter;
+auch der Zielhost erlaubt den Abruf per `robots.txt` (HTTP 200).
+
+### Verworfene Kandidaten
+
+| Kandidat | Befund | Entscheidung |
+|---|---|---|
+| Nature `https://www.nature.com/nature.rss` | `robots.txt` antwortet HTTP 406 und ist damit nicht lesbar; der Feed liefert mit dem Spider-Parser 0 Einträge (RDF/Namespace). | nicht aufgenommen |
+| Science News `https://www.science.org/rss/news_current.xml` | Feed HTTP 200, aber 0 Einträge mit dem Spider-Parser. | nicht aufgenommen |
+| Bloomberg TV auf YouTube | `robots.txt` verbietet den Feed-Abruf für den Projekt-User-Agent. | nicht aufgenommen |
+| TED Talks `https://www.ted.com/talks/rss` | Feed HTTP 200, aber kein valides XML (nicht geschlossener CDATA-Abschnitt); der CDN-Feed verbietet zudem den Abruf per `robots.txt`. | nicht aufgenommen |
+
+Die Prüfung ist ein Snapshot. Feed-Anbieter können Pfade, Formate und
+`robots.txt`-Regeln ändern; der Spider prüft `robots.txt` deshalb vor jedem
+Abruf erneut und protokolliert Verbote als Warnung.
