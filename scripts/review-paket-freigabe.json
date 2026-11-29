@@ -1115,6 +1115,14 @@
       "ziel": "dateien/docs/PERFORMANCE-SLO.md"
     },
     {
+      "quelle": "docs/performance/GLOBE-DPR-CAP-2026-11-29.md",
+      "ziel": "dateien/docs/performance/GLOBE-DPR-CAP-2026-11-29.md"
+    },
+    {
+      "quelle": "docs/performance/globe-dpr-cap-vergleich.png",
+      "ziel": "dateien/docs/performance/globe-dpr-cap-vergleich.png"
+    },
+    {
       "quelle": "orakel/kern/robustheit.py",
       "ziel": "dateien/orakel/kern/robustheit.py"
     },

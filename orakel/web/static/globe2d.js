@@ -14,9 +14,16 @@
 const TILT_START = -0.38;      // leichte Neigung nach vorne (3D-Eindruck)
 const SPIN = 0.0019;           // Rotation pro Bild
 const PUNKTE = 2400;           // Punkte der Kugeloberfläche
+const STANDARD_MAX_DPR = 1;    // Produktivstandard: 600 Knoten halten 60 Hz
 
 export class IntelligenceGlobe {
-  constructor(stage) {
+  constructor(stage, optionen = {}) {
+    // Der Cap begrenzt nur die Renderauflösung, nicht die CSS-Grösse.
+    // Messungen können ihn über optionen.maxDpr gezielt überschreiben.
+    const maxDpr = Number(optionen.maxDpr);
+    this.maxDpr = Number.isFinite(maxDpr) && maxDpr > 0
+      ? Math.min(2, maxDpr)
+      : STANDARD_MAX_DPR;
     this.stage = stage;
     this.canvas = stage.querySelector('#globeCanvas');
     this.ctx = this.canvas.getContext('2d');
@@ -250,7 +257,7 @@ export class IntelligenceGlobe {
 
   _resize() {
     const rect = this.stage.getBoundingClientRect();
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const dpr = Math.min(this.maxDpr, window.devicePixelRatio || 1);
     // Die interne Canvas-Grösse muss der CSS-Grösse folgen. Ein harter
     // 320-px-Boden würde bei schmalen Bühnen Zeichnung und Trefferkoordinaten
     // auseinanderlaufen lassen.
