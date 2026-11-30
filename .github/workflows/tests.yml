@@ -818,9 +818,11 @@ jobs:
           retention-days: 7
 
   # Prüft das Trade-Marker-Panel gegen zwei echte Seed-Kopien: leer und mit
-  # zwei offenen Paper-Positionen. Der Test vergleicht die Tabelle mit
-  # /api/report -> cockpit.positionen und sichert den ehrlichen Leerzustand
-  # sowie die Trefferquoten-Heatmap ab.
+  # zwei offenen Paper-Positionen. Die belegte Kopie enthält 134 geschlossene
+  # Trades und einen Trade ohne Zeitstempel. Der Test vergleicht die Tabelle
+  # mit /api/report -> cockpit.positionen und sichert den ehrlichen
+  # Leerzustand, das 120er-Fenster, die Zeitachse «ohne Zeit» sowie die
+  # Trefferquoten-Heatmap ab.
   trade_panel:
     name: Trade- und Lern-Panel-Test
     runs-on: ubuntu-24.04

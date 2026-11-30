@@ -144,10 +144,14 @@ def _lade(pfad: str | Path) -> tuple[list[sqlite3.Row], list[Trade]]:
                            t.symbol,
                            t.netto,
                            t.rendite_pct,
-                           COALESCE(t.ausstieg, t.einstieg, '') AS zeit
+                           COALESCE(NULLIF(t.ausstieg, ''), NULLIF(t.einstieg, ''), '') AS zeit
                     FROM trades t
                     LEFT JOIN validierungen v ON v.id = t.validierung_id
-                    ORDER BY t.id
+                    ORDER BY
+                        CASE WHEN COALESCE(NULLIF(t.ausstieg, ''), NULLIF(t.einstieg, '')) IS NULL
+                             THEN 1 ELSE 0 END,
+                        COALESCE(NULLIF(t.ausstieg, ''), NULLIF(t.einstieg, '')) ASC,
+                        t.id ASC
                     """
                 ).fetchall()
             ]
@@ -724,7 +728,7 @@ def berechne(pfad: str | Path) -> dict[str, Any]:
 
     verlauf: list[dict[str, Any]] = []
     kumuliert = 0.0
-    for t in sorted(trades, key=lambda trade: trade.id):
+    for t in trades:
         kumuliert += t.netto
         verlauf.append({
             "id": t.id,

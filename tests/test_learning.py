@@ -52,7 +52,10 @@ def _abschluss(pfad: Path, lauf: str) -> None:
         )
 
 
-def _trade(pfad: Path, validierung_id: int, netto: float, rendite: float) -> None:
+def _trade(
+    pfad: Path, validierung_id: int, netto: float, rendite: float, *,
+    zeit: str | None = "2026-01-02", einstieg: str | None = "2026-01-01",
+) -> None:
     with sqlite3.connect(pfad) as conn:
         conn.execute(
             """
@@ -61,7 +64,7 @@ def _trade(pfad: Path, validierung_id: int, netto: float, rendite: float) -> Non
                  rendite_pct, grund)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?)
             """,
-            (validierung_id, "EURUSD", "2026-01-01", "2026-01-02", 1.0,
+            (validierung_id, "EURUSD", einstieg, zeit, 1.0,
              netto, rendite, "Test"),
         )
 
@@ -136,6 +139,72 @@ def test_gewichte_aus_trades_und_richter(tmp_path):
     with sqlite3.connect(pfad) as conn:
         assert conn.execute("SELECT COUNT(*) FROM strategie_gewichte").fetchone()[0] == 2
         assert conn.execute("SELECT COUNT(*) FROM lern_laeufe").fetchone()[0] == 1
+
+
+def test_verlauf_ist_nach_zeit_und_id_sortiert(tmp_path):
+    """Der Backend-Verlauf ist eine deterministische SQLite-Zeitreihe."""
+    pfad = _db(tmp_path)
+    vid = _validierung(pfad, "gut", "bestanden", 2.0)
+    _trade(pfad, vid, 10.0, 1.0, zeit="2026-01-03")
+    _trade(pfad, vid, -5.0, -1.0, zeit="2026-01-01")
+    _trade(pfad, vid, 2.0, 0.2, zeit="2026-01-03")
+
+    ergebnis = learning.berechne(pfad)
+
+    assert [eintrag["netto"] for eintrag in ergebnis["verlauf"]] == [-5.0, 10.0, 2.0]
+    assert [eintrag["kumuliert"] for eintrag in ergebnis["verlauf"]] == [-5.0, 5.0, 7.0]
+    assert [eintrag["zeit"] for eintrag in ergebnis["verlauf"]] == [
+        "2026-01-01", "2026-01-03", "2026-01-03",
+    ]
+
+
+def test_verlauf_haelt_trades_ohne_zeit_hinten(tmp_path):
+    """Fehlende Zeiten fallen auf den Einstieg zurück und stehen zuletzt."""
+    pfad = _db(tmp_path)
+    vid = _validierung(pfad, "gut", "bestanden", 2.0)
+    _trade(pfad, vid, 10.0, 1.0, zeit="2026-01-03")
+    _trade(pfad, vid, -5.0, -1.0, zeit="2026-01-01")
+    _trade(pfad, vid, 1.0, 0.1, zeit="", einstieg="2026-01-04")
+    _trade(pfad, vid, 2.0, 0.2, zeit=None, einstieg=None)
+
+    ergebnis = learning.berechne(pfad)
+
+    assert [eintrag["netto"] for eintrag in ergebnis["verlauf"]] == [-5.0, 10.0, 1.0, 2.0]
+    assert [eintrag["kumuliert"] for eintrag in ergebnis["verlauf"]] == [-5.0, 5.0, 6.0, 8.0]
+    assert [eintrag["zeit"] for eintrag in ergebnis["verlauf"]] == [
+        "2026-01-01", "2026-01-03", "2026-01-04", "",
+    ]
+
+
+def test_verlauf_ist_auf_max_trade_punkte_begrenzt(tmp_path):
+    """Der Backend-Verlauf behält die letzten 200 Punkte und den Gesamtwert."""
+    pfad = _db(tmp_path)
+    vid = _validierung(pfad, "gut", "bestanden", 2.0)
+    cap = 200
+    assert learning.MAX_TRADE_PUNKTE == cap
+    anzahl = cap + 5
+    with sqlite3.connect(pfad) as conn:
+        conn.executemany(
+            """
+            INSERT INTO trades
+                (validierung_id, symbol, einstieg, ausstieg, stueck, netto,
+                 rendite_pct, grund)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            [
+                (vid, "EURUSD", "2026-01-01", "2026-01-02", 1.0,
+                 float(index), 0.01, "Test")
+                for index in range(1, anzahl + 1)
+            ],
+        )
+
+    ergebnis = learning.berechne(pfad)
+
+    assert ergebnis["quellen"]["trades"] == anzahl
+    assert len(ergebnis["verlauf"]) == cap
+    assert ergebnis["verlauf"][0]["netto"] == 6.0
+    assert ergebnis["verlauf"][-1]["netto"] == float(anzahl)
+    assert ergebnis["verlauf"][-1]["kumuliert"] == round(anzahl * (anzahl + 1) / 2, 2)
 
 
 def test_ohne_eintrag_gilt_mittleres_gewicht_nicht_1_0(tmp_path):
