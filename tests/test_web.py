@@ -108,6 +108,18 @@ def test_config_wird_nur_einmal_geladen(cfg, monkeypatch):
     assert len(aufrufe) == 1
 
 
+def test_index_wird_nicht_heuristisch_gecacht(cfg, monkeypatch):
+    monkeypatch.setenv("ORAKEL_AUTH_USER", "orakel")
+    monkeypatch.setenv("ORAKEL_AUTH_PASS", "geheim")
+    monkeypatch.setattr(web, "load_config", lambda _pfad: cfg)
+    client = TestClient(web.create_app())
+
+    antwort = client.get("/", auth=("orakel", "geheim"))
+
+    assert antwort.status_code == 200
+    assert antwort.headers["cache-control"] == "no-cache"
+
+
 def test_bericht_endpunkt_nutzt_geladene_konfiguration(cfg, monkeypatch):
     aufrufe: list[str] = []
 

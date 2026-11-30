@@ -79,7 +79,7 @@ export function renderLernPanel(){
   const stages = $('#siStages');
   if(stages) stages.innerHTML = (l.loop || []).map(s => `<div class="si-stage is-${esc(s.status || 'leer')}"><i></i><b>${esc(s.schritt)}</b><span>${esc(s.detail)}</span></div>`).join('');
   const hint = $('#siHint');
-  if(hint) hint.textContent = lernFehler ? `Lern-API nicht erreichbar: ${lernFehler}` : (l.hinweis || 'Die Schleife liest ausschliesslich echte Paper-Trades und Richter-Ergebnisse.');
+  if(hint) hint.textContent = lernFehler ? `Lern-API nicht erreichbar: ${lernFehler}` : (l.hinweis || 'Die Schleife liest ausschliesslich Backtest-Trades aus Validierungen und Richter-Ergebnisse.');
   const knopf = $('#lernRefresh');
   if(knopf) knopf.onclick = aktualisiereLernen;
   renderWeights();
@@ -92,7 +92,7 @@ function renderWeights(){
   if(!box) return;
   const liste = (lernDaten && lernDaten.strategien) || [];
   if(!liste.length){
-    box.innerHTML = '<div class="si-empty">Noch keine Gewichte. Die Schleife startet mit dem ersten geschlossenen Trade oder Richter-Ergebnis.</div>';
+    box.innerHTML = '<div class="si-empty">Noch keine Gewichte. Die Schleife startet mit dem ersten geschlossenen Backtest-Trade oder Richter-Ergebnis.</div>';
     return;
   }
   box.innerHTML = `<div class="weight-list">${liste.map(s => {
@@ -116,7 +116,7 @@ function renderHeatmap(){
   const werte = h.werte || [];
   const strategien = [...new Set(werte.map(w => w.strategie))].slice(0, 6);
   if(!symbole.length || !strategien.length){
-    box.innerHTML = '<div class="si-empty">Noch keine Trefferquoten. Sie entstehen aus geschlossenen Paper-Trades je Strategie und Markt; Live-Signale werden nicht vorgetäuscht.</div>';
+    box.innerHTML = '<div class="si-empty">Noch keine Trefferquoten. Sie entstehen aus geschlossenen Backtest-Trades je Strategie und Markt; Live-Signale werden nicht vorgetäuscht.</div>';
     return;
   }
   const map = new Map(werte.map(w => [w.strategie + '|' + w.symbol, w]));
@@ -130,7 +130,7 @@ function renderHeatmap(){
     return `<span class="heat-cell ${pos ? 'is-pos' : 'is-neg'}" style="--heat:${intens.toFixed(2)}" title="${esc(st)} · ${esc(sym)} · ${w.trades} Trades · Treffer ${lernPct(win)} · Erwartung ${lernPct(w.expectancy, 2)}">${Math.round(win * 100)}%</span>`;
   }).join('')}</div>`).join('');
   box.innerHTML = `<div class="heat-grid" style="grid-template-columns:minmax(74px,1.2fr) repeat(${symbole.length},minmax(30px,1fr))">${kopf}${zeilen}</div>
-    <p class="heat-note">${esc(h.hinweis || 'Trefferquote je Strategie und Markt aus geschlossenen Paper-Trades; keine Live-Signale.')}</p>`;
+    <p class="heat-note">${esc(h.hinweis || 'Trefferquote je Strategie und Markt aus geschlossenen Backtest-Trades; keine Live-Signale.')}</p>`;
 }
 
 export async function starteBrain(){

@@ -849,6 +849,10 @@
 .trade-open-empty b{font-size:8.2px;font-weight:500;color:#e3d8ee}
 .trade-open-empty span{font-size:7.4px;line-height:1.45;color:#9a89ad}
 .trade-open-note{margin:0;padding:4px 6px 5px;font-family:var(--mono);font-size:7.2px;line-height:1.4;color:#8f7fa0}
+.trade-origin{margin:0 0 6px;padding:4px 6px 5px;border-left:2px solid rgba(255,184,77,.65);
+  background:rgba(255,184,77,.055);font-family:var(--mono);font-size:7.1px;line-height:1.45;color:#b9a9c9}
+.trade-origin b{display:block;margin-bottom:1px;font-size:7.2px;font-weight:500;letter-spacing:.06em;color:#ffcf8a}
+.trade-origin span{display:block}
 
 .trade-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;margin:0 0 6px;
   border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.025)}

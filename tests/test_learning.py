@@ -87,7 +87,7 @@ def test_leerstand_erfindet_keine_gewichte(tmp_path):
     assert all(stufe["status"] == "leer" for stufe in ergebnis["loop"])
     assert ergebnis["heatmap"]["symbole"] == []
     assert ergebnis["heatmap"]["art"] == "trefferquote"
-    assert ergebnis["heatmap"]["basis"] == "geschlossene Paper-Trades"
+    assert ergebnis["heatmap"]["basis"] == "geschlossene Backtest-Trades"
     assert "Trefferquoten" in ergebnis["heatmap"]["hinweis"]
     assert "wartet auf echte Daten" in ergebnis["hinweis"]
 
@@ -122,7 +122,7 @@ def test_gewichte_aus_trades_und_richter(tmp_path):
     assert nach_name["gut"]["win_rate"] == 1.0
     assert nach_name["gut"]["profit_factor"] == learning.PF_OHNE_VERLUSTE
     assert nach_name["schlecht"]["win_rate"] == 0.0
-    assert nach_name["gut"]["quelle"] == "Paper-Trades + Richter"
+    assert nach_name["gut"]["quelle"] == "Backtest-Trades + Richter"
     assert len(ergebnis["verlauf"]) == 12
     assert ergebnis["verlauf"][-1]["kumuliert"] == 0.0
     assert ergebnis["heatmap"]["symbole"] == ["EURUSD"]

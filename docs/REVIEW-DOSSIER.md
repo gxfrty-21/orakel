@@ -1,8 +1,8 @@
 # Review-Dossier Orakel
 
-**Stand:** 30. November 2026, Windows-Messstand nach den Web-Vertragstests auf
-Basis `b39d513`; Linux-CI-Coverage zu `05608c4`; Arbeitsbaum beim Paketlauf
-sauber.
+**Stand:** 30. November 2026, Windows-Messstand nach den Backtest-Label- und
+Cache-Tests auf Basis `e0ef25a`; Linux-CI-Coverage zu `e0ef25a`; Arbeitsbaum
+beim Paketlauf sauber.
 **Zweck:** Eine externe KI soll das Repository realistisch einschätzen und die
 schwächsten Bereiche identifizieren. Dieses Dossier liefert dafür Architektur,
 Randbedingungen, gemessene Zahlen, Dateipfade und konkrete Prüfaufträge.
@@ -20,11 +20,12 @@ belegte Kandidatenliste, keine feststehende Wahrheit. Prüfe sie gegen den Code.
 > `trend_regime`) bleiben gültig. Der Strategie-Befund mit zehn Kandidaten und
 > null Bestandenen steht in [STRATEGIE-BEFUND.md](STRATEGIE-BEFUND.md).
 
-> **Nachmessung 30.11.2026:** 861 Tests, 15.462 Statements, 77,37 % Coverage
+> **Nachmessung 30.11.2026:** 862 Tests, 15.462 Statements, 77,38 % Coverage
 > unter Windows, 77,34 % im Linux-CI und 93,71 % in den vier Kernmodulen bei
-> 47.138 Python-Zeilen. Der Linux-CI-Wert stammt aus dem Coverage-Job des
-> kombinierten Laufs zu `609ebda`, der Windows-Wert aus dem lokalen Lauf mit
-> den neuen Web-Vertragstests. Die Soak-Guards sind in `39f3ed7` committet; das
+> 47.156 Python-Zeilen. Der Linux-CI-Wert stammt aus dem Coverage-Job zu
+> `e0ef25a`; der neue Index-Test deckt dort dieselbe plattformunabhängige
+> Zeile zusätzlich ab. Der Windows-Wert stammt aus dem lokalen Lauf mit dem
+> neuen Cache- und Index-Test. Die Soak-Guards sind in `39f3ed7` committet; das
 > Review-Paket prüft diesen Stand im CI.
 
 ## 0. Auftrag an die reviewende KI
@@ -99,8 +100,8 @@ Details: [ARCHITEKTUR-KERN.md](ARCHITEKTUR-KERN.md).
 | Betriebssystem | Windows 11 (Build 10.0.26300), AMD64 |
 | Python | 3.12.10 im lokalen `.venv` |
 | CPUs | 14 |
-| Messzeitpunkt | 30.11.2026, Windows lokal nach den Web-Vertragstests; Linux-CI zu `05608c4` |
-| Suite | 861 Tests, 133,68 s Wanduhrzeit (Lauf mit Coverage) |
+| Messzeitpunkt | 30.11.2026, Windows lokal nach den Backtest-Label- und Cache-Tests; Linux-CI zu `e0ef25a` |
+| Suite | 862 Tests, 154,84 s Wanduhrzeit (Lauf mit Coverage) |
 | Datenbank | SQLite, WAL, ein schreibender Prozess |
 
 Die Laufzeit ist maschinen- und cacheabhängig. Sie ist keine Zusage für CI
@@ -108,29 +109,29 @@ oder Produktion.
 
 ## 4. Gemessene Fakten
 
-Alle Werte wurden am 30.11.2026 auf dem Branch `feature/web-vertrag`
+Alle Werte wurden am 30.11.2026 auf dem Branch `feature/backtest-trade-labels`
 mit den Befehlen aus Abschnitt 8 erhoben. Der Windows-Wert stammt aus dem
-lokalen Lauf, der Linux-CI-Wert aus dem Coverage-Job des kombinierten
-PR-Laufs. Coverage
+lokalen Lauf, der Linux-CI-Wert aus dem Coverage-Job zu `e0ef25a`. Coverage
 zählt Statements, nicht Verhalten.
 
 ### 4.1 Tests und Coverage
 
 | Kennzahl | Wert |
 |---|---|
-| Tests | **861 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
+| Tests | **862 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
 | Testdateien | 79 |
 | Statements gesamt (`orakel/` + `scripts/`) | 15.462 |
 | Coverage gesamt (Linux/CI) | **77,34 %** |
-| Coverage gesamt (Windows/lokal) | **77,37 %** |
+| Coverage gesamt (Windows/lokal) | **77,38 %** |
 | Coverage der vier Kernmodule zusammen | **93,71 %** |
 | CI-Untergrenze Kern | 85 % |
 | Skip-/Xfail-Marker in Tests | 0 |
 
-Die Linux-Coverage ist im CI zum Commit `05608c4` gemessen; der Windows-Wert wurde
-lokal mit den neuen Web-Vertragstests neu gemessen. Die Differenz von 0,03
-Prozentpunkten ist plattformbedingt und selbst ein Prüfpunkt. Geprüft wird der
-zur Laufzeit passende Wert.
+Die Linux-Coverage ist im CI zum Commit `e0ef25a` gemessen; der Windows-Wert wurde
+lokal mit dem neuen Index-Test neu gemessen. Der Test deckt dieselbe
+plattformunabhängige Indexzeile ab. Die Differenz von 0,04 Prozentpunkten ist
+plattformbedingt und selbst ein Prüfpunkt. Geprüft wird der zur Laufzeit
+passende Wert.
 
 Kernmodule im Einzelnen:
 
@@ -149,7 +150,7 @@ Niedrige Coverage außerhalb des Kerns (nur Dateien ab 40 Statements):
 | `scripts/seed_trade_panel.py` | 0,0 % | 85 | 85 |
 | `scripts/seed_widerspruch.py` | 0,0 % | 53 | 53 |
 | `orakel/scheduler.py` | 42,9 % | 70 | 40 |
-| `orakel/web.py` | 48,6 % | 578 | 297 |
+| `orakel/web.py` | 48,8 % | 578 | 296 |
 | `orakel/sekretariat.py` | 48,7 % | 450 | 231 |
 | `scripts/messe_synthetisch.py` | 50,0 % | 274 | 137 |
 | `scripts/soak_abnahme.py` | 50,6 % | 261 | 129 |
@@ -190,7 +191,7 @@ Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
 |---|---|
 | Versionierte Dateien (Mess-Commit) | 308 |
 | Python-Dateien | 157 |
-| Python-Zeilen | 47.138 |
+| Python-Zeilen | 47.156 |
 | Testdateien | 79 |
 | JavaScript / ES-Module | 22 / 10 |
 | CSS / HTML | 10 / 1 |
@@ -205,7 +206,7 @@ Größte Python-Dateien:
 | `scripts/transport_client.py` | 1.349 |
 | `scripts/baue_review_paket.py` | 1.312 |
 | `tests/test_data.py` | 1.218 |
-| `orakel/web.py` | 946 |
+| `orakel/web.py` | 952 |
 | `orakel/__main__.py` | 919 |
 | `orakel/company/learning.py` | 907 |
 | `tests/test_company.py` | 811 |
@@ -219,7 +220,7 @@ Längste Funktionen (nur `orakel/`):
 
 | Funktion | Zeilen | Ort |
 |---|---:|---|
-| `create_app()` | 751 | `orakel/web.py:180` |
+| `create_app()` | 757 | `orakel/web.py:180` |
 | `baue_globe()` | 383 | `orakel/globe.py:259` |
 | `lauf()` | 273 | `orakel/pipeline.py:237` |
 | `tick()` | 265 | `orakel/kern/paper.py:249` |
@@ -243,7 +244,7 @@ Längste Funktionen (nur `orakel/`):
 - Offene GitHub-Issues: **keine** (Stand 27.11.2026).
 - Der frühere Mess-Commit `f3298d4` liegt auf dem Branch
   `feature/trade-panel-verlauf`; der aktuelle Linux-CI-Wert stammt aus dem
-  Coverage-Job zu `05608c4`.
+  Coverage-Job zu `e0ef25a`.
 
 ## 5. Was belastbar abgesichert ist
 
@@ -304,8 +305,8 @@ Blöcken — und damit zu falschen Kennzahlen.
 
 ### 6.2 Web-/UI-Schicht — große Fläche, wenig direkte Tests
 
-**Befund:** `orakel/web.py` hat 930 Zeilen, 568 Statements und nur 47,0 %
-Coverage. `create_app()` ist mit 751 Zeilen die längste Funktion im Projekt.
+**Befund:** `orakel/web.py` hat 952 Zeilen, 578 Statements und nur 48,8 %
+Coverage. `create_app()` ist mit 757 Zeilen die längste Funktion im Projekt.
 Die UI-Tests laufen mit Chromium/CDP; echte Safari-/iPad-Hardware ist laut
 [IPHONE-SAFARI-CHECKLISTE.md](raumschiff/IPHONE-SAFARI-CHECKLISTE.md) weiterhin
 manuell offen.
@@ -375,7 +376,7 @@ dort später und teurer gefunden.
 ### 6.5 Hotspots und Kopplung
 
 **Befund:** `orakel/kern/db.py` hat 1.544 Zeilen, `transport_client.py` 1.349,
-`web.py` 930. Die längsten Funktionen liegen bei 751, 383 und 273 Zeilen.
+`web.py` 952. Die längsten Funktionen liegen bei 757, 383 und 273 Zeilen.
 Große Dateien sind nicht automatisch schlecht, erschweren aber Review,
 Testisolation und sichere Änderungen.
 
@@ -474,8 +475,8 @@ Linux/macOS im Projekt:
 git diff --check
 ```
 
-Erwartete Größenordnung auf dieser Maschine: 861 Tests in rund 134 s,
-Gesamt-Coverage 77,46 % unter Windows und 77,43 % im Linux-CI, Kern 93,71 %.
+Erwartete Größenordnung auf dieser Maschine: 862 Tests in rund 155 s,
+Gesamt-Coverage 77,38 % unter Windows und 77,34 % im Linux-CI, Kern 93,71 %.
 Abweichungen sind möglich und selbst ein Prüfpunkt.
 
 ## 9. Offene Datenlücken

@@ -1,6 +1,6 @@
 """Selbstlernschleife für Strategiegewichte.
 
-Die Schleife liest ausschliesslich abgeschlossene Paper-Trades und
+Die Schleife liest ausschliesslich abgeschlossene Backtest-Trades und
 Richter-Ergebnisse. Sie erfindet keine Kennzahlen: fehlen Trades oder
 Validierungen, bleibt der Befund leer. Die Gewichte sind eine Momentaufnahme
 und wirken nur als Rangfolge unter bereits bestandenen Kandidaten. Richter,
@@ -16,7 +16,7 @@ Formel (nachvollziehbar, ohne LLM):
 
 Damit ist die Summe der Gewichte immer 100 %. Ein einzelner Trade kann die
 Rangfolge nicht dominieren; mit wachsender Stichprobe nähert sich das Gewicht
-der tatsächlichen Paper-Leistung.
+der tatsächlichen Backtest-Leistung.
 
 Eine Strategie ohne gespeichertes Gewicht erhält das mittlere Gewicht aller
 Strategien. Ein fester Wert 1,0 wäre kein neutraler Ersatz, weil er jede
@@ -43,7 +43,7 @@ MAX_TRADE_PUNKTE = 200
 
 @dataclass(frozen=True)
 class Trade:
-    """Ein abgeschlossener Paper-Trade mit seinem Strategiebezug."""
+    """Ein abgeschlossener Backtest-Trade mit seinem Strategiebezug."""
 
     id: int
     strategie: str
@@ -560,7 +560,7 @@ def _leerstand(hud: dict[str, Any] | None = None) -> dict[str, Any]:
         "strategien": [],
         "heatmap": {
             "art": "trefferquote",
-            "basis": "geschlossene Paper-Trades",
+            "basis": "geschlossene Backtest-Trades",
             "symbole": [],
             "werte": [],
             "hinweis": "Keine Trefferquoten: Es gibt noch keine geschlossenen Trades.",
@@ -568,7 +568,7 @@ def _leerstand(hud: dict[str, Any] | None = None) -> dict[str, Any]:
         "verlauf": [],
         "loop": [
             {"schritt": "Beobachten", "status": "leer",
-             "detail": "Keine geschlossenen Paper-Trades"},
+             "detail": "Keine geschlossenen Backtest-Trades"},
             {"schritt": "Auswerten", "status": "leer",
              "detail": "Keine Richter-Ergebnisse"},
             {"schritt": "Gewichten", "status": "leer",
@@ -577,7 +577,7 @@ def _leerstand(hud: dict[str, Any] | None = None) -> dict[str, Any]:
              "detail": "Wartet auf echte Daten"},
         ],
         "hinweis": (
-            "Noch keine geschlossenen Paper-Trades und keine Richter-Ergebnisse. "
+            "Noch keine geschlossenen Backtest-Trades und keine Richter-Ergebnisse. "
             "Die Schleife wartet auf echte Daten."
         ),
     }
@@ -675,8 +675,8 @@ def berechne(pfad: str | Path) -> dict[str, Any]:
             "prior": round(prior, 4),
             "trade_score": round(trade_score, 4),
             "quelle": (
-                "Paper-Trades + Richter" if n and s.validierungen
-                else "Paper-Trades" if n
+                "Backtest-Trades + Richter" if n and s.validierungen
+                else "Backtest-Trades" if n
                 else "Richter"
             ),
         }
@@ -744,14 +744,14 @@ def berechne(pfad: str | Path) -> dict[str, Any]:
     data_state = "live" if trades else "partial"
     if data_state == "live":
         hinweis = (
-            f"Gewichte aus {len(trades)} Paper-Trades und "
+            f"Gewichte aus {len(trades)} Backtest-Trades und "
             f"{len(validierungen)} Richter-Ergebnissen. Der Richter und die "
             "Risikogrenzen bleiben unverändert."
         )
     else:
         hinweis = (
             "Gewichte basieren nur auf Richter-Ergebnissen; es gibt noch keine "
-            "geschlossenen Paper-Trades. Der Richter und die Risikogrenzen "
+            "geschlossenen Backtest-Trades. Der Richter und die Risikogrenzen "
             "bleiben unverändert."
         )
 
@@ -759,8 +759,8 @@ def berechne(pfad: str | Path) -> dict[str, Any]:
         {
             "schritt": "Beobachten",
             "status": "ok" if trades else "leer",
-            "detail": f"{len(trades)} geschlossene Paper-Trades" if trades
-            else "Keine geschlossenen Paper-Trades",
+            "detail": f"{len(trades)} geschlossene Backtest-Trades" if trades
+            else "Keine geschlossenen Backtest-Trades",
         },
         {
             "schritt": "Auswerten",
@@ -799,12 +799,12 @@ def berechne(pfad: str | Path) -> dict[str, Any]:
         "strategien": strategie_liste,
         "heatmap": {
             "art": "trefferquote",
-            "basis": "geschlossene Paper-Trades",
+            "basis": "geschlossene Backtest-Trades",
             "symbole": sorted({t.symbol for t in trades if t.symbol}),
             "werte": heatmap,
             "hinweis": (
                 "Trefferquote je Strategie und Markt aus geschlossenen "
-                "Paper-Trades; keine Live-Signale."
+                "Backtest-Trades; keine Live-Signale."
             ),
         },
         "verlauf": verlauf[-MAX_TRADE_PUNKTE:],

@@ -85,7 +85,7 @@ wäre die im Masterprompt verbotene Dekoration. 3D ist derzeit nicht freigegeben
 - Keine unternehmensweite Echtzeitübertragung; das Dashboard pollt.
 - Kein LLM und keine echten Broker-Orders. Paper-only ist eine harte Grenze, keine
   offene Aufgabe.
-- Echte MT5-Historie steht aus. Die Selbstlernschleife ist additiv umgesetzt und liest ausschliesslich vorhandene Paper-Trades und Richter-Ergebnisse; sie erfindet keine Historie.
+- Echte MT5-Historie steht aus. Die Selbstlernschleife ist additiv umgesetzt und liest ausschliesslich vorhandene Backtest-Trades aus Validierungen und Richter-Ergebnisse; sie erfindet keine Historie.
 
 ### Wichtige technische Ist-Entscheidungen
 
@@ -200,7 +200,7 @@ der «Fit»-Knopf setzt weiterhin den vollständigen Überblick.
 ### Selbstlernschleife und Video-Add-ons (28.11.2026)
 
 Die Schleife ist kein simuliertes Lernversprechen. `orakel/company/learning.py`
-liest abgeschlossene Paper-Trades über ihren Validierungsbezug und die
+liest abgeschlossene Backtest-Trades über ihren Validierungsbezug und die
 Richter-Berichte aus SQLite. Fehlen Daten, liefert die API `data_state: empty`
 und leere Listen; es werden keine Gewichte, Kurven oder Signale erfunden. Die
 Migration `0007_lernen.sql` legt dafür nur zwei additive Tabellen an:
@@ -213,7 +213,7 @@ Der Richter-Prior besteht aus Bestehensquote, Median-Profit-Faktor und
 Stichprobengrösse; der Trade-Score aus Trefferquote, Erwartungswert und
 Profit-Faktor, gedämpft durch die Zahl der Trades. Das Gewicht ist der Anteil am
 Rohwert aller Strategien (Summe 100 %). Ein einzelner Trade kann die Rangfolge
-nicht dominieren; mit wachsender Stichprobe nähert sie sich der Paper-Leistung.
+nicht dominieren; mit wachsender Stichprobe nähert sie sich der Backtest-Leistung.
 
 Die Pipeline nutzt das gelernte Gewicht nur als **Rangfolge unter Kandidaten,
 die den Richter bereits bestanden haben**. Ohne gespeichertes Gewicht gilt
@@ -227,7 +227,7 @@ API (nur lesend bzw. neu berechnend, `Cache-Control: no-store`):
 - `GET /api/company/learning` liefert den HUD-Block (`hud`, letzter
   abgeschlossener und deduplizierter Lauf), Quellen, Strategien,
   Trefferquoten-Heatmap, Verlauf, Schleifenstufen und Hinweis. Die Heatmap
-  trägt `art: trefferquote` und `basis: geschlossene Paper-Trades`; sie ist
+  trägt `art: trefferquote` und `basis: geschlossene Backtest-Trades`; sie ist
   keine Signalquelle. `quellen` bleibt die Gesamtsumme aller Trades. Fehlen zum
   markierten Lauf passende Validierungen, meldet `hud.status`
   `unvollstaendig`; das HUD zeigt dann `UNVOLLSTÄNDIGER LAUF` statt einer
@@ -244,7 +244,7 @@ Fünf der sechs Add-ons aus Video 5 sind umgesetzt und auf Research,
 Strategien und das Schiff verteilt:
 
 1. **Trefferquoten-Heatmap:** in Research. Anteil der Gewinn-Trades an den
-   geschlossenen Paper-Trades je Strategie und Markt. Die Zellen zeigen
+   geschlossenen Backtest-Trades je Strategie und Markt. Die Zellen zeigen
    Prozentwerte; leere Zellen bleiben leer. Es werden keine Live-Signale
    eingespeist oder vorgetäuscht.
 2. **Strategy-Gewichte:** in Research. Balken, Trades, Richter-Ergebnisse und
@@ -259,33 +259,45 @@ Strategien und das Schiff verteilt:
 5. **Trade-Marker:** in Strategien. Oben die offenen Paper-Positionen aus
    `cockpit.positionen` mit Einstieg, letztem Schlusskurs, Stop, unrealisiertem
    Ergebnis in Prozent und USD sowie einer ehrlichen Leerzeile ohne Position.
-   Darunter eine KPI-Zeile und der chronologische Paper-Verlauf der letzten
+   Darunter eine KPI-Zeile und der chronologische Backtest-Verlauf der letzten
    120 Trades aus der Backend-Zeitreihe (Sortierung nach Zeit, Gleichstand nach
    Trade-ID; Trades ohne Zeitstempel stehen am Ende), auf dessen sichtbares
    Fenster skaliert, mit Zeit- und USD-Achse sowie den letzten vier
-   geschlossenen Trades. Die Chart-Höhe ist begrenzt. Jeder Punkt ist ein
-   geschlossener Trade und trägt das Kürzel seines Instruments; US500
-   erscheint zusätzlich als S&P 500. Eine Kürzelleiste unter dem Chart nennt
+   geschlossenen Backtest-Trades. Die Chart-Höhe ist begrenzt. Jeder Punkt ist
+   ein geschlossener Backtest-Trade aus einer Validierung und trägt das Kürzel
+   seines Instruments; US500 erscheint zusätzlich als S&P 500. Die Herkunft
+   steht als «BACKTEST / VALIDIERUNG» über der KPI-Zeile und im Chart-Hinweis;
+   «geschlossene Paper-Trades» wäre falsch. Eine Kürzelleiste unter dem Chart nennt
    alle Instrumente des sichtbaren Fensters mit ihrer Trade-Anzahl. Liegen
    weitere Märkte nur ausserhalb dieses Fensters, nennt eine zweite Leiste
    deren Kürzel aus dem Gesamtbestand. Beim Zeigen nennt der Detailtext Kürzel,
    Markt, Ergebnis in USD, Strategie, Zeit und kumulierten Wert. Alle Werte
    stammen aus SQLite; fehlt ein Kurs, bleibt die Zelle leer.
 
+   Einen Filter «ab Kontoeröffnung» gibt es bewusst nicht: `trades` enthält
+   Marktzeitpunkte aus Backtests, keinen Buchungszeitpunkt und keine Konto-ID;
+   `konto` ist die getrennte Paper-Buchhaltung. Ein Datumsfilter würde
+   historische Validierungen abschneiden, nicht das Kontoalter abbilden. Für
+   Konto-Equity gelten `konto` und `positionen`, nicht der Trade-Verlauf.
+
 Der dauerhafte Browser-Test dafür ist `scripts/pruefe-trade-panel.mjs`; er
 vergleicht eine leere und eine mit zwei Paper-Positionen bestückte Seed-Kopie,
-die 134 geschlossenen Trades, drei ältere Testtrades für GER40, AAPL und
+die 134 geschlossenen Backtest-Trades, drei ältere Testtrades für GER40, AAPL und
 XAUUSD und einen zeitlosen Trade enthält, gegen
 `/api/report`, prüft die Trade-Marker unter `#/strat`, dabei KPI-Zeile,
 Chart-Höhe, Zeit-/USD-Achsen, das sichtbare 120-Trade-Fenster samt KPI-Werten,
-die Kürzelleisten für Fenster und Gesamtbestand sowie getrennte
+die Kürzelleisten für Fenster und Gesamtbestand, die Kennzeichnung
+«BACKTEST / VALIDIERUNG» samt abgegrenztem Paper-Konto sowie getrennte
 Hover-Detailtexte für US500 und EURUSD, «ohne Zeit» bei fehlendem Zeitstempel,
 die Heatmap unter `#/research`, bei
 1099 px das Ausblenden von HUD und Comms im Schiff bei
 sichtbarer Trade-Tabelle sowie bei 1100 px alle sechs Spalten und den
 horizontalen Überlauf der Tabelle. Bei 1100 px prüft er zusätzlich die
-Beschriftungen «P&L LETZTER LAUF (USD)», «134 GESCHLOSSENE TRADES»,
-«LETZTE GESCHLOSSENE» und den Datenstatus statt «LIVE». Er ist als CI-Job
+Beschriftungen «P&L LETZTER LAUF (USD)», «134 GESCHLOSSENE TRADES» im HUD,
+«134 BACKTEST-TRADES» und «BACKTEST / VALIDIERUNG» im Trade-Panel,
+«LETZTE GESCHLOSSENE» und den Datenstatus statt «LIVE». Zusätzlich prüft er,
+dass `/` mit `Cache-Control: no-cache` antwortet und die versionierten
+Asset-URLs geladen werden. Er ist als CI-Job
 `Trade- und Lern-Panel-Test` verdrahtet. HUD und Comms sind ab 1100 px sichtbar;
 Research und Strategien bleiben auch darunter ihre eigenen, responsiven
 Ansichten. Das HUD zeigt Crew, aktive Agenten, offene Aufgaben, Schleifenstatus

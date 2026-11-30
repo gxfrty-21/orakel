@@ -655,7 +655,7 @@ Windows-Client und der Task-Scheduler stehen; die manuelle Windows-Abnahme steht
    [SOAK-ABNAHME.md](docs/spider/SOAK-ABNAHME.md). Der externe Watchdog ist in
    `.github/workflows/watchdog.yml` angelegt und prüft nach dem Push auf `main`
    den Takt alle fünf Minuten.
-5. **Selbstlernen**: Auswertung abgeschlossener Paper-Trades und Richter-Ergebnisse ist additiv umgesetzt (`orakel/company/learning.py`, Gewichte nur als Rangfolge unter bestandenen Kandidaten). Eine breitere Fehleranalyse je Trade bleibt offen; Richter und Risikogrenzen werden nicht verändert.
+5. **Selbstlernen**: Auswertung abgeschlossener Backtest-Trades aus Validierungen und Richter-Ergebnisse ist additiv umgesetzt (`orakel/company/learning.py`, Gewichte nur als Rangfolge unter bestandenen Kandidaten). Eine breitere Fehleranalyse je Trade bleibt offen; Richter und Risikogrenzen werden nicht verändert.
 
 ## Grundsätze im Code
 
@@ -804,12 +804,13 @@ Chromium-Emulationslaufs stehen in
 `scripts/pruefe-trade-panel.mjs` prüft die Trade-Marker in Strategien und die
 Heatmap in Research gegen zwei echte Seed-Kopien: eine ohne offene Positionen
 und eine mit zwei Paper-Positionen aus `scripts/seed_trade_panel.py`. Die
-belegte Kopie enthält 134 geschlossene Trades, drei ältere Testtrades für
-GER40/AAPL/XAUUSD und einen jüngsten Trade ohne Einstieg/Ausstieg. Der Browser
-vergleicht die Tabellenzeilen mit
+belegte Kopie enthält 134 geschlossene Backtest-Trades aus Validierungen, drei
+ältere Testtrades für GER40/AAPL/XAUUSD und einen jüngsten Trade ohne
+Einstieg/Ausstieg. Der Browser vergleicht die Tabellenzeilen mit
 `cockpit.positionen` aus `/api/report`, prüft den Leerzustand, die KPI-Zeile,
 die Chart-Höhe, die Zeit-/USD-Achsen, das sichtbare 120-Trade-Fenster samt
-KPI-Werten, die Kürzelleisten für Fenster und Gesamtbestand sowie getrennte
+KPI-Werten, die Kürzelleisten für Fenster und Gesamtbestand, die Kennzeichnung
+`BACKTEST / VALIDIERUNG` samt abgegrenztem Paper-Konto sowie getrennte
 Hover-Detailtexte für US500 und EURUSD und die Beschriftung «ohne Zeit» bei
 fehlendem Zeitstempel und
 stellt sicher, dass die Heatmap als `TREFFERQUOTEN-HEATMAP` mit Prozentwerten
@@ -818,8 +819,11 @@ ausgeblendet sind, während die Trade-Tabelle in Strategien sichtbar bleibt,
 und bei exakt 1100 px, dass HUD und Comms sichtbar sind und alle sechs
 Tabellenspalten sichtbar sind, nicht überlappen und die Tabelle ohne
 horizontalen Überlauf in ihren Scrollbereich passt. Dabei prüft er auch die
-Beschriftungen `P&L LETZTER LAUF (USD)`, `134 GESCHLOSSENE TRADES`,
-`LETZTE GESCHLOSSENE` und einen Datenstatus statt `LIVE`. Der Lauf ist als CI-Job
+Beschriftungen `P&L LETZTER LAUF (USD)`, `134 GESCHLOSSENE TRADES` im HUD,
+`134 BACKTEST-TRADES` und `BACKTEST / VALIDIERUNG` im Trade-Panel,
+`LETZTE GESCHLOSSENE` und einen Datenstatus statt `LIVE`. Außerdem prüft er,
+dass `/` mit `Cache-Control: no-cache` antwortet und die versionierten
+Asset-URLs tatsächlich geladen werden. Der Lauf ist als CI-Job
 `Trade- und Lern-Panel-Test` verdrahtet; lokal werden beide Dashboards
 parallel gestartet und das Skript mit `--url-leer` und `--url-positionen`
 aufgerufen.

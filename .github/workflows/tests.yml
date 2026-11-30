@@ -819,11 +819,11 @@ jobs:
 
   # Prüft das Trade-Marker-Panel gegen zwei echte Seed-Kopien: leer und mit
   # zwei offenen Paper-Positionen. Die belegte Kopie enthält 134 geschlossene
-  # Trades, drei ältere Testinstrumente (GER40/AAPL/XAUUSD) und einen Trade
-  # ohne Zeitstempel. Der Test vergleicht die Tabelle
-  # mit /api/report -> cockpit.positionen und sichert den ehrlichen
-  # Leerzustand, das 120er-Fenster, die Zeitachse «ohne Zeit» sowie die
-  # Trefferquoten-Heatmap ab.
+  # Backtest-Trades aus Validierungen, drei ältere Testinstrumente
+  # (GER40/AAPL/XAUUSD) und einen Trade ohne Zeitstempel. Der Test vergleicht
+  # die Tabelle mit /api/report -> cockpit.positionen und sichert den ehrlichen
+  # Leerzustand, das 120er-Fenster, die Zeitachse «ohne Zeit», die Kennzeichnung
+  # «BACKTEST / VALIDIERUNG» sowie die Trefferquoten-Heatmap ab.
   trade_panel:
     name: Trade- und Lern-Panel-Test
     runs-on: ubuntu-24.04
@@ -919,8 +919,11 @@ jobs:
             exit 1
           fi
           node scripts/pruefe-json-erwartung.mjs artifacts/trade-panel/ergebnis.json \
-            ok=true leer.offen=0 leer.zeilen=0 positionen.offen=2 positionen.zeilen=2 \
-            heatmap.prozent=true heatmap.hinweis=true heatmap.titel=true \
+            ok=true herkunft=backtest-validierung leer.offen=0 leer.zeilen=0 \
+            leer.herkunft=true positionen.offen=2 positionen.zeilen=2 \
+            positionen.herkunft=true positionen.cacheKopf=true \
+            positionen.assets=true heatmap.prozent=true heatmap.hinweis=true \
+            heatmap.titel=true \
             breite1099.breite=1099 breite1099.panelsSichtbar=false \
             breite1099.tabelleSichtbar=true breite1099.spalten=6 \
             breite1100.breite=1100 \

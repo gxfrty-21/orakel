@@ -7,7 +7,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2307090c'/%3E%3Ccircle cx='16' cy='16' r='8' fill='none' stroke='%235fe0c8' stroke-width='2'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap">
-<link rel="stylesheet" href="/static/style.css?v=111">
+<link rel="stylesheet" href="/static/style.css?v=112">
 </head>
 <body>
 <a class="skip-link" href="#inhalt">Zum Inhalt</a>
@@ -86,7 +86,7 @@
         <div class="panel"><div class="ph">Bestanden<span class="sp"></span><span class="tag">★ = ausgewählt</span></div><div class="list" id="stratList"></div></div>
         <div class="panel" id="stratDetail"></div>
       </div>
-      <section class="strat-trades" aria-label="Trade-Marker">
+      <section class="strat-trades" aria-label="Trade-Marker: Backtest-Trades aus Validierungen und offene Paper-Positionen">
         <article class="si-panel trade-panel">
           <header><span>TRADE-MARKER</span><b id="stratTradesTag">–</b></header>
           <div class="si-body trade-body" id="stratTradesInhalt"><div class="si-empty">Wird geladen …</div></div>
@@ -95,7 +95,7 @@
     </section>
 
     <section class="view" id="v-research" hidden>
-      <div><h1>Research</h1><p class="sub">Der Ablauf ist fest. Keine Stufe darf übersprungen werden, und die KI ändert keine Regel. Die Selbstlernschleife zeigt, wie Gewichte aus echten Paper-Trades und Richter-Ergebnissen entstehen.</p></div>
+      <div><h1>Research</h1><p class="sub">Der Ablauf ist fest. Keine Stufe darf übersprungen werden, und die KI ändert keine Regel. Die Selbstlernschleife zeigt, wie Gewichte aus Backtest-Trades und Richter-Ergebnissen entstehen.</p></div>
       <div class="grid2"><div class="panel"><div class="ph">Ablauf<span class="sp"></span><span class="tag">Zahlen aus dem letzten Lauf</span></div><div class="list" id="flow"></div></div>
       <div class="panel"><div class="ph">Grundsätze</div><div class="card" id="principles"></div></div></div>
       <section class="lern-panel" id="lernPanel" aria-label="Selbstlernen und Strategie-Brain">
@@ -449,7 +449,7 @@
   </main>
 </div>
 <script src="/static/ship-gross.js?v=2"></script>
-<script type="module" src="/static/js/main.js?v=17"></script>
+<script type="module" src="/static/js/main.js?v=18"></script>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 </body>
 </html>
