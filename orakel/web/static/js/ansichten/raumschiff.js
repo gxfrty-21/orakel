@@ -345,7 +345,7 @@ function renderShipHud(){
   const hudAbgeschlossen = hud.status === 'abgeschlossen';
   const pnlText = hudAbgeschlossen && Number.isFinite(pnl)
     ? (pnl >= 0 ? '+' : '') + num(pnl, 2) : '–';
-  const hudTrades = hudAbgeschlossen ? `${lernZahl(hud.trades)} GESCHLOSSENE TRADES`
+  const hudTrades = hudAbgeschlossen ? `${lernZahl(hud.trades)} BACKTEST-TRADES`
     : hud.status === 'unvollstaendig' ? 'UNVOLLSTÄNDIGER LAUF'
     : 'KEIN ABGESCHLOSSENER LAUF';
   const strategien = Array.isArray(l.strategien) ? l.strategien.length : null;
@@ -354,7 +354,7 @@ function renderShipHud(){
     <div class="hud-cell"><small>AKTIV</small><b>${lernZahl(s.aktiv)}</b><span>von ${lernZahl(a.gesamt)}</span></div>
     <div class="hud-cell"><small>OFFEN</small><b>${lernZahl(auf.offen)}</b><span>${lernZahl(s.wartend)} wartend</span></div>
     <div class="hud-cell"><small>LOOP</small><b>${strategien === null ? '–' : strategien}</b><span>${l.data_state === 'live' ? 'GEWICHTET' : l.data_state === 'partial' ? 'TEILSTAND' : 'WARTET'}</span></div>
-    <div class="hud-cell hud-pnl ${hudAbgeschlossen && Number.isFinite(pnl) && pnl < 0 ? 'is-neg' : ''}"><small>P&amp;L LETZTER LAUF (USD)</small><b>${pnlText}</b><span>${hudTrades}</span></div>`;
+    <div class="hud-cell hud-pnl ${hudAbgeschlossen && Number.isFinite(pnl) && pnl < 0 ? 'is-neg' : ''}"><small>BACKTEST-P&amp;L (USD)</small><b>${pnlText}</b><span>${hudTrades}</span></div>`;
 }
 
 function commsDatenStatus(lern){
@@ -375,10 +375,10 @@ function renderShipComms(){
   const trades = (lern.verlauf || []).slice(-2).reverse();
   const zeilen = [
     ...aufgaben.map(t => `<div class="comms-row"><span class="comms-art">TASK</span><b>${esc(t.rufname || t.assigned_to || '–')}</b><span>${esc(t.title || '')}</span><em>${esc(t.state_text || t.state || '')}</em></div>`),
-    ...trades.map(t => `<div class="comms-row"><span class="comms-art is-trade">LETZTE GESCHLOSSENE</span><b>${esc(t.strategie || '–')}</b><span>${esc(t.symbol || '')}</span><em class="${Number(t.netto) < 0 ? 'is-neg' : 'is-pos'}">${Number(t.netto) >= 0 ? '+' : ''}${num(t.netto, 2)}</em></div>`),
+    ...trades.map(t => `<div class="comms-row"><span class="comms-art is-trade">BACKTEST-TRADE</span><b>${esc(t.strategie || '–')}</b><span>${esc(t.symbol || '')}</span><em class="${Number(t.netto) < 0 ? 'is-neg' : 'is-pos'}">${Number(t.netto) >= 0 ? '+' : ''}${num(t.netto, 2)}</em></div>`),
   ];
   box.innerHTML = `<div class="comms-head"><span><i></i>SHIP COMMS</span><small>${esc(commsDatenStatus(lern))}</small></div>
-    <div class="comms-liste">${zeilen.join('') || '<div class="comms-row is-empty">Wartet auf Aufgaben oder geschlossene Trades.</div>'}</div>`;
+    <div class="comms-liste">${zeilen.join('') || '<div class="comms-row is-empty">Wartet auf Aufgaben oder Backtest-Trades.</div>'}</div>`;
 }
 
 function renderAbteilung(){

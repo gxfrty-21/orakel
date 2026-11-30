@@ -822,9 +822,11 @@ ausgeblendet sind, während die Trade-Tabelle in Strategien sichtbar bleibt,
 und bei exakt 1100 px, dass HUD und Comms sichtbar sind und alle sechs
 Tabellenspalten sichtbar sind, nicht überlappen und die Tabelle ohne
 horizontalen Überlauf in ihren Scrollbereich passt. Dabei prüft er auch die
-Beschriftungen `P&L LETZTER LAUF (USD)`, `134 GESCHLOSSENE TRADES` im HUD,
+Beschriftungen `BACKTEST-P&L (USD)`, `134 BACKTEST-TRADES` im HUD,
 `134 BACKTEST-TRADES` und `BACKTEST / VALIDIERUNG` im Trade-Panel,
-`LETZTE GESCHLOSSENE` und einen Datenstatus statt `LIVE`. Außerdem prüft er,
+`BACKTEST-TRADE` in den Comms und einen Datenstatus statt `LIVE`. Die HUD-Werte
+stammen aus dem letzten abgeschlossenen Backtest-Lauf; der Test prüft zusätzlich,
+dass beide HUD-Zeilen nicht beschnitten werden. Außerdem prüft er,
 dass `/` mit `Cache-Control: no-cache` antwortet und die versionierten
 Asset-URLs tatsächlich geladen werden. Der Lauf ist als CI-Job
 `Trade- und Lern-Panel-Test` verdrahtet; lokal werden drei Dashboards

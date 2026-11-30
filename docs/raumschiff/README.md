@@ -253,9 +253,9 @@ Strategien und das Schiff verteilt:
    Orbitalringen und einem beschrifteten Strategieorbit; ohne Daten dimmt sie
    und schreibt «KEINE LERNDATEN». Die Lernstufen stehen als Overlay darunter.
 4. **Agenten-Aktivitätsstrom:** «SHIP COMMS» bleibt im Schiff und zeigt offene
-   Aufgaben und die letzten geschlossenen Trades; die Trade-Zeilen sind als
-   «LETZTE GESCHLOSSENE» markiert. Der Kopf nennt den Datenstatus samt
-   Zeitpunkt statt «LIVE»; ohne Aktivität bleibt der Strom leer.
+   Aufgaben und die letzten Backtest-Trades; die Trade-Zeilen sind als
+   «BACKTEST-TRADE» markiert. Der Kopf nennt den Datenstatus samt Zeitpunkt
+   statt «LIVE»; ohne Aktivität bleibt der Strom leer.
 5. **Trade-Marker:** in Strategien. Oben die offenen Paper-Positionen aus
    `cockpit.positionen` mit Einstieg, letztem Schlusskurs, Stop, unrealisiertem
    Ergebnis in Prozent und USD sowie einer ehrlichen Leerzeile ohne Position.
@@ -295,9 +295,11 @@ die Heatmap unter `#/research`, bei
 1099 px das Ausblenden von HUD und Comms im Schiff bei
 sichtbarer Trade-Tabelle sowie bei 1100 px alle sechs Spalten und den
 horizontalen Überlauf der Tabelle. Bei 1100 px prüft er zusätzlich die
-Beschriftungen «P&L LETZTER LAUF (USD)», «134 GESCHLOSSENE TRADES» im HUD,
+Beschriftungen «BACKTEST-P&L (USD)», «134 BACKTEST-TRADES» im HUD,
 «134 BACKTEST-TRADES» und «BACKTEST / VALIDIERUNG» im Trade-Panel,
-«LETZTE GESCHLOSSENE» und den Datenstatus statt «LIVE». Zusätzlich prüft er,
+«BACKTEST-TRADE» in den Comms und den Datenstatus statt «LIVE». Die HUD-Werte
+stammen aus dem letzten abgeschlossenen Backtest-Lauf; der Test prüft zusätzlich,
+dass beide HUD-Zeilen nicht beschnitten werden. Zusätzlich prüft er,
 dass `/` mit `Cache-Control: no-cache` antwortet und die versionierten
 Asset-URLs geladen werden. Er ist als CI-Job
 `Trade- und Lern-Panel-Test` verdrahtet. HUD und Comms sind ab 1100 px sichtbar;

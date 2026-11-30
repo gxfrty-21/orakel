@@ -173,11 +173,21 @@ async function leseShipPanels(page) {
       return style.display !== 'none' && style.visibility !== 'hidden'
         && Number(style.opacity) > 0 && rect.width > 0 && rect.height > 0;
     };
+    const pnlLabel = document.querySelector('.hud-pnl small');
+    const tradeLabel = document.querySelector('.hud-pnl span');
     return {
       hud: sichtbar('.ship-hud'),
       comms: sichtbar('.ship-comms'),
-      hudPnlLabel: (document.querySelector('.hud-pnl small')?.textContent || '').trim(),
-      hudTradeLabel: (document.querySelector('.hud-pnl span')?.textContent || '').trim(),
+      hudPnlLabel: (pnlLabel?.textContent || '').trim(),
+      hudTradeLabel: (tradeLabel?.textContent || '').trim(),
+      hudPnlLabelBreite: pnlLabel ? {
+        clientWidth: pnlLabel.clientWidth,
+        scrollWidth: pnlLabel.scrollWidth,
+      } : null,
+      hudTradeLabelBreite: tradeLabel ? {
+        clientWidth: tradeLabel.clientWidth,
+        scrollWidth: tradeLabel.scrollWidth,
+      } : null,
       commsStatus: (document.querySelector('.comms-head small')?.textContent || '').trim(),
       commsTradeLabels: [...document.querySelectorAll('.comms-art.is-trade')].map(el => ({
         text: (el.textContent || '').trim(),
@@ -587,13 +597,13 @@ async function pruefePositionen(browser) {
     // Bei einer Erhöhung der Cache-Buster diese Erwartungen mitziehen: Der Test
     // prüft die gelieferte Kette exakt, nicht nur irgendeine Versionszahl.
     const erwarteteAssets = [
-      [/\/static\/style\.css\?v=112(?![0-9])/, 'style.css?v=112'],
-      [/\/static\/css\/raumschiff\.css\?v=110(?![0-9])/, 'raumschiff.css?v=110'],
-      [/\/static\/js\/main\.js\?v=18(?![0-9])/, 'main.js?v=18'],
+      [/\/static\/style\.css\?v=113(?![0-9])/, 'style.css?v=113'],
+      [/\/static\/css\/raumschiff\.css\?v=111(?![0-9])/, 'raumschiff.css?v=111'],
+      [/\/static\/js\/main\.js\?v=19(?![0-9])/, 'main.js?v=19'],
       [/\/static\/js\/ansichten\/strategien\.js\?v=4(?![0-9])/, 'strategien.js?v=4'],
       [/\/static\/js\/ansichten\/lernen\.js\?v=3(?![0-9])/, 'lernen.js?v=3'],
       [/\/static\/js\/ansichten\/research\.js\?v=4(?![0-9])/, 'research.js?v=4'],
-      [/\/static\/js\/ansichten\/raumschiff\.js\?v=15(?![0-9])/, 'raumschiff.js?v=15'],
+      [/\/static\/js\/ansichten\/raumschiff\.js\?v=16(?![0-9])/, 'raumschiff.js?v=16'],
     ];
     for (const [muster, name] of erwarteteAssets) {
       pruefe(muster.test(ressourcen), `Asset ${name} wurde nicht in der erwarteten Version geladen`);
@@ -712,7 +722,7 @@ async function pruefe1100(browser) {
     pruefe(api.length === 2, `1100-px-Lauf liefert ${api.length} statt 2 Positionen`);
     const erwarteteTrades = Number(lern.quellen?.trades);
     pruefe(Number.isInteger(erwarteteTrades) && erwarteteTrades > 120,
-      `1100-px-Lauf erwartet mehr als 120 geschlossene Trades, API meldet ${erwarteteTrades}`);
+      `1100-px-Lauf erwartet mehr als 120 Backtest-Trades, API meldet ${erwarteteTrades}`);
 
     await page.goto(`${opts.urlPositionen}/?pruefung=trade-panel#/ship`, {
       waitUntil: 'domcontentloaded',
@@ -727,19 +737,31 @@ async function pruefe1100(browser) {
     const ship = await leseShipPanels(page);
     pruefe(ship.hud, '1100-px-Lauf: Das HUD ist nicht sichtbar');
     pruefe(ship.comms, '1100-px-Lauf: Comms ist nicht sichtbar');
-    pruefe(ship.hudPnlLabel === 'P&L LETZTER LAUF (USD)',
-      `HUD-P&L heisst «${ship.hudPnlLabel}» statt «P&L LETZTER LAUF (USD)»`);
-    pruefe(ship.hudTradeLabel === `${erwarteteTrades} GESCHLOSSENE TRADES`,
-      `HUD-Trade-Zeile heisst «${ship.hudTradeLabel}» statt «${erwarteteTrades} GESCHLOSSENE TRADES»`);
+    pruefe(ship.hudPnlLabel === 'BACKTEST-P&L (USD)',
+      `HUD-P&L heisst «${ship.hudPnlLabel}» statt «BACKTEST-P&L (USD)»`);
+    pruefe(ship.hudTradeLabel === `${erwarteteTrades} BACKTEST-TRADES`,
+      `HUD-Trade-Zeile heisst «${ship.hudTradeLabel}» statt «${erwarteteTrades} BACKTEST-TRADES»`);
+    pruefe(!ship.hudTradeLabel.includes('GESCHLOSSEN'),
+      `HUD-Trade-Zeile verwendet weiterhin «GESCHLOSSEN»: «${ship.hudTradeLabel}»`);
+    const hudPnlPasst = Boolean(ship.hudPnlLabelBreite)
+      && ship.hudPnlLabelBreite.scrollWidth <= ship.hudPnlLabelBreite.clientWidth + 1;
+    const hudTradePasst = Boolean(ship.hudTradeLabelBreite)
+      && ship.hudTradeLabelBreite.scrollWidth <= ship.hudTradeLabelBreite.clientWidth + 1;
+    pruefe(hudPnlPasst,
+      `HUD-P&L-Label ist beschnitten: ${ship.hudPnlLabelBreite?.scrollWidth} px Inhalt bei ${ship.hudPnlLabelBreite?.clientWidth} px Breite`);
+    pruefe(hudTradePasst,
+      `HUD-Trade-Zeile ist beschnitten: ${ship.hudTradeLabelBreite?.scrollWidth} px Inhalt bei ${ship.hudTradeLabelBreite?.clientWidth} px Breite`);
     pruefe(/^DATEN: (GELADEN|TEILSTAND|KEINE DATEN|NICHT GELADEN)(?: · .+)?$/.test(ship.commsStatus),
       `Comms-Datenstatus «${ship.commsStatus}» ist nicht ehrlich benannt`);
     pruefe(!/\bLIVE\b/.test(ship.commsStatus),
       `Comms-Datenstatus «${ship.commsStatus}» behauptet weiterhin LIVE`);
     pruefe(ship.commsTradeLabels.length === 2,
-      `Comms zeigt ${ship.commsTradeLabels.length} statt 2 geschlossene Trades`);
+      `Comms zeigt ${ship.commsTradeLabels.length} statt 2 Backtest-Trades`);
     for (const label of ship.commsTradeLabels) {
-      pruefe(label.text === 'LETZTE GESCHLOSSENE',
-        `Comms-Trade-Badge heisst «${label.text}» statt «LETZTE GESCHLOSSENE»`);
+      pruefe(label.text === 'BACKTEST-TRADE',
+        `Comms-Trade-Badge heisst «${label.text}» statt «BACKTEST-TRADE»`);
+      pruefe(!label.text.includes('GESCHLOSSEN'),
+        `Comms-Trade-Badge verwendet weiterhin «GESCHLOSSEN»: «${label.text}»`);
       pruefe(label.scrollWidth <= label.clientWidth + 1,
         `Comms-Trade-Badge ist beschnitten: ${label.scrollWidth} px Inhalt bei ${label.clientWidth} px Breite`);
     }
@@ -854,6 +876,8 @@ async function pruefe1100(browser) {
       spalten: layout.headers.length,
       sichtbar: true,
       beschriftungen: true,
+      hudPnlPasst,
+      hudTradePasst,
       ueberlauf,
       tabellenbreite: Number(layout.tableWidth.toFixed(1)),
       tag: panel.tag,
