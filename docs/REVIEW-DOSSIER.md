@@ -1,7 +1,7 @@
 # Review-Dossier Orakel
 
 **Stand:** 30. November 2026, Windows-Messstand nach den Web-Vertragstests auf
-Basis `b39d513`; Linux-CI-Coverage zu `f3298d4`; Arbeitsbaum beim Paketlauf
+Basis `b39d513`; Linux-CI-Coverage zu `05608c4`; Arbeitsbaum beim Paketlauf
 sauber.
 **Zweck:** Eine externe KI soll das Repository realistisch einschätzen und die
 schwächsten Bereiche identifizieren. Dieses Dossier liefert dafür Architektur,
@@ -21,12 +21,11 @@ belegte Kandidatenliste, keine feststehende Wahrheit. Prüfe sie gegen den Code.
 > null Bestandenen steht in [STRATEGIE-BEFUND.md](STRATEGIE-BEFUND.md).
 
 > **Nachmessung 30.11.2026:** 861 Tests, 15.444 Statements, 77,46 % Coverage
-> unter Windows, 77,40 % im Linux-CI und 93,71 % in den vier Kernmodulen bei
+> unter Windows, 77,43 % im Linux-CI und 93,71 % in den vier Kernmodulen bei
 > 47.085 Python-Zeilen. Der Linux-CI-Wert stammt aus dem Coverage-Job des
-> kombinierten Laufs zu `f3298d4`, der Windows-Wert aus dem lokalen Lauf mit
-> den neuen Web-Vertragstests; der Linux-Lauf für den neuen Commit steht noch
-> aus. Die Soak-Guards sind in `39f3ed7` committet; das Review-Paket wurde im
-> CI erfolgreich gebaut und geprüft.
+> kombinierten Laufs zu `05608c4`, der Windows-Wert aus dem lokalen Lauf mit
+> den neuen Web-Vertragstests. Die Soak-Guards sind in `39f3ed7` committet; das
+> Review-Paket prüft diesen Stand im CI.
 
 ## 0. Auftrag an die reviewende KI
 
@@ -100,7 +99,7 @@ Details: [ARCHITEKTUR-KERN.md](ARCHITEKTUR-KERN.md).
 | Betriebssystem | Windows 11 (Build 10.0.26300), AMD64 |
 | Python | 3.12.10 im lokalen `.venv` |
 | CPUs | 14 |
-| Messzeitpunkt | 30.11.2026, Windows lokal nach den Web-Vertragstests; Linux-CI zu `f3298d4` |
+| Messzeitpunkt | 30.11.2026, Windows lokal nach den Web-Vertragstests; Linux-CI zu `05608c4` |
 | Suite | 861 Tests, 133,68 s Wanduhrzeit (Lauf mit Coverage) |
 | Datenbank | SQLite, WAL, ein schreibender Prozess |
 
@@ -109,7 +108,7 @@ oder Produktion.
 
 ## 4. Gemessene Fakten
 
-Alle Werte wurden am 30.11.2026 auf dem Branch `feature/trade-panel-verlauf`
+Alle Werte wurden am 30.11.2026 auf dem Branch `feature/web-vertrag`
 mit den Befehlen aus Abschnitt 8 erhoben. Der Windows-Wert stammt aus dem
 lokalen Lauf, der Linux-CI-Wert aus dem Coverage-Job des kombinierten
 PR-Laufs. Coverage
@@ -122,14 +121,14 @@ zählt Statements, nicht Verhalten.
 | Tests | **861 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
 | Testdateien | 79 |
 | Statements gesamt (`orakel/` + `scripts/`) | 15.444 |
-| Coverage gesamt (Linux/CI) | **77,40 %** |
+| Coverage gesamt (Linux/CI) | **77,43 %** |
 | Coverage gesamt (Windows/lokal) | **77,46 %** |
 | Coverage der vier Kernmodule zusammen | **93,71 %** |
 | CI-Untergrenze Kern | 85 % |
 | Skip-/Xfail-Marker in Tests | 0 |
 
-Die Linux-Coverage ist im CI zum Basis-Commit gemessen; der Windows-Wert wurde
-lokal mit den neuen Web-Vertragstests neu gemessen. Die Differenz von 0,06
+Die Linux-Coverage ist im CI zum Commit `05608c4` gemessen; der Windows-Wert wurde
+lokal mit den neuen Web-Vertragstests neu gemessen. Die Differenz von 0,03
 Prozentpunkten ist plattformbedingt und selbst ein Prüfpunkt. Geprüft wird der
 zur Laufzeit passende Wert.
 
@@ -242,9 +241,9 @@ Längste Funktionen (nur `orakel/`):
   Dossier und PR #315 den Coverage-Bericht im CI; der letzte Check-Lauf steht
   im jeweiligen Pull Request.
 - Offene GitHub-Issues: **keine** (Stand 27.11.2026).
-- Der Mess-Commit `f3298d4` liegt auf dem Arbeitsbranch
-  `feature/trade-panel-verlauf`; das Review-Paket prüfte diesen Commit im
-  CI.
+- Der frühere Mess-Commit `f3298d4` liegt auf dem Branch
+  `feature/trade-panel-verlauf`; der aktuelle Linux-CI-Wert stammt aus dem
+  Coverage-Job zu `05608c4`.
 
 ## 5. Was belastbar abgesichert ist
 
@@ -476,7 +475,7 @@ git diff --check
 ```
 
 Erwartete Größenordnung auf dieser Maschine: 861 Tests in rund 134 s,
-Gesamt-Coverage 77,46 % unter Windows und 77,40 % im Linux-CI, Kern 93,71 %.
+Gesamt-Coverage 77,46 % unter Windows und 77,43 % im Linux-CI, Kern 93,71 %.
 Abweichungen sind möglich und selbst ein Prüfpunkt.
 
 ## 9. Offene Datenlücken
