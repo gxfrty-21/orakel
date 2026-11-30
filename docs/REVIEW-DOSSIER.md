@@ -20,9 +20,9 @@ belegte Kandidatenliste, keine feststehende Wahrheit. Prüfe sie gegen den Code.
 > `trend_regime`) bleiben gültig. Der Strategie-Befund mit zehn Kandidaten und
 > null Bestandenen steht in [STRATEGIE-BEFUND.md](STRATEGIE-BEFUND.md).
 
-> **Nachmessung 30.11.2026:** 849 Tests, 15.412 Statements, 77,04 % Coverage
-> unter Windows, 77,00 % im Linux-CI und 93,71 % in den vier Kernmodulen bei
-> 46.600 Python-Zeilen. Der Linux-CI-Wert stammt aus dem Coverage-Job des
+> **Nachmessung 30.11.2026:** 851 Tests, 15.425 Statements, 77,45 % Coverage
+> unter Windows, 77,41 % im Linux-CI und 93,71 % in den vier Kernmodulen bei
+> 46.666 Python-Zeilen. Der Linux-CI-Wert stammt aus dem Coverage-Job des
 > aktuellen PR-Laufs, der Windows-Wert aus dem lokalen Lauf. Die Soak-Guards
 > sind in `39f3ed7` committet; das Review-Paket wurde erfolgreich gebaut und
 > geprüft.
@@ -99,8 +99,8 @@ Details: [ARCHITEKTUR-KERN.md](ARCHITEKTUR-KERN.md).
 | Betriebssystem | Windows 11 (Build 10.0.26300), AMD64 |
 | Python | 3.12.10 im lokalen `.venv` |
 | CPUs | 14 |
-| Messzeitpunkt | 30.11.2026, Windows und Linux-CI auf Branch `feature/globe-quellen-einheiten` |
-| Suite | 849 Tests, 154,22 s Wanduhrzeit (Lauf mit Coverage) |
+| Messzeitpunkt | 30.11.2026, Windows und Linux-CI auf Branch `feature/soak-vorstart-pruefung` |
+| Suite | 851 Tests, 189,87 s Wanduhrzeit (Lauf mit Coverage) |
 | Datenbank | SQLite, WAL, ein schreibender Prozess |
 
 Die Laufzeit ist maschinen- und cacheabhängig. Sie ist keine Zusage für CI
@@ -108,7 +108,7 @@ oder Produktion.
 
 ## 4. Gemessene Fakten
 
-Alle Werte wurden am 30.11.2026 auf dem Branch `feature/globe-quellen-einheiten`
+Alle Werte wurden am 30.11.2026 auf dem Branch `feature/soak-vorstart-pruefung`
 mit den Befehlen aus Abschnitt 8 erhoben. Der Windows-Wert stammt aus dem
 lokalen Lauf, der Linux-CI-Wert aus dem Coverage-Job des PR-Laufs. Coverage
 zählt Statements, nicht Verhalten.
@@ -117,11 +117,11 @@ zählt Statements, nicht Verhalten.
 
 | Kennzahl | Wert |
 |---|---|
-| Tests | **849 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
+| Tests | **851 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
 | Testdateien | 78 |
-| Statements gesamt (`orakel/` + `scripts/`) | 15.412 |
-| Coverage gesamt (Linux/CI) | **77,00 %** |
-| Coverage gesamt (Windows/lokal) | **77,04 %** |
+| Statements gesamt (`orakel/` + `scripts/`) | 15.425 |
+| Coverage gesamt (Linux/CI) | **77,41 %** |
+| Coverage gesamt (Windows/lokal) | **77,45 %** |
 | Coverage der vier Kernmodule zusammen | **93,71 %** |
 | CI-Untergrenze Kern | 85 % |
 | Skip-/Xfail-Marker in Tests | 0 |
@@ -147,7 +147,6 @@ Niedrige Coverage außerhalb des Kerns (nur Dateien ab 40 Statements):
 | `scripts/seed_trade_panel.py` | 0,0 % | 50 | 50 |
 | `scripts/seed_widerspruch.py` | 0,0 % | 53 | 53 |
 | `orakel/scheduler.py` | 42,9 % | 70 | 40 |
-| `scripts/soak_monitor.py` | 46,5 % | 254 | 136 |
 | `orakel/web.py` | 47,9 % | 578 | 301 |
 | `orakel/sekretariat.py` | 48,7 % | 450 | 231 |
 | `scripts/messe_synthetisch.py` | 50,0 % | 274 | 137 |
@@ -157,10 +156,11 @@ Niedrige Coverage außerhalb des Kerns (nur Dateien ab 40 Statements):
 | `orakel/agents.py` | 61,6 % | 268 | 103 |
 | `orakel/pipeline.py` | 66,7 % | 300 | 100 |
 | `orakel/company/handlers.py` | 68,7 % | 246 | 77 |
+| `scripts/soak_monitor.py` | 75,5 % | 269 | 66 |
 | `scripts/transport_client.py` | 76,7 % | 970 | 226 |
 | `orakel/transport.py` | 85,2 % | 277 | 41 |
 
-Sieben Dateien mit mindestens 40 Statements liegen unter 50 % Coverage.
+Sechs Dateien mit mindestens 40 Statements liegen unter 50 % Coverage.
 
 ### 4.2 Statische Prüfungen
 
@@ -188,7 +188,7 @@ Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
 |---|---|
 | Versionierte Dateien (Mess-Commit) | 305 |
 | Python-Dateien | 156 |
-| Python-Zeilen | 46.600 |
+| Python-Zeilen | 46.666 |
 | Testdateien | 78 |
 | JavaScript / ES-Module | 22 / 10 |
 | CSS / HTML | 10 / 1 |
@@ -472,8 +472,8 @@ Linux/macOS im Projekt:
 git diff --check
 ```
 
-Erwartete Größenordnung auf dieser Maschine: 849 Tests in rund 154 s,
-Gesamt-Coverage 77,04 % unter Windows und 77,00 % im Linux-CI, Kern 93,71 %.
+Erwartete Größenordnung auf dieser Maschine: 851 Tests in rund 190 s,
+Gesamt-Coverage 77,45 % unter Windows und 77,41 % im Linux-CI, Kern 93,71 %.
 Abweichungen sind möglich und selbst ein Prüfpunkt.
 
 ## 9. Offene Datenlücken

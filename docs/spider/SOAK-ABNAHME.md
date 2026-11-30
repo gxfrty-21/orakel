@@ -53,8 +53,7 @@ Voraussetzungen:
 
 1. Der gewünschte Commit ist deployt.
 2. `ORAKEL_TAKT=1` ist auf dem Zielhost gesetzt; `/api/health` meldet den Takt.
-3. Railway-/SSH-Zugang für die Tiefen-Samples ist vorhanden, falls
-   `soak_monitor.py` den vollständigen Betriebszustand abrufen soll.
+3. Railway-/SSH-Zugang für die Tiefen-Samples ist vorhanden.
 4. Unter `/data/backups` liegt ein lesbares SQLite-Backup
    (`orakel-*.db`); der Monitor prüft eine Kopie und die Integrität.
 5. Es werden keine Zugangsdaten, Tokens oder personenbezogenen Daten in den
@@ -73,6 +72,11 @@ Vor dem Start zusätzlich prüfen:
   vorhanden; die DB liegt unter dem 512-MB-Limit.
 - Die Railway-CLI wird vom Monitor auf `5.77.0` gepinnt über `npx` geladen.
   Der erste Tiefen-Abruf kann dadurch etwas länger dauern.
+- Der Monitor prüft vor dem ersten Health-Sample mit einem Tiefen-Sample, ob
+  Railway-/SSH-Zugang und Probe funktionieren; der Sample wird nicht in die
+  Messreihe übernommen. Bei Fehlschlag endet er mit Exit-Code 1, ohne
+  `health.jsonl` oder `monitor-status.json` anzulegen. Die inhaltliche Abnahme
+  der Tiefenwerte bleibt dem 24-Stunden-Lauf vorbehalten.
 
 Start:
 
