@@ -817,13 +817,15 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-  # Prüft das Trade-Marker-Panel gegen zwei echte Seed-Kopien: leer und mit
-  # zwei offenen Paper-Positionen. Die belegte Kopie enthält 134 geschlossene
-  # Backtest-Trades aus Validierungen, drei ältere Testinstrumente
-  # (GER40/AAPL/XAUUSD) und einen Trade ohne Zeitstempel. Der Test vergleicht
-  # die Tabelle mit /api/report -> cockpit.positionen und sichert den ehrlichen
-  # Leerzustand, das 120er-Fenster, die Zeitachse «ohne Zeit», die Kennzeichnung
-  # «BACKTEST / VALIDIERUNG» sowie die Trefferquoten-Heatmap ab.
+  # Prüft das Trade-Marker-Panel gegen drei echte Seed-Kopien: leer, mit genau
+  # einem Backtest-Trade (Chart-Leerfall) und mit zwei offenen Paper-Positionen.
+  # Die belegte Kopie enthält 134 geschlossene Backtest-Trades aus Validierungen,
+  # drei ältere Testinstrumente (GER40/AAPL/XAUUSD) und einen Trade ohne
+  # Zeitstempel. Der Test vergleicht die Tabelle mit /api/report ->
+  # cockpit.positionen und sichert den ehrlichen Leerzustand, den Chart-Leerfall
+  # mit weniger als zwei Verlaufspunkten, das 120er-Fenster, die Zeitachse «ohne
+  # Zeit», die Kennzeichnung «BACKTEST / VALIDIERUNG» sowie die
+  # Trefferquoten-Heatmap ab.
   trade_panel:
     name: Trade- und Lern-Panel-Test
     runs-on: ubuntu-24.04
@@ -873,18 +875,36 @@ jobs:
           set -euo pipefail
           mkdir -p artifacts/trade-panel
           cp seed/orakel-seed.db /tmp/orakel-trade-leer.db
+          cp seed/orakel-seed.db /tmp/orakel-trade-chart.db
           cp seed/orakel-seed.db /tmp/orakel-trade-positionen.db
+          python - /tmp/orakel-trade-chart.db <<'PY'
+          import sqlite3, sys
+          from pathlib import Path
+          ziel = Path(sys.argv[1])
+          if ziel.name == "orakel.db":
+              raise SystemExit("Produktionsdatenbank verweigert")
+          with sqlite3.connect(ziel) as con:
+              con.execute("DELETE FROM positionen")
+              con.execute(
+                  "DELETE FROM trades WHERE id NOT IN "
+                  "(SELECT id FROM trades ORDER BY id LIMIT 1)"
+              )
+          PY
           python scripts/seed_trade_panel.py /tmp/orakel-trade-positionen.db
 
           ORAKEL_DB_PFAD=/tmp/orakel-trade-leer.db \
             python -m orakel serve --host 127.0.0.1 --port 3400 \
             > artifacts/trade-panel/server-leer.log 2>&1 &
           leer=$!
+          ORAKEL_DB_PFAD=/tmp/orakel-trade-chart.db \
+            python -m orakel serve --host 127.0.0.1 --port 3402 \
+            > artifacts/trade-panel/server-chart.log 2>&1 &
+          chart=$!
           ORAKEL_DB_PFAD=/tmp/orakel-trade-positionen.db \
             python -m orakel serve --host 127.0.0.1 --port 3401 \
             > artifacts/trade-panel/server-positionen.log 2>&1 &
           positionen=$!
-          trap 'kill "$leer" "$positionen" 2>/dev/null || true' EXIT
+          trap 'kill "$leer" "$chart" "$positionen" 2>/dev/null || true' EXIT
 
           warte() {
             port=$1
@@ -905,22 +925,27 @@ jobs:
             fi
           }
           warte 3400 artifacts/trade-panel/server-leer.log
+          warte 3402 artifacts/trade-panel/server-chart.log
           warte 3401 artifacts/trade-panel/server-positionen.log
 
           if ! node scripts/pruefe-trade-panel.mjs \
                --url-leer http://127.0.0.1:3400 \
+               --url-chart http://127.0.0.1:3402 \
                --url-positionen http://127.0.0.1:3401 \
                --ergebnis artifacts/trade-panel/ergebnis.json \
                | tee artifacts/trade-panel/lauf.log; then
             echo "--- Trade- und Lern-Panel-Test fehlgeschlagen ---"
             cat artifacts/trade-panel/lauf.log
             tail -50 artifacts/trade-panel/server-leer.log
+            tail -50 artifacts/trade-panel/server-chart.log
             tail -50 artifacts/trade-panel/server-positionen.log
             exit 1
           fi
           node scripts/pruefe-json-erwartung.mjs artifacts/trade-panel/ergebnis.json \
             ok=true herkunft=backtest-validierung leer.offen=0 leer.zeilen=0 \
-            leer.herkunft=true positionen.offen=2 positionen.zeilen=2 \
+            leer.herkunft=true chartLeer.trades=1 chartLeer.offen=0 \
+            chartLeer.herkunft=true chartLeer.leer=true chartLeer.kpis=0 \
+            chartLeer.chart=false positionen.offen=2 positionen.zeilen=2 \
             positionen.herkunft=true positionen.cacheKopf=true \
             positionen.assets=true heatmap.prozent=true heatmap.hinweis=true \
             heatmap.titel=true \

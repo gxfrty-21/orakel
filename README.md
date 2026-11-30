@@ -802,8 +802,11 @@ Chromium-Emulationslaufs stehen in
 ## Trade- und Lern-Panel-Browser-Test
 
 `scripts/pruefe-trade-panel.mjs` prüft die Trade-Marker in Strategien und die
-Heatmap in Research gegen zwei echte Seed-Kopien: eine ohne offene Positionen
-und eine mit zwei Paper-Positionen aus `scripts/seed_trade_panel.py`. Die
+Heatmap in Research gegen drei echte Seed-Kopien: eine ohne offene Positionen,
+eine Chart-Leer-Kopie mit genau einem geschlossenen Backtest-Trade und keine
+Positionen sowie eine mit zwei Paper-Positionen aus
+`scripts/seed_trade_panel.py`. Die Chart-Leer-Kopie muss den Zweig «Noch kein
+Backtest-Verlauf» ohne SVG und KPI-Zeile rendern. Die
 belegte Kopie enthält 134 geschlossene Backtest-Trades aus Validierungen, drei
 ältere Testtrades für GER40/AAPL/XAUUSD und einen jüngsten Trade ohne
 Einstieg/Ausstieg. Der Browser vergleicht die Tabellenzeilen mit
@@ -824,9 +827,10 @@ Beschriftungen `P&L LETZTER LAUF (USD)`, `134 GESCHLOSSENE TRADES` im HUD,
 `LETZTE GESCHLOSSENE` und einen Datenstatus statt `LIVE`. Außerdem prüft er,
 dass `/` mit `Cache-Control: no-cache` antwortet und die versionierten
 Asset-URLs tatsächlich geladen werden. Der Lauf ist als CI-Job
-`Trade- und Lern-Panel-Test` verdrahtet; lokal werden beide Dashboards
-parallel gestartet und das Skript mit `--url-leer` und `--url-positionen`
-aufgerufen.
+`Trade- und Lern-Panel-Test` verdrahtet; lokal werden drei Dashboards
+parallel gestartet und das Skript mit `--url-leer`, `--url-chart` und
+`--url-positionen` aufgerufen. Die Produktionsdatenbank wird nie verwendet;
+alle drei Datenbanken entstehen als Kopien von `seed/orakel-seed.db`.
 
 ### HUD-P&L und Gesamtsumme prüfen
 

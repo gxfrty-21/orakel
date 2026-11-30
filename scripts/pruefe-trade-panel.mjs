@@ -2,9 +2,12 @@
 /**
  * Browser-Test für Trade-Marker, Heatmap und die HUD/Comms-Grenze.
  *
- * Der Lauf prüft zwei echte Datenstände gegen zwei laufende Dashboards:
+ * Der Lauf prüft drei echte Datenstände gegen drei laufende Dashboards:
  *   - leer: Seed-Kopie ohne Positionen; die Tabelle darf keine Zeile zeigen
  *     und muss den ehrlichen Leerzustand nennen.
+ *   - chartLeer: Seed-Kopie mit genau einem geschlossenen Backtest-Trade und
+ *     ohne Positionen; der Chart-Zweig «Noch kein Backtest-Verlauf» muss
+ *     erscheinen, ohne SVG, KPI-Zeile oder Trade-Liste.
  *   - belegt: Seed-Kopie mit zwei Paper-Positionen, 134 geschlossenen
  *     Backtest-Trades aus Validierungen, drei älteren Testtrades für
  *     GER40/AAPL/XAUUSD und einem jüngsten Trade ohne Einstieg/Ausstieg aus
@@ -26,6 +29,7 @@
  * Aufruf:
  *   node scripts/pruefe-trade-panel.mjs \
  *     --url-leer http://127.0.0.1:3400 \
+ *     --url-chart http://127.0.0.1:3402 \
  *     --url-positionen http://127.0.0.1:3401 \
  *     --ergebnis artifacts/trade-panel/ergebnis.json
  */
@@ -36,16 +40,18 @@ import { chromium } from 'playwright';
 
 const opts = {
   urlLeer: 'http://127.0.0.1:3400',
+  urlChart: 'http://127.0.0.1:3402',
   urlPositionen: 'http://127.0.0.1:3401',
   ergebnis: null,
 };
 const argv = process.argv.slice(2);
 for (let i = 0; i < argv.length; i++) {
   if (argv[i] === '--url-leer') opts.urlLeer = argv[++i];
+  else if (argv[i] === '--url-chart') opts.urlChart = argv[++i];
   else if (argv[i] === '--url-positionen') opts.urlPositionen = argv[++i];
   else if (argv[i] === '--ergebnis') opts.ergebnis = argv[++i];
   else if (argv[i] === '--hilfe' || argv[i] === '-h') {
-    console.log('Aufruf: node scripts/pruefe-trade-panel.mjs [--url-leer URL] [--url-positionen URL] [--ergebnis DATEI]');
+    console.log('Aufruf: node scripts/pruefe-trade-panel.mjs [--url-leer URL] [--url-chart URL] [--url-positionen URL] [--ergebnis DATEI]');
     process.exit(0);
   } else {
     console.error(`Unbekannte Option: ${argv[i]}`);
@@ -53,6 +59,7 @@ for (let i = 0; i < argv.length; i++) {
   }
 }
 opts.urlLeer = opts.urlLeer.replace(/\/$/, '');
+opts.urlChart = opts.urlChart.replace(/\/$/, '');
 opts.urlPositionen = opts.urlPositionen.replace(/\/$/, '');
 
 let pruefungen = 0;
@@ -130,6 +137,21 @@ async function ladeStrategien(page, url, erwarteteZeilen) {
   );
 }
 
+async function ladeLeerenChart(page, url) {
+  await page.goto(`${url}/?pruefung=trade-panel#/strat`, {
+    waitUntil: 'domcontentloaded',
+  });
+  await warteAufAnsicht(page, '#v-strat');
+  await page.waitForFunction(() => {
+    const tag = document.querySelector('#stratTradesTag')?.textContent || '';
+    const leer = document.querySelector('#stratTradesInhalt > .si-empty')?.innerText || '';
+    return /\b1 BACKTEST-TRADES\b/.test(tag)
+      && /\b0 OFFEN\b/.test(tag)
+      && Boolean(document.querySelector('.trade-origin'))
+      && leer.includes('Noch kein Backtest-Verlauf.');
+  }, null, { timeout: 15000 });
+}
+
 async function ladeResearch(page, url) {
   await page.goto(`${url}/?pruefung=trade-panel#/research`, {
     waitUntil: 'domcontentloaded',
@@ -193,8 +215,11 @@ async function leseTradePanel(page) {
         label: (eintrag.querySelector('small')?.textContent || '').trim(),
         wert: (eintrag.querySelector('b')?.textContent || '').trim(),
       })),
+      hatChart: Boolean(chart),
       chartHoehe: chart ? chart.getBoundingClientRect().height : 0,
       chartAria: chart?.getAttribute('aria-label') || '',
+      chartLeerText: (document.querySelector('#stratTradesInhalt > .si-empty')?.innerText || '')
+        .replace(/\s+/g, ' ').trim(),
       yAchse: [...document.querySelectorAll('.trade-y-axis span')]
         .map(eintrag => (eintrag.textContent || '').trim()),
       xAchse: [...document.querySelectorAll('.trade-x-axis span')]
@@ -486,6 +511,50 @@ async function pruefeLeer(browser) {
       offen: 0, zeilen: 0, tag: panel.tag, herkunft: true,
       heatmap: heat.heatTitle,
     };
+  } finally {
+    await page.close();
+  }
+}
+
+async function pruefeLeerenChart(browser) {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+  const seitenfehler = [];
+  page.on('pageerror', fehler => seitenfehler.push(String(fehler)));
+  try {
+    const [api, lern] = await Promise.all([
+      holeBericht(opts.urlChart),
+      holeLernstand(opts.urlChart),
+    ]);
+    pruefe(api.length === 0, `Chart-Leerfall liefert ${api.length} statt 0 Positionen`);
+    pruefe(lern.verlauf.length === 1,
+      `Chart-Leerfall hat ${lern.verlauf.length} statt 1 Verlaufspunkt`);
+    pruefe(Number(lern.quellen?.trades) === 1,
+      `Chart-Leerfall meldet ${lern.quellen?.trades} statt 1 Backtest-Trade`);
+    await ladeLeerenChart(page, opts.urlChart);
+    const panel = await leseTradePanel(page);
+    pruefe(panel.tag.includes('1 BACKTEST-TRADES'),
+      `Chart-Leerfall: Tag «${panel.tag}» nennt nicht 1 BACKTEST-TRADES`);
+    pruefe(panel.tag.includes('0 OFFEN'), `Chart-Leerfall: Tag «${panel.tag}» nennt nicht 0 OFFEN`);
+    pruefe(panel.herkunft.includes('BACKTEST / VALIDIERUNG'),
+      `Chart-Leerfall nennt die Datenherkunft nicht: «${panel.herkunft}»`);
+    pruefe(panel.sectionAria.includes('Backtest-Trades')
+      && panel.sectionAria.includes('Paper-Positionen'),
+    `Chart-Leerfall-Aria nennt Backtest oder Paper-Positionen nicht: «${panel.sectionAria}»`);
+    pruefe(panel.leerText.includes('Keine offenen Paper-Positionen.'),
+      `Chart-Leerfall zeigt den offenen Leerzustand nicht: «${panel.leerText}»`);
+    pruefe(panel.chartLeerText.includes('Noch kein Backtest-Verlauf.'),
+      `Chart-Leerfall zeigt nicht den Chart-Leertext: «${panel.chartLeerText}»`);
+    pruefe(panel.chartLeerText.includes('geschlossenen Trades der Validierung'),
+      `Chart-Leerfall erklärt die fehlende Linie nicht: «${panel.chartLeerText}»`);
+    pruefe(!panel.hatChart, 'Chart-Leerfall rendert trotzdem ein Chart-SVG');
+    pruefe(panel.kpis.length === 0,
+      `Chart-Leerfall rendert ${panel.kpis.length} statt 0 KPI-Zellen`);
+    pruefe(panel.zeilen.length === 0,
+      `Chart-Leerfall rendert ${panel.zeilen.length} statt 0 Tabellenzeilen`);
+    pruefe(seitenfehler.length === 0,
+      `Seitenfehler im Chart-Leerfall: ${seitenfehler.join('; ')}`);
+    console.log(`Chart-Leer OK: ${panel.tag} · ${panel.herkunft} · ${panel.chartLeerText}`);
+    return { trades: 1, offen: 0, herkunft: true, leer: true, kpis: 0, chart: false };
   } finally {
     await page.close();
   }
@@ -798,6 +867,7 @@ async function main() {
   const browser = await chromium.launch({ headless: true });
   try {
     const leer = await pruefeLeer(browser);
+    const chartLeer = await pruefeLeerenChart(browser);
     const positionen = await pruefePositionen(browser);
     const breite1099 = await pruefe1099(browser);
     const breite1100 = await pruefe1100(browser);
@@ -806,6 +876,7 @@ async function main() {
       pruefungen,
       herkunft: 'backtest-validierung',
       leer,
+      chartLeer,
       positionen,
       breite1099,
       breite1100,
@@ -815,7 +886,7 @@ async function main() {
       mkdirSync(dirname(opts.ergebnis), { recursive: true });
       writeFileSync(opts.ergebnis, JSON.stringify(ergebnis, null, 2) + '\n');
     }
-    console.log(`Trade- und Lern-Panel-Browser-Test OK: ${pruefungen} Prüfungen, Datenherkunft Backtest/Validierung, leer + ${positionen.offen} offene Positionen, ohne Zeit in der belegten Kopie, Grenze 1099/1100 px`);
+    console.log(`Trade- und Lern-Panel-Browser-Test OK: ${pruefungen} Prüfungen, Datenherkunft Backtest/Validierung, Chart-Leer 1 Trade, leer + ${positionen.offen} offene Positionen, ohne Zeit in der belegten Kopie, Grenze 1099/1100 px`);
   } finally {
     await browser.close();
   }

@@ -281,10 +281,12 @@ Strategien und das Schiff verteilt:
    Konto-Equity gelten `konto` und `positionen`, nicht der Trade-Verlauf.
 
 Der dauerhafte Browser-Test dafür ist `scripts/pruefe-trade-panel.mjs`; er
-vergleicht eine leere und eine mit zwei Paper-Positionen bestückte Seed-Kopie,
-die 134 geschlossenen Backtest-Trades, drei ältere Testtrades für GER40, AAPL und
-XAUUSD und einen zeitlosen Trade enthält, gegen
-`/api/report`, prüft die Trade-Marker unter `#/strat`, dabei KPI-Zeile,
+vergleicht eine leere, eine Chart-Leer-Kopie mit genau einem geschlossenen
+Backtest-Trade und eine mit zwei Paper-Positionen bestückte Seed-Kopie. Die
+Chart-Leer-Kopie muss den Zweig «Noch kein Backtest-Verlauf» ohne SVG und
+KPI-Zeile rendern. Die belegte Kopie enthält 134 geschlossene Backtest-Trades,
+drei ältere Testtrades für GER40, AAPL und XAUUSD und einen zeitlosen Trade;
+geprüft werden die Trade-Marker unter `#/strat`, dabei KPI-Zeile,
 Chart-Höhe, Zeit-/USD-Achsen, das sichtbare 120-Trade-Fenster samt KPI-Werten,
 die Kürzelleisten für Fenster und Gesamtbestand, die Kennzeichnung
 «BACKTEST / VALIDIERUNG» samt abgegrenztem Paper-Konto sowie getrennte
