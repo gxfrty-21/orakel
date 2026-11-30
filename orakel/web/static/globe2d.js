@@ -10,10 +10,12 @@
  *    Ihre Linien starten genau auf Höhe des jeweiligen Listeneintrags.
  *  - Der Hub ist die Kugel selbst.
  *  - Alle übrigen Knoten liegen auf der Kugeloberfläche und drehen mit.
+ *  - Die Landpunkte kommen lokal aus Natural Earth 1:110m (Public Domain);
+ *    es gibt keinen externen Kartenabruf.
  */
 const TILT_START = -0.38;      // leichte Neigung nach vorne (3D-Eindruck)
 const SPIN = 0.0019;           // Rotation pro Bild
-const PUNKTE = 2400;           // Punkte der Kugeloberfläche
+const PUNKTE = 2400;           // Fallback-Punkte, falls die Landdatei nicht lädt
 const STANDARD_MAX_DPR = 1;    // Produktivstandard: 600 Knoten halten 60 Hz
 
 export class IntelligenceGlobe {
@@ -72,6 +74,8 @@ export class IntelligenceGlobe {
     this.ruhig = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.kugel = fibonacci(PUNKTE);
     this.gitter = gitterLinien();
+    this.landGeladen = false;
+    this.landBereit = null;
     this._hintergrundCache = null;      // Gradienten haengen an cx/cy/r
     this._leuchtspurCache = new Map();  // vorgelagerte Halo-Sprites je Farbe
 
@@ -81,6 +85,27 @@ export class IntelligenceGlobe {
     if (window.ResizeObserver) new ResizeObserver(() => this._resize()).observe(stage);
     this._bedienung();
     this._resize();
+    this.landBereit = this._landLaden();
+  }
+
+  /* Die Landpunkte liegen lokal; der Globus bleibt ohne externen Abruf. */
+  _landLaden() {
+    return fetch('/static/data/world-land.json?v=1', { cache: 'force-cache' })
+      .then(antwort => {
+        if (!antwort.ok) throw new Error('Landdaten nicht verfügbar');
+        return antwort.json();
+      })
+      .then(daten => {
+        const punkte = Array.isArray(daten && daten.punkte) ? daten.punkte : [];
+        if (punkte.length < 100) throw new Error('Landdaten unvollständig');
+        this.kugel = punkte.map(([lat, lon]) =>
+          einheit(lat * Math.PI / 180, lon * Math.PI / 180));
+        this.landGeladen = true;
+        this._weiter();
+      })
+      .catch(() => {
+        // Bei fehlenden Landdaten bleibt die bisherige Punkte-Kugel sichtbar.
+      });
   }
 
   /* ---------- Öffentliche Schnittstelle (unverändert) ---------- */
@@ -388,7 +413,7 @@ export class IntelligenceGlobe {
   }
 
   /* Oberflächenprojektionen einmal je Frame, damit Rück- und Vorderseite
-     nicht getrennt 2400 Punkte und das Gitter durchrechnen. */
+     nicht getrennt alle Kugelpunkte und das Gitter durchrechnen. */
   _flaeche(cx, cy, r) {
     return {
       gitter: this.gitter.map(linie => linie.map(([lat, lon]) => this._projekt(lat, lon, cx, cy, r))),
@@ -441,15 +466,15 @@ export class IntelligenceGlobe {
           if (!offen) { ctx.moveTo(p.x, p.y); offen = true; } else ctx.lineTo(p.x, p.y);
         } else offen = false;
       }
-      ctx.strokeStyle = vorne ? 'rgba(120,220,240,.20)' : 'rgba(120,220,240,.06)';
+      ctx.strokeStyle = vorne ? 'rgba(174,205,216,.22)' : 'rgba(90,130,145,.08)';
       ctx.stroke();
     }
-    // Punktwolke der Oberfläche
+    // Punktwolke der Oberfläche: echte Landpunkte aus Natural Earth.
     for (const p of flaeche.kugel) {
       if (vorne ? p.z < 0 : p.z >= 0) continue;
       const tiefe = vorne ? p.z : -p.z;
       ctx.globalAlpha = vorne ? 0.2 + tiefe * 0.62 : 0.05 + (1 - tiefe) * 0.06;
-      ctx.fillStyle = vorne ? (p.z > 0.55 && (this.zeit + p.x | 0) % 17 === 0 ? '#ff9ad4' : '#bff4ff') : '#4fb6cc';
+      ctx.fillStyle = vorne ? (p.z > 0.55 && (this.zeit + p.x | 0) % 17 === 0 ? '#ff9ad4' : '#e2f5fa') : '#4d7987';
       const s = vorne ? 0.8 + tiefe * 0.9 : 0.8;
       ctx.fillRect(p.x - s / 2, p.y - s / 2, s, s);
     }

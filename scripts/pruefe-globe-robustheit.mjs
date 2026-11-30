@@ -12,6 +12,9 @@
  *   - Quellen-Links werden nur für http(s) gerendert; javascript:- und
  *     data:-URLs erzeugen keinen anklickbaren Link.
  *   - Kanäle ohne Feed zeigen «kein Feed konfiguriert» statt einer 0.
+ *   - Die lokale Natural-Earth-Landdatei wird geladen; der Globus bleibt ohne
+ *     externen Abruf.
+ *   - Bei blockierter Landdatei bleibt die 2400-Punkte-Fallback-Kugel aktiv.
  *   - Kopfzeile, Fußzeile und HUD trennen Quellenkanäle von Meldungen.
  *   - Marktsymbole zählen nicht als Meldungen; das HUD weist sie separat aus.
  *   - Die Anzeige bleibt bei 360, 768, 1001, 1024, 1051 und 1221 px ohne
@@ -106,6 +109,11 @@ try {
       activity: { label: 'TEST' }, window: { label: '24 h' },
       generated_at: '2026-11-29T12:00:00+00:00',
     });
+    await Promise.race([
+      globe.landBereit,
+      new Promise(resolve => setTimeout(resolve, 3000)),
+    ]);
+    const land = { geladen: globe.landGeladen, punkte: globe.kugel.length };
     const scienceRail = document.querySelector('#globeSources [data-node="source:science"]');
     const newsRail = document.querySelector('#globeSources [data-node="source:news"]');
     const marketRail = document.querySelector('#globeSources [data-node="source:market"]');
@@ -141,6 +149,7 @@ try {
         internHoehe: canvas.height / dpr,
       },
       slerp,
+      land,
       quellen,
       einheiten,
       url: {
@@ -166,6 +175,8 @@ try {
       && stand.canvas.canvasDpr === 1,
     `Produktiv-Cap 1,0 rendert bei window.dpr ${stand.canvas.windowDpr} mit Canvas-dpr ${stand.canvas.canvasDpr}.`,
   );
+  pruefe(stand.land.geladen && stand.land.punkte >= 1000,
+    `Lokale Landdaten geladen: ${stand.land.punkte} Punkte.`);
   pruefe(einheitsvektoren(stand.slerp.gegenpol),
     'slerp() bleibt bei gegenüberliegenden Punkten endlich und normalisiert.');
   pruefe(einheitsvektoren(stand.slerp.fastGegenpol),
@@ -320,9 +331,39 @@ try {
     }
   }
 
+  // Eigene Seite, damit die blockierte Landdatei nicht aus dem HTTP-Cache der Hauptseite kommt.
+  const fallbackPage = await browser.newPage();
+  await fallbackPage.route('**/static/data/world-land.json*', route => route.abort());
+  await fallbackPage.goto(`${opts.url}/?pruefung=globe-robustheit-fallback#/overview`, { waitUntil: 'domcontentloaded' });
+  const fallback = await fallbackPage.evaluate(async () => {
+    const stage = document.createElement('div');
+    stage.style.cssText = 'position:absolute;left:-10000px;top:0;width:280px;height:280px;';
+    stage.innerHTML = '<canvas id="globeCanvas" style="width:100%;height:100%;display:block"></canvas>';
+    document.body.appendChild(stage);
+    const mod = await import('/static/globe2d.js?pruefung=globe-robustheit-fallback');
+    const globe = new mod.IntelligenceGlobe(stage);
+    await Promise.race([
+      globe.landBereit,
+      new Promise(resolve => setTimeout(resolve, 3000)),
+    ]);
+    const canvas = stage.querySelector('#globeCanvas');
+    const ergebnis = {
+      geladen: globe.landGeladen,
+      punkte: globe.kugel.length,
+      canvasBreite: canvas.width,
+      canvasHoehe: canvas.height,
+    };
+    stage.remove();
+    return ergebnis;
+  });
+  await fallbackPage.close();
+  pruefe(!fallback.geladen && fallback.punkte === 2400
+    && fallback.canvasBreite > 0 && fallback.canvasHoehe > 0,
+  `Fallback bei blockierter Landdatei: ${fallback.punkte} Punkte, Canvas ${fallback.canvasBreite}x${fallback.canvasHoehe}.`);
+
   if (opts.ergebnis) {
     mkdirSync(dirname(opts.ergebnis), { recursive: true });
-    writeFileSync(opts.ergebnis, JSON.stringify({ ok: true, pruefungen, ...stand, responsiv }, null, 2));
+    writeFileSync(opts.ergebnis, JSON.stringify({ ok: true, pruefungen, ...stand, fallback, responsiv }, null, 2));
   }
   console.log(`\n${pruefungen} Prüfungen bestanden.`);
 } catch (fehler) {

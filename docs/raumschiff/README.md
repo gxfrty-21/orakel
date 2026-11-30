@@ -276,8 +276,9 @@ Research und Strategien bleiben auch darunter ihre eigenen, responsiven
 Ansichten. Das HUD zeigt Crew, aktive Agenten, offene Aufgaben, Schleifenstatus
 und die P&L des letzten abgeschlossenen, deduplizierten Laufs in USD; die
 Gesamtsumme aller Trades bleibt im Lernstand und in `hud-pnl` getrennt. Die
-Weltkugel wurde nur dekorativ verdichtet (mehr Oberflächenpunkte, Gegenringe,
-Partikel), ihre Daten bleiben `/api/globe`.
+Weltkugel zeigt jetzt echte Landpunkte aus Natural Earth 1:110m (Public
+Domain, lokal unter `orakel/web/static/data/world-land.json`); es gibt keinen
+externen Kartenabruf. Die Datenanbindung bleibt `/api/globe`.
 Die Quellenliste der Weltkugel führt Scientific Research (ScienceDaily),
 Books & Publications (Guardian Books), Video Intelligence (Vimeo Staff Picks)
 und External Research (NBER) über eigene RSS-Feeds und zeigt ihren
