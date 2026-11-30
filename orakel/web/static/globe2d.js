@@ -31,6 +31,7 @@ export class IntelligenceGlobe {
       sources: document.getElementById('globeSources'),
       sourceTotal: document.getElementById('globeSourceTotal'),
       sourceCount: document.getElementById('globeSourceCount'),
+      messageCount: document.getElementById('globeMessageCount'),
       departments: document.getElementById('globeDepartments'),
       deptTotal: document.getElementById('globeDeptTotal'),
       activity: document.getElementById('globeActivity'),
@@ -38,6 +39,8 @@ export class IntelligenceGlobe {
       nodeCount: document.getElementById('globeNodeCount'),
       edgeCount: document.getElementById('globeEdgeCount'),
       sourceCountTop: document.getElementById('globeSourceCountTop'),
+      messageCountTop: document.getElementById('globeMessageCountTop'),
+      marketCountTop: document.getElementById('globeMarketCountTop'),
       meta: document.getElementById('globeMeta'),
       detail: document.getElementById('globeDetail'),
       tooltip: document.getElementById('globeTooltip'),
@@ -678,17 +681,28 @@ export class IntelligenceGlobe {
   _rails() {
     const d = this.data || {};
     const quellen = d.sources || [];
+    const meldungen = quellen.reduce(
+      (summe, q) => summe + (Number(q.messages) || 0), 0,
+    );
+    const marktSymbole = quellen.reduce(
+      (summe, q) => summe + (Number(q.market_symbols) || 0), 0,
+    );
     const abteilungen = d.departments || [];
     const counts = d.counts || {};
     const activity = d.activity || {};
     if (this.dom.sources) {
       this.dom.sources.innerHTML = quellen.map(q => {
         const ohneFeed = q.feed_configured === false;
-        const anzeige = ohneFeed && Number(q.count) === 0 ? '–' : (q.count ?? 0);
-        return `<div class="globe-rail-item${Number(q.count) > 0 ? ' is-live' : ''}${ohneFeed ? ' is-no-feed' : ''}" data-node="source:${esc(q.id)}">
+        const meldungenQuelle = Number(q.messages) || 0;
+        const symbole = Number(q.market_symbols) || 0;
+        const anzeige = ohneFeed && meldungenQuelle === 0 ? '–' : meldungenQuelle;
+        const marktHinweis = symbole > 0 ? `<small>${symbole} Marktsymbole</small>` : '';
+        const titel = `${q.name}: ${meldungenQuelle} Meldungen`
+          + (symbole > 0 ? `, ${symbole} Marktsymbole` : '');
+        return `<div class="globe-rail-item${Number(q.count) > 0 ? ' is-live' : ''}${ohneFeed ? ' is-no-feed' : ''}" data-node="source:${esc(q.id)}" title="${esc(titel)}">
         <span class="globe-rail-dot" style="background:${esc(q.color || '#38e8ff')}"></span>
         <span class="globe-rail-name">${esc(q.name)}${ohneFeed ? '<small>kein Feed konfiguriert</small>' : ''}</span>
-        <span class="globe-rail-count">${anzeige}</span>
+        <span class="globe-rail-count"><span class="globe-rail-count-number">${anzeige}</span>${marktHinweis}</span>
       </div>`;
       }).join('') || '<div class="globe-rail-empty">Keine Quelle verbunden.</div>';
       this.dom.sources.onscroll = () => { this._anker(); this._weiter(); };
@@ -705,6 +719,9 @@ export class IntelligenceGlobe {
     setz(this.dom.sourceTotal, quellen.length);
     setz(this.dom.sourceCount, quellen.length);
     setz(this.dom.sourceCountTop, quellen.length);
+    setz(this.dom.messageCount, meldungen);
+    setz(this.dom.messageCountTop, meldungen);
+    setz(this.dom.marketCountTop, marktSymbole);
     setz(this.dom.deptTotal, abteilungen.length);
     setz(this.dom.nodeCount, counts.nodes ?? (d.nodes || []).length);
     setz(this.dom.edgeCount, counts.edges ?? (d.edges || []).length);

@@ -217,10 +217,10 @@
       </div>
       <div class="globe-panel" id="globePanel">
         <div class="globe-grid">
-          <aside class="globe-rail" aria-label="Eingehende Informationsquellen">
-            <div class="globe-rail-head"><span>EINGEHENDE QUELLEN</span><b id="globeSourceTotal">–</b></div>
+          <aside class="globe-rail" aria-label="Quellenkanäle mit Meldungsanzahl je Kanal">
+            <div class="globe-rail-head"><span>QUELLENKANÄLE</span><b id="globeSourceTotal">–</b></div>
             <div class="globe-rail-list" id="globeSources"></div>
-            <div class="globe-rail-foot"><span class="g-signal"></span><span id="globeSourceCount">–</span> verbunden</div>
+            <div class="globe-rail-foot"><span class="g-signal"></span><span><span id="globeSourceCount">–</span> Kanäle · <span id="globeMessageCount">–</span> Meldungen</span></div>
           </aside>
           <div class="globe-stage" id="globeStage" tabindex="0" aria-label="Interaktive 2D-Weltkugel. Ziehen zum Drehen, scrollen zum Zoomen, Knoten anklicken.">
             <canvas id="globeCanvas"></canvas>
@@ -232,7 +232,9 @@
             <div class="globe-hud-stats">
               <span><small>KNOTEN</small><b id="globeNodeCount">–</b></span>
               <span><small>VERBINDUNGEN</small><b id="globeEdgeCount">–</b></span>
-              <span><small>QUELLEN</small><b id="globeSourceCountTop">–</b></span>
+              <span><small>KANÄLE</small><b id="globeSourceCountTop">–</b></span>
+              <span><small>MELDUNGEN</small><b id="globeMessageCountTop">–</b></span>
+              <span title="Marktsymbole"><small>SYMBOLE</small><b id="globeMarketCountTop">–</b></span>
             </div>
             <div class="globe-tooltip" id="globeTooltip" hidden></div>
             <div class="globe-detail" id="globeDetail" hidden></div>

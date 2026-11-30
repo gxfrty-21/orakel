@@ -449,12 +449,15 @@ try {
           <div hidden>
             <span id="globeSourceTotal"></span>
             <span id="globeSourceCount"></span>
+            <span id="globeMessageCount"></span>
             <span id="globeDeptTotal"></span>
             <span id="globeActivity"></span>
             <span id="globeActivityDetail"></span>
             <span id="globeNodeCount"></span>
             <span id="globeEdgeCount"></span>
             <span id="globeSourceCountTop"></span>
+            <span id="globeMessageCountTop"></span>
+            <span id="globeMarketCountTop"></span>
             <span id="globeMeta"></span>
             <div id="globeDetail"></div>
             <div id="globeTooltip"></div>
@@ -486,6 +489,8 @@ try {
               name: `TESTDATEN · Quelle ${i + 1}`,
               color: farben[i % farben.length],
               count: i % 3,
+              messages: i % 3,
+              market_symbols: 0,
               demo: true,
               testdaten: true,
             }));

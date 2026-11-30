@@ -61,6 +61,9 @@ def test_echte_daten_erzeugen_knoten_kanten_und_flows(tmp_path):
     assert graph["counts"]["articles"] == 1
     assert graph["counts"]["orders"] == 1
     assert graph["counts"]["insights"] == 1
+    macro = next(s for s in graph["sources"] if s["id"] == "macro")
+    assert macro["messages"] == 1
+    assert macro["market_symbols"] == 0
     ids = {node["id"] for node in graph["nodes"]}
     assert "source:macro" in ids
     assert "dept:C" in ids
@@ -123,6 +126,52 @@ def test_alter_artikel_im_leeren_zeitfenster_ist_kein_demo(tmp_path):
     assert graph["activity"]["articles"] == 0
     assert graph["activity"]["state"] == "ruhig"
     assert any(node["id"].startswith("source:") for node in graph["nodes"])
+
+
+def test_marktsymbole_zaehlen_nicht_als_meldungen(tmp_path):
+    db = Facts(tmp_path / "markt.db")
+    db.zustand_setzen("bericht_basis", {
+        "markt": {
+            "symbole": [
+                {"symbol": "EURUSD", "kurs": 1.08},
+                {"symbol": "SPX", "kurs": 5000},
+            ],
+            "stand": datetime.now(timezone.utc).isoformat(),
+        },
+    })
+
+    graph = baue_globe(_cfg(tmp_path), db, "24h")
+    market = next(s for s in graph["sources"] if s["id"] == "market")
+
+    assert market["count"] == 2
+    assert market["messages"] == 0
+    assert market["market_symbols"] == 2
+    assert graph["counts"]["markets"] == 2
+
+
+def test_markt_meldungen_und_symbole_werden_getrennt_gezaehlt(tmp_path):
+    db = Facts(tmp_path / "markt-gemischt.db")
+    db.artikel_speichern(
+        "Markt Wire", "unternehmensbericht", "Marktbericht", "https://example.test/markt",
+        None, "Der Marktbericht beschreibt die Entwicklung.", 0.8, [], "hash-markt",
+    )
+    db.zustand_setzen("bericht_basis", {
+        "markt": {
+            "symbole": [
+                {"symbol": "EURUSD", "kurs": 1.08},
+                {"symbol": "SPX", "kurs": 5000},
+            ],
+            "stand": datetime.now(timezone.utc).isoformat(),
+        },
+    })
+
+    graph = baue_globe(_cfg(tmp_path), db, "24h")
+    market = next(s for s in graph["sources"] if s["id"] == "market")
+
+    assert market["count"] == 3
+    assert market["messages"] == 1
+    assert market["market_symbols"] == 2
+    assert graph["counts"]["markets"] == 2
 
 
 def test_kanal_und_thema_sind_nachvollziehbar():

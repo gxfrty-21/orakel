@@ -261,7 +261,8 @@ def baue_globe(cfg: Config, db: Facts, zeitraum: str = STANDARD_ZEITRAUM) -> dic
     fenster = _fenster(zeitraum)
     stunden = float(fenster["hours"])
     jetzt_utc = datetime.now(timezone.utc)
-    quellen = {s["id"]: {**s, "count": 0, "last_seen": None} for s in SOURCE_CHANNELS}
+    quellen = {s["id"]: {**s, "count": 0, "messages": 0, "market_symbols": 0,
+                         "last_seen": None} for s in SOURCE_CHANNELS}
     knoten: list[dict[str, Any]] = []
     kanten: list[dict[str, Any]] = []
     flows: list[dict[str, Any]] = []
@@ -316,6 +317,7 @@ def baue_globe(cfg: Config, db: Facts, zeitraum: str = STANDARD_ZEITRAUM) -> dic
         artikel_knoten[art_id] = node
         q = quellen[kanal]
         q["count"] += 1
+        q["messages"] += 1
         if not q["last_seen"] or str(row["geholt"] or "") > str(q["last_seen"]):
             q["last_seen"] = row["geholt"]
         kanten.append({
@@ -464,6 +466,7 @@ def baue_globe(cfg: Config, db: Facts, zeitraum: str = STANDARD_ZEITRAUM) -> dic
     if marktsymbole:
         q = quellen["market"]
         q["count"] += len(marktsymbole)
+        q["market_symbols"] += len(marktsymbole)
         if not q["last_seen"] or str(markt_stand) > str(q["last_seen"]):
             q["last_seen"] = markt_stand
 
@@ -500,6 +503,7 @@ def baue_globe(cfg: Config, db: Facts, zeitraum: str = STANDARD_ZEITRAUM) -> dic
         feed_configured = bool(basis_quelle.get("feed_configured", True))
         quellen_liste.append({
             **basis_quelle, "slot": index, "count": q["count"],
+            "messages": q["messages"], "market_symbols": q["market_symbols"],
             "last_seen": q["last_seen"], "active": aktiv,
             "feed_configured": feed_configured,
             "status": ("kein Feed konfiguriert" if not feed_configured else
@@ -537,6 +541,7 @@ def baue_globe(cfg: Config, db: Facts, zeitraum: str = STANDARD_ZEITRAUM) -> dic
             "category": "Quelle", "source": q["name"], "time": q["last_seen"],
             "relevance": None, "status": q["status"], "department": "—",
             "department_code": "", "summary": q["hint"], "count": q["count"],
+            "messages": q["messages"], "market_symbols": q["market_symbols"],
             "feed_configured": q["feed_configured"], "active": q["active"], "demo": False,
         })
     for d in dept_liste:

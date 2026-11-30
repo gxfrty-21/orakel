@@ -140,10 +140,15 @@
 }
 
 @media (max-width:1220px){
-  .globe-grid{grid-template-columns:196px minmax(0,1fr) 196px}
+  /* Die Bühne braucht neben dem HUD genug Platz. 150-px-Leisten gelten
+     deshalb bis 1220 px; erst ab 1221 px lohnt sich die breitere Leiste. */
+  .globe-grid{grid-template-columns:150px minmax(0,1fr) 150px}
   .globe-rail{padding-left:7px;padding-right:7px}
   .g-rail-main b{font-size:10.5px}.g-rail-main small{font-size:9px}
   .g-rail-count{font-size:12px}
+  .globe-rail-count small{font-size:7.5px}
+  .globe-rail-foot{white-space:normal;line-height:1.35}
+  .globe-hud-stats{gap:8px}.globe-hud-stats small{font-size:7px}
 }
 
 @media (max-width:1050px){
@@ -151,7 +156,20 @@
   .g-rail-item{grid-template-columns:16px minmax(0,1fr) auto;gap:5px;padding:8px 3px}
   .g-rail-main small{display:none}
   .g-rail-count small{font-size:7.5px}
-  .globe-hud-stats{gap:10px}.globe-hud-stats small{font-size:7px}
+  .globe-rail-count small{font-size:7.5px}
+  .globe-rail-foot{white-space:normal;line-height:1.35}
+  .globe-hud-stats{gap:8px}.globe-hud-stats small{font-size:7px}
+}
+
+@media (min-width:1001px){
+  /* Lange Aktivitätsmeldungen dürfen das HUD nicht überlagern. */
+  .globe-hud-top{max-width:min(280px,38%)}
+}
+
+@media (min-width:1001px) and (max-width:1050px){
+  /* Bei 1001 px ist die Bühne nur wenige Pixel breiter als bei 1024 px;
+     dort bleibt der HUD-Abstand zusätzlich kompakt. */
+  .globe-hud-stats{gap:6px}
 }
 
 @media (max-width:1000px){
