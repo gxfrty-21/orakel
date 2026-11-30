@@ -166,6 +166,12 @@
   .globe-hud-top{max-width:min(280px,38%)}
 }
 
+@media (min-width:1221px) and (max-width:1280px){
+  /* Zwischen schmaler und breiter Quellenleiste bleibt die Bühne eng.
+     Kompakte HUD-Abstände verhindern dort die Überlappung mit der Aktivität. */
+  .globe-hud-stats{gap:8px}.globe-hud-stats small{font-size:7px}
+}
+
 @media (min-width:1001px) and (max-width:1050px){
   /* Bei 1001 px ist die Bühne nur wenige Pixel breiter als bei 1024 px;
      dort bleibt der HUD-Abstand zusätzlich kompakt. */

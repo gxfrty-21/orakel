@@ -101,7 +101,7 @@
   font-family:var(--mono);font-size:12px;color:#c6d8e2;font-variant-numeric:tabular-nums;text-align:right}
 
 .globe-rail-count small{font-family:var(--sans);font-size:8px;line-height:1.1;color:#526a78;
-  letter-spacing:.02em;white-space:nowrap}
+  letter-spacing:.02em;max-width:58px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
 .globe-rail-empty{padding:6px 4px;color:var(--dim);font-size:11.5px}
 
