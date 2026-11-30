@@ -5,9 +5,10 @@
  * Der Lauf prüft zwei echte Datenstände gegen zwei laufende Dashboards:
  *   - leer: Seed-Kopie ohne Positionen; die Tabelle darf keine Zeile zeigen
  *     und muss den ehrlichen Leerzustand nennen.
- *   - belegt: Seed-Kopie mit zwei Paper-Positionen, 134 geschlossenen Trades
- *     und einem jüngsten Trade ohne Einstieg/Ausstieg aus
- *     ``scripts/seed_trade_panel.py``; die Zeilen werden mit ``/api/report`` ->
+ *   - belegt: Seed-Kopie mit zwei Paper-Positionen, 134 geschlossenen Trades,
+ *     drei älteren Testtrades für GER40/AAPL/XAUUSD und einem jüngsten Trade
+ *     ohne Einstieg/Ausstieg aus ``scripts/seed_trade_panel.py``; die Zeilen
+ *     werden mit ``/api/report`` ->
  *     ``cockpit.positionen`` verglichen, das Chart zeigt nur die letzten 120
  *     Trades und die Zeitachse muss «ohne Zeit» zeigen.
  *
@@ -191,6 +192,17 @@ async function leseTradePanel(page) {
         .map(eintrag => (eintrag.textContent || '').trim()),
       chartGrid: document.querySelectorAll('.trade-grid').length,
       chartPunkte: document.querySelectorAll('.trade-chart .trade-marker').length,
+      chartHinweis: (document.querySelector('.trade-chart-note')?.textContent || '').trim(),
+      symbole: [...document.querySelectorAll('.trade-symbols.is-fenster b')].map(eintrag => ({
+        kuerzel: (eintrag.childNodes[0]?.textContent || '').trim(),
+        anzahl: (eintrag.querySelector('i')?.textContent || '').trim(),
+      })),
+      bestandSymbole: [...document.querySelectorAll('.trade-symbols.is-bestand b')].map(eintrag => ({
+        kuerzel: (eintrag.childNodes[0]?.textContent || '').trim(),
+        anzahl: (eintrag.querySelector('i')?.textContent || '').trim(),
+      })),
+      tooltipSichtbar: Boolean(document.querySelector('.trade-tooltip.is-visible')),
+      tooltipText: (document.querySelector('.trade-tooltip')?.innerText || '').trim(),
     };
   });
 }
@@ -305,9 +317,83 @@ function pruefeChart(panel, lern) {
     `Chart-Aria nennt nicht die letzten ${fenster} geschlossenen Trades: «${panel.chartAria}»`);
   pruefe(/USD/.test(panel.chartAria),
     `Chart-Aria nennt USD nicht: «${panel.chartAria}»`);
+  pruefe(panel.chartHinweis.includes('Jeder Punkt ist ein geschlossener Paper-Trade'),
+    `Chart-Hinweis erklärt die Punkte nicht: «${panel.chartHinweis}»`);
+  const verlauf = (lern.verlauf || []).slice(-120);
+  const erwarteteSymbole = new Map();
+  for (const eintrag of verlauf) {
+    const symbol = String(eintrag.symbol || '').trim();
+    if (symbol) erwarteteSymbole.set(symbol, (erwarteteSymbole.get(symbol) || 0) + 1);
+  }
+  pruefe(panel.symbole.length === erwarteteSymbole.size,
+    `Kürzelleiste zeigt ${panel.symbole.length} statt ${erwarteteSymbole.size} Instrumente`);
+  for (const [symbol, anzahl] of erwarteteSymbole) {
+    const chip = panel.symbole.find(eintrag => eintrag.kuerzel === symbol);
+    pruefe(Boolean(chip), `Kürzelleiste enthält «${symbol}» nicht`);
+    pruefe(chip.anzahl === String(anzahl),
+      `Kürzel «${symbol}» zählt ${chip.anzahl} statt ${anzahl} Trades`);
+  }
+  const bestand = new Map();
+  for (const eintrag of (lern.heatmap && lern.heatmap.werte) || []) {
+    const symbol = String(eintrag.symbol || '').trim();
+    if (symbol) bestand.set(symbol, (bestand.get(symbol) || 0) + (Number(eintrag.trades) || 0));
+  }
+  for (const symbol of (lern.heatmap && lern.heatmap.symbole) || []) {
+    const kuerzel = String(symbol || '').trim();
+    if (kuerzel && !bestand.has(kuerzel)) bestand.set(kuerzel, 0);
+  }
+  const weitere = [...bestand].filter(([symbol]) => !erwarteteSymbole.has(symbol));
+  pruefe(panel.bestandSymbole.length === weitere.length,
+    `Bestandsleiste zeigt ${panel.bestandSymbole.length} statt ${weitere.length} weitere Kürzel`);
+  for (const [symbol, anzahl] of weitere) {
+    const chip = panel.bestandSymbole.find(eintrag => eintrag.kuerzel === symbol);
+    pruefe(Boolean(chip), `Bestandsleiste enthält «${symbol}» nicht`);
+    pruefe(chip.anzahl === (anzahl ? String(anzahl) : ''),
+      `Bestandskürzel «${symbol}» zählt ${chip.anzahl} statt ${anzahl ? anzahl : 'ohne Zahl'}`);
+  }
 }
 
-function pruefeHeatmap(panel) {
+async function tooltipAn(page, verlauf, index){
+  await page.locator('.trade-chart').scrollIntoViewIfNeeded();
+  const box = await page.locator('.trade-chart').boundingBox();
+  pruefe(Boolean(box), 'Tooltip: Chart hat keine Bounding-Box');
+  const relX = (6 + index / (verlauf.length - 1) * 608) / 620;
+  await page.mouse.move(box.x + box.width * relX, box.y + box.height / 2);
+  const symbol = verlauf[index].symbol;
+  await page.waitForFunction(erwartet => {
+    const tip = document.querySelector('.trade-tooltip');
+    return Boolean(tip) && tip.classList.contains('is-visible')
+      && (tip.innerText || '').includes(erwartet);
+  }, symbol, { timeout: 5000 });
+  return (await page.locator('.trade-tooltip').innerText()).replace(/\s+/g, ' ').trim();
+}
+
+async function pruefeTooltip(page, lern){
+  const verlauf = (lern.verlauf || []).slice(-120);
+  const kandidaten = ['US500', 'EURUSD']
+    .map(symbol => ({ symbol, index: verlauf.findIndex(eintrag => String(eintrag.symbol).toUpperCase() === symbol) }))
+    .filter(eintrag => eintrag.index >= 0);
+  pruefe(kandidaten.length === 2,
+    `Tooltip: erwartet US500 und EURUSD im Fenster, gefunden ${kandidaten.map(eintrag => eintrag.symbol).join(', ') || 'keine'}`);
+  const texte = {};
+  for (const { symbol, index } of kandidaten) {
+    const text = await tooltipAn(page, verlauf, index);
+    const trade = verlauf[index];
+    const fremd = kandidaten.filter(eintrag => eintrag.symbol !== symbol && text.includes(eintrag.symbol));
+    pruefe(fremd.length === 0,
+      `Tooltip für ${symbol} nennt fremdes Kürzel ${fremd.map(eintrag => eintrag.symbol).join(', ')}: «${text}»`);
+    pruefe(text.includes(trade.symbol), `Tooltip nennt das Kürzel «${trade.symbol}» nicht: «${text}»`);
+    if (symbol === 'US500') pruefe(text.includes('S&P 500'), `Tooltip nennt den Marktnamen nicht: «${text}»`);
+    pruefe(text.includes(trade.strategie), `Tooltip nennt die Strategie nicht: «${text}»`);
+    pruefe(text.includes('USD') && text.includes('Kumuliert'),
+      `Tooltip nennt Betrag oder kumulierten Wert nicht: «${text}»`);
+    texte[symbol] = text;
+  }
+  console.log(`Trade-Tooltips OK: ${Object.values(texte).join(' || ')}`);
+  return texte;
+}
+
+function pruefeHeatmap(panel){
   pruefe(panel.state !== 'API-FEHLER', 'Research meldet einen API-Fehler statt Lerndaten');
   pruefe(panel.lernSichtbar, 'Research zeigt den Selbstlern-Block nicht sichtbar');
   pruefe(panel.brainCanvas, 'Research zeigt keine Brain-Canvas');
@@ -376,6 +462,7 @@ async function pruefePositionen(browser) {
     await ladeStrategien(page, opts.urlPositionen, api.length);
     const panel = await leseTradePanel(page);
     pruefeChart(panel, lern);
+    const tooltip = await pruefeTooltip(page, lern);
     const ohneZeit = lern.verlauf.filter(eintrag => !eintrag.zeit);
     pruefe(ohneZeit.length === 1,
       `Belegter Lauf hat ${ohneZeit.length} statt 1 Verlaufspunkt ohne Zeit`);
@@ -410,7 +497,7 @@ async function pruefePositionen(browser) {
     pruefeHeatmap(heat);
     pruefe(seitenfehler.length === 0, `Seitenfehler im belegten Zustand: ${seitenfehler.join('; ')}`);
     console.log(`Trade-Panel belegt OK: ${panel.tag} · ${panel.zeilen.length} Zeilen · ${api.map(p => p.symbol).join(', ')} · Zeitachse ohne Zeit`);
-    return { offen: api.length, zeilen: panel.zeilen.length, tag: panel.tag, heatmap: heat.heatTitle };
+    return { offen: api.length, zeilen: panel.zeilen.length, tag: panel.tag, tooltip, heatmap: heat.heatTitle };
   } finally {
     await page.close();
   }

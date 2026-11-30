@@ -64,6 +64,14 @@ function tradeVz(v,d=2){
   return (Number(v) > 0 ? '+' : '') + num(v,d);
 }
 
+const marktnamen = {US500: 'S&P 500'};
+
+function marktName(symbol){
+  const roh = String(symbol || '–').trim();
+  const name = marktnamen[roh.toUpperCase()];
+  return name ? `${roh} · ${name}` : roh;
+}
+
 function renderOffenePositionen(positionen){
   if(positionen === undefined){
     return `<div class="trade-open"><div class="trade-open-head"><span>OFFENE PAPER-POSITIONEN</span><b>–</b></div>
@@ -97,6 +105,32 @@ function renderOffenePositionen(positionen){
   </div>`;
 }
 
+function bindeTradeTooltip(box, verlauf){
+  const svg = box.querySelector('.trade-chart');
+  const tip = box.querySelector('.trade-tooltip');
+  if(!svg || !tip) return;
+  const marker = [...svg.querySelectorAll('.trade-marker')];
+  const zeige = event => {
+    const rect = svg.getBoundingClientRect();
+    if(!rect.width) return;
+    const relX = Math.max(0, Math.min(620, (event.clientX - rect.left) / rect.width * 620));
+    const index = Math.max(0, Math.min(verlauf.length - 1,
+      Math.round((relX - 6) / 608 * (verlauf.length - 1))));
+    const t = verlauf[index];
+    marker.forEach(m => m.classList.remove('is-aktiv'));
+    if(marker[index]) marker[index].classList.add('is-aktiv');
+    tip.innerHTML = `<div class="trade-tip-head"><b>${esc(marktName(t.symbol))}</b><span class="${Number(t.netto) < 0 ? 'is-neg' : 'is-pos'}">${tradeVz(t.netto, 2)} USD</span></div>
+      <div class="trade-tip-meta">${esc(t.strategie || '–')} · ${esc(kurzZeit(t.zeit) || 'ohne Zeit')}</div>
+      <div class="trade-tip-meta">Kumuliert ${tradeVz(t.kumuliert, 2)} USD</div>`;
+    tip.classList.add('is-visible');
+  };
+  svg.addEventListener('pointermove', zeige);
+  svg.addEventListener('pointerleave', () => {
+    tip.classList.remove('is-visible');
+    marker.forEach(m => m.classList.remove('is-aktiv'));
+  });
+}
+
 function renderStratTrades(){
   const box = $('#stratTradesInhalt');
   if(!box) return;
@@ -125,7 +159,10 @@ function renderStratTrades(){
   const y = v => 8 + (max - v) / (max - min) * 124;
   const pfad = verlauf.map((t, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(Number(t.kumuliert) || 0).toFixed(1)}`).join(' ');
   const flaeche = `${pfad} L${x(verlauf.length - 1).toFixed(1)},132 L6,132 Z`;
-  const punkte = verlauf.map((t, i) => `<line x1="${x(i).toFixed(1)}" y1="${(y(Number(t.kumuliert) || 0) - 0.7).toFixed(1)}" x2="${x(i).toFixed(1)}" y2="${(y(Number(t.kumuliert) || 0) + 0.7).toFixed(1)}" class="trade-marker ${Number(t.netto) < 0 ? 'is-neg' : 'is-pos'}" vector-effect="non-scaling-stroke"><title>${esc(t.strategie)} · ${esc(t.symbol)} · ${Number(t.netto) >= 0 ? '+' : ''}${num(t.netto, 2)}</title></line>`).join('');
+  const punkte = verlauf.map((t, i) => {
+    const cy = y(Number(t.kumuliert) || 0);
+    return `<line x1="${x(i).toFixed(1)}" y1="${(cy - 1.5).toFixed(1)}" x2="${x(i).toFixed(1)}" y2="${(cy + 1.5).toFixed(1)}" class="trade-marker ${Number(t.netto) < 0 ? 'is-neg' : 'is-pos'}" vector-effect="non-scaling-stroke"><title>${esc(marktName(t.symbol))} · ${esc(t.strategie)} · ${tradeVz(t.netto, 2)} USD · ${esc(kurzZeit(t.zeit) || 'ohne Zeit')}</title></line>`;
+  }).join('');
   const letzte = verlauf.slice(-4).reverse().map(t => `<div class="trade-row"><b>${esc(t.strategie)}</b><span>${esc(t.symbol)}</span><em class="${Number(t.netto) < 0 ? 'is-neg' : 'is-pos'}">${Number(t.netto) >= 0 ? '+' : ''}${num(t.netto, 2)}</em></div>`).join('');
   const treffer = Math.round(verlauf.filter(t => Number(t.netto) > 0).length / verlauf.length * 1000) / 10;
   let spitze = werte[0], drawdown = 0;
@@ -133,6 +170,30 @@ function renderStratTrades(){
   const kpi = (etikett, wert, klasse = '') => `<div class="trade-kpi"><small>${etikett}</small><b class="${klasse}">${wert}</b></div>`;
   const xAchse = [verlauf[0], verlauf[Math.floor((verlauf.length - 1) / 2)], verlauf[verlauf.length - 1]]
     .map(t => `<span>${esc(kurzZeit(t.zeit) || 'ohne Zeit')}</span>`).join('');
+  const symbolZaehler = new Map();
+  for(const t of verlauf){
+    const symbol = String(t.symbol || '').trim();
+    if(symbol) symbolZaehler.set(symbol, (symbolZaehler.get(symbol) || 0) + 1);
+  }
+  const symbolLeiste = symbolZaehler.size
+    ? `<div class="trade-symbols is-fenster" aria-label="Instrumentkürzel im sichtbaren Fenster"><span>KÜRZEL IM FENSTER</span>${[...symbolZaehler]
+        .map(([symbol, anzahl]) => `<b title="${esc(marktName(symbol))}">${esc(symbol)}<i>${anzahl}</i></b>`).join('')}</div>`
+    : '';
+  const bestandZaehler = new Map();
+  for(const eintrag of (lern.heatmap && lern.heatmap.werte) || []){
+    const symbol = String(eintrag.symbol || '').trim();
+    if(!symbol) continue;
+    bestandZaehler.set(symbol, (bestandZaehler.get(symbol) || 0) + (Number(eintrag.trades) || 0));
+  }
+  for(const symbol of (lern.heatmap && lern.heatmap.symbole) || []){
+    const kuerzel = String(symbol || '').trim();
+    if(kuerzel && !bestandZaehler.has(kuerzel)) bestandZaehler.set(kuerzel, 0);
+  }
+  const weitereSymbole = [...bestandZaehler].filter(([symbol]) => !symbolZaehler.has(symbol));
+  const bestandLeiste = weitereSymbole.length
+    ? `<div class="trade-symbols is-bestand" aria-label="Weitere Instrumentkürzel im Gesamtbestand"><span>WEITERE KÜRZEL IM BESTAND</span>${weitereSymbole
+        .map(([symbol, anzahl]) => `<b title="${esc(marktName(symbol))}">${esc(symbol)}${anzahl ? `<i>${anzahl}</i>` : ''}</b>`).join('')}</div>`
+    : '';
   box.innerHTML = `${posHtml}
     <div class="trade-kpis">
       ${kpi('KUMULIERT GESAMT', `${tradeVz(gesamt, 0)} USD`, tradeKlasse(gesamt))}
@@ -143,14 +204,20 @@ function renderStratTrades(){
     <div class="trade-chart-frame">
       <div class="trade-y-axis"><span>${num(max, 0)} USD</span><span>${num(mitte, 0)} USD</span><span>${num(min, 0)} USD</span></div>
       <div class="trade-plot">
-        <svg class="trade-chart" viewBox="0 0 620 140" preserveAspectRatio="none" role="img" aria-label="Kumulierter Paper-Verlauf der letzten ${verlauf.length} geschlossenen Trades in USD">
+        <svg class="trade-chart" viewBox="0 0 620 140" preserveAspectRatio="none" role="img" aria-label="Kumulierter Paper-Verlauf der letzten ${verlauf.length} geschlossenen Trades in USD; jeder Punkt ist ein geschlossener Trade mit seinem eigenen Instrumentkürzel">
           <line x1="6" y1="8" x2="614" y2="8" class="trade-grid" vector-effect="non-scaling-stroke"></line>
           <line x1="6" y1="70" x2="614" y2="70" class="trade-grid" vector-effect="non-scaling-stroke"></line>
           <line x1="6" y1="132" x2="614" y2="132" class="trade-grid" vector-effect="non-scaling-stroke"></line>
           <path d="${flaeche}" class="trade-area"></path><path d="${pfad}" class="trade-line" vector-effect="non-scaling-stroke"></path>${punkte}
+          <rect x="6" y="8" width="608" height="124" class="trade-hit"></rect>
         </svg>
+        <div class="trade-tooltip" aria-hidden="true"></div>
         <div class="trade-x-axis">${xAchse}</div>
       </div>
     </div>
+    <p class="trade-chart-note">Jeder Punkt ist ein geschlossener Paper-Trade. Zeigen für Kürzel, Markt, Betrag und Zeit.</p>
+    ${symbolLeiste}
+    ${bestandLeiste}
     <div class="trade-list">${letzte}</div>`;
+  bindeTradeTooltip(box, verlauf);
 }

@@ -20,10 +20,10 @@ belegte Kandidatenliste, keine feststehende Wahrheit. Prüfe sie gegen den Code.
 > `trend_regime`) bleiben gültig. Der Strategie-Befund mit zehn Kandidaten und
 > null Bestandenen steht in [STRATEGIE-BEFUND.md](STRATEGIE-BEFUND.md).
 
-> **Nachmessung 30.11.2026:** 861 Tests, 15.444 Statements, 77,46 % Coverage
-> unter Windows, 77,43 % im Linux-CI und 93,71 % in den vier Kernmodulen bei
-> 47.085 Python-Zeilen. Der Linux-CI-Wert stammt aus dem Coverage-Job des
-> kombinierten Laufs zu `05608c4`, der Windows-Wert aus dem lokalen Lauf mit
+> **Nachmessung 30.11.2026:** 861 Tests, 15.462 Statements, 77,37 % Coverage
+> unter Windows, 77,34 % im Linux-CI und 93,71 % in den vier Kernmodulen bei
+> 47.138 Python-Zeilen. Der Linux-CI-Wert stammt aus dem Coverage-Job des
+> kombinierten Laufs zu `609ebda`, der Windows-Wert aus dem lokalen Lauf mit
 > den neuen Web-Vertragstests. Die Soak-Guards sind in `39f3ed7` committet; das
 > Review-Paket prüft diesen Stand im CI.
 
@@ -120,9 +120,9 @@ zählt Statements, nicht Verhalten.
 |---|---|
 | Tests | **861 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
 | Testdateien | 79 |
-| Statements gesamt (`orakel/` + `scripts/`) | 15.444 |
-| Coverage gesamt (Linux/CI) | **77,43 %** |
-| Coverage gesamt (Windows/lokal) | **77,46 %** |
+| Statements gesamt (`orakel/` + `scripts/`) | 15.462 |
+| Coverage gesamt (Linux/CI) | **77,34 %** |
+| Coverage gesamt (Windows/lokal) | **77,37 %** |
 | Coverage der vier Kernmodule zusammen | **93,71 %** |
 | CI-Untergrenze Kern | 85 % |
 | Skip-/Xfail-Marker in Tests | 0 |
@@ -146,7 +146,7 @@ Niedrige Coverage außerhalb des Kerns (nur Dateien ab 40 Statements):
 | Datei | Coverage | Statements | fehlende Zeilen |
 |---|---:|---:|---:|
 | `scripts/backoff_fehlerfall.py` | 0,0 % | 86 | 86 |
-| `scripts/seed_trade_panel.py` | 0,0 % | 67 | 67 |
+| `scripts/seed_trade_panel.py` | 0,0 % | 85 | 85 |
 | `scripts/seed_widerspruch.py` | 0,0 % | 53 | 53 |
 | `orakel/scheduler.py` | 42,9 % | 70 | 40 |
 | `orakel/web.py` | 48,6 % | 578 | 297 |
@@ -190,7 +190,7 @@ Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
 |---|---|
 | Versionierte Dateien (Mess-Commit) | 308 |
 | Python-Dateien | 157 |
-| Python-Zeilen | 47.085 |
+| Python-Zeilen | 47.138 |
 | Testdateien | 79 |
 | JavaScript / ES-Module | 22 / 10 |
 | CSS / HTML | 10 / 1 |

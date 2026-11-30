@@ -8,9 +8,11 @@ der Browser-Test die echte Kette ``positionen`` -> ``cockpit.positionen`` ->
 ``/api/report`` -> Tabelle, nicht eine im Browser erfundene Antwort.
 
 Zusätzlich wird der Verlauf auf 134 geschlossene Trades erweitert, damit der
-Browser das sichtbare 120er-Fenster prüft. Beim jüngsten geschlossenen Trade
-werden ``einstieg`` und ``ausstieg`` geleert; der Verlauf muss diesen Trade dann
-am Ende führen und die Zeitachse «ohne Zeit» anzeigen.
+Browser das sichtbare 120er-Fenster prüft. Drei ältere Testtrades für GER40,
+AAPL und XAUUSD ersetzen drei EURUSD-Testtrades; die Gesamtzahl bleibt 134,
+aber die Bestandsleiste muss die weiteren Kürzel zeigen. Beim jüngsten
+geschlossenen Trade werden ``einstieg`` und ``ausstieg`` geleert; der Verlauf
+muss diesen Trade dann am Ende führen und die Zeitachse «ohne Zeit» anzeigen.
 """
 
 from __future__ import annotations
@@ -88,6 +90,56 @@ def _viele_trades(db: Facts) -> None:
         )
 
 
+def _weitere_instrumente(db: Facts) -> None:
+    """Ersetzt drei junge EURUSD-Testtrades durch ältere andere Kürzel.
+
+    Jedes Testinstrument erhält eine eigene, zu Symbol und Strategie passende
+    Validierung im selben Lauf. Die drei Trades liegen zeitlich vor dem
+    120er-Fenster; dadurch bleibt die Gesamtzahl 134, und der Browser prüft,
+    dass die Bestandsleiste auch Instrumente ausserhalb des Fensters nennt.
+    Die Zeilen sind reine Testdaten, keine Marktaussage.
+    """
+    with db.conn() as c:
+        zeile = c.execute(
+            "SELECT lauf FROM validierungen ORDER BY id LIMIT 1"
+        ).fetchone()
+        if zeile is None:
+            return
+        lauf = str(zeile[0] or "")
+        vorhanden = {str(z[0]) for z in c.execute("SELECT DISTINCT symbol FROM trades")}
+
+    passend = {
+        "GER40": ("donchian", {"lookback": 20}, "donchian|lookback=20"),
+        "AAPL": ("ema_cross", {"fast": 10, "slow": 50},
+                 "ema_cross|fast=10,slow=50"),
+        "XAUUSD": ("donchian", {"lookback": 40}, "donchian|lookback=40"),
+    }
+    neu = [symbol for symbol in passend if symbol not in vorhanden]
+    for index, symbol in enumerate(neu):
+        strategie, parameter, schluessel = passend[symbol]
+        db.validierung_speichern(
+            symbol, strategie, schluessel, parameter, "abgelehnt",
+            "Testvalidierung für die Bestandsleiste (keine Marktaussage)",
+            {"out_of_sample": {"profit_factor": 1.0},
+             "gruende": ["Testfixture ausserhalb des 120er-Fensters"]},
+            [{"einstieg": f"2023-12-{index + 1:02d}T09:00:00",
+              "ausstieg": f"2023-12-{index + 1:02d}T10:00:00",
+              "stueck": 1.0,
+              "netto": 10.0 if index % 2 else -5.0,
+              "rendite_pct": 0.1 if index % 2 else -0.05,
+              "grund": "Testbestand ausserhalb des Fensters"}],
+            lauf=lauf,
+        )
+    if not neu:
+        return
+    with db.conn() as c:
+        ids = [int(z[0]) for z in c.execute(
+            "SELECT id FROM trades WHERE symbol='EURUSD' AND grund='Seed-Fenster' "
+            "ORDER BY id DESC LIMIT ?", (len(neu),)
+        )]
+        c.executemany("DELETE FROM trades WHERE id = ?", [(i,) for i in ids])
+
+
 def seed(db_pfad: Path) -> dict[str, object]:
     if db_pfad.name == "orakel.db":
         raise RuntimeError(
@@ -126,6 +178,7 @@ def seed(db_pfad: Path) -> dict[str, object]:
             "strategie": strategie,
         })
     _viele_trades(db)
+    _weitere_instrumente(db)
     with db.conn() as c:
         zeile = c.execute(
             """

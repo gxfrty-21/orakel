@@ -417,6 +417,14 @@ Die Frischegrenzen bleiben
 je Zeitrahmen getrennt (`max_kurs_alter_stunden_h1` usw.), auch wenn der
 Paper-Takt M15 liest.
 
+Der Import ist nicht auf `EURUSD` und `US500` begrenzt: Das Kürzel kommt aus
+dem Dateinamen, etwa `GER40_M15.csv`, `AAPL_M15.csv` oder `XAUUSD_M15.csv`.
+Jedes Symbol mit ausreichend M15-Kerzen nimmt am Research- und Paper-Lauf
+teil und erscheint mit seinem eigenen Kürzel im Dashboard. Fehlen Kerzen,
+bleibt das Instrument aussen vor; es werden keine Kurse oder Trades
+erfunden. Indizes, Aktien und Rohstoffe nutzen dasselbe Kostenmodell wie
+andere Symbole ohne eigenes Profil.
+
 ### Direkter Abruf aus dem Terminal (Windows)
 
 Statt von Hand zu exportieren, holt `scripts/mt5_abruf.py` die Historie direkt
@@ -796,11 +804,14 @@ Chromium-Emulationslaufs stehen in
 `scripts/pruefe-trade-panel.mjs` prüft die Trade-Marker in Strategien und die
 Heatmap in Research gegen zwei echte Seed-Kopien: eine ohne offene Positionen
 und eine mit zwei Paper-Positionen aus `scripts/seed_trade_panel.py`. Die
-belegte Kopie enthält 134 geschlossene Trades und einen jüngsten Trade ohne
-Einstieg/Ausstieg. Der Browser vergleicht die Tabellenzeilen mit
+belegte Kopie enthält 134 geschlossene Trades, drei ältere Testtrades für
+GER40/AAPL/XAUUSD und einen jüngsten Trade ohne Einstieg/Ausstieg. Der Browser
+vergleicht die Tabellenzeilen mit
 `cockpit.positionen` aus `/api/report`, prüft den Leerzustand, die KPI-Zeile,
 die Chart-Höhe, die Zeit-/USD-Achsen, das sichtbare 120-Trade-Fenster samt
-KPI-Werten und die Beschriftung «ohne Zeit» bei fehlendem Zeitstempel und
+KPI-Werten, die Kürzelleisten für Fenster und Gesamtbestand sowie getrennte
+Hover-Detailtexte für US500 und EURUSD und die Beschriftung «ohne Zeit» bei
+fehlendem Zeitstempel und
 stellt sicher, dass die Heatmap als `TREFFERQUOTEN-HEATMAP` mit Prozentwerten
 und ohne Live-Signal-Behauptung erscheint. Der Grenzlauf prüft bei 1099 px, dass HUD und Comms im Raumschiff
 ausgeblendet sind, während die Trade-Tabelle in Strategien sichtbar bleibt,
