@@ -300,3 +300,88 @@ def test_monitor_lehnt_abgeschlossenes_ausgabeverzeichnis_ab(tmp_path, datei):
         monitor._pruefe_ausgabe(tmp_path, parser)
 
     assert fehler.value.code == 2
+
+
+@pytest.mark.parametrize(
+    ("sample", "fehler"),
+    [
+        ({"ok": False, "fehler": "Railway-SSH rc=1: Unauthorized", "versuche": 2},
+         "Unauthorized"),
+        ({"ok": True, "daten": ["kein", "objekt"], "versuche": 1},
+         "JSON-Objekt"),
+    ],
+)
+def test_vorstart_probe_lehnt_ungueltige_samples_ab(monkeypatch, sample, fehler):
+    monitor = _modul("soak_monitor_vorstart_ungueltig_test", ROOT / "scripts" / "soak_monitor.py")
+    monkeypatch.setattr(monitor, "deep_holen_mit_wiederholung", lambda timeout: sample)
+
+    ergebnis = monitor.vorstart_probe(1.0)
+
+    assert ergebnis["ok"] is False
+    assert fehler in ergebnis["fehler"]
+
+
+def test_main_startet_nach_erfolgreichem_vorstart(tmp_path, monkeypatch):
+    monitor = _modul("soak_monitor_vorstart_start_test", ROOT / "scripts" / "soak_monitor.py")
+    aufrufe: list[str] = []
+    sample = {
+        "ts": "2026-11-30T00:00:00+00:00",
+        "ok": True,
+        "daten": {"takt": {"status": "laeuft"}},
+        "versuche": 1,
+    }
+
+    def deep(timeout):
+        aufrufe.append("deep")
+        return sample
+
+    def health(timeout):
+        aufrufe.append("health")
+        return {
+            "ts": "2026-11-30T00:00:00+00:00",
+            **_health(1000.0, "2026-11-30T00:00:00+00:00"),
+        }
+
+    monkeypatch.setattr(monitor, "deep_holen_mit_wiederholung", deep)
+    monkeypatch.setattr(monitor, "health_holen", health)
+    out = tmp_path / "out"
+    monkeypatch.setattr(sys, "argv", [
+        "soak_monitor.py",
+        "--output-dir", str(out),
+        "--duration-hours", "0.00001",
+        "--interval-seconds", "0.01",
+    ])
+
+    code = monitor.main()
+
+    assert code == 0
+    assert aufrufe[:2] == ["deep", "health"]
+    assert (out / "health.jsonl").exists()
+    assert (out / "betrieb.jsonl").exists()
+    assert (out / "monitor-status.json").exists()
+
+
+def test_main_startet_ohne_erfolgreichen_vorstart_nicht(tmp_path, monkeypatch, capsys):
+    monitor = _modul("soak_monitor_vorstart_abbruch_test", ROOT / "scripts" / "soak_monitor.py")
+    monkeypatch.setattr(
+        monitor, "deep_holen_mit_wiederholung",
+        lambda timeout: {"ok": False, "fehler": "Railway-SSH rc=1: Unauthorized"},
+    )
+
+    def health_nicht_erlaubt(timeout):
+        raise AssertionError("Health-Abruf darf ohne Vorstart nicht beginnen")
+
+    monkeypatch.setattr(monitor, "health_holen", health_nicht_erlaubt)
+    monkeypatch.setattr(sys, "argv", [
+        "soak_monitor.py",
+        "--output-dir", str(tmp_path / "out"),
+        "--duration-hours", "24",
+    ])
+
+    code = monitor.main()
+
+    assert code == 1
+    assert not (tmp_path / "out").exists()
+    ausgabe = capsys.readouterr().out
+    assert "SOAK_VORSTART FEHLER" in ausgabe
+    assert "SOAK_NICHT_GESTARTET" in ausgabe
