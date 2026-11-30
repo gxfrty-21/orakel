@@ -742,12 +742,12 @@
 .comms-art.is-trade{border-color:rgba(56,232,255,.4);color:#8ffcff;background:rgba(56,232,255,.07)}
 .comms-row.is-empty{display:block;color:#7c6e8c;font-size:7px;padding:7px 8px}
 
-.lern-panel,.ship-mesh,.strat-trades{margin-top:12px;position:relative;padding:12px;border:1px solid rgba(255,63,164,.28);
+.lern-panel,.strat-trades{margin-top:12px;position:relative;padding:12px;border:1px solid rgba(255,63,164,.28);
   border-radius:3px;background:
     linear-gradient(180deg,rgba(20,10,28,.92),rgba(5,4,10,.96)),
     repeating-linear-gradient(90deg,transparent 0 79px,rgba(255,255,255,.018) 79px 80px);
   box-shadow:inset 0 0 0 1px rgba(56,232,255,.05),0 18px 50px rgba(0,0,0,.28);overflow:hidden}
-.lern-panel::before,.ship-mesh::before,.strat-trades::before{content:"";position:absolute;left:0;right:0;top:0;height:1px;
+.lern-panel::before,.strat-trades::before{content:"";position:absolute;left:0;right:0;top:0;height:1px;
   background:linear-gradient(90deg,transparent,#ff3fa4,#38e8ff,transparent);opacity:.75}
 .si-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap;margin-bottom:10px}
 .si-kicker{display:block;font-family:var(--mono);font-size:7.5px;letter-spacing:.18em;color:#ff83c6;margin-bottom:3px}
@@ -864,15 +864,6 @@
 .trade-row em{font-family:var(--mono);font-style:normal;font-size:6.2px;text-align:right}
 .trade-row em.is-pos{color:var(--good)}.trade-row em.is-neg{color:var(--bad)}
 
-.mesh-chart{display:block;width:100%;height:auto;min-height:220px;background:
-  radial-gradient(44% 46% at 50% 50%,rgba(255,63,164,.07),transparent 72%)}
-.mesh-line{stroke:rgba(255,63,164,.24);stroke-width:.8}
-.mesh-line.is-kind{stroke:rgba(56,232,255,.2);stroke-width:.6;stroke-dasharray:2 2}
-.mesh-core{fill:rgba(255,63,164,.14);stroke:#ff62b8;stroke-width:1;filter:drop-shadow(0 0 6px rgba(255,63,164,.5))}
-.mesh-dept{fill:#0c0812;stroke:var(--dept,#38e8ff);stroke-width:1.2;filter:drop-shadow(0 0 4px color-mix(in srgb,var(--dept,#38e8ff) 42%,transparent))}
-.mesh-code{fill:#efe6ff;font-family:var(--mono);font-size:6px;letter-spacing:.04em}
-.mesh-agent{fill:var(--status,#6f6688);stroke:#05030a;stroke-width:.6}
-
 /* Video-Optik: hellere Böden, Neonkanten, zentrierte Namensschilder. */
 .px-gross .px-room .px-cv{filter:brightness(1.12) saturate(1.12)}
 .px-gross .px-room:hover .px-cv{filter:brightness(1.2) saturate(1.18)}
@@ -891,8 +882,6 @@
 .px-gross .px-tag i{width:6px;height:6px;box-shadow:0 0 6px currentColor}
 .px-gross .px-task{top:auto;right:5px;bottom:5px;font-size:7px;box-shadow:0 0 8px rgba(255,184,77,.25)}
 .px-gross .px-brand b{text-shadow:0 0 10px rgba(255,63,164,.65),0 0 22px rgba(56,232,255,.3)}
-
-.ship-mesh .si-body{max-height:320px}
 
 @media (max-width:1240px){
   .si-brain{grid-column:span 6}
