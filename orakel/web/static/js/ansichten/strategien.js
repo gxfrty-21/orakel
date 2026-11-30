@@ -113,18 +113,44 @@ function renderStratTrades(){
     box.innerHTML = `${posHtml}<div class="si-empty">Noch kein Trade-Verlauf. Die Linie entsteht aus geschlossenen Paper-Trades.</div>`;
     return;
   }
+  const gesamt = Number(verlauf[verlauf.length - 1].kumuliert) || 0;
+  const fensterNetto = verlauf.reduce((summe, t) => summe + (Number(t.netto) || 0), 0);
   const werte = verlauf.map(t => Number(t.kumuliert) || 0);
-  const min = Math.min(0, ...werte), max = Math.max(0, ...werte);
-  const spanne = max - min || 1;
-  const x = i => 12 + (i / (verlauf.length - 1)) * 596;
-  const y = v => 12 + (max - v) / spanne * 112;
+  const rohMin = Math.min(...werte), rohMax = Math.max(...werte);
+  const spanne = rohMax - rohMin;
+  const rand = spanne > 0 ? spanne * 0.08 : Math.max(Math.abs(rohMax) * 0.01, 1);
+  const min = rohMin - rand, max = rohMax + rand;
+  const mitte = min + (max - min) / 2;
+  const x = i => 6 + (i / (verlauf.length - 1)) * 608;
+  const y = v => 8 + (max - v) / (max - min) * 124;
   const pfad = verlauf.map((t, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(Number(t.kumuliert) || 0).toFixed(1)}`).join(' ');
-  const flaeche = `${pfad} L${x(verlauf.length - 1).toFixed(1)},128 L12,128 Z`;
-  const punkte = verlauf.map((t, i) => `<circle cx="${x(i).toFixed(1)}" cy="${y(Number(t.kumuliert) || 0).toFixed(1)}" r="1.8" class="${Number(t.netto) < 0 ? 'is-neg' : 'is-pos'}"><title>${esc(t.strategie)} · ${esc(t.symbol)} · ${Number(t.netto) >= 0 ? '+' : ''}${num(t.netto, 2)}</title></circle>`).join('');
+  const flaeche = `${pfad} L${x(verlauf.length - 1).toFixed(1)},132 L6,132 Z`;
+  const punkte = verlauf.map((t, i) => `<line x1="${x(i).toFixed(1)}" y1="${(y(Number(t.kumuliert) || 0) - 0.7).toFixed(1)}" x2="${x(i).toFixed(1)}" y2="${(y(Number(t.kumuliert) || 0) + 0.7).toFixed(1)}" class="trade-marker ${Number(t.netto) < 0 ? 'is-neg' : 'is-pos'}" vector-effect="non-scaling-stroke"><title>${esc(t.strategie)} · ${esc(t.symbol)} · ${Number(t.netto) >= 0 ? '+' : ''}${num(t.netto, 2)}</title></line>`).join('');
   const letzte = verlauf.slice(-4).reverse().map(t => `<div class="trade-row"><b>${esc(t.strategie)}</b><span>${esc(t.symbol)}</span><em class="${Number(t.netto) < 0 ? 'is-neg' : 'is-pos'}">${Number(t.netto) >= 0 ? '+' : ''}${num(t.netto, 2)}</em></div>`).join('');
-  box.innerHTML = `${posHtml}<svg class="trade-chart" viewBox="0 0 620 140" role="img" aria-label="Kumulierter Paper-Gewinn aus geschlossenen Trades">
-    <path d="${flaeche}" class="trade-area"></path><path d="${pfad}" class="trade-line"></path>${punkte}
-    <text x="610" y="16" class="trade-axis" text-anchor="end">${num(max, 0)}</text>
-    <text x="610" y="132" class="trade-axis" text-anchor="end">${num(min, 0)}</text></svg>
+  const treffer = Math.round(verlauf.filter(t => Number(t.netto) > 0).length / verlauf.length * 1000) / 10;
+  let spitze = werte[0], drawdown = 0;
+  for(const wert of werte){ spitze = Math.max(spitze, wert); drawdown = Math.min(drawdown, wert - spitze); }
+  const kpi = (etikett, wert, klasse = '') => `<div class="trade-kpi"><small>${etikett}</small><b class="${klasse}">${wert}</b></div>`;
+  const xAchse = [verlauf[0], verlauf[Math.floor((verlauf.length - 1) / 2)], verlauf[verlauf.length - 1]]
+    .map(t => `<span>${esc(kurzZeit(t.zeit) || 'ohne Zeit')}</span>`).join('');
+  box.innerHTML = `${posHtml}
+    <div class="trade-kpis">
+      ${kpi('KUMULIERT GESAMT', `${tradeVz(gesamt, 0)} USD`, tradeKlasse(gesamt))}
+      ${kpi(`FENSTER · ${verlauf.length} TRADES`, `${tradeVz(fensterNetto, 0)} USD`, tradeKlasse(fensterNetto))}
+      ${kpi('TREFFERQUOTE FENSTER', `${num(treffer, 1)} %`)}
+      ${kpi('MAX. DRAWDOWN FENSTER', `${num(Math.abs(drawdown), 0)} USD`, drawdown < 0 ? 'is-neg' : '')}
+    </div>
+    <div class="trade-chart-frame">
+      <div class="trade-y-axis"><span>${num(max, 0)} USD</span><span>${num(mitte, 0)} USD</span><span>${num(min, 0)} USD</span></div>
+      <div class="trade-plot">
+        <svg class="trade-chart" viewBox="0 0 620 140" preserveAspectRatio="none" role="img" aria-label="Kumulierter Paper-Verlauf der letzten ${verlauf.length} geschlossenen Trades in USD">
+          <line x1="6" y1="8" x2="614" y2="8" class="trade-grid" vector-effect="non-scaling-stroke"></line>
+          <line x1="6" y1="70" x2="614" y2="70" class="trade-grid" vector-effect="non-scaling-stroke"></line>
+          <line x1="6" y1="132" x2="614" y2="132" class="trade-grid" vector-effect="non-scaling-stroke"></line>
+          <path d="${flaeche}" class="trade-area"></path><path d="${pfad}" class="trade-line" vector-effect="non-scaling-stroke"></path>${punkte}
+        </svg>
+        <div class="trade-x-axis">${xAchse}</div>
+      </div>
+    </div>
     <div class="trade-list">${letzte}</div>`;
 }

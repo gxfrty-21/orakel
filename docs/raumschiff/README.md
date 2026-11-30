@@ -259,17 +259,23 @@ Strategien und das Schiff verteilt:
 5. **Trade-Marker:** in Strategien. Oben die offenen Paper-Positionen aus
    `cockpit.positionen` mit Einstieg, letztem Schlusskurs, Stop, unrealisiertem
    Ergebnis in Prozent und USD sowie einer ehrlichen Leerzeile ohne Position.
-   Darunter der kumulierte Paper-Verlauf als Linie mit Gewinn-/Verlustpunkten
-   und den letzten vier geschlossenen Trades. Alle Werte stammen aus SQLite;
-   fehlt ein Kurs, bleibt die Zelle leer.
+   Darunter eine KPI-Zeile und der chronologische Paper-Verlauf der letzten
+   120 Trades aus der Backend-Zeitreihe (Sortierung nach Zeit, Gleichstand nach
+   Trade-ID; Trades ohne Zeitstempel stehen am Ende), auf dessen sichtbares
+   Fenster skaliert, mit Zeit- und USD-Achse sowie den letzten vier
+   geschlossenen Trades. Die Chart-Höhe ist begrenzt.
+   Alle Werte stammen aus SQLite; fehlt ein Kurs, bleibt die Zelle leer.
 
 Der dauerhafte Browser-Test dafür ist `scripts/pruefe-trade-panel.mjs`; er
-vergleicht eine leere und eine mit zwei Paper-Positionen bestückte Seed-Kopie
-gegen `/api/report`, prüft die Trade-Marker unter `#/strat`, die Heatmap unter
-`#/research`, bei 1099 px das Ausblenden von HUD und Comms im Schiff bei
+vergleicht eine leere und eine mit zwei Paper-Positionen bestückte Seed-Kopie,
+die 134 geschlossenen Trades und einen zeitlosen Trade enthält, gegen
+`/api/report`, prüft die Trade-Marker unter `#/strat`, dabei KPI-Zeile,
+Chart-Höhe, Zeit-/USD-Achsen, das sichtbare 120-Trade-Fenster samt KPI-Werten
+und «ohne Zeit» bei fehlendem Zeitstempel, die Heatmap unter `#/research`, bei
+1099 px das Ausblenden von HUD und Comms im Schiff bei
 sichtbarer Trade-Tabelle sowie bei 1100 px alle sechs Spalten und den
 horizontalen Überlauf der Tabelle. Bei 1100 px prüft er zusätzlich die
-Beschriftungen «P&L LETZTER LAUF (USD)», «34 GESCHLOSSENE TRADES»,
+Beschriftungen «P&L LETZTER LAUF (USD)», «134 GESCHLOSSENE TRADES»,
 «LETZTE GESCHLOSSENE» und den Datenstatus statt «LIVE». Er ist als CI-Job
 `Trade- und Lern-Panel-Test` verdrahtet. HUD und Comms sind ab 1100 px sichtbar;
 Research und Strategien bleiben auch darunter ihre eigenen, responsiven

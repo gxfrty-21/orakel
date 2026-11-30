@@ -6,6 +6,11 @@ wählt die zwei jüngsten M15-Symbole und setzt je eine Position mit einem
 Gewinn- und einem Verlustkurs relativ zum letzten Schlusskurs. Damit prüft
 der Browser-Test die echte Kette ``positionen`` -> ``cockpit.positionen`` ->
 ``/api/report`` -> Tabelle, nicht eine im Browser erfundene Antwort.
+
+Zusätzlich wird der Verlauf auf 134 geschlossene Trades erweitert, damit der
+Browser das sichtbare 120er-Fenster prüft. Beim jüngsten geschlossenen Trade
+werden ``einstieg`` und ``ausstieg`` geleert; der Verlauf muss diesen Trade dann
+am Ende führen und die Zeitachse «ohne Zeit» anzeigen.
 """
 
 from __future__ import annotations
@@ -20,6 +25,8 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from orakel.kern.db import Facts
+
+ZIEL_TRADES = 134
 
 
 def _juengste_m15(db: Facts) -> list[tuple[str, float, str]]:
@@ -48,6 +55,37 @@ def _strategie(db: Facts) -> str:
             "SELECT strategie FROM validierungen ORDER BY id LIMIT 1"
         ).fetchone()
     return str(zeile[0]) if zeile and zeile[0] else "donchian"
+
+
+def _viele_trades(db: Facts) -> None:
+    """Ergänzt den Seed deterministisch auf mehr als 120 geschlossene Trades."""
+    with db.conn() as c:
+        vorhanden = int(c.execute("SELECT COUNT(*) FROM trades").fetchone()[0])
+        fehlend = max(0, ZIEL_TRADES - vorhanden)
+        if not fehlend:
+            return
+        zeile = c.execute(
+            "SELECT id FROM validierungen ORDER BY id LIMIT 1"
+        ).fetchone()
+        if zeile is None:
+            raise RuntimeError("Keine Validierung für die Seed-Trades vorhanden")
+        c.executemany(
+            """
+            INSERT INTO trades
+                (validierung_id, symbol, einstieg, ausstieg, stueck, netto,
+                 rendite_pct, grund)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            [
+                (
+                    int(zeile[0]), "EURUSD", "2026-01-01T00:00:00",
+                    "2026-01-01T00:00:00", 1.0,
+                    50.0 if index % 2 == 0 else -25.0,
+                    0.5 if index % 2 == 0 else -0.25, "Seed-Fenster",
+                )
+                for index in range(fehlend)
+            ],
+        )
 
 
 def seed(db_pfad: Path) -> dict[str, object]:
@@ -87,6 +125,22 @@ def seed(db_pfad: Path) -> dict[str, object]:
             "ergebnis": round((kurs - einstieg) * menge, 2),
             "strategie": strategie,
         })
+    _viele_trades(db)
+    with db.conn() as c:
+        zeile = c.execute(
+            """
+            SELECT id FROM trades
+            ORDER BY COALESCE(NULLIF(ausstieg, ''), NULLIF(einstieg, '')) DESC,
+                     id DESC
+            LIMIT 1
+            """
+        ).fetchone()
+        if zeile is None:
+            raise RuntimeError("Kein geschlossener Trade für den Ohne-Zeit-Fall vorhanden")
+        c.execute(
+            "UPDATE trades SET einstieg = NULL, ausstieg = NULL WHERE id = ?",
+            (zeile[0],),
+        )
     return {"ok": True, "positionen": positionen}
 
 

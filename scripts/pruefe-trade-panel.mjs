@@ -5,9 +5,11 @@
  * Der Lauf prüft zwei echte Datenstände gegen zwei laufende Dashboards:
  *   - leer: Seed-Kopie ohne Positionen; die Tabelle darf keine Zeile zeigen
  *     und muss den ehrlichen Leerzustand nennen.
- *   - belegt: Seed-Kopie mit zwei Paper-Positionen aus
- *     ``scripts/seed_trade_panel.py``; die Zeilen werden mit
- *     ``/api/report`` -> ``cockpit.positionen`` verglichen.
+ *   - belegt: Seed-Kopie mit zwei Paper-Positionen, 134 geschlossenen Trades
+ *     und einem jüngsten Trade ohne Einstieg/Ausstieg aus
+ *     ``scripts/seed_trade_panel.py``; die Zeilen werden mit ``/api/report`` ->
+ *     ``cockpit.positionen`` verglichen, das Chart zeigt nur die letzten 120
+ *     Trades und die Zeitachse muss «ohne Zeit» zeigen.
  *
  * Die Trade-Marker liegen in der Strategien-Ansicht (``#/strat``), die
  * Trefferquoten-Heatmap in Research (``#/research``). Der Grenzlauf prüft bei
@@ -58,10 +60,27 @@ function pruefe(bedingung, meldung) {
 function zahl(text) {
   const roh = String(text || '')
     .replace(/[’'\s]/g, '')
+    .replace(/USD/gi, '')
     .replace(/%/g, '')
     .replace(/^\+/, '');
   const wert = Number(roh);
   return Number.isFinite(wert) ? wert : null;
+}
+
+function formatiere(wert, stellen = 0) {
+  return Number(wert).toLocaleString('de-CH', {
+    minimumFractionDigits: stellen,
+    maximumFractionDigits: stellen,
+  });
+}
+
+function kurzZeit(wert) {
+  if (!wert) return '';
+  const datum = new Date(wert);
+  if (Number.isNaN(datum.getTime())) return String(wert).slice(0, 16).replace('T', ' ');
+  return new Intl.DateTimeFormat('de-CH', {
+    day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit',
+  }).format(datum);
 }
 
 async function warteAufAnsicht(page, id) {
@@ -94,6 +113,12 @@ async function ladeStrategien(page, url, erwarteteZeilen) {
       return document.querySelectorAll('.trade-open-tbl tbody tr').length === anzahl;
     },
     erwarteteZeilen,
+    { timeout: 15000 },
+  );
+  await page.waitForFunction(
+    () => Boolean(document.querySelector('.trade-chart'))
+      && document.querySelectorAll('.trade-kpi').length === 4,
+    null,
     { timeout: 15000 },
   );
 }
@@ -135,24 +160,39 @@ async function leseShipPanels(page) {
 }
 
 async function leseTradePanel(page) {
-  return page.evaluate(() => ({
-    tag: (document.querySelector('#stratTradesTag')?.textContent || '').trim(),
-    leerText: (document.querySelector('.trade-open.is-empty')?.innerText || '')
-      .replace(/\s+/g, ' ').trim(),
-    zeilen: [...document.querySelectorAll('.trade-open-tbl tbody tr')].map(tr => {
-      const zellen = [...tr.querySelectorAll('td')];
-      return {
-        symbol: (zellen[0]?.querySelector('b')?.textContent || '').trim(),
-        detail: (zellen[0]?.querySelector('small')?.textContent || '').trim(),
-        einstieg: (zellen[1]?.textContent || '').trim(),
-        kurs: (zellen[2]?.textContent || '').trim(),
-        stop: (zellen[3]?.textContent || '').trim(),
-        pct: (zellen[4]?.textContent || '').trim(),
-        pnl: (zellen[5]?.textContent || '').trim(),
-        pctKlasse: zellen[4]?.className || '',
-      };
-    }),
-  }));
+  return page.evaluate(() => {
+    const chart = document.querySelector('.trade-chart');
+    return {
+      tag: (document.querySelector('#stratTradesTag')?.textContent || '').trim(),
+      leerText: (document.querySelector('.trade-open.is-empty')?.innerText || '')
+        .replace(/\s+/g, ' ').trim(),
+      zeilen: [...document.querySelectorAll('.trade-open-tbl tbody tr')].map(tr => {
+        const zellen = [...tr.querySelectorAll('td')];
+        return {
+          symbol: (zellen[0]?.querySelector('b')?.textContent || '').trim(),
+          detail: (zellen[0]?.querySelector('small')?.textContent || '').trim(),
+          einstieg: (zellen[1]?.textContent || '').trim(),
+          kurs: (zellen[2]?.textContent || '').trim(),
+          stop: (zellen[3]?.textContent || '').trim(),
+          pct: (zellen[4]?.textContent || '').trim(),
+          pnl: (zellen[5]?.textContent || '').trim(),
+          pctKlasse: zellen[4]?.className || '',
+        };
+      }),
+      kpis: [...document.querySelectorAll('.trade-kpi')].map(eintrag => ({
+        label: (eintrag.querySelector('small')?.textContent || '').trim(),
+        wert: (eintrag.querySelector('b')?.textContent || '').trim(),
+      })),
+      chartHoehe: chart ? chart.getBoundingClientRect().height : 0,
+      chartAria: chart?.getAttribute('aria-label') || '',
+      yAchse: [...document.querySelectorAll('.trade-y-axis span')]
+        .map(eintrag => (eintrag.textContent || '').trim()),
+      xAchse: [...document.querySelectorAll('.trade-x-axis span')]
+        .map(eintrag => (eintrag.textContent || '').trim()),
+      chartGrid: document.querySelectorAll('.trade-grid').length,
+      chartPunkte: document.querySelectorAll('.trade-chart .trade-marker').length,
+    };
+  });
 }
 
 async function leseHeatmap(page) {
@@ -188,6 +228,85 @@ async function holeBericht(url) {
   return positionen;
 }
 
+async function holeLernstand(url) {
+  const antwort = await fetch(`${url}/api/company/learning`, { cache: 'no-store' });
+  if (!antwort.ok) throw new Error(`${url}/api/company/learning antwortet mit HTTP ${antwort.status}`);
+  const lern = await antwort.json();
+  if (!lern?.ok || !Array.isArray(lern.verlauf)) {
+    throw new Error(`${url}: verlauf fehlt im Lernstand`);
+  }
+  return lern;
+}
+
+function erwarteteChartwerte(lern) {
+  const verlauf = (lern.verlauf || []).slice(-120);
+  if (verlauf.length < 2) return null;
+  const werte = verlauf.map(eintrag => Number(eintrag.kumuliert) || 0);
+  const gesamt = werte[werte.length - 1];
+  const fensterNetto = verlauf.reduce((summe, eintrag) => summe + (Number(eintrag.netto) || 0), 0);
+  const treffer = Math.round(
+    verlauf.filter(eintrag => Number(eintrag.netto) > 0).length / verlauf.length * 1000,
+  ) / 10;
+  let spitze = werte[0], drawdown = 0;
+  for (const wert of werte) {
+    spitze = Math.max(spitze, wert);
+    drawdown = Math.min(drawdown, wert - spitze);
+  }
+  const mitVorzeichen = wert => `${Number(wert) > 0 ? '+' : ''}${formatiere(wert, 0)} USD`;
+  const rohMin = Math.min(...werte), rohMax = Math.max(...werte);
+  const spanne = rohMax - rohMin;
+  const rand = spanne > 0 ? spanne * 0.08 : Math.max(Math.abs(rohMax) * 0.01, 1);
+  const min = rohMin - rand, max = rohMax + rand;
+  const mitte = min + (max - min) / 2;
+  return {
+    kpis: [
+      { label: 'KUMULIERT GESAMT', wert: mitVorzeichen(gesamt) },
+      { label: `FENSTER · ${verlauf.length} TRADES`, wert: mitVorzeichen(fensterNetto) },
+      { label: 'TREFFERQUOTE FENSTER', wert: `${formatiere(treffer, 1)} %` },
+      { label: 'MAX. DRAWDOWN FENSTER', wert: `${formatiere(Math.abs(drawdown), 0)} USD` },
+    ],
+    yAchse: [
+      `${formatiere(max, 0)} USD`,
+      `${formatiere(mitte, 0)} USD`,
+      `${formatiere(min, 0)} USD`,
+    ],
+    xAchse: [
+      verlauf[0],
+      verlauf[Math.floor((verlauf.length - 1) / 2)],
+      verlauf[verlauf.length - 1],
+    ].map(eintrag => kurzZeit(eintrag.zeit) || 'ohne Zeit'),
+  };
+}
+
+function pruefeChart(panel, lern) {
+  const erwartet = erwarteteChartwerte(lern);
+  pruefe(Boolean(erwartet), 'Chart: weniger als zwei Verlaufspunkte im Lernstand');
+  pruefe(panel.kpis.length === 4, `Chart: ${panel.kpis.length} statt 4 KPI-Zellen`);
+  erwartet.kpis.forEach((soll, index) => {
+    const ist = panel.kpis[index] || {};
+    pruefe(ist.label === soll.label,
+      `KPI ${index + 1} heisst «${ist.label}» statt «${soll.label}»`);
+    pruefe(ist.wert === soll.wert,
+      `KPI «${soll.label}» zeigt «${ist.wert}» statt «${soll.wert}»`);
+  });
+  pruefe(panel.chartHoehe >= 170 && panel.chartHoehe <= 200.5,
+    `Chart-Höhe ${panel.chartHoehe.toFixed(1)} px liegt nicht zwischen 170 und 200 px`);
+  pruefe(panel.yAchse.length === 3, `Y-Achse hat ${panel.yAchse.length} statt 3 Werte`);
+  pruefe(JSON.stringify(panel.yAchse) === JSON.stringify(erwartet.yAchse),
+    `Y-Achse zeigt «${panel.yAchse.join(' · ')}» statt «${erwartet.yAchse.join(' · ')}»`);
+  pruefe(panel.xAchse.length === 3, `Zeitachse hat ${panel.xAchse.length} statt 3 Werte`);
+  pruefe(JSON.stringify(panel.xAchse) === JSON.stringify(erwartet.xAchse),
+    `Zeitachse zeigt «${panel.xAchse.join(' · ')}» statt «${erwartet.xAchse.join(' · ')}»`);
+  pruefe(panel.chartGrid === 3, `Chart zeichnet ${panel.chartGrid} statt 3 Gitterlinien`);
+  const fenster = Math.min((lern.verlauf || []).length, 120);
+  pruefe(panel.chartPunkte === fenster,
+    `Chart zeichnet ${panel.chartPunkte} statt ${fenster} Fensterpunkte`);
+  pruefe(panel.chartAria.includes(`letzten ${fenster} geschlossenen Trades`),
+    `Chart-Aria nennt nicht die letzten ${fenster} geschlossenen Trades: «${panel.chartAria}»`);
+  pruefe(/USD/.test(panel.chartAria),
+    `Chart-Aria nennt USD nicht: «${panel.chartAria}»`);
+}
+
 function pruefeHeatmap(panel) {
   pruefe(panel.state !== 'API-FEHLER', 'Research meldet einen API-Fehler statt Lerndaten');
   pruefe(panel.lernSichtbar, 'Research zeigt den Selbstlern-Block nicht sichtbar');
@@ -217,10 +336,14 @@ async function pruefeLeer(browser) {
   const seitenfehler = [];
   page.on('pageerror', fehler => seitenfehler.push(String(fehler)));
   try {
-    const api = await holeBericht(opts.urlLeer);
+    const [api, lern] = await Promise.all([
+      holeBericht(opts.urlLeer),
+      holeLernstand(opts.urlLeer),
+    ]);
     pruefe(api.length === 0, `Leerer Lauf liefert ${api.length} statt 0 Positionen`);
     await ladeStrategien(page, opts.urlLeer, 0);
     const panel = await leseTradePanel(page);
+    pruefeChart(panel, lern);
     pruefe(panel.tag.includes('0 OFFEN'), `Leerer Lauf: Tag «${panel.tag}» nennt nicht 0 OFFEN`);
     pruefe(panel.leerText.includes('Keine offenen Paper-Positionen.'),
       `Leerer Zustand fehlt: «${panel.leerText}»`);
@@ -243,10 +366,23 @@ async function pruefePositionen(browser) {
   const seitenfehler = [];
   page.on('pageerror', fehler => seitenfehler.push(String(fehler)));
   try {
-    const api = await holeBericht(opts.urlPositionen);
+    const [api, lern] = await Promise.all([
+      holeBericht(opts.urlPositionen),
+      holeLernstand(opts.urlPositionen),
+    ]);
     pruefe(api.length === 2, `Belegter Lauf liefert ${api.length} statt 2 Positionen`);
+    pruefe(lern.verlauf.length > 120,
+      `Belegter Lauf hat nur ${lern.verlauf.length} statt mehr als 120 Verlaufspunkte`);
     await ladeStrategien(page, opts.urlPositionen, api.length);
     const panel = await leseTradePanel(page);
+    pruefeChart(panel, lern);
+    const ohneZeit = lern.verlauf.filter(eintrag => !eintrag.zeit);
+    pruefe(ohneZeit.length === 1,
+      `Belegter Lauf hat ${ohneZeit.length} statt 1 Verlaufspunkt ohne Zeit`);
+    pruefe(lern.verlauf[lern.verlauf.length - 1].zeit === '',
+      'Belegter Lauf führt den zeitlosen Trade nicht am Ende des Verlaufs');
+    pruefe(panel.xAchse[panel.xAchse.length - 1] === 'ohne Zeit',
+      `Zeitachse endet auf «${panel.xAchse[panel.xAchse.length - 1]}» statt «ohne Zeit»`);
     pruefe(panel.tag.includes('2 OFFEN'), `Belegter Lauf: Tag «${panel.tag}» nennt nicht 2 OFFEN`);
     pruefe(panel.zeilen.length === api.length,
       `Belegter Lauf rendert ${panel.zeilen.length} statt ${api.length} Zeilen`);
@@ -273,7 +409,7 @@ async function pruefePositionen(browser) {
     const heat = await leseHeatmap(page);
     pruefeHeatmap(heat);
     pruefe(seitenfehler.length === 0, `Seitenfehler im belegten Zustand: ${seitenfehler.join('; ')}`);
-    console.log(`Trade-Panel belegt OK: ${panel.tag} · ${panel.zeilen.length} Zeilen · ${api.map(p => p.symbol).join(', ')}`);
+    console.log(`Trade-Panel belegt OK: ${panel.tag} · ${panel.zeilen.length} Zeilen · ${api.map(p => p.symbol).join(', ')} · Zeitachse ohne Zeit`);
     return { offen: api.length, zeilen: panel.zeilen.length, tag: panel.tag, heatmap: heat.heatTitle };
   } finally {
     await page.close();
@@ -339,8 +475,14 @@ async function pruefe1100(browser) {
   const seitenfehler = [];
   page.on('pageerror', fehler => seitenfehler.push(String(fehler)));
   try {
-    const api = await holeBericht(opts.urlPositionen);
+    const [api, lern] = await Promise.all([
+      holeBericht(opts.urlPositionen),
+      holeLernstand(opts.urlPositionen),
+    ]);
     pruefe(api.length === 2, `1100-px-Lauf liefert ${api.length} statt 2 Positionen`);
+    const erwarteteTrades = Number(lern.quellen?.trades);
+    pruefe(Number.isInteger(erwarteteTrades) && erwarteteTrades > 120,
+      `1100-px-Lauf erwartet mehr als 120 geschlossene Trades, API meldet ${erwarteteTrades}`);
 
     await page.goto(`${opts.urlPositionen}/?pruefung=trade-panel#/ship`, {
       waitUntil: 'domcontentloaded',
@@ -357,8 +499,8 @@ async function pruefe1100(browser) {
     pruefe(ship.comms, '1100-px-Lauf: Comms ist nicht sichtbar');
     pruefe(ship.hudPnlLabel === 'P&L LETZTER LAUF (USD)',
       `HUD-P&L heisst «${ship.hudPnlLabel}» statt «P&L LETZTER LAUF (USD)»`);
-    pruefe(ship.hudTradeLabel === '34 GESCHLOSSENE TRADES',
-      `HUD-Trade-Zeile heisst «${ship.hudTradeLabel}» statt «34 GESCHLOSSENE TRADES»`);
+    pruefe(ship.hudTradeLabel === `${erwarteteTrades} GESCHLOSSENE TRADES`,
+      `HUD-Trade-Zeile heisst «${ship.hudTradeLabel}» statt «${erwarteteTrades} GESCHLOSSENE TRADES»`);
     pruefe(/^DATEN: (GELADEN|TEILSTAND|KEINE DATEN|NICHT GELADEN)(?: · .+)?$/.test(ship.commsStatus),
       `Comms-Datenstatus «${ship.commsStatus}» ist nicht ehrlich benannt`);
     pruefe(!/\bLIVE\b/.test(ship.commsStatus),
@@ -511,7 +653,7 @@ async function main() {
       mkdirSync(dirname(opts.ergebnis), { recursive: true });
       writeFileSync(opts.ergebnis, JSON.stringify(ergebnis, null, 2) + '\n');
     }
-    console.log(`Trade- und Lern-Panel-Browser-Test OK: ${pruefungen} Prüfungen, leer + ${positionen.offen} offene Positionen, Grenze 1099/1100 px`);
+    console.log(`Trade- und Lern-Panel-Browser-Test OK: ${pruefungen} Prüfungen, leer + ${positionen.offen} offene Positionen, ohne Zeit in der belegten Kopie, Grenze 1099/1100 px`);
   } finally {
     await browser.close();
   }

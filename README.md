@@ -795,16 +795,19 @@ Chromium-Emulationslaufs stehen in
 
 `scripts/pruefe-trade-panel.mjs` prüft die Trade-Marker in Strategien und die
 Heatmap in Research gegen zwei echte Seed-Kopien: eine ohne offene Positionen
-und eine mit zwei Paper-Positionen aus `scripts/seed_trade_panel.py`. Der
-Browser vergleicht die Tabellenzeilen mit `cockpit.positionen` aus
-`/api/report`, prüft den Leerzustand und stellt sicher, dass die Heatmap als
-`TREFFERQUOTEN-HEATMAP` mit Prozentwerten und ohne Live-Signal-Behauptung
-erscheint. Der Grenzlauf prüft bei 1099 px, dass HUD und Comms im Raumschiff
+und eine mit zwei Paper-Positionen aus `scripts/seed_trade_panel.py`. Die
+belegte Kopie enthält 134 geschlossene Trades und einen jüngsten Trade ohne
+Einstieg/Ausstieg. Der Browser vergleicht die Tabellenzeilen mit
+`cockpit.positionen` aus `/api/report`, prüft den Leerzustand, die KPI-Zeile,
+die Chart-Höhe, die Zeit-/USD-Achsen, das sichtbare 120-Trade-Fenster samt
+KPI-Werten und die Beschriftung «ohne Zeit» bei fehlendem Zeitstempel und
+stellt sicher, dass die Heatmap als `TREFFERQUOTEN-HEATMAP` mit Prozentwerten
+und ohne Live-Signal-Behauptung erscheint. Der Grenzlauf prüft bei 1099 px, dass HUD und Comms im Raumschiff
 ausgeblendet sind, während die Trade-Tabelle in Strategien sichtbar bleibt,
 und bei exakt 1100 px, dass HUD und Comms sichtbar sind und alle sechs
 Tabellenspalten sichtbar sind, nicht überlappen und die Tabelle ohne
 horizontalen Überlauf in ihren Scrollbereich passt. Dabei prüft er auch die
-Beschriftungen `P&L LETZTER LAUF (USD)`, `GESCHLOSSENE TRADES`,
+Beschriftungen `P&L LETZTER LAUF (USD)`, `134 GESCHLOSSENE TRADES`,
 `LETZTE GESCHLOSSENE` und einen Datenstatus statt `LIVE`. Der Lauf ist als CI-Job
 `Trade- und Lern-Panel-Test` verdrahtet; lokal werden beide Dashboards
 parallel gestartet und das Skript mit `--url-leer` und `--url-positionen`
