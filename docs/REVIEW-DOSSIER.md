@@ -20,11 +20,12 @@ belegte Kandidatenliste, keine feststehende Wahrheit. Prüfe sie gegen den Code.
 > `trend_regime`) bleiben gültig. Der Strategie-Befund mit zehn Kandidaten und
 > null Bestandenen steht in [STRATEGIE-BEFUND.md](STRATEGIE-BEFUND.md).
 
-> **Nachmessung 30.11.2026:** 847 Tests, 15.410 Statements, 76,97 % Coverage
-> unter Windows, 76,94 % im Linux-CI und 93,71 % in den vier Kernmodulen bei
-> 46.546 Python-Zeilen. Der CI-Wert wurde zum Code-Commit `93809e5` gemessen;
-> danach wurde nur die Dokumentation geändert. Die Soak-Guards sind in
-> `39f3ed7` committet; das Review-Paket wurde erfolgreich gebaut und geprüft.
+> **Nachmessung 30.11.2026:** 850 Tests, 15.427 Statements, 76,88 % Coverage
+> unter Windows, 76,85 % im Linux-CI und 93,71 % in den vier Kernmodulen bei
+> 46.673 Python-Zeilen. Der Linux-CI-Wert stammt aus dem Coverage-Job des
+> aktuellen PR-Laufs, der Windows-Wert aus dem lokalen Lauf. Die Soak-Guards
+> sind in `39f3ed7` committet; das Review-Paket wurde erfolgreich gebaut und
+> geprüft.
 
 ## 0. Auftrag an die reviewende KI
 
@@ -98,8 +99,8 @@ Details: [ARCHITEKTUR-KERN.md](ARCHITEKTUR-KERN.md).
 | Betriebssystem | Windows 11 (Build 10.0.26300), AMD64 |
 | Python | 3.12.10 im lokalen `.venv` |
 | CPUs | 14 |
-| Messzeitpunkt | 30.11.2026, Windows Commit `39f3ed7`, Linux-CI zu Code-Commit `93809e5` (Branch `soak-guards-dossier`) |
-| Suite | 847 Tests, 160,44 s Wanduhrzeit (Lauf mit Coverage) |
+| Messzeitpunkt | 30.11.2026, Windows und Linux-CI auf Branch `feature/trade-panel-verlauf` |
+| Suite | 850 Tests, 204,28 s Wanduhrzeit (Lauf mit Coverage) |
 | Datenbank | SQLite, WAL, ein schreibender Prozess |
 
 Die Laufzeit ist maschinen- und cacheabhängig. Sie ist keine Zusage für CI
@@ -107,21 +108,20 @@ oder Produktion.
 
 ## 4. Gemessene Fakten
 
-Alle Werte wurden auf dem genannten Commit mit den Befehlen aus Abschnitt 8
-erhoben. Der Windows-Wert stammt aus dem lokalen Lauf zu `39f3ed7`, der
-Linux-CI-Wert aus dem CI-Lauf zu `93809e5`; dessen Anwendungscode ist mit
-`39f3ed7` identisch, danach wurde nur die Dokumentation geändert. Coverage
+Alle Werte wurden am 30.11.2026 auf dem Branch `feature/trade-panel-verlauf`
+mit den Befehlen aus Abschnitt 8 erhoben. Der Windows-Wert stammt aus dem
+lokalen Lauf, der Linux-CI-Wert aus dem Coverage-Job des PR-Laufs. Coverage
 zählt Statements, nicht Verhalten.
 
 ### 4.1 Tests und Coverage
 
 | Kennzahl | Wert |
 |---|---|
-| Tests | **847 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
+| Tests | **850 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
 | Testdateien | 78 |
-| Statements gesamt (`orakel/` + `scripts/`) | 15.410 |
-| Coverage gesamt (Linux/CI) | **76,94 %** |
-| Coverage gesamt (Windows/lokal) | **76,97 %** |
+| Statements gesamt (`orakel/` + `scripts/`) | 15.427 |
+| Coverage gesamt (Linux/CI) | **76,85 %** |
+| Coverage gesamt (Windows/lokal) | **76,88 %** |
 | Coverage der vier Kernmodule zusammen | **93,71 %** |
 | CI-Untergrenze Kern | 85 % |
 | Skip-/Xfail-Marker in Tests | 0 |
@@ -188,7 +188,7 @@ Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
 |---|---|
 | Versionierte Dateien (Mess-Commit) | 305 |
 | Python-Dateien | 156 |
-| Python-Zeilen | 46.546 |
+| Python-Zeilen | 46.673 |
 | Testdateien | 78 |
 | JavaScript / ES-Module | 22 / 10 |
 | CSS / HTML | 10 / 1 |
@@ -205,7 +205,7 @@ Größte Python-Dateien:
 | `tests/test_data.py` | 1.218 |
 | `orakel/web.py` | 946 |
 | `orakel/__main__.py` | 919 |
-| `orakel/company/learning.py` | 903 |
+| `orakel/company/learning.py` | 907 |
 | `tests/test_company.py` | 811 |
 | `orakel/sekretariat.py` | 783 |
 | `orakel/company/api.py` | 764 |
@@ -472,8 +472,8 @@ Linux/macOS im Projekt:
 git diff --check
 ```
 
-Erwartete Größenordnung auf dieser Maschine: 847 Tests in rund 160 s,
-Gesamt-Coverage 76,97 % unter Windows und 76,94 % im Linux-CI, Kern 93,71 %.
+Erwartete Größenordnung auf dieser Maschine: 850 Tests in rund 204 s,
+Gesamt-Coverage 76,88 % unter Windows und 76,85 % im Linux-CI, Kern 93,71 %.
 Abweichungen sind möglich und selbst ein Prüfpunkt.
 
 ## 9. Offene Datenlücken
