@@ -1,7 +1,8 @@
 # Review-Dossier Orakel
 
-**Stand:** 27. November 2026, Messstand Commit `1e1282fe83e6ca39c8461e80f633c5a014ee6e2e`
-(`main`; die Messung lief bei sauberem Arbeitsbaum).
+**Stand:** 30. November 2026, Windows-Messstand Commit `39f3ed7` und
+Linux-CI-Coverage zum Code-Commit `93809e5` auf dem Branch
+`soak-guards-dossier`; Arbeitsbaum beim Paketlauf sauber.
 **Zweck:** Eine externe KI soll das Repository realistisch einschätzen und die
 schwächsten Bereiche identifizieren. Dieses Dossier liefert dafür Architektur,
 Randbedingungen, gemessene Zahlen, Dateipfade und konkrete Prüfaufträge.
@@ -18,6 +19,12 @@ belegte Kandidatenliste, keine feststehende Wahrheit. Prüfe sie gegen den Code.
 > Stop-Pflicht im Risiko, gesperrter MT5-Orderpfad, Symbolzuordnung,
 > `trend_regime`) bleiben gültig. Der Strategie-Befund mit zehn Kandidaten und
 > null Bestandenen steht in [STRATEGIE-BEFUND.md](STRATEGIE-BEFUND.md).
+
+> **Nachmessung 30.11.2026:** 847 Tests, 15.410 Statements, 76,97 % Coverage
+> unter Windows, 76,94 % im Linux-CI und 93,71 % in den vier Kernmodulen bei
+> 46.546 Python-Zeilen. Der CI-Wert wurde zum Code-Commit `93809e5` gemessen;
+> danach wurde nur die Dokumentation geändert. Die Soak-Guards sind in
+> `39f3ed7` committet; das Review-Paket wurde erfolgreich gebaut und geprüft.
 
 ## 0. Auftrag an die reviewende KI
 
@@ -91,8 +98,8 @@ Details: [ARCHITEKTUR-KERN.md](ARCHITEKTUR-KERN.md).
 | Betriebssystem | Windows 11 (Build 10.0.26300), AMD64 |
 | Python | 3.12.10 im lokalen `.venv` |
 | CPUs | 14 |
-| Messzeitpunkt | 29.11.2026, Commit `f986603` |
-| Suite | 840 Tests, 136,52 s Wanduhrzeit |
+| Messzeitpunkt | 30.11.2026, Windows Commit `39f3ed7`, Linux-CI zu Code-Commit `93809e5` (Branch `soak-guards-dossier`) |
+| Suite | 847 Tests, 160,44 s Wanduhrzeit (Lauf mit Coverage) |
 | Datenbank | SQLite, WAL, ein schreibender Prozess |
 
 Die Laufzeit ist maschinen- und cacheabhängig. Sie ist keine Zusage für CI
@@ -101,25 +108,27 @@ oder Produktion.
 ## 4. Gemessene Fakten
 
 Alle Werte wurden auf dem genannten Commit mit den Befehlen aus Abschnitt 8
-erhoben. Coverage zählt Statements, nicht Verhalten.
+erhoben. Der Windows-Wert stammt aus dem lokalen Lauf zu `39f3ed7`, der
+Linux-CI-Wert aus dem CI-Lauf zu `93809e5`; dessen Anwendungscode ist mit
+`39f3ed7` identisch, danach wurde nur die Dokumentation geändert. Coverage
+zählt Statements, nicht Verhalten.
 
 ### 4.1 Tests und Coverage
 
 | Kennzahl | Wert |
 |---|---|
-| Tests | **840 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
+| Tests | **847 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
 | Testdateien | 78 |
-| Statements gesamt (`orakel/` + `scripts/`) | 15.362 |
-| Coverage gesamt (Linux/CI) | **76,88 %** |
-| Coverage gesamt (Windows/lokal) | **76,91 %** |
+| Statements gesamt (`orakel/` + `scripts/`) | 15.410 |
+| Coverage gesamt (Linux/CI) | **76,94 %** |
+| Coverage gesamt (Windows/lokal) | **76,97 %** |
 | Coverage der vier Kernmodule zusammen | **93,71 %** |
 | CI-Untergrenze Kern | 85 % |
 | Skip-/Xfail-Marker in Tests | 0 |
 
-Die Gesamt-Coverage unterscheidet sich zwischen Linux (CI) und Windows (lokal)
-um 0,03 Prozentpunkte, weil einzelne Plattformzweige nur auf einer Seite
-ausgeführt werden. Beide Werte sind gemessen; geprüft wird der zur Laufzeit
-passende.
+Die Linux-Coverage ist im CI gemessen; der Windows-Wert wurde lokal neu
+gemessen. Die Differenz von 0,03 Prozentpunkten ist plattformbedingt und
+selbst ein Prüfpunkt. Geprüft wird der zur Laufzeit passende Wert.
 
 Kernmodule im Einzelnen:
 
@@ -135,20 +144,21 @@ Niedrige Coverage außerhalb des Kerns (nur Dateien ab 40 Statements):
 | Datei | Coverage | Statements | fehlende Zeilen |
 |---|---:|---:|---:|
 | `scripts/backoff_fehlerfall.py` | 0,0 % | 86 | 86 |
+| `scripts/seed_trade_panel.py` | 0,0 % | 50 | 50 |
 | `scripts/seed_widerspruch.py` | 0,0 % | 53 | 53 |
-| `scripts/soak_monitor.py` | 42,0 % | 232 | 135 |
-| `orakel/scheduler.py` | 43,0 % | 70 | 40 |
-| `scripts/soak_abnahme.py` | 46,0 % | 238 | 128 |
-| `orakel/web.py` | 48,0 % | 578 | 301 |
-| `orakel/sekretariat.py` | 49,0 % | 450 | 231 |
+| `orakel/scheduler.py` | 42,9 % | 70 | 40 |
+| `scripts/soak_monitor.py` | 46,5 % | 254 | 136 |
+| `orakel/web.py` | 47,9 % | 578 | 301 |
+| `orakel/sekretariat.py` | 48,7 % | 450 | 231 |
 | `scripts/messe_synthetisch.py` | 50,0 % | 274 | 137 |
-| `scripts/pruefe_doku.py` | 54,0 % | 337 | 154 |
-| `orakel/watchdog.py` | 55,0 % | 93 | 42 |
-| `orakel/agents.py` | 62,0 % | 268 | 103 |
-| `orakel/pipeline.py` | 67,0 % | 300 | 100 |
-| `orakel/company/handlers.py` | 69,0 % | 246 | 77 |
-| `scripts/transport_client.py` | 77,0 % | 970 | 226 |
-| `orakel/transport.py` | 85,0 % | 277 | 41 |
+| `scripts/soak_abnahme.py` | 50,6 % | 261 | 129 |
+| `scripts/pruefe_doku.py` | 54,3 % | 337 | 154 |
+| `orakel/watchdog.py` | 54,8 % | 93 | 42 |
+| `orakel/agents.py` | 61,6 % | 268 | 103 |
+| `orakel/pipeline.py` | 66,7 % | 300 | 100 |
+| `orakel/company/handlers.py` | 68,7 % | 246 | 77 |
+| `scripts/transport_client.py` | 76,7 % | 970 | 226 |
+| `orakel/transport.py` | 85,2 % | 277 | 41 |
 
 Sieben Dateien mit mindestens 40 Statements liegen unter 50 % Coverage.
 
@@ -158,7 +168,7 @@ Sieben Dateien mit mindestens 40 Statements liegen unter 50 % Coverage.
 |---|---|
 | `ruff check .` | **All checks passed** (Exit 0) |
 | `mypy` | **Success: no issues found in 4 source files** (Exit 0) |
-| Doku-Prüfung | **OK**: 38 Dateien inkl. diesem Dossier, 114 relative Links, 8 Ankerlinks, 0 Befunde |
+| Doku-Prüfung | **OK**: 40 Dateien inkl. diesem Dossier, 117 relative Links, 9 Ankerlinks, 0 Befunde |
 | `git diff --check` | Exit 0 |
 
 Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
@@ -176,14 +186,14 @@ Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
 
 | Kennzahl | Wert |
 |---|---|
-| Versionierte Dateien (Mess-Commit) | 298 |
+| Versionierte Dateien (Mess-Commit) | 305 |
 | Python-Dateien | 156 |
-| Python-Zeilen | 46.321 |
+| Python-Zeilen | 46.546 |
 | Testdateien | 78 |
 | JavaScript / ES-Module | 22 / 10 |
 | CSS / HTML | 10 / 1 |
 | SQL-Migrationen | 14 (7 hoch, 7 zurück) |
-| Markdown-Dateien (Mess-Commit) | 38 |
+| Markdown-Dateien (Mess-Commit) | 40 |
 
 Größte Python-Dateien:
 
@@ -229,7 +239,9 @@ Längste Funktionen (nur `orakel/`):
   Dossier und PR #315 den Coverage-Bericht im CI; der letzte Check-Lauf steht
   im jeweiligen Pull Request.
 - Offene GitHub-Issues: **keine** (Stand 27.11.2026).
-- Bei der Messung keine uncommitteten Änderungen; `main` = `origin/main`.
+- Der Mess-Commit `39f3ed7` liegt auf dem Arbeitsbranch
+  `soak-guards-dossier`; der Arbeitsbaum war beim Paketlauf sauber, `main`
+  blieb unverändert.
 
 ## 5. Was belastbar abgesichert ist
 
@@ -460,9 +472,9 @@ Linux/macOS im Projekt:
 git diff --check
 ```
 
-Erwartete Größenordnung auf dieser Maschine: 840 Tests in rund 137 s,
-Gesamt-Coverage 76,91 %, Kern 93,71 %. Abweichungen sind möglich und selbst
-ein Prüfpunkt.
+Erwartete Größenordnung auf dieser Maschine: 847 Tests in rund 160 s,
+Gesamt-Coverage 76,97 % unter Windows und 76,94 % im Linux-CI, Kern 93,71 %.
+Abweichungen sind möglich und selbst ein Prüfpunkt.
 
 ## 9. Offene Datenlücken
 

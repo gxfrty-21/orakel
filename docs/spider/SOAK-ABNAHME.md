@@ -1,8 +1,9 @@
 # 24-Stunden-Soak – Abnahmekriterien und Bericht
 
-**Stand:** 15. November 2026
+**Stand:** 30. November 2026
 **Geltung:** Dauerbetrieb der Orakel-Engine
-**Werkzeuge:** `scripts/soak_monitor.py`, `scripts/soak_abnahme.py`
+**Werkzeuge:** `scripts/soak_monitor.py`, `scripts/soak_abnahme.py`,
+`scripts/soak_auto_abnahme.py`
 
 ---
 
@@ -22,6 +23,10 @@ Es gibt zwei getrennte Nachweise:
 **Nur der abgeschlossene Wanduhr-Soak ist eine Betriebsabnahme.** Die
 Simulation ist ein reproduzierbarer Vorabtest und darf nicht als echter
 24-Stunden-Lauf bezeichnet werden.
+
+**Scope:** Der Soak prüft den Company-/Engine-Betrieb auf dem deployten
+Zielhost. Er führt keine Orders aus und ruft keinen Broker auf; Paper-only
+bleibt unverändert. Ein bestandener Soak ist keine Freigabe für Live-Trading.
 
 ## 2. Reproduktion
 
@@ -55,6 +60,20 @@ Voraussetzungen:
 5. Es werden keine Zugangsdaten, Tokens oder personenbezogenen Daten in den
    Bericht übernommen.
 
+Vor dem Start zusätzlich prüfen:
+
+- Das Ausgabeverzeichnis ist neu oder leer. Eine vorhandene `health.jsonl`
+  oder `monitor-status.json` markiert einen abgeschlossenen oder
+  abgebrochenen Lauf; der Monitor verweigert dann den Start, statt anzuhängen.
+- Der deployte Commit stimmt mit dem geplanten Commit überein und bleibt für
+  die gesamte Laufzeit unverändert.
+- `/api/health` liefert `status: laeuft`, einen plausiblen `paper_tick` und
+  den erwarteten Commit.
+- Auf dem Zielhost ist genug freier Speicher für Backups und Probe-Restore
+  vorhanden; die DB liegt unter dem 512-MB-Limit.
+- Die Railway-CLI wird vom Monitor auf `5.77.0` gepinnt über `npx` geladen.
+  Der erste Tiefen-Abruf kann dadurch etwas länger dauern.
+
 Start:
 
 ```bash
@@ -65,7 +84,12 @@ python scripts/soak_monitor.py \
   --output-dir artifacts/soak-24h
 ```
 
-Der Monitor ist wiederaufsetzbar und schreibt fortlaufend:
+Der Monitor schreibt fortlaufend, setzt einen beendeten Lauf aber **nicht**
+fort. Eine vorhandene `health.jsonl` oder `monitor-status.json` im
+Ausgabeverzeichnis wird abgelehnt; für einen neuen Lauf ist ein neues
+Verzeichnis zu verwenden.
+
+Erzeugt:
 
 - `artifacts/soak-24h/health.jsonl`
 - `artifacts/soak-24h/betrieb.jsonl`
@@ -73,9 +97,14 @@ Der Monitor ist wiederaufsetzbar und schreibt fortlaufend:
 - `artifacts/soak-24h/monitor-status.json` beim Ende, mit `regulaer`,
   `abbruch`, `abbruch_grund` und der gemessenen Dauer
 
+Ein fehlgeschlagener Tiefen-Abruf wird nach 15 s einmal wiederholt. Das
+Sample protokolliert `versuche` und bei einem erfolgreichen Retry den
+ursprünglichen `erster_fehler`.
+
 Für eine automatische Abnahme nach dem Monitor-Ende kann ein separater
-Watcher gestartet werden. Er wartet auf die Monitor-PID und ruft danach
-`soak_abnahme.py` auf:
+Watcher gestartet werden. Er setzt POSIX-Prozessprüfungen voraus und bricht
+unter nativem Windows mit Exit-Code `2` ab; unter Linux/WSL wartet er auf die
+Monitor-PID und ruft danach `soak_abnahme.py` auf:
 
 ```bash
 MONITOR_PID=<pid-des-monitors>
@@ -152,22 +181,41 @@ Alle Kriterien sind **harte Kriterien**. Ein einzelner Fehler führt zu
 | Health-Fehler | ≤ 5 | Einzelne Netz-Hänger sind tolerierbar, kein Dauerausfall |
 | Maximale Health-Lücke | ≤ 180 s | Der Takt darf nicht länger unbemerkt stehen |
 | Taktstatus | durchgehend `laeuft` | Kein `aus` oder `ueberfaellig` nach dem Start |
-| Commit | genau 1 Commit | Kein unbemerkter Wechsel während der Messung |
+| Commit | genau 1 Commit, in jedem Health-Sample vorhanden | Kein unbemerkter Wechsel und keine Lücke in der Commit-Angabe |
 | Paper-Ticks | ≥ 288 verschiedene Zeitpunkte | Mindestens ein Takt alle fünf Minuten |
 | Letzter Paper-Tick | ≤ 300 s vor dem letzten Health-Sample | Der Takt darf am Ende nicht stehen |
-| Tiefen-Samples | alle erfolgreich | Audit-, Queue- und Backup-Prüfung brauchen vollständige Daten |
+| Tiefen-Samples | ≥ 140 und alle erfolgreich | Bei 10-min-Intervall über 24 h sind ca. 144 Samples zu erwarten; Audit-, Queue- und Backup-Prüfung brauchen vollständige Daten |
 | Job-Fehler | 0 | Kein Job darf in den Backoff laufen |
 | Job-Backoff | 0 s | Kein verdeckter Fehler-/Wartezyklus |
 | Ressourcen-Skips | 0 | Kein Job darf wegen DB/RSS/Speicher pausiert werden |
 | Fehlerhafte Jobläufe | 0 | Keine `fehler`-Einträge im Jobprotokoll |
 | Audit-Kette | alle Tiefen-Samples `ok` | Keine unbemerkte Manipulation oder Lücke |
 | Company-Queue | 0 Dead-Letter, 0 Blocked, max. Alter ≤ 3600 s | Queue darf nicht dauerhaft verstopfen |
+| Spider-Läufe | ≥ 3 erfolgreiche Läufe, wenn Spider konfiguriert ist | Der 6-stündliche Spider muss mehrfach erfolgreich gelaufen sein; ohne Spider-Konfiguration entfällt das Kriterium |
 | Backup-Restore | Backup vorhanden, `integrity_check` ok, Probe-Restore ok, Alter ≤ 48 h | Sicherung ist lesbar und aktuell |
-| DB-Wachstum | < 512 MB | Produktives `max_db_mb`-Limit |
+| DB-Grösse | < 512 MB | Produktives `max_db_mb`-Limit; zusätzlich werden Start, Ende und Delta berichtet |
 | Prozess-RSS | < 768 MB | Produktives `max_rss_mb`-Limit |
 | Freier Speicher | > 256 MB | Produktives `min_freier_speicher_mb`-Limit |
 
-### 3.2 Simulation
+### 3.2 Abbruchkriterien
+
+Der Monitor bricht nicht automatisch ab. Ein vorzeitiges Ende wird vom
+Watcher als Abbruch gewertet und löst keine Abnahme aus. Manuell abzubrechen
+ist angezeigt, wenn:
+
+- der Taktstatus länger als 180 s nicht `laeuft` ist oder Health-Abrufe
+  dauerhaft fehlschlagen,
+- der deployte Commit während des Laufs wechselt,
+- die DB das 512-MB-Limit erreicht, der RSS das 768-MB-Limit überschreitet
+  oder der freie Speicher unter 256 MB fällt,
+- Audit-Kette, Company-Queue oder Backup-Restore wiederholt fehlerhaft sind,
+- der Zielhost oder die Messstrecke nicht mehr verlässlich erreichbar ist.
+
+Nach einem Abbruch werden Verzeichnis und Grund gesichert. Der Lauf wird
+**nicht** im selben Verzeichnis fortgesetzt; für die Wiederholung ist ein
+neues Ausgabeverzeichnis zu verwenden.
+
+### 3.3 Simulation
 
 Die Simulation prüft zusätzlich deterministisch:
 
@@ -213,15 +261,26 @@ Der Bericht enthält:
 `summary.md` bleibt die ausführliche Verlaufsdarstellung; `report.md` ist die
 formale Abnahme. Beide werden nicht versioniert, weil sie Messdaten und
 Laufzeitinformationen enthalten können. `report.md` weist zusätzlich
-Health-Lücken, Backoff, Audit-Status, Queue-Alter, Backup-Integrität und
-DB-Wachstum aus.
+Health-Lücken, Backoff, Audit-Status, offene Queue-Aufgaben, Queue-Alter,
+Backup-Integrität, Spider-Läufe sowie DB-Start, DB-Ende und DB-Delta aus.
+
+Pflichtangaben im Bericht:
+
+- Ergebnis, Modus, Commit, Start und Ende,
+- die vollständige Kriterientabelle mit Messwert und Status,
+- Health- und Tiefen-Sample-Zahlen,
+- `queue_offen`, Dead-Letter, Blocked und maximales Queue-Alter,
+- DB-Start, DB-Ende, DB-Delta und DB-Maximum,
+- Spider-Läufe und ob Spider konfiguriert war,
+- die Grenzen der Aussage gemäß Abschnitt 5.
 
 ## 5. Was der Soak nicht abdeckt
 
 - **Audit-Kette:** Sie wird in jedem Tiefen-Sample geprüft, aber nicht bei
   jedem Health-Abruf.
 - **Company-Queue:** Dead-Letter, Blocked und das maximale Alter offener
-  Aufgaben werden geprüft; Lease-Recovery und einzelne Retry-Pfade nicht.
+  Aufgaben sowie die Zahl offener Aufgaben werden geprüft; Lease-Recovery und
+  einzelne Retry-Pfade nicht.
 - **Backoff-Fehlerfall:** Der gezielte Fehlerfall in
   `artifacts/backoff-fehlerfall/` belegt zwei aufeinanderfolgende Fehler und
   die Verdopplung des Backoffs, ist aber kein Teil der sauberen

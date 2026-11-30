@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""Kurzer, wiederaufsetzbarer Soak-Monitor für den Railway-Dauerbetrieb.
+"""Kurzer Soak-Monitor für den Railway-Dauerbetrieb.
 
 Der Monitor fragt den öffentlichen Health-Endpunkt jede Minute ab und holt
 alle zehn Minuten den vollständigen Betriebszustand über Railway-SSH. Die
 Tiefen-Probe prüft zusätzlich Audit-Kette, Company-Queue und Backup-Restore.
 Die Messreihen und eine fortlaufend aktualisierte Zusammenfassung landen unter
-``artifacts/`` und werden nicht versioniert.
+``artifacts/`` und werden nicht versioniert. Ein Ausgabeverzeichnis mit
+vorhandenen Messdateien wird abgelehnt; ein neuer Lauf braucht ein neues
+Verzeichnis.
 """
 
 from __future__ import annotations
@@ -26,10 +28,12 @@ from typing import Any
 
 HEALTH_URL = "https://orakel-production-fb18.up.railway.app/api/health"
 PROBE_PFAD = Path(__file__).with_name("soak_probe.py")
+RAILWAY_CLI_VERSION = "5.77.0"
+DEEP_RETRY_SEKUNDEN = 15.0
 RAILWAY_CMD = [
     "npx",
     "--yes",
-    "@railway/cli@latest",
+    f"@railway/cli@{RAILWAY_CLI_VERSION}",
     "ssh",
     "--service",
     "orakel",
@@ -116,6 +120,24 @@ def deep_holen(timeout: float) -> dict[str, Any]:
             "fehler": f"{type(exc).__name__}: {exc}",
             "dauer_ms": round((time.monotonic() - start) * 1000),
         }
+
+
+def deep_holen_mit_wiederholung(timeout: float) -> dict[str, Any]:
+    """Holt ein Tiefen-Sample; ein Fehlversuch wird einmal wiederholt."""
+    ergebnis = deep_holen(timeout)
+    versuche = 1
+    erster_fehler: str | None = None
+    if not ergebnis.get("ok"):
+        erster_fehler = str(ergebnis.get("fehler") or "unbekannt")
+        if not STOP.is_set():
+            STOP.wait(DEEP_RETRY_SEKUNDEN)
+            if not STOP.is_set():
+                ergebnis = deep_holen(timeout)
+                versuche = 2
+    ergebnis["versuche"] = versuche
+    if erster_fehler is not None:
+        ergebnis["erster_fehler"] = erster_fehler
+    return ergebnis
 
 
 def anhaengen(pfad: Path, zeile: dict[str, Any]) -> None:
@@ -321,6 +343,20 @@ def zusammenfassung_schreiben(
     tmp.replace(ziel)
 
 
+def _pruefe_ausgabe(out: Path, parser: argparse.ArgumentParser) -> None:
+    """Verhindert, dass ein neuer Lauf an einen beendeten Lauf anhängt."""
+    vorhanden = [
+        name for name in ("monitor-status.json", "health.jsonl")
+        if (out / name).exists()
+    ]
+    if vorhanden:
+        parser.error(
+            f"Ausgabeverzeichnis {out} enthält bereits {', '.join(vorhanden)}. "
+            "Ein abgeschlossener oder abgebrochener Lauf wird nicht fortgesetzt; "
+            "für einen neuen Lauf ein neues Verzeichnis wählen."
+        )
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--duration-hours", type=float, default=24.0)
@@ -337,6 +373,7 @@ def main() -> int:
     start = jetzt()
     out = args.output_dir or Path("artifacts") / f"soak-{start.strftime('%Y%m%d-%H%M%S')}"
     out.mkdir(parents=True, exist_ok=True)
+    _pruefe_ausgabe(out, parser)
     health: list[dict[str, Any]] = []
     deep: list[dict[str, Any]] = []
     health_pfad = out / "health.jsonl"
@@ -374,7 +411,7 @@ def main() -> int:
             print(f"{h['ts']} health FEHLER {h.get('fehler')}", flush=True)
 
         if time.monotonic() >= next_deep:
-            d = deep_holen(args.ssh_timeout)
+            d = deep_holen_mit_wiederholung(args.ssh_timeout)
             deep.append(d)
             anhaengen(deep_pfad, d)
             if d["ok"]:

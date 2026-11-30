@@ -85,6 +85,7 @@ def test_watcher_fallback_erkennt_langen_lauf_als_regulaer(tmp_path):
 
 def test_watcher_schreibt_abbruchstatus_ohne_abnahme(tmp_path, monkeypatch):
     modul = _modul("soak_auto_main_test", ROOT / "scripts" / "soak_auto_abnahme.py")
+    monkeypatch.setattr(modul.sys, "platform", "linux")
     _health_schreiben(tmp_path / "health.jsonl", [0, 120])
     monkeypatch.setattr(modul, "laeuft", lambda pid: False)
     monkeypatch.setattr(
@@ -110,3 +111,11 @@ def test_watcher_schreibt_abbruchstatus_ohne_abnahme(tmp_path, monkeypatch):
     assert status["bestanden"] is False
     assert status["exit_code"] == 1
     assert "vorzeitig" in status["grund"]
+
+
+def test_watcher_lehnt_natives_windows_ab(monkeypatch, capsys):
+    modul = _modul("soak_auto_windows_test", ROOT / "scripts" / "soak_auto_abnahme.py")
+    monkeypatch.setattr(modul.sys, "platform", "win32")
+
+    assert modul.main() == 2
+    assert "Linux/WSL" in capsys.readouterr().err
