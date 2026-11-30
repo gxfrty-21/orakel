@@ -1,8 +1,8 @@
 # Review-Dossier Orakel
 
-**Stand:** 30. November 2026, Windows-Messstand Commit `39f3ed7` und
-Linux-CI-Coverage zum Code-Commit `93809e5` auf dem Branch
-`soak-guards-dossier`; Arbeitsbaum beim Paketlauf sauber.
+**Stand:** 30. November 2026, Windows-Messstand Commit `efc6505` und
+Linux-CI-Coverage zum Code-Commit `efc6505` auf dem Branch
+`feature/globe-quellen-einheiten`; Arbeitsbaum beim Paketlauf sauber.
 **Zweck:** Eine externe KI soll das Repository realistisch einschätzen und die
 schwächsten Bereiche identifizieren. Dieses Dossier liefert dafür Architektur,
 Randbedingungen, gemessene Zahlen, Dateipfade und konkrete Prüfaufträge.
@@ -20,11 +20,12 @@ belegte Kandidatenliste, keine feststehende Wahrheit. Prüfe sie gegen den Code.
 > `trend_regime`) bleiben gültig. Der Strategie-Befund mit zehn Kandidaten und
 > null Bestandenen steht in [STRATEGIE-BEFUND.md](STRATEGIE-BEFUND.md).
 
-> **Nachmessung 30.11.2026:** 850 Tests, 15.427 Statements, 76,88 % Coverage
-> unter Windows, 76,85 % im Linux-CI und 93,71 % in den vier Kernmodulen bei
-> 46.673 Python-Zeilen. Der Linux-CI-Wert stammt aus dem Coverage-Job des
-> aktuellen PR-Laufs, der Windows-Wert aus dem lokalen Lauf. Die Soak-Guards
-> sind in `39f3ed7` committet; das Review-Paket wurde erfolgreich gebaut und
+> **Nachmessung 30.11.2026:** 853 Tests, 15.427 Statements, 77,51 % Coverage
+> unter Windows, 77,48 % im Linux-CI und 93,71 % in den vier Kernmodulen bei
+> 46.720 Python-Zeilen. Der Linux-CI-Wert stammt aus dem Coverage-Job des
+> kombinierten Laufs zu `efc6505`, der Windows-Wert aus dem lokalen Lauf;
+> danach wurde nur die Dokumentation geändert. Die Soak-Guards sind in
+> `39f3ed7` committet; das Review-Paket wurde im CI erfolgreich gebaut und
 > geprüft.
 
 ## 0. Auftrag an die reviewende KI
@@ -99,8 +100,8 @@ Details: [ARCHITEKTUR-KERN.md](ARCHITEKTUR-KERN.md).
 | Betriebssystem | Windows 11 (Build 10.0.26300), AMD64 |
 | Python | 3.12.10 im lokalen `.venv` |
 | CPUs | 14 |
-| Messzeitpunkt | 30.11.2026, Windows und Linux-CI auf Branch `feature/trade-panel-verlauf` |
-| Suite | 850 Tests, 204,28 s Wanduhrzeit (Lauf mit Coverage) |
+| Messzeitpunkt | 30.11.2026, Windows und Linux-CI auf Branch `feature/globe-quellen-einheiten` |
+| Suite | 853 Tests, 151,19 s Wanduhrzeit (Lauf mit Coverage) |
 | Datenbank | SQLite, WAL, ein schreibender Prozess |
 
 Die Laufzeit ist maschinen- und cacheabhängig. Sie ist keine Zusage für CI
@@ -108,20 +109,21 @@ oder Produktion.
 
 ## 4. Gemessene Fakten
 
-Alle Werte wurden am 30.11.2026 auf dem Branch `feature/trade-panel-verlauf`
+Alle Werte wurden am 30.11.2026 auf dem Branch `feature/globe-quellen-einheiten`
 mit den Befehlen aus Abschnitt 8 erhoben. Der Windows-Wert stammt aus dem
-lokalen Lauf, der Linux-CI-Wert aus dem Coverage-Job des PR-Laufs. Coverage
+lokalen Lauf, der Linux-CI-Wert aus dem Coverage-Job des kombinierten
+PR-Laufs. Coverage
 zählt Statements, nicht Verhalten.
 
 ### 4.1 Tests und Coverage
 
 | Kennzahl | Wert |
 |---|---|
-| Tests | **850 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
+| Tests | **853 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
 | Testdateien | 78 |
 | Statements gesamt (`orakel/` + `scripts/`) | 15.427 |
-| Coverage gesamt (Linux/CI) | **76,85 %** |
-| Coverage gesamt (Windows/lokal) | **76,88 %** |
+| Coverage gesamt (Linux/CI) | **77,48 %** |
+| Coverage gesamt (Windows/lokal) | **77,51 %** |
 | Coverage der vier Kernmodule zusammen | **93,71 %** |
 | CI-Untergrenze Kern | 85 % |
 | Skip-/Xfail-Marker in Tests | 0 |
@@ -147,7 +149,6 @@ Niedrige Coverage außerhalb des Kerns (nur Dateien ab 40 Statements):
 | `scripts/seed_trade_panel.py` | 0,0 % | 50 | 50 |
 | `scripts/seed_widerspruch.py` | 0,0 % | 53 | 53 |
 | `orakel/scheduler.py` | 42,9 % | 70 | 40 |
-| `scripts/soak_monitor.py` | 46,5 % | 254 | 136 |
 | `orakel/web.py` | 47,9 % | 578 | 301 |
 | `orakel/sekretariat.py` | 48,7 % | 450 | 231 |
 | `scripts/messe_synthetisch.py` | 50,0 % | 274 | 137 |
@@ -157,10 +158,11 @@ Niedrige Coverage außerhalb des Kerns (nur Dateien ab 40 Statements):
 | `orakel/agents.py` | 61,6 % | 268 | 103 |
 | `orakel/pipeline.py` | 66,7 % | 300 | 100 |
 | `orakel/company/handlers.py` | 68,7 % | 246 | 77 |
+| `scripts/soak_monitor.py` | 75,5 % | 269 | 66 |
 | `scripts/transport_client.py` | 76,7 % | 970 | 226 |
 | `orakel/transport.py` | 85,2 % | 277 | 41 |
 
-Sieben Dateien mit mindestens 40 Statements liegen unter 50 % Coverage.
+Sechs Dateien mit mindestens 40 Statements liegen unter 50 % Coverage.
 
 ### 4.2 Statische Prüfungen
 
@@ -186,9 +188,9 @@ Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
 
 | Kennzahl | Wert |
 |---|---|
-| Versionierte Dateien (Mess-Commit) | 305 |
+| Versionierte Dateien (Mess-Commit) | 306 |
 | Python-Dateien | 156 |
-| Python-Zeilen | 46.673 |
+| Python-Zeilen | 46.720 |
 | Testdateien | 78 |
 | JavaScript / ES-Module | 22 / 10 |
 | CSS / HTML | 10 / 1 |
@@ -205,7 +207,7 @@ Größte Python-Dateien:
 | `tests/test_data.py` | 1.218 |
 | `orakel/web.py` | 946 |
 | `orakel/__main__.py` | 919 |
-| `orakel/company/learning.py` | 907 |
+| `orakel/company/learning.py` | 903 |
 | `tests/test_company.py` | 811 |
 | `orakel/sekretariat.py` | 783 |
 | `orakel/company/api.py` | 764 |
@@ -239,9 +241,9 @@ Längste Funktionen (nur `orakel/`):
   Dossier und PR #315 den Coverage-Bericht im CI; der letzte Check-Lauf steht
   im jeweiligen Pull Request.
 - Offene GitHub-Issues: **keine** (Stand 27.11.2026).
-- Der Mess-Commit `39f3ed7` liegt auf dem Arbeitsbranch
-  `soak-guards-dossier`; der Arbeitsbaum war beim Paketlauf sauber, `main`
-  blieb unverändert.
+- Der Mess-Commit `efc6505` liegt auf dem Arbeitsbranch
+  `feature/globe-quellen-einheiten`; das Review-Paket prüfte diesen Commit im
+  CI.
 
 ## 5. Was belastbar abgesichert ist
 
@@ -472,8 +474,8 @@ Linux/macOS im Projekt:
 git diff --check
 ```
 
-Erwartete Größenordnung auf dieser Maschine: 850 Tests in rund 204 s,
-Gesamt-Coverage 76,88 % unter Windows und 76,85 % im Linux-CI, Kern 93,71 %.
+Erwartete Größenordnung auf dieser Maschine: 853 Tests in rund 151 s,
+Gesamt-Coverage 77,51 % unter Windows und 77,48 % im Linux-CI, Kern 93,71 %.
 Abweichungen sind möglich und selbst ein Prüfpunkt.
 
 ## 9. Offene Datenlücken

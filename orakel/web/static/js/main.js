@@ -10,7 +10,7 @@ import { renderFlow, researchAktiviere, researchDeaktiviere } from './ansichten/
 import { renderKb } from './ansichten/wissen.js';
 import { renderAgents } from './ansichten/agenten.js';
 import { renderKonf } from './ansichten/konferenz.js';
-import { renderGlobe, globeAktiviere, globeDeaktiviere } from './ansichten/globe.js';
+import { renderGlobe, globeAktiviere, globeDeaktiviere } from './ansichten/globe.js?v=2';
 import { renderBetrieb, betriebAktiviere, betriebDeaktiviere } from './ansichten/betrieb.js';
 import { renderShip, shipAktiviere, shipDeaktiviere } from './ansichten/raumschiff.js?v=14';
 import { renderSpider, zeichneBewertung } from './ansichten/spider.js';

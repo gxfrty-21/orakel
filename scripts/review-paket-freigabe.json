@@ -275,6 +275,10 @@
       "ziel": "dateien/web/static/globe2d.js"
     },
     {
+      "quelle": "orakel/web/static/data/world-land.json",
+      "ziel": "dateien/web/static/data/world-land.json"
+    },
+    {
       "quelle": "orakel/web/static/index.html",
       "ziel": "dateien/web/static/index.html"
     },

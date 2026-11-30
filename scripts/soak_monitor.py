@@ -8,6 +8,9 @@ Die Messreihen und eine fortlaufend aktualisierte Zusammenfassung landen unter
 ``artifacts/`` und werden nicht versioniert. Ein Ausgabeverzeichnis mit
 vorhandenen Messdateien wird abgelehnt; ein neuer Lauf braucht ein neues
 Verzeichnis.
+
+Vor dem ersten Health-Sample prüft eine Vorstart-Probe den Railway-/SSH-Zugang
+mit einem echten Tiefen-Sample. Schlägt sie fehl, beginnt kein Lauf.
 """
 
 from __future__ import annotations
@@ -137,6 +140,25 @@ def deep_holen_mit_wiederholung(timeout: float) -> dict[str, Any]:
     ergebnis["versuche"] = versuche
     if erster_fehler is not None:
         ergebnis["erster_fehler"] = erster_fehler
+    return ergebnis
+
+
+def vorstart_probe(timeout: float) -> dict[str, Any]:
+    """Prüft Railway-/SSH-Zugang und den Abruf eines Tiefen-Samples.
+
+    Die inhaltliche Abnahme bleibt soak_abnahme.py; hier wird nur geprüft, ob
+    die Probe über Railway-SSH ein verwertbares JSON-Objekt liefert. Der
+    Sample wird nicht in die Messreihe übernommen.
+    """
+    ergebnis = deep_holen_mit_wiederholung(timeout)
+    if not ergebnis.get("ok"):
+        return ergebnis
+    if not isinstance(ergebnis.get("daten"), dict):
+        return {
+            **ergebnis,
+            "ok": False,
+            "fehler": "Tiefen-Sample ist kein JSON-Objekt",
+        }
     return ergebnis
 
 
@@ -370,10 +392,23 @@ def main() -> int:
     if args.duration_hours <= 0 or args.interval_seconds <= 0:
         parser.error("Dauer und Intervall müssen positiv sein")
 
-    start = jetzt()
-    out = args.output_dir or Path("artifacts") / f"soak-{start.strftime('%Y%m%d-%H%M%S')}"
-    out.mkdir(parents=True, exist_ok=True)
+    start_versuch = jetzt()
+    out = args.output_dir or Path("artifacts") / f"soak-{start_versuch.strftime('%Y%m%d-%H%M%S')}"
     _pruefe_ausgabe(out, parser)
+
+    print(f"SOAK_VORSTART {iso()} Railway-/SSH-Tiefenprobe", flush=True)
+    vorstart = vorstart_probe(args.ssh_timeout)
+    if not vorstart.get("ok"):
+        print(f"SOAK_VORSTART FEHLER {vorstart.get('fehler') or 'unbekannt'}",
+              flush=True)
+        print("SOAK_NICHT_GESTARTET Der 24-Stunden-Lauf wurde nicht begonnen; "
+              "Railway-/SSH-Zugang und Tiefen-Sample prüfen.", flush=True)
+        return 1
+    print(f"SOAK_VORSTART OK dauer_ms={vorstart.get('dauer_ms')} "
+          f"versuche={vorstart.get('versuche')}", flush=True)
+
+    start = jetzt()
+    out.mkdir(parents=True, exist_ok=True)
     health: list[dict[str, Any]] = []
     deep: list[dict[str, Any]] = []
     health_pfad = out / "health.jsonl"

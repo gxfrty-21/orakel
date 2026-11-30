@@ -16,7 +16,9 @@
  * Die synthetischen Zeiten sind CPU-/Canvas-Zeiten ohne Compositor. Die
  * realen Frame-Zeiten laufen über requestAnimationFrame und können optional
  * per CDP-CPU-Drosselung gebremst werden. Das SLO steht in
- * docs/PERFORMANCE-SLO.md; nur die realen Frame-Zeiten bewerten es.
+ * docs/PERFORMANCE-SLO.md; nur die realen Frame-Zeiten bewerten es. Die
+ * Messung wartet vor dem Aufwärmen auf die lokalen Landpunkte und bricht ab,
+ * wenn nur der Fallback geladen wurde.
  *
  * Aufruf:
  *   node scripts/messe-globe-synthetisch.mjs [--url http://127.0.0.1:3000]
@@ -449,12 +451,15 @@ try {
           <div hidden>
             <span id="globeSourceTotal"></span>
             <span id="globeSourceCount"></span>
+            <span id="globeMessageCount"></span>
             <span id="globeDeptTotal"></span>
             <span id="globeActivity"></span>
             <span id="globeActivityDetail"></span>
             <span id="globeNodeCount"></span>
             <span id="globeEdgeCount"></span>
             <span id="globeSourceCountTop"></span>
+            <span id="globeMessageCountTop"></span>
+            <span id="globeMarketCountTop"></span>
             <span id="globeMeta"></span>
             <div id="globeDetail"></div>
             <div id="globeTooltip"></div>
@@ -474,11 +479,16 @@ try {
         const globe = new mod.IntelligenceGlobe(document.getElementById('globeStage'), {
           maxDpr: Number(window.__globeDprCap) || 2,
         });
+        await globe.landBereit;
+        if (!globe.landGeladen || globe.kugel.length < 1000) {
+          throw new Error('Landdaten nicht geladen');
+        }
         globe.setActive(false);
 
         window.__globeBench = {
           globe,
           canvas: document.getElementById('globeCanvas'),
+          land: { geladen: globe.landGeladen, punkte: globe.kugel.length },
           datenFuer(anzahl) {
             const farben = ['#38e8ff', '#e8c46a', '#ff63b0', '#8ffcff', '#c58cff'];
             const quellen = Array.from({ length: 6 }, (_, i) => ({
@@ -486,6 +496,8 @@ try {
               name: `TESTDATEN · Quelle ${i + 1}`,
               color: farben[i % farben.length],
               count: i % 3,
+              messages: i % 3,
+              market_symbols: 0,
               demo: true,
               testdaten: true,
             }));
@@ -790,6 +802,7 @@ try {
             cssHoehe: rect.height,
             internBreite: canvas.width,
             internHoehe: canvas.height,
+            land: window.__globeBench.land,
           };
         });
         pruefeCanvasUndDpr(stand, dpr, opts.dprCap, `${anzahl} Knoten bei ${breite}px`);
@@ -843,6 +856,7 @@ try {
           graphKnoten: graph.knoten,
           knotenGesamt: graph.knotenGesamt,
           kanten: graph.kanten,
+          land: stand.land,
           wiederholungen: opts.wiederholungen,
           interaktionen: opts.interaktionen,
           echtSekunden: opts.echtSekunden,

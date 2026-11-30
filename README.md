@@ -1327,7 +1327,9 @@ wieder gekauft. Es verlässt keine Order den Rechner.
 Zwei neue Ansichten im Dashboard, vollständig aus echten Daten:
 
 - **Weltkugel**: Handelsplätze je Symbol, Kurs, 24-h-Änderung, ATR, Regime und Korrelationen
-  (letzte 500 Kerzen). Die Kugel ist Darstellung — die Zahlen kommen aus SQLite.
+  (letzte 500 Kerzen). Die Landpunkte stammen aus Natural Earth 1:110m
+  (Public Domain) und liegen lokal unter `orakel/web/static/data/world-land.json`;
+  die Zahlen kommen aus SQLite.
   Scientific Research (ScienceDaily), Books & Publications (Guardian Books),
   Video Intelligence (Vimeo Staff Picks) und External Research (NBER) sind
   über eigene, robots.txt-geprüfte RSS-Feeds angebunden; die Quellenliste
