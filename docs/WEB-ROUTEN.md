@@ -18,8 +18,11 @@ bezeichnet deshalb Zugriffsklassen, keine Rechte-Stufen:
 | `Transport` | Bearer-Token (`ORAKEL_TRANSPORT_TOKEN`) plus `X-Orakel-Key-Id` | nur `/api/daten/import` |
 | `Öffentlich` | kein Login | nur `/api/health` |
 
-- Fehlt der Basic-Login oder ist er falsch, antwortet die App mit **401** und
-  `WWW-Authenticate: Basic realm="Orakel", charset="UTF-8"`.
+- Sind `ORAKEL_AUTH_USER` und `ORAKEL_AUTH_PASS` gesetzt (Regelfall, siehe
+  `DEPLOY.md`), antwortet die App ohne oder mit falschem Basic-Login mit
+  **401** und `WWW-Authenticate: Basic realm="Orakel", charset="UTF-8"`. Der
+  reine Loopback-Betrieb ohne Login ist die dokumentierte Ausnahme; dann ist
+  die Auth-Middleware nicht installiert.
 - Der Transport antwortet ohne oder mit falschem Bearer-Token mit **401**
   `token_ungueltig`; eine nicht freigegebene `X-Orakel-Key-Id` mit **403**
   `key_id_ungueltig`; eine fehlende Key-Id mit **400** `key_id_fehlt`.

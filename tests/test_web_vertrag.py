@@ -23,6 +23,27 @@ _ZEILE = re.compile(
 )
 
 
+class _SpiderStub:
+    """Kein Netzwerk, falls ein Negativtest die Middleware nicht passiert."""
+
+    def __init__(self, *_args, **_kwargs):
+        pass
+
+    def lauf(self):
+        return {"neue_ids": [], "artikel": 0}
+
+
+class _IntelStub:
+    def __init__(self, *_args, **_kwargs):
+        pass
+
+    def verarbeite(self, _ids):
+        return {}
+
+    def lernschleife(self):
+        return {}
+
+
 def _app(cfg, monkeypatch):
     monkeypatch.setenv("ORAKEL_AUTH_USER", AUTH[0])
     monkeypatch.setenv("ORAKEL_AUTH_PASS", AUTH[1])
@@ -30,6 +51,8 @@ def _app(cfg, monkeypatch):
     monkeypatch.setenv("ORAKEL_TRANSPORT_AKTIV", "1")
     monkeypatch.setenv("ORAKEL_TRANSPORT_TOKEN", TOKEN)
     monkeypatch.setenv("ORAKEL_TRANSPORT_KEY_ID", KEY_ID)
+    monkeypatch.setattr(web, "Spider", _SpiderStub)
+    monkeypatch.setattr(web, "IntelNetz", _IntelStub)
     monkeypatch.setattr(web, "load_config", lambda _pfad: cfg)
     return web.create_app(hintergrund=False)
 
@@ -123,7 +146,9 @@ def test_alle_schreibenden_routen_verlangen_anmeldung(cfg, monkeypatch):
                 "ok": False,
                 "fehler": "Anmeldung erforderlich",
             }
-            assert antwort.headers["www-authenticate"].startswith("Basic")
+            assert antwort.headers["www-authenticate"] == (
+                'Basic realm="Orakel", charset="UTF-8"'
+            )
 
 
 def test_alle_schreibenden_routen_lehnen_fremde_herkunft_ab(cfg, monkeypatch):

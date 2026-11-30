@@ -22,7 +22,7 @@ belegte Kandidatenliste, keine feststehende Wahrheit. Prüfe sie gegen den Code.
 
 > **Nachmessung 30.11.2026:** 861 Tests, 15.444 Statements, 77,46 % Coverage
 > unter Windows, 77,40 % im Linux-CI und 93,71 % in den vier Kernmodulen bei
-> 47.060 Python-Zeilen. Der Linux-CI-Wert stammt aus dem Coverage-Job des
+> 47.085 Python-Zeilen. Der Linux-CI-Wert stammt aus dem Coverage-Job des
 > kombinierten Laufs zu `f3298d4`, der Windows-Wert aus dem lokalen Lauf mit
 > den neuen Web-Vertragstests; der Linux-Lauf für den neuen Commit steht noch
 > aus. Die Soak-Guards sind in `39f3ed7` committet; das Review-Paket wurde im
@@ -191,7 +191,7 @@ Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
 |---|---|
 | Versionierte Dateien (Mess-Commit) | 308 |
 | Python-Dateien | 157 |
-| Python-Zeilen | 47.060 |
+| Python-Zeilen | 47.085 |
 | Testdateien | 79 |
 | JavaScript / ES-Module | 22 / 10 |
 | CSS / HTML | 10 / 1 |
