@@ -2,7 +2,7 @@
 import { wfoFoldsBlock } from './lab.js';
 import { R } from '../kern/daten.js';
 import { $, cls, esc, kurzZeit, money, num, params, pct } from '../kern/helfer.js';
-import { getLernDaten, ladeLernen, lernZahl } from './lernen.js?v=3';
+import { getLernDaten, ladeLernen, lernZahl } from './lernen.js?v=4';
 
 let stratSel = 0;
 

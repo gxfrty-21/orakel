@@ -597,13 +597,13 @@ async function pruefePositionen(browser) {
     // Bei einer Erhöhung der Cache-Buster diese Erwartungen mitziehen: Der Test
     // prüft die gelieferte Kette exakt, nicht nur irgendeine Versionszahl.
     const erwarteteAssets = [
-      [/\/static\/style\.css\?v=113(?![0-9])/, 'style.css?v=113'],
-      [/\/static\/css\/raumschiff\.css\?v=111(?![0-9])/, 'raumschiff.css?v=111'],
-      [/\/static\/js\/main\.js\?v=19(?![0-9])/, 'main.js?v=19'],
-      [/\/static\/js\/ansichten\/strategien\.js\?v=4(?![0-9])/, 'strategien.js?v=4'],
-      [/\/static\/js\/ansichten\/lernen\.js\?v=3(?![0-9])/, 'lernen.js?v=3'],
-      [/\/static\/js\/ansichten\/research\.js\?v=4(?![0-9])/, 'research.js?v=4'],
-      [/\/static\/js\/ansichten\/raumschiff\.js\?v=16(?![0-9])/, 'raumschiff.js?v=16'],
+      [/\/static\/style\.css\?v=114(?![0-9])/, 'style.css?v=114'],
+      [/\/static\/css\/raumschiff\.css\?v=112(?![0-9])/, 'raumschiff.css?v=112'],
+      [/\/static\/js\/main\.js\?v=20(?![0-9])/, 'main.js?v=20'],
+      [/\/static\/js\/ansichten\/strategien\.js\?v=5(?![0-9])/, 'strategien.js?v=5'],
+      [/\/static\/js\/ansichten\/lernen\.js\?v=4(?![0-9])/, 'lernen.js?v=4'],
+      [/\/static\/js\/ansichten\/research\.js\?v=5(?![0-9])/, 'research.js?v=5'],
+      [/\/static\/js\/ansichten\/raumschiff\.js\?v=17(?![0-9])/, 'raumschiff.js?v=17'],
     ];
     for (const [muster, name] of erwarteteAssets) {
       pruefe(muster.test(ressourcen), `Asset ${name} wurde nicht in der erwarteten Version geladen`);

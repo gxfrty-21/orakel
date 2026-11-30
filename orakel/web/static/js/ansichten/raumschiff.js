@@ -2,7 +2,7 @@
 import { ladeSitzung } from './sitzung.js';
 import { R } from '../kern/daten.js';
 import { $, DEP, auswahl, dauerText, esc, kurzZeit, num, toast } from '../kern/helfer.js';
-import { getLernDaten, ladeLernen, lernZahl } from './lernen.js?v=3';
+import { getLernDaten, ladeLernen, lernZahl } from './lernen.js?v=4';
 
 let companyDaten = null, companyFehler = null, companyTimer = null, companyLaden = false;
 const SHIP_GROSS_MQ = window.matchMedia('(min-width: 1100px)');

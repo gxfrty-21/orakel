@@ -807,6 +807,13 @@ async function messeAnsicht(page, ansicht, breite) {
     if (!bereich) return { befunde: ['Ansicht nicht gefunden'], gerendert: false };
     const gerendert = bereich.querySelectorAll('.kpi, .panel, .card, .globe-rail-item').length > 0;
 
+    const imScrollbereich = el => {
+      for (let p = el.parentElement; p && p !== bereich; p = p.parentElement) {
+        if (['auto', 'scroll'].includes(getComputedStyle(p).overflowX)) return true;
+      }
+      return false;
+    };
+
     for (const el of bereich.querySelectorAll('*')) {
       if (!el.getClientRects().length) continue;
       if (el.closest('table.tbl')) continue;            // Tabellen werden separat belastet.
@@ -818,8 +825,12 @@ async function messeAnsicht(page, ansicht, breite) {
 
       const kasten = el.getBoundingClientRect();
       if (kasten.right > innerWidth + 1) {
+        // In bewusst scrollbaren Bereichen ist der Inhalt erreichbar; der
+        // Scroller selbst bleibt als eigener Kasten aussen vor.
+        if (imScrollbereich(el)) continue;
         befunde.push(`${el.tagName.toLowerCase()}${el.id ? '#' + el.id : ''}${el.className ? '.' + String(el.className).trim().split(/\s+/).join('.') : ''} – rechts ${Math.round(kasten.right)}>${breite}`);
       } else if (el.scrollWidth > el.clientWidth + 1 && el.clientWidth > 0) {
+        if (imScrollbereich(el)) continue;
         befunde.push(`${el.tagName.toLowerCase()}${el.id ? '#' + el.id : ''}${el.className ? '.' + String(el.className).trim().split(/\s+/).join('.') : ''} – inhalt ${el.scrollWidth}>${el.clientWidth}`);
       }
     }
