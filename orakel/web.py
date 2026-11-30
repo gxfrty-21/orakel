@@ -263,7 +263,13 @@ def create_app(cfg_pfad: str = "config.toml", takt: bool = False,
 
     @app.get("/")
     def index() -> FileResponse:
-        return FileResponse(STATIC / "index.html")
+        # Der HTML-Einstieg trägt die versionierten Asset-URLs. Er darf deshalb
+        # nicht heuristisch im Browser-Cache bleiben, sonst lädt ein bestehender
+        # Browser weiterhin die alte main.js/style.css-Kette.
+        return FileResponse(
+            STATIC / "index.html",
+            headers={"Cache-Control": "no-cache"},
+        )
 
     @app.get("/api/report")
     def report() -> JSONResponse:

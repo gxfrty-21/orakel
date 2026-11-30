@@ -5,14 +5,14 @@ import { registriereAnsicht, zeige, zeichne, initialisiereNavigation } from './k
 import { renderOverview } from './ansichten/uebersicht.js';
 import { renderRisk } from './ansichten/risiko.js';
 import { renderLab, pausiertRenderWegenLabDetail, setzeLabNeuStatus } from './ansichten/lab.js';
-import { renderStrat, stratAktiviere } from './ansichten/strategien.js?v=3';
-import { renderFlow, researchAktiviere, researchDeaktiviere } from './ansichten/research.js?v=3';
+import { renderStrat, stratAktiviere } from './ansichten/strategien.js?v=4';
+import { renderFlow, researchAktiviere, researchDeaktiviere } from './ansichten/research.js?v=4';
 import { renderKb } from './ansichten/wissen.js';
 import { renderAgents } from './ansichten/agenten.js';
 import { renderKonf } from './ansichten/konferenz.js';
 import { renderGlobe, globeAktiviere, globeDeaktiviere } from './ansichten/globe.js?v=2';
 import { renderBetrieb, betriebAktiviere, betriebDeaktiviere } from './ansichten/betrieb.js';
-import { renderShip, shipAktiviere, shipDeaktiviere } from './ansichten/raumschiff.js?v=14';
+import { renderShip, shipAktiviere, shipDeaktiviere } from './ansichten/raumschiff.js?v=16';
 import { renderSpider, zeichneBewertung } from './ansichten/spider.js';
 
 registriereAnsicht('overview', {render: renderOverview});

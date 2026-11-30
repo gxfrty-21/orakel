@@ -709,7 +709,7 @@
 
 .hud-cell{min-width:0;padding:7px 9px 6px;border-left:1px solid rgba(255,255,255,.075)}
 .hud-cell:first-child{border-left:0}
-.hud-cell small{display:block;font-size:7px;letter-spacing:.16em;color:#8f7ea1;white-space:nowrap}
+.hud-cell small{display:block;font-size:7px;letter-spacing:.16em;color:#8f7ea1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hud-cell b{display:block;margin-top:2px;font-size:16px;line-height:1;font-weight:400;letter-spacing:.04em;color:#f6ecff}
 .hud-cell span{display:block;margin-top:3px;font-size:6.5px;letter-spacing:.08em;color:#9b8bad;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hud-brand{background:linear-gradient(100deg,rgba(255,63,164,.14),transparent 72%)}
@@ -849,6 +849,10 @@
 .trade-open-empty b{font-size:8.2px;font-weight:500;color:#e3d8ee}
 .trade-open-empty span{font-size:7.4px;line-height:1.45;color:#9a89ad}
 .trade-open-note{margin:0;padding:4px 6px 5px;font-family:var(--mono);font-size:7.2px;line-height:1.4;color:#8f7fa0}
+.trade-origin{margin:0 0 6px;padding:4px 6px 5px;border-left:2px solid rgba(255,184,77,.65);
+  background:rgba(255,184,77,.055);font-family:var(--mono);font-size:7.1px;line-height:1.45;color:#b9a9c9}
+.trade-origin b{display:block;margin-bottom:1px;font-size:7.2px;font-weight:500;letter-spacing:.06em;color:#ffcf8a}
+.trade-origin span{display:block}
 
 .trade-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;margin:0 0 6px;
   border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.025)}
@@ -934,7 +938,9 @@
   .si-brain{grid-column:span 6}
   .si-weights{grid-column:span 3}
   .si-heat{grid-column:span 3}
-  .hud-cell{padding:6px 6px 5px}
+  .hud-cell{padding:6px 5px 5px}
+  .hud-cell small{font-size:6px;letter-spacing:.06em}
+  .hud-cell span{font-size:6px;letter-spacing:.03em}
   .hud-cell b{font-size:14px}
   .hud-brand b{font-size:10px}
 }

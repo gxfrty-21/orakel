@@ -1,8 +1,8 @@
-/* Strategien: bestandene Kandidaten und die Trade-Marker aus Paper-Trades. */
+/* Strategien: bestandene Kandidaten, offene Paper-Positionen und Backtest-Trades aus Validierungen. */
 import { wfoFoldsBlock } from './lab.js';
 import { R } from '../kern/daten.js';
 import { $, cls, esc, kurzZeit, money, num, params, pct } from '../kern/helfer.js';
-import { getLernDaten, ladeLernen, lernZahl } from './lernen.js?v=2';
+import { getLernDaten, ladeLernen, lernZahl } from './lernen.js?v=3';
 
 let stratSel = 0;
 
@@ -105,6 +105,13 @@ function renderOffenePositionen(positionen){
   </div>`;
 }
 
+/* Kein Filter «ab Kontoeröffnung»: `trades` enthält Marktzeiten aus
+   Backtests, keinen Buchungszeitpunkt und keine Konto-ID. Ein Datumsfilter
+   würde historische Validierungen abschneiden, nicht das Kontoalter abbilden. */
+function herkunftHinweis(){
+  return `<div class="trade-origin" role="note" aria-label="Datenherkunft der geschlossenen Trades"><b>BACKTEST / VALIDIERUNG</b><span>Geschlossene Trades und Kurve stammen aus historischen Backtests (Validierungen), nicht aus dem Paper-Konto. Die offenen Positionen oben sind Paper-Buchungen.</span></div>`;
+}
+
 function bindeTradeTooltip(box, verlauf){
   const svg = box.querySelector('.trade-chart');
   const tip = box.querySelector('.trade-tooltip');
@@ -137,14 +144,15 @@ function renderStratTrades(){
   const positionen = offenePositionen();
   const posHtml = renderOffenePositionen(positionen);
   const lern = getLernDaten() || {};
+  const herkunft = herkunftHinweis();
   const verlauf = (lern.verlauf || []).slice(-120);
   const tradesTag = $('#stratTradesTag');
   if(tradesTag){
     const offenZahl = positionen === undefined || positionen === null ? '–' : positionen.length;
-    tradesTag.textContent = `${lernZahl(lern.quellen && lern.quellen.trades)} GESCHLOSSEN · ${offenZahl} OFFEN`;
+    tradesTag.textContent = `${lernZahl(lern.quellen && lern.quellen.trades)} BACKTEST-TRADES · ${offenZahl} OFFEN`;
   }
   if(verlauf.length < 2){
-    box.innerHTML = `${posHtml}<div class="si-empty">Noch kein Trade-Verlauf. Die Linie entsteht aus geschlossenen Paper-Trades.</div>`;
+    box.innerHTML = `${posHtml}${herkunft}<div class="si-empty">Noch kein Backtest-Verlauf. Die Linie entsteht aus geschlossenen Trades der Validierung.</div>`;
     return;
   }
   const gesamt = Number(verlauf[verlauf.length - 1].kumuliert) || 0;
@@ -194,17 +202,17 @@ function renderStratTrades(){
     ? `<div class="trade-symbols is-bestand" aria-label="Weitere Instrumentkürzel im Gesamtbestand"><span>WEITERE KÜRZEL IM BESTAND</span>${weitereSymbole
         .map(([symbol, anzahl]) => `<b title="${esc(marktName(symbol))}">${esc(symbol)}${anzahl ? `<i>${anzahl}</i>` : ''}</b>`).join('')}</div>`
     : '';
-  box.innerHTML = `${posHtml}
+  box.innerHTML = `${posHtml}${herkunft}
     <div class="trade-kpis">
-      ${kpi('KUMULIERT GESAMT', `${tradeVz(gesamt, 0)} USD`, tradeKlasse(gesamt))}
-      ${kpi(`FENSTER · ${verlauf.length} TRADES`, `${tradeVz(fensterNetto, 0)} USD`, tradeKlasse(fensterNetto))}
+      ${kpi('BACKTEST KUMULIERT', `${tradeVz(gesamt, 0)} USD`, tradeKlasse(gesamt))}
+      ${kpi(`FENSTER · ${verlauf.length} BACKTEST`, `${tradeVz(fensterNetto, 0)} USD`, tradeKlasse(fensterNetto))}
       ${kpi('TREFFERQUOTE FENSTER', `${num(treffer, 1)} %`)}
       ${kpi('MAX. DRAWDOWN FENSTER', `${num(Math.abs(drawdown), 0)} USD`, drawdown < 0 ? 'is-neg' : '')}
     </div>
     <div class="trade-chart-frame">
       <div class="trade-y-axis"><span>${num(max, 0)} USD</span><span>${num(mitte, 0)} USD</span><span>${num(min, 0)} USD</span></div>
       <div class="trade-plot">
-        <svg class="trade-chart" viewBox="0 0 620 140" preserveAspectRatio="none" role="img" aria-label="Kumulierter Paper-Verlauf der letzten ${verlauf.length} geschlossenen Trades in USD; jeder Punkt ist ein geschlossener Trade mit seinem eigenen Instrumentkürzel">
+        <svg class="trade-chart" viewBox="0 0 620 140" preserveAspectRatio="none" role="img" aria-label="Kumulierter Backtest-Verlauf der letzten ${verlauf.length} geschlossenen Validierungs-Trades in USD; jeder Punkt ist ein Backtest-Trade, kein Trade des Paper-Kontos">
           <line x1="6" y1="8" x2="614" y2="8" class="trade-grid" vector-effect="non-scaling-stroke"></line>
           <line x1="6" y1="70" x2="614" y2="70" class="trade-grid" vector-effect="non-scaling-stroke"></line>
           <line x1="6" y1="132" x2="614" y2="132" class="trade-grid" vector-effect="non-scaling-stroke"></line>
@@ -215,9 +223,9 @@ function renderStratTrades(){
         <div class="trade-x-axis">${xAchse}</div>
       </div>
     </div>
-    <p class="trade-chart-note">Jeder Punkt ist ein geschlossener Paper-Trade. Zeigen für Kürzel, Markt, Betrag und Zeit.</p>
+    <p class="trade-chart-note">Jeder Punkt ist ein geschlossener Backtest-Trade aus einer Validierung – kein Trade des Paper-Kontos. Zeigen für Kürzel, Markt, Betrag und Zeit.</p>
     ${symbolLeiste}
     ${bestandLeiste}
-    <div class="trade-list">${letzte}</div>`;
+    <div class="trade-list" aria-label="Letzte Backtest-Trades aus Validierungen">${letzte}</div>`;
   bindeTradeTooltip(box, verlauf);
 }
