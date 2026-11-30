@@ -263,15 +263,24 @@ Strategien und das Schiff verteilt:
    120 Trades aus der Backend-Zeitreihe (Sortierung nach Zeit, Gleichstand nach
    Trade-ID; Trades ohne Zeitstempel stehen am Ende), auf dessen sichtbares
    Fenster skaliert, mit Zeit- und USD-Achse sowie den letzten vier
-   geschlossenen Trades. Die Chart-Höhe ist begrenzt.
-   Alle Werte stammen aus SQLite; fehlt ein Kurs, bleibt die Zelle leer.
+   geschlossenen Trades. Die Chart-Höhe ist begrenzt. Jeder Punkt ist ein
+   geschlossener Trade und trägt das Kürzel seines Instruments; US500
+   erscheint zusätzlich als S&P 500. Eine Kürzelleiste unter dem Chart nennt
+   alle Instrumente des sichtbaren Fensters mit ihrer Trade-Anzahl. Liegen
+   weitere Märkte nur ausserhalb dieses Fensters, nennt eine zweite Leiste
+   deren Kürzel aus dem Gesamtbestand. Beim Zeigen nennt der Detailtext Kürzel,
+   Markt, Ergebnis in USD, Strategie, Zeit und kumulierten Wert. Alle Werte
+   stammen aus SQLite; fehlt ein Kurs, bleibt die Zelle leer.
 
 Der dauerhafte Browser-Test dafür ist `scripts/pruefe-trade-panel.mjs`; er
 vergleicht eine leere und eine mit zwei Paper-Positionen bestückte Seed-Kopie,
-die 134 geschlossenen Trades und einen zeitlosen Trade enthält, gegen
+die 134 geschlossenen Trades, drei ältere Testtrades für GER40, AAPL und
+XAUUSD und einen zeitlosen Trade enthält, gegen
 `/api/report`, prüft die Trade-Marker unter `#/strat`, dabei KPI-Zeile,
-Chart-Höhe, Zeit-/USD-Achsen, das sichtbare 120-Trade-Fenster samt KPI-Werten
-und «ohne Zeit» bei fehlendem Zeitstempel, die Heatmap unter `#/research`, bei
+Chart-Höhe, Zeit-/USD-Achsen, das sichtbare 120-Trade-Fenster samt KPI-Werten,
+die Kürzelleisten für Fenster und Gesamtbestand sowie getrennte
+Hover-Detailtexte für US500 und EURUSD, «ohne Zeit» bei fehlendem Zeitstempel,
+die Heatmap unter `#/research`, bei
 1099 px das Ausblenden von HUD und Comms im Schiff bei
 sichtbarer Trade-Tabelle sowie bei 1100 px alle sechs Spalten und den
 horizontalen Überlauf der Tabelle. Bei 1100 px prüft er zusätzlich die

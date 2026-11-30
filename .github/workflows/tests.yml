@@ -819,7 +819,8 @@ jobs:
 
   # Prüft das Trade-Marker-Panel gegen zwei echte Seed-Kopien: leer und mit
   # zwei offenen Paper-Positionen. Die belegte Kopie enthält 134 geschlossene
-  # Trades und einen Trade ohne Zeitstempel. Der Test vergleicht die Tabelle
+  # Trades, drei ältere Testinstrumente (GER40/AAPL/XAUUSD) und einen Trade
+  # ohne Zeitstempel. Der Test vergleicht die Tabelle
   # mit /api/report -> cockpit.positionen und sichert den ehrlichen
   # Leerzustand, das 120er-Fenster, die Zeitachse «ohne Zeit» sowie die
   # Trefferquoten-Heatmap ab.
