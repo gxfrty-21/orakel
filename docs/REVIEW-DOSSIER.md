@@ -1,8 +1,8 @@
 # Review-Dossier Orakel
 
-**Stand:** 30. November 2026, Windows-Messstand Commit `39f3ed7` und
-Linux-CI-Coverage zum Code-Commit `93809e5` auf dem Branch
-`soak-guards-dossier`; Arbeitsbaum beim Paketlauf sauber.
+**Stand:** 30. November 2026, Windows-Messstand Commit `efc6505` und
+Linux-CI-Coverage zum Code-Commit `efc6505` auf dem Branch
+`feature/globe-quellen-einheiten`; Arbeitsbaum beim Paketlauf sauber.
 **Zweck:** Eine externe KI soll das Repository realistisch einschätzen und die
 schwächsten Bereiche identifizieren. Dieses Dossier liefert dafür Architektur,
 Randbedingungen, gemessene Zahlen, Dateipfade und konkrete Prüfaufträge.
@@ -20,11 +20,12 @@ belegte Kandidatenliste, keine feststehende Wahrheit. Prüfe sie gegen den Code.
 > `trend_regime`) bleiben gültig. Der Strategie-Befund mit zehn Kandidaten und
 > null Bestandenen steht in [STRATEGIE-BEFUND.md](STRATEGIE-BEFUND.md).
 
-> **Nachmessung 30.11.2026:** 851 Tests, 15.425 Statements, 77,45 % Coverage
-> unter Windows, 77,41 % im Linux-CI und 93,71 % in den vier Kernmodulen bei
-> 46.666 Python-Zeilen. Der Linux-CI-Wert stammt aus dem Coverage-Job des
-> aktuellen PR-Laufs, der Windows-Wert aus dem lokalen Lauf. Die Soak-Guards
-> sind in `39f3ed7` committet; das Review-Paket wurde erfolgreich gebaut und
+> **Nachmessung 30.11.2026:** 853 Tests, 15.427 Statements, 77,51 % Coverage
+> unter Windows, 77,48 % im Linux-CI und 93,71 % in den vier Kernmodulen bei
+> 46.720 Python-Zeilen. Der Linux-CI-Wert stammt aus dem Coverage-Job des
+> kombinierten Laufs zu `efc6505`, der Windows-Wert aus dem lokalen Lauf;
+> danach wurde nur die Dokumentation geändert. Die Soak-Guards sind in
+> `39f3ed7` committet; das Review-Paket wurde im CI erfolgreich gebaut und
 > geprüft.
 
 ## 0. Auftrag an die reviewende KI
@@ -99,8 +100,8 @@ Details: [ARCHITEKTUR-KERN.md](ARCHITEKTUR-KERN.md).
 | Betriebssystem | Windows 11 (Build 10.0.26300), AMD64 |
 | Python | 3.12.10 im lokalen `.venv` |
 | CPUs | 14 |
-| Messzeitpunkt | 30.11.2026, Windows und Linux-CI auf Branch `feature/soak-vorstart-pruefung` |
-| Suite | 851 Tests, 189,87 s Wanduhrzeit (Lauf mit Coverage) |
+| Messzeitpunkt | 30.11.2026, Windows und Linux-CI auf Branch `feature/globe-quellen-einheiten` |
+| Suite | 853 Tests, 151,19 s Wanduhrzeit (Lauf mit Coverage) |
 | Datenbank | SQLite, WAL, ein schreibender Prozess |
 
 Die Laufzeit ist maschinen- und cacheabhängig. Sie ist keine Zusage für CI
@@ -108,26 +109,27 @@ oder Produktion.
 
 ## 4. Gemessene Fakten
 
-Alle Werte wurden am 30.11.2026 auf dem Branch `feature/soak-vorstart-pruefung`
+Alle Werte wurden am 30.11.2026 auf dem Branch `feature/globe-quellen-einheiten`
 mit den Befehlen aus Abschnitt 8 erhoben. Der Windows-Wert stammt aus dem
-lokalen Lauf, der Linux-CI-Wert aus dem Coverage-Job des PR-Laufs. Coverage
+lokalen Lauf, der Linux-CI-Wert aus dem Coverage-Job des kombinierten
+PR-Laufs. Coverage
 zählt Statements, nicht Verhalten.
 
 ### 4.1 Tests und Coverage
 
 | Kennzahl | Wert |
 |---|---|
-| Tests | **851 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
+| Tests | **853 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
 | Testdateien | 78 |
-| Statements gesamt (`orakel/` + `scripts/`) | 15.425 |
-| Coverage gesamt (Linux/CI) | **77,41 %** |
-| Coverage gesamt (Windows/lokal) | **77,45 %** |
+| Statements gesamt (`orakel/` + `scripts/`) | 15.427 |
+| Coverage gesamt (Linux/CI) | **77,48 %** |
+| Coverage gesamt (Windows/lokal) | **77,51 %** |
 | Coverage der vier Kernmodule zusammen | **93,71 %** |
 | CI-Untergrenze Kern | 85 % |
 | Skip-/Xfail-Marker in Tests | 0 |
 
 Die Linux-Coverage ist im CI gemessen; der Windows-Wert wurde lokal neu
-gemessen. Die Differenz von 0,04 Prozentpunkten ist plattformbedingt und
+gemessen. Die Differenz von 0,03 Prozentpunkten ist plattformbedingt und
 selbst ein Prüfpunkt. Geprüft wird der zur Laufzeit passende Wert.
 
 Kernmodule im Einzelnen:
@@ -186,9 +188,9 @@ Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
 
 | Kennzahl | Wert |
 |---|---|
-| Versionierte Dateien (Mess-Commit) | 305 |
+| Versionierte Dateien (Mess-Commit) | 306 |
 | Python-Dateien | 156 |
-| Python-Zeilen | 46.666 |
+| Python-Zeilen | 46.720 |
 | Testdateien | 78 |
 | JavaScript / ES-Module | 22 / 10 |
 | CSS / HTML | 10 / 1 |
@@ -239,9 +241,9 @@ Längste Funktionen (nur `orakel/`):
   Dossier und PR #315 den Coverage-Bericht im CI; der letzte Check-Lauf steht
   im jeweiligen Pull Request.
 - Offene GitHub-Issues: **keine** (Stand 27.11.2026).
-- Der Mess-Commit `39f3ed7` liegt auf dem Arbeitsbranch
-  `soak-guards-dossier`; der Arbeitsbaum war beim Paketlauf sauber, `main`
-  blieb unverändert.
+- Der Mess-Commit `efc6505` liegt auf dem Arbeitsbranch
+  `feature/globe-quellen-einheiten`; das Review-Paket prüfte diesen Commit im
+  CI.
 
 ## 5. Was belastbar abgesichert ist
 
@@ -472,8 +474,8 @@ Linux/macOS im Projekt:
 git diff --check
 ```
 
-Erwartete Größenordnung auf dieser Maschine: 851 Tests in rund 190 s,
-Gesamt-Coverage 77,45 % unter Windows und 77,41 % im Linux-CI, Kern 93,71 %.
+Erwartete Größenordnung auf dieser Maschine: 853 Tests in rund 151 s,
+Gesamt-Coverage 77,51 % unter Windows und 77,48 % im Linux-CI, Kern 93,71 %.
 Abweichungen sind möglich und selbst ein Prüfpunkt.
 
 ## 9. Offene Datenlücken
