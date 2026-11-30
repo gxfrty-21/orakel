@@ -893,8 +893,8 @@
 .trade-tip-head .is-neg{color:var(--bad)}
 .trade-tip-meta{margin-top:2px;font-size:7.5px;line-height:1.35;color:#b9a9c9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .trade-chart-note{margin:3px 0 4px;font-family:var(--mono);font-size:7.4px;line-height:1.4;color:#9b8bad}
-.trade-symbols{display:flex;align-items:center;gap:4px;overflow-x:auto;margin:0 0 5px;padding-bottom:2px;
-  font-family:var(--mono);font-size:7.2px;color:#9a89ad;scrollbar-width:thin}
+.trade-symbols{display:flex;align-items:center;flex-wrap:wrap;gap:4px 6px;overflow-x:visible;margin:0 0 5px;
+  font-family:var(--mono);font-size:7.2px;color:#9a89ad}
 .trade-symbols>span{flex:0 0 auto;letter-spacing:.06em;color:#8f7fa0}
 .trade-symbols b{flex:0 0 auto;display:inline-flex;align-items:baseline;gap:3px;padding:1px 4px;
   border:1px solid rgba(84,247,255,.22);background:rgba(84,247,255,.05);
