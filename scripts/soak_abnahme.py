@@ -48,6 +48,8 @@ MIN_FREIER_SPEICHER_MB = 256.0
 MAX_QUEUE_ALTER_SEKUNDEN = 3600.0
 MAX_BACKUP_ALTER_SEKUNDEN = 48 * 3600.0
 SPIDER_STUNDEN = [0, 6, 12, 18]
+MIN_TIEFEN_SAMPLES = 140
+MIN_SPIDER_LAEUFE = 3
 
 
 class VirtuelleUhr:
@@ -101,6 +103,21 @@ def _health_daten(zeilen: Iterable[dict[str, Any]]) -> list[dict[str, Any]]:
 def _betrieb(daten: dict[str, Any]) -> dict[str, Any]:
     wert = daten.get("betrieb")
     return wert if isinstance(wert, dict) else {}
+
+
+def _laeufe_eindeutig(dd: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Dedupliziert Jobläufe aus mehreren Tiefen-Samples nach Job und ID."""
+    eindeutig: dict[tuple[str, str], dict[str, Any]] = {}
+    for index, daten in enumerate(dd):
+        for nummer, lauf in enumerate(daten.get("letzte_laeufe") or []):
+            if not isinstance(lauf, dict):
+                continue
+            job = str(lauf.get("job") or "")
+            ident = lauf.get("id")
+            schluessel = (job, str(ident) if ident is not None
+                          else f"ohne-id-{index}-{nummer}")
+            eindeutig[schluessel] = lauf
+    return list(eindeutig.values())
 
 
 def _zahl(wert: Any) -> float | None:
@@ -239,7 +256,7 @@ def _simulation(config_pfad: Path) -> dict[str, Any]:
             _kriterium("Job-Fehler", "0", max_fehler, max_fehler == 0),
             _kriterium("Job-Backoff", "0 s", max_backoff, max_backoff == 0),
             _kriterium("Ressourcen-Skips", "0", uebersprungen, uebersprungen == 0),
-            _kriterium("DB-Wachstum", f"< {MAX_DB_MB:g} MB", max_db,
+            _kriterium("DB-Grösse", f"< {MAX_DB_MB:g} MB", max_db,
                        max_db is not None and max_db < MAX_DB_MB),
             _kriterium("Prozess-RSS", f"< {MAX_RSS_MB:g} MB", max_rss,
                        max_rss is not None and max_rss < MAX_RSS_MB),
@@ -308,6 +325,7 @@ def _echter_soak(verzeichnis: Path) -> dict[str, Any]:
     fehler_health = sum(1 for z in health if not z.get("ok"))
     status = Counter(str(_betrieb(d).get("status") or "unbekannt") for d in hd)
     commits = sorted({str(d.get("commit")) for d in hd if d.get("commit")})
+    fehlende_commits = sum(1 for d in hd if not d.get("commit"))
     paper_ticks = {str(d.get("paper_tick")) for d in hd if d.get("paper_tick")}
     paper_zeiten = [_zeit(d.get("paper_tick")) for d in hd if d.get("paper_tick")]
     paper_zeiten = [zeit for zeit in paper_zeiten if zeit is not None]
@@ -317,9 +335,14 @@ def _echter_soak(verzeichnis: Path) -> dict[str, Any]:
                    if paper_zeiten and letzte_health_zeit else None)
 
     db_werte = [_zahl(_betrieb(d).get("db_mb")) for d in hd]
+    db_echt = [wert for wert in db_werte if wert is not None]
     rss_werte = [_zahl(_betrieb(d).get("rss_mb")) for d in hd]
     frei_werte = [_zahl((d.get("ressourcen") or {}).get("freier_speicher_mb")) for d in dd]
     max_db = _max(db_werte)
+    db_start = db_echt[0] if db_echt else None
+    db_ende = db_echt[-1] if db_echt else None
+    db_wachstum = (round(db_ende - db_start, 3)
+                   if db_start is not None and db_ende is not None else None)
     max_rss = _max(rss_werte)
     min_frei = _min(frei_werte)
 
@@ -356,10 +379,15 @@ def _echter_soak(verzeichnis: Path) -> dict[str, Any]:
         and backup_alter is not None
         and backup_alter <= MAX_BACKUP_ALTER_SEKUNDEN
     )
-    laeufe = [lauf for d in dd for lauf in (d.get("letzte_laeufe") or [])
-              if isinstance(lauf, dict)]
+    queue_offen = (max(int(c.get("queue_offen") or 0) for c in company_werte)
+                   if company_werte else None)
+    laeufe = _laeufe_eindeutig(dd)
     uebersprungen = sum(1 for lauf in laeufe if lauf.get("status") == "uebersprungen")
     fehler_laeufe = sum(1 for lauf in laeufe if lauf.get("status") == "fehler")
+    spider_laeufe = [lauf for lauf in laeufe if lauf.get("job") == "spider"]
+    spider_ok = sum(1 for lauf in spider_laeufe if lauf.get("status") == "ok")
+    spider_fehler = sum(1 for lauf in spider_laeufe if lauf.get("status") == "fehler")
+    spider_konfiguriert = any(job.get("name") == "spider" for job in deep_jobs)
 
     kriterien = [
         _kriterium("Dauer", ">= 23,5 h Wanduhr", f"{dauer_stunden:.2f} h",
@@ -373,14 +401,16 @@ def _echter_soak(verzeichnis: Path) -> dict[str, Any]:
         _kriterium("Taktstatus", "durchgehend laeuft",
                    dict(sorted(status.items())),
                    bool(hd) and status == Counter({"laeuft": len(hd)})),
-        _kriterium("Commit stabil", "genau 1 Commit", commits, len(commits) == 1),
+        _kriterium("Commit stabil", "genau 1 Commit, in jedem Sample nicht leer",
+                   {"werte": commits, "fehlende": fehlende_commits},
+                   bool(hd) and len(commits) == 1 and fehlende_commits == 0),
         _kriterium("Paper-Ticks", f">= {MIN_PAPER_TICKS} verschiedene Zeitpunkte",
                    len(paper_ticks), len(paper_ticks) >= MIN_PAPER_TICKS),
         _kriterium("Letzter Paper-Tick", "<= 300 s vor Ende", paper_alter,
                    paper_alter is not None and paper_alter <= 300),
-        _kriterium("Tiefen-Samples", "alle erfolgreich",
+        _kriterium("Tiefen-Samples", f"alle erfolgreich, >= {MIN_TIEFEN_SAMPLES}",
                    {"gesamt": len(deep), "ok": len(dd)},
-                   bool(deep) and len(dd) == len(deep)),
+                   len(deep) >= MIN_TIEFEN_SAMPLES and len(dd) == len(deep)),
         _kriterium("Job-Fehler", "0", max_fehler, bool(deep_jobs) and max_fehler == 0),
         _kriterium("Job-Backoff", "0 s", max_backoff, bool(deep_jobs) and max_backoff == 0),
         _kriterium("Ressourcen-Skips", "0", uebersprungen,
@@ -397,12 +427,17 @@ def _echter_soak(verzeichnis: Path) -> dict[str, Any]:
                     "blocked": queue_blocked, "alter_s": queue_alter,
                     "fehler": queue_fehler},
                    queue_ok),
+        _kriterium("Spider-Läufe",
+                   f">= {MIN_SPIDER_LAEUFE} erfolgreich, wenn Spider aktiv",
+                   {"konfiguriert": spider_konfiguriert, "gesamt": len(spider_laeufe),
+                    "ok": spider_ok, "fehler": spider_fehler},
+                   (not spider_konfiguriert) or spider_ok >= MIN_SPIDER_LAEUFE),
         _kriterium("Backup-Restore",
                    f"Backup vorhanden, integrity ok, Restore-Probe ok, Alter <= {MAX_BACKUP_ALTER_SEKUNDEN / 3600:g} h",
                    {"samples": len(backup_werte), "integrity": backup_integrity,
                     "restore_ok": backup_restore_ok, "alter_s": backup_alter},
                    backup_ok),
-        _kriterium("DB-Wachstum", f"< {MAX_DB_MB:g} MB", max_db,
+        _kriterium("DB-Grösse", f"< {MAX_DB_MB:g} MB", max_db,
                    max_db is not None and max_db < MAX_DB_MB),
         _kriterium("Prozess-RSS", f"< {MAX_RSS_MB:g} MB", max_rss,
                    max_rss is not None and max_rss < MAX_RSS_MB),
@@ -431,16 +466,24 @@ def _echter_soak(verzeichnis: Path) -> dict[str, Any]:
             "uebersprungen": uebersprungen,
             "fehlerhafte_joblaeufe": fehler_laeufe,
             "audit_ok": audit_ok,
+            "queue_offen": queue_offen,
             "queue_dead_letter": queue_dead,
             "queue_blocked": queue_blocked,
             "queue_alter_max_s": queue_alter,
             "queue_fehler": queue_fehler,
+            "spider_konfiguriert": spider_konfiguriert,
+            "spider_ok": spider_ok,
+            "spider_fehler": spider_fehler,
             "backup_integrity": backup_integrity,
             "backup_restore_ok": backup_restore_ok,
             "backup_alter_s": backup_alter,
             "max_db_mb": max_db,
             "max_rss_mb": max_rss,
             "min_freier_speicher_mb": min_frei,
+            "db_start_mb": db_start,
+            "db_ende_mb": db_ende,
+            "db_wachstum_mb": db_wachstum,
+            "commit_fehlende": fehlende_commits,
         },
         "hinweise": [
             "Wanduhr-Auswertung der vorhandenen health.jsonl/betrieb.jsonl.",
@@ -481,7 +524,7 @@ def _markdown(daten: dict[str, Any]) -> str:
     met = daten["metriken"]
     queue = (f"{met.get('queue_offen')} offen, max. "
              f"{met.get('queue_alter_max_s')} s"
-             if "queue_offen" in met else "nicht gemessen")
+             if met.get("queue_offen") is not None else "nicht gemessen")
     zeilen += [
         "",
         "## Betriebskennzahlen",
@@ -497,8 +540,13 @@ def _markdown(daten: dict[str, Any]) -> str:
         f"- Backup-Integrität: `{met.get('backup_integrity', 'nicht gemessen')}`",
         f"- Backup-Restore: `{met.get('backup_restore_ok', 'nicht gemessen')}`",
         f"- Backup-Alter: `{met.get('backup_alter_s', 'nicht gemessen')} s`",
-        f"- DB-Wachstum: `{met.get('db_wachstum_mb', 'nicht gemessen')} MB`",
+        f"- DB Start/Ende/Delta: `{met.get('db_start_mb', 'nicht gemessen')}` / "
+        f"`{met.get('db_ende_mb', 'nicht gemessen')}` / "
+        f"`{met.get('db_wachstum_mb', 'nicht gemessen')} MB`",
         f"- DB-Maximum: `{met.get('max_db_mb', 'nicht gemessen')} MB`",
+        f"- Spider-Läufe: `{met.get('spider_ok', 'nicht gemessen')}` ok, "
+        f"`{met.get('spider_fehler', 'nicht gemessen')}` Fehler "
+        f"(aktiv: `{met.get('spider_konfiguriert', 'nicht gemessen')}`)",
         "",
         "## Messwerte",
         "",

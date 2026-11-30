@@ -4,7 +4,8 @@
 Der Watcher ist absichtlich ein separater Prozess: Ein bereits laufender
 24-Stunden-Monitor muss nicht neu gestartet werden. Nach dem Monitor-Ende
 ruft er ``soak_abnahme.py`` auf und schreibt Ergebnis, Exit-Code und Log in
-den Soak-Ordner.
+den Soak-Ordner. Der Watcher setzt POSIX-Prozessprüfungen voraus und bricht
+unter nativem Windows mit Exit-Code 2 ab.
 """
 
 from __future__ import annotations
@@ -126,6 +127,15 @@ def _status_schreiben(status_datei: Path, status: dict[str, Any]) -> None:
 
 
 def main() -> int:
+    if sys.platform == "win32":
+        print(
+            "FEHLER: soak_auto_abnahme.py nutzt POSIX-Prozessprüfungen. "
+            "Unter Windows kann os.kill(pid, 0) den Monitor beenden und /proc "
+            "fehlt. Den Watcher unter Linux/WSL starten oder die Abnahme "
+            "manuell nach dem Monitor ausführen.",
+            file=sys.stderr,
+        )
+        return 2
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--monitor-pid", type=int, required=True,
                         help="PID des laufenden soak_monitor.py")
