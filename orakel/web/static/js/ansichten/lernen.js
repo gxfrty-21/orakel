@@ -129,7 +129,7 @@ function renderHeatmap(){
     const intens = Math.min(1, Math.abs(win - 0.5) * 2);
     return `<span class="heat-cell ${pos ? 'is-pos' : 'is-neg'}" style="--heat:${intens.toFixed(2)}" title="${esc(st)} · ${esc(sym)} · ${w.trades} Trades · Treffer ${lernPct(win)} · Erwartung ${lernPct(w.expectancy, 2)}">${Math.round(win * 100)}%</span>`;
   }).join('')}</div>`).join('');
-  box.innerHTML = `<div class="heat-grid" style="grid-template-columns:minmax(74px,1.2fr) repeat(${symbole.length},minmax(30px,1fr))">${kopf}${zeilen}</div>
+  box.innerHTML = `<div class="heat-grid" style="grid-template-columns:minmax(max-content,1.2fr) repeat(${symbole.length},minmax(max-content,1fr))">${kopf}${zeilen}</div>
     <p class="heat-note">${esc(h.hinweis || 'Trefferquote je Strategie und Markt aus geschlossenen Backtest-Trades; keine Live-Signale.')}</p>`;
 }
 
@@ -139,7 +139,7 @@ export async function starteBrain(){
   if(!brainAnsicht){
     try{
       if(!brainVersprechen){
-        brainVersprechen = import('/static/brain2d.js?v=7')
+        brainVersprechen = import('/static/brain2d.js?v=8')
           .then(modul => new modul.StrategyBrain(cv));
       }
       brainAnsicht = await brainVersprechen;

@@ -196,6 +196,8 @@ export class StrategyBrain {
         ctx.stroke();
       }
       const klein = n > 5;
+      const nameFont = `${klein ? 8 : 9.5}px ui-monospace, SFMono-Regular, Consolas, monospace`;
+      const pctFont = '6.5px ui-monospace, SFMono-Regular, Consolas, monospace';
       for (const s of knoten) {
         const groesse = 2.8 + Math.sqrt(Math.max(0.01, Number(s.gewicht) || 0.01)) * 12;
         const farbe = Math.cos(s.winkel) > 0 ? '#7ef9ff' : '#ff62b8';
@@ -216,18 +218,37 @@ export class StrategyBrain {
         ctx.restore();
         ctx.globalAlpha = 1;
         const links = Math.cos(s.winkel) < 0;
-        const lx = s.q.x + (links ? -groesse - 7 : groesse + 7);
+        const name = String(s.strategie || '').toUpperCase();
+        const pct = `${(Number(s.gewicht) * 100).toFixed(1)} %`;
+        const abstand = groesse + 7;
         ctx.save();
-        ctx.textAlign = links ? 'right' : 'left';
-        ctx.font = `${klein ? 8 : 9.5}px ui-monospace, SFMono-Regular, Consolas, monospace`;
+        ctx.font = nameFont;
+        const nameBreite = ctx.measureText(name).width;
+        ctx.font = pctFont;
+        const textBreite = Math.max(nameBreite, ctx.measureText(pct).width);
+        let align = links ? 'right' : 'left';
+        let lx = s.q.x + (links ? -abstand : abstand);
+        if (align === 'right' && lx - textBreite < 6) {
+          align = 'left';
+          lx = s.q.x + abstand;
+        }
+        if (align === 'left' && lx + textBreite > w - 6) {
+          align = 'right';
+          lx = s.q.x - abstand;
+        }
+        lx = align === 'right'
+          ? Math.min(w - 6, Math.max(6 + textBreite, lx))
+          : Math.max(6, Math.min(w - 6 - textBreite, lx));
+        ctx.textAlign = align;
+        ctx.font = nameFont;
         ctx.fillStyle = 'rgba(235,255,252,.97)';
         ctx.shadowColor = farbe;
         ctx.shadowBlur = 6;
-        ctx.fillText(String(s.strategie || '').toUpperCase(), lx, s.q.y + 1);
-        ctx.font = '6.5px ui-monospace, SFMono-Regular, Consolas, monospace';
+        ctx.fillText(name, lx, s.q.y + 1);
+        ctx.font = pctFont;
         ctx.fillStyle = 'rgba(180,210,220,.72)';
         ctx.shadowBlur = 0;
-        ctx.fillText(`${(Number(s.gewicht) * 100).toFixed(1)} %`, lx, s.q.y + 15);
+        ctx.fillText(pct, lx, s.q.y + 15);
         ctx.restore();
       }
     } else {

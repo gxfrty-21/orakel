@@ -251,7 +251,10 @@ Strategien und das Schiff verteilt:
    Profit-Faktor je Strategie; die Reihenfolge ist die gelernte Rangfolge.
 3. **Strategy Brain und Lernstufen:** in Research. 2D-Canvas-Kugel mit Partikeln,
    Orbitalringen und einem beschrifteten Strategieorbit; ohne Daten dimmt sie
-   und schreibt «KEINE LERNDATEN». Die Lernstufen stehen als Overlay darunter.
+   und schreibt «KEINE LERNDATEN». Die Lernstufen stehen als umbrechendes
+   Raster unter der Kugel, auf schmalen Viewports einspaltig. Die drei
+   Research-Karten sind auf grössere Schrift und besser lesbare Heatmap-Werte
+   ausgelegt; bei sehr grosser Schrift scrollt die Heatmap innerhalb ihrer Karte.
 4. **Agenten-Aktivitätsstrom:** «SHIP COMMS» bleibt im Schiff und zeigt offene
    Aufgaben und die letzten Backtest-Trades; die Trade-Zeilen sind als
    «BACKTEST-TRADE» markiert. Der Kopf nennt den Datenstatus samt Zeitpunkt
