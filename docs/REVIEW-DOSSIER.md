@@ -1,7 +1,7 @@
 # Review-Dossier Orakel
 
-**Stand:** 30. November 2026, Arbeitsbaum auf `e8549a4` mit den uncommitteten
-Soak-Guards.
+**Stand:** 30. November 2026, Messstand Commit `39f3ed7` auf dem Branch
+`soak-guards-dossier`; Arbeitsbaum beim Paketlauf sauber.
 **Zweck:** Eine externe KI soll das Repository realistisch einschätzen und die
 schwächsten Bereiche identifizieren. Dieses Dossier liefert dafür Architektur,
 Randbedingungen, gemessene Zahlen, Dateipfade und konkrete Prüfaufträge.
@@ -22,8 +22,8 @@ belegte Kandidatenliste, keine feststehende Wahrheit. Prüfe sie gegen den Code.
 > **Nachmessung 30.11.2026:** 847 Tests, 15.410 Statements, 76,97 % Coverage
 > unter Windows, 93,71 % in den vier Kernmodulen und 46.546 Python-Zeilen. Die
 > Linux-/CI-Coverage bleibt mit dem letzten Messstand 76,88 % als offener
-> CI-Messpunkt markiert. Die Soak-Guards sind in diesem Arbeitsbaum noch nicht
-> committet; ein sauberer Review-Paket-Lauf ist erst nach dem Commit möglich.
+> CI-Messpunkt markiert. Die Soak-Guards sind in `39f3ed7` committet; das
+> Review-Paket wurde erfolgreich gebaut und geprüft.
 
 ## 0. Auftrag an die reviewende KI
 
@@ -97,7 +97,7 @@ Details: [ARCHITEKTUR-KERN.md](ARCHITEKTUR-KERN.md).
 | Betriebssystem | Windows 11 (Build 10.0.26300), AMD64 |
 | Python | 3.12.10 im lokalen `.venv` |
 | CPUs | 14 |
-| Messzeitpunkt | 30.11.2026, Arbeitsbaum auf `e8549a4` (Soak-Guards uncommittet) |
+| Messzeitpunkt | 30.11.2026, Commit `39f3ed7` (Branch `soak-guards-dossier`) |
 | Suite | 847 Tests, 160,44 s Wanduhrzeit (Lauf mit Coverage) |
 | Datenbank | SQLite, WAL, ein schreibender Prozess |
 
@@ -106,7 +106,7 @@ oder Produktion.
 
 ## 4. Gemessene Fakten
 
-Alle Werte wurden auf dem genannten Arbeitsbaum mit den Befehlen aus Abschnitt 8
+Alle Werte wurden auf dem genannten Commit mit den Befehlen aus Abschnitt 8
 erhoben; die Linux-/CI-Coverage ist der letzte verfügbare CI-Messstand und
 wurde lokal nicht nachgemessen. Coverage zählt Statements, nicht Verhalten.
 
@@ -183,14 +183,14 @@ Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
 
 | Kennzahl | Wert |
 |---|---|
-| Versionierte Dateien (Arbeitsbaum) | 305 |
+| Versionierte Dateien (Mess-Commit) | 305 |
 | Python-Dateien | 156 |
 | Python-Zeilen | 46.546 |
 | Testdateien | 78 |
 | JavaScript / ES-Module | 22 / 10 |
 | CSS / HTML | 10 / 1 |
 | SQL-Migrationen | 14 (7 hoch, 7 zurück) |
-| Markdown-Dateien (Arbeitsbaum) | 40 |
+| Markdown-Dateien (Mess-Commit) | 40 |
 
 Größte Python-Dateien:
 
@@ -236,7 +236,9 @@ Längste Funktionen (nur `orakel/`):
   Dossier und PR #315 den Coverage-Bericht im CI; der letzte Check-Lauf steht
   im jeweiligen Pull Request.
 - Offene GitHub-Issues: **keine** (Stand 27.11.2026).
-- Bei der Messung keine uncommitteten Änderungen; `main` = `origin/main`.
+- Der Mess-Commit `39f3ed7` liegt auf dem Arbeitsbranch
+  `soak-guards-dossier`; der Arbeitsbaum war beim Paketlauf sauber, `main`
+  blieb unverändert.
 
 ## 5. Was belastbar abgesichert ist
 
