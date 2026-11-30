@@ -209,3 +209,32 @@ name = "Trade2Win Foren"
 url = "https://www.trade2win.com/forums/-/index.rss"
 typ = "forum"
 gewicht = 0.5
+
+# Wissenschaft: ScienceDaily liefert RSS 2.0; robots.txt erlaubt den Abruf.
+[[spider.quelle]]
+name = "ScienceDaily Forschung"
+url = "https://www.sciencedaily.com/rss/top.xml"
+typ = "wissenschaft"
+gewicht = 0.8
+
+# Bücher: Guardian Books ist ein eigener RSS-Feed; robots.txt erlaubt den Abruf.
+[[spider.quelle]]
+name = "Guardian Books"
+url = "https://www.theguardian.com/books/rss"
+typ = "buch"
+gewicht = 0.7
+
+# Video: Vimeo Staff Picks liefert RSS 2.0; robots.txt erlaubt den Abruf.
+[[spider.quelle]]
+name = "Vimeo Staff Picks"
+url = "https://vimeo.com/channels/staffpicks/videos/rss"
+typ = "video"
+gewicht = 0.6
+
+# Externe Forschung: NBER Working Papers als RSS 2.0; robots.txt erlaubt den Abruf.
+# Der Name bleibt kurz, damit der Kanal über den Typ "extern" eindeutig bleibt.
+[[spider.quelle]]
+name = "NBER"
+url = "https://www.nber.org/rss/new.xml"
+typ = "extern"
+gewicht = 0.85

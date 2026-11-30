@@ -922,7 +922,8 @@ jobs:
             breite1099.tabelleSichtbar=true breite1099.spalten=6 \
             breite1100.breite=1100 \
             breite1100.panelsSichtbar=true breite1100.spalten=6 \
-            breite1100.sichtbar=true breite1100.ueberlauf=0
+            breite1100.sichtbar=true breite1100.beschriftungen=true \
+            breite1100.ueberlauf=0
 
       - name: Trade-Panel-Artefakte bei Fehlschlag hochladen
         if: failure() || cancelled()

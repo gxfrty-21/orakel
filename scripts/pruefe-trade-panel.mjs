@@ -119,7 +119,18 @@ async function leseShipPanels(page) {
       return style.display !== 'none' && style.visibility !== 'hidden'
         && Number(style.opacity) > 0 && rect.width > 0 && rect.height > 0;
     };
-    return { hud: sichtbar('.ship-hud'), comms: sichtbar('.ship-comms') };
+    return {
+      hud: sichtbar('.ship-hud'),
+      comms: sichtbar('.ship-comms'),
+      hudPnlLabel: (document.querySelector('.hud-pnl small')?.textContent || '').trim(),
+      hudTradeLabel: (document.querySelector('.hud-pnl span')?.textContent || '').trim(),
+      commsStatus: (document.querySelector('.comms-head small')?.textContent || '').trim(),
+      commsTradeLabels: [...document.querySelectorAll('.comms-art.is-trade')].map(el => ({
+        text: (el.textContent || '').trim(),
+        clientWidth: el.clientWidth,
+        scrollWidth: el.scrollWidth,
+      })),
+    };
   });
 }
 
@@ -336,9 +347,30 @@ async function pruefe1100(browser) {
     });
     await warteAufAnsicht(page, '#v-ship');
     await warteAufHud(page);
+    await page.waitForFunction(() => {
+      const status = document.querySelector('.comms-head small')?.textContent || '';
+      return status.startsWith('DATEN:')
+        && document.querySelectorAll('.comms-art.is-trade').length === 2;
+    }, null, { timeout: 15000 });
     const ship = await leseShipPanels(page);
     pruefe(ship.hud, '1100-px-Lauf: Das HUD ist nicht sichtbar');
     pruefe(ship.comms, '1100-px-Lauf: Comms ist nicht sichtbar');
+    pruefe(ship.hudPnlLabel === 'P&L LETZTER LAUF (USD)',
+      `HUD-P&L heisst «${ship.hudPnlLabel}» statt «P&L LETZTER LAUF (USD)»`);
+    pruefe(ship.hudTradeLabel === '34 GESCHLOSSENE TRADES',
+      `HUD-Trade-Zeile heisst «${ship.hudTradeLabel}» statt «34 GESCHLOSSENE TRADES»`);
+    pruefe(/^DATEN: (GELADEN|TEILSTAND|KEINE DATEN|NICHT GELADEN)(?: · .+)?$/.test(ship.commsStatus),
+      `Comms-Datenstatus «${ship.commsStatus}» ist nicht ehrlich benannt`);
+    pruefe(!/\bLIVE\b/.test(ship.commsStatus),
+      `Comms-Datenstatus «${ship.commsStatus}» behauptet weiterhin LIVE`);
+    pruefe(ship.commsTradeLabels.length === 2,
+      `Comms zeigt ${ship.commsTradeLabels.length} statt 2 geschlossene Trades`);
+    for (const label of ship.commsTradeLabels) {
+      pruefe(label.text === 'LETZTE GESCHLOSSENE',
+        `Comms-Trade-Badge heisst «${label.text}» statt «LETZTE GESCHLOSSENE»`);
+      pruefe(label.scrollWidth <= label.clientWidth + 1,
+        `Comms-Trade-Badge ist beschnitten: ${label.scrollWidth} px Inhalt bei ${label.clientWidth} px Breite`);
+    }
 
     await ladeStrategien(page, opts.urlPositionen, api.length);
     await page.locator('.trade-panel').scrollIntoViewIfNeeded();
@@ -449,6 +481,7 @@ async function pruefe1100(browser) {
       panelsSichtbar: ship.hud && ship.comms,
       spalten: layout.headers.length,
       sichtbar: true,
+      beschriftungen: true,
       ueberlauf,
       tabellenbreite: Number(layout.tableWidth.toFixed(1)),
       tag: panel.tag,

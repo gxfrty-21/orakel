@@ -92,7 +92,7 @@ Details: [ARCHITEKTUR-KERN.md](ARCHITEKTUR-KERN.md).
 | Python | 3.12.10 im lokalen `.venv` |
 | CPUs | 14 |
 | Messzeitpunkt | 29.11.2026, Commit `f986603` |
-| Suite | 829 Tests, 273,03 s Wanduhrzeit |
+| Suite | 840 Tests, 136,52 s Wanduhrzeit |
 | Datenbank | SQLite, WAL, ein schreibender Prozess |
 
 Die Laufzeit ist maschinen- und cacheabhängig. Sie ist keine Zusage für CI
@@ -107,11 +107,11 @@ erhoben. Coverage zählt Statements, nicht Verhalten.
 
 | Kennzahl | Wert |
 |---|---|
-| Tests | **829 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
-| Testdateien | 76 |
-| Statements gesamt (`orakel/` + `scripts/`) | 15.145 |
-| Coverage gesamt (Linux/CI) | **76,95 %** |
-| Coverage gesamt (Windows/lokal) | **76,98 %** |
+| Tests | **840 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
+| Testdateien | 78 |
+| Statements gesamt (`orakel/` + `scripts/`) | 15.362 |
+| Coverage gesamt (Linux/CI) | **76,88 %** |
+| Coverage gesamt (Windows/lokal) | **76,91 %** |
 | Coverage der vier Kernmodule zusammen | **93,71 %** |
 | CI-Untergrenze Kern | 85 % |
 | Skip-/Xfail-Marker in Tests | 0 |
@@ -178,8 +178,8 @@ Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
 |---|---|
 | Versionierte Dateien (Mess-Commit) | 298 |
 | Python-Dateien | 156 |
-| Python-Zeilen | 45.602 |
-| Testdateien | 76 |
+| Python-Zeilen | 46.321 |
+| Testdateien | 78 |
 | JavaScript / ES-Module | 22 / 10 |
 | CSS / HTML | 10 / 1 |
 | SQL-Migrationen | 14 (7 hoch, 7 zurück) |
@@ -194,7 +194,8 @@ Größte Python-Dateien:
 | `scripts/baue_review_paket.py` | 1.312 |
 | `tests/test_data.py` | 1.218 |
 | `orakel/web.py` | 946 |
-| `orakel/__main__.py` | 827 |
+| `orakel/__main__.py` | 919 |
+| `orakel/company/learning.py` | 903 |
 | `tests/test_company.py` | 811 |
 | `orakel/sekretariat.py` | 783 |
 | `orakel/company/api.py` | 764 |
@@ -459,8 +460,8 @@ Linux/macOS im Projekt:
 git diff --check
 ```
 
-Erwartete Größenordnung auf dieser Maschine: 829 Tests in rund 273 s,
-Gesamt-Coverage 76,98 %, Kern 93,71 %. Abweichungen sind möglich und selbst
+Erwartete Größenordnung auf dieser Maschine: 840 Tests in rund 137 s,
+Gesamt-Coverage 76,91 %, Kern 93,71 %. Abweichungen sind möglich und selbst
 ein Prüfpunkt.
 
 ## 9. Offene Datenlücken

@@ -1,8 +1,14 @@
 from __future__ import annotations
 
+import tomllib
+from pathlib import Path
+
+from orakel.globe import _kanal
 from orakel.kern.db import Facts
 from orakel.knowledge import Vault
 from orakel.spider import Spider, _qualitaet, _symbole_erkennen
+
+WURZEL = Path(__file__).resolve().parents[1]
 
 RSS = b"""<?xml version="1.0" encoding="utf-8"?>
 <rss version="2.0"><channel>
@@ -98,3 +104,25 @@ def test_symbolzuordnung():
     assert "EURUSD" in _symbole_erkennen("Die EZB und der Euro")
     assert "XAUUSD" in _symbole_erkennen("Goldpreis auf Rekordhoch")
     assert _symbole_erkennen("Wetter in Berlin") == []
+
+
+def test_spezialfeeds_sind_konfiguriert_und_geroutet():
+    daten = tomllib.loads((WURZEL / "config.toml").read_text(encoding="utf-8"))
+    quellen = daten["spider"]["quelle"]
+    erwartet = {
+        "wissenschaft": ("ScienceDaily Forschung",
+                         "https://www.sciencedaily.com/rss/top.xml", "science"),
+        "buch": ("Guardian Books", "https://www.theguardian.com/books/rss", "books"),
+        "video": ("Vimeo Staff Picks",
+                  "https://vimeo.com/channels/staffpicks/videos/rss", "video"),
+        "extern": ("NBER", "https://www.nber.org/rss/new.xml", "external"),
+    }
+    gefunden = {q["typ"]: q for q in quellen if q["typ"] in erwartet}
+
+    assert set(gefunden) == set(erwartet)
+    assert len({q["url"] for q in quellen}) == len(quellen)
+    for typ, (name, url, kanal) in erwartet.items():
+        quelle = gefunden[typ]
+        assert quelle["name"] == name
+        assert quelle["url"] == url
+        assert _kanal(quelle["typ"], quelle["name"]) == kanal
