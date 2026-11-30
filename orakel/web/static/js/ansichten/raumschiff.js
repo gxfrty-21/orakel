@@ -301,7 +301,6 @@ function renderCompany(){
     if(liste) liste.innerHTML = `<div class="empty">${companyFehler?'Company-API nicht erreichbar.':'Offene Aufgaben werden geladen …'}</div>`;
     renderShipHud();
     renderShipComms();
-    renderMesh();
     return;
   }
   const o = companyDaten.overview || {}, a = companyDaten.agents || {}, t = companyDaten.tasks || {};
@@ -318,7 +317,6 @@ function renderCompany(){
   ].map(([l,v,n])=>`<div class="kpi"><div class="l">${l}</div><div class="v">${v}</div><div class="n">${n}</div></div>`).join('');
   renderShipHud();
   renderShipComms();
-  renderMesh();
   const aufgaben = t.aufgaben || [];
   if(taskTag) taskTag.textContent = `${Number(t.gesamt)||0} offen${aufgaben.length < (Number(t.gesamt)||0) ? ` · ${aufgaben.length} gezeigt` : ''}`;
   if(liste) liste.innerHTML = aufgaben.length ? aufgaben.map(task=>{
@@ -328,7 +326,7 @@ function renderCompany(){
   }).join('') : '<div class="empty">Keine offenen Aufgaben.</div>';
 }
 
-/* ---------- HUD, Comms und Agenten-Mesh ---------- */
+/* ---------- HUD und Comms ---------- */
 
 function ladeLernUndRendere(){
   ladeLernen().then(() => { renderShipHud(); renderShipComms(); });
@@ -366,36 +364,6 @@ function renderShipComms(){
   ];
   box.innerHTML = `<div class="comms-head"><span><i></i>SHIP COMMS</span><small>${aufgaben.length + trades.length ? 'LIVE' : 'KEINE AKTIVITÄT'}</small></div>
     <div class="comms-liste">${zeilen.join('') || '<div class="comms-row is-empty">Wartet auf Aufgaben oder geschlossene Trades.</div>'}</div>`;
-}
-
-function renderMesh(){
-  const box = $('#siMesh');
-  if(!box) return;
-  const depts = shipDeptList();
-  const agenten = (companyDaten && companyDaten.agents && companyDaten.agents.agenten) || [];
-  const tag = $('#siMeshTag');
-  if(tag) tag.textContent = `${lernZahl(agenten.length)} AGENTEN`;
-  if(!depts.length || !agenten.length){
-    box.innerHTML = '<div class="si-empty">Noch keine Agenten. Der Mesh entsteht aus den 103 Company-Profilen.</div>';
-    return;
-  }
-  const cx = 170, cy = 104, radius = 70;
-  const farbe = st => st === 'laeuft' ? '#54f7ff' : st === 'blockiert' ? '#ff5470' : st === 'wartet' ? '#ffb84d' : '#6f6688';
-  const knoten = depts.map((d, i) => {
-    const winkel = -Math.PI / 2 + i * Math.PI * 2 / depts.length;
-    const x = cx + Math.cos(winkel) * radius;
-    const y = cy + Math.sin(winkel) * radius;
-    const eigene = agenten.filter(a => a.dept === d.code).slice(0, 3);
-    const kinder = eigene.map((a, j) => {
-      const wa = winkel + (j - (eigene.length - 1) / 2) * 0.38;
-      return { a, x: x + Math.cos(wa) * 16, y: y + Math.sin(wa) * 16 };
-    });
-    return { d, x, y, kinder };
-  });
-  const linien = knoten.map(k => `<line x1="${cx}" y1="${cy}" x2="${k.x.toFixed(1)}" y2="${k.y.toFixed(1)}" class="mesh-line"/>${k.kinder.map(c => `<line x1="${k.x.toFixed(1)}" y1="${k.y.toFixed(1)}" x2="${c.x.toFixed(1)}" y2="${c.y.toFixed(1)}" class="mesh-line is-kind"/>`).join('')}`).join('');
-  const deptKnoten = knoten.map(k => `<circle cx="${k.x.toFixed(1)}" cy="${k.y.toFixed(1)}" r="8" class="mesh-dept" style="--dept:${shipDeptFarbe(k.d.code)}"/><text x="${k.x.toFixed(1)}" y="${(k.y + 3).toFixed(1)}" class="mesh-code" text-anchor="middle">${esc(k.d.code)}</text>`).join('');
-  const agentKnoten = knoten.flatMap(k => k.kinder.map(c => `<circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="2.2" class="mesh-agent" style="--status:${farbe(c.a.status)}"><title>${esc(c.a.rufname)} · ${esc(c.a.role)} · ${esc(c.a.status_text || c.a.status)}</title></circle>`)).join('');
-  box.innerHTML = `<svg class="mesh-chart" viewBox="0 0 340 210" role="img" aria-label="Agenten-Mesh aus 11 Abteilungen und ihren Agenten">${linien}<circle cx="${cx}" cy="${cy}" r="12" class="mesh-core"/><text x="${cx}" y="${cy + 3}" class="mesh-code" text-anchor="middle">OPS</text>${deptKnoten}${agentKnoten}</svg>`;
 }
 
 function renderAbteilung(){
