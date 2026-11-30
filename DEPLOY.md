@@ -203,7 +203,9 @@ derselbe Neustart wie beim Dauerbetrieb:
 - Schreibende Anfragen mit fremder Herkunft lehnt die App mit 403
   `herkunft_abgelehnt` ab. Erlaubt sind die eigene Adresse sowie die
   kommagetrennten Einträge in `ORAKEL_ERLAUBTE_ORIGINS`; `GET`, `HEAD` und
-  `OPTIONS` prüfen die Herkunft nicht.
+  `OPTIONS` prüfen die Herkunft nicht. Das vollständige Route-Inventar mit
+  Zugriffsklasse, Auth und CSRF-Regel steht in
+  [docs/WEB-ROUTEN.md](docs/WEB-ROUTEN.md).
 - Basic-Auth nur über HTTPS. Port 3000 wird nicht nach außen veröffentlicht;
   erreichbar sind ausschließlich Caddy auf 80/443.
 - Es gibt genau ein Login, keine Rollen und keine Zwei-Faktor-Anmeldung. Für
