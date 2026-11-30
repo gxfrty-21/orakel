@@ -120,7 +120,7 @@ zählt Statements, nicht Verhalten.
 | Tests | **847 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
 | Testdateien | 78 |
 | Statements gesamt (`orakel/` + `scripts/`) | 15.410 |
-| Coverage gesamt (Linux/CI) | **76,94 %** (CI, Code-Commit `93809e5`) |
+| Coverage gesamt (Linux/CI) | **76,94 %** |
 | Coverage gesamt (Windows/lokal) | **76,97 %** |
 | Coverage der vier Kernmodule zusammen | **93,71 %** |
 | CI-Untergrenze Kern | 85 % |
