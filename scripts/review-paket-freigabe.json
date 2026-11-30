@@ -935,6 +935,10 @@
       "ziel": "dateien/tests/test_web.py"
     },
     {
+      "quelle": "tests/test_web_vertrag.py",
+      "ziel": "dateien/tests/test_web_vertrag.py"
+    },
+    {
       "quelle": "tests/test_validierung_dedupe.py",
       "ziel": "dateien/tests/test_validierung_dedupe.py"
     },
@@ -1153,6 +1157,10 @@
     {
       "quelle": "docs/REVIEW-DOSSIER.md",
       "ziel": "dateien/docs/REVIEW-DOSSIER.md"
+    },
+    {
+      "quelle": "docs/WEB-ROUTEN.md",
+      "ziel": "dateien/docs/WEB-ROUTEN.md"
     },
     {
       "quelle": "scripts/transport_client.py",

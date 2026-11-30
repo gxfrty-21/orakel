@@ -1,0 +1,123 @@
+# Web-Routen und Zugriff
+
+**Stand:** 30. November 2026. Diese Datei beschreibt die von `orakel/web.py`
+und `orakel/transport.py` registrierten Routen. Sie ist die lesbare Quelle für
+das Route-Inventar; `tests/test_web_vertrag.py` prüft, dass jede App-Route hier
+steht und die Zugriffsklassen vollständig sind.
+
+## Rollen- und Auth-Modell
+
+Das Dashboard hat **genau eine Betreiberrolle**. Es gibt keine Rollenhierarchie,
+keine Admin-/Nutzer-Trennung und keine Zwei-Faktor-Anmeldung; für mehrere
+Benutzer gehört eine Identity-Aware-Proxy-Schicht davor. Die Spalte „Rolle“
+bezeichnet deshalb Zugriffsklassen, keine Rechte-Stufen:
+
+| Rolle | Zugang | Gilt für |
+|---|---|---|
+| `Betreiber` | HTTP Basic (`ORAKEL_AUTH_USER` / `ORAKEL_AUTH_PASS`) | alle Dashboard- und API-Routen außer den beiden Ausnahmen |
+| `Transport` | Bearer-Token (`ORAKEL_TRANSPORT_TOKEN`) plus `X-Orakel-Key-Id` | nur `/api/daten/import` |
+| `Öffentlich` | kein Login | nur `/api/health` |
+
+- Sind `ORAKEL_AUTH_USER` und `ORAKEL_AUTH_PASS` gesetzt (Regelfall, siehe
+  `DEPLOY.md`), antwortet die App ohne oder mit falschem Basic-Login mit
+  **401** und `WWW-Authenticate: Basic realm="Orakel", charset="UTF-8"`. Der
+  reine Loopback-Betrieb ohne Login ist die dokumentierte Ausnahme; dann ist
+  die Auth-Middleware nicht installiert.
+- Der Transport antwortet ohne oder mit falschem Bearer-Token mit **401**
+  `token_ungueltig`; eine nicht freigegebene `X-Orakel-Key-Id` mit **403**
+  `key_id_ungueltig`; eine fehlende Key-Id mit **400** `key_id_fehlt`.
+  Ist der Transport nicht aktiviert oder ist sein Token kürzer als 32 Zeichen,
+  antwortet er vor der Tokenprüfung mit **503** `transport_deaktiviert`.
+- `/api/health` ist absichtlich ohne Login erreichbar, damit Container- und
+  Uptime-Prüfungen funktionieren. Der vollständige Betriebsplan liegt hinter
+  dem Login unter `/api/betrieb`.
+
+## Herkunft und CSRF
+
+Jede schreibende Anfrage (`POST`, `PUT`, `PATCH`, `DELETE`) prüft `Origin`,
+ersatzweise `Referer`. Erlaubt sind die eigene Basisadresse
+`{scheme}://{netloc}` sowie die kommagetrennten Einträge in
+`ORAKEL_ERLAUBTE_ORIGINS`. Eine fremde Herkunft wird mit **403**
+`herkunft_abgelehnt` abgewiesen. `GET`, `HEAD` und `OPTIONS` prüfen die Herkunft
+nicht.
+
+Fehlt `Origin` und `Referer`, bleibt die Anfrage erlaubt. Das ist für
+Kommandozeilen-Clients und den Windows-Transport nötig, die keine
+Browser-Herkunft senden; sie brauchen trotzdem gültige Zugangsdaten. Die
+Herkunftsprüfung liegt außen: Ein schreibender Aufruf mit fremder Herkunft wird
+deshalb auch ohne Login mit **403** abgewiesen, nicht mit **401**. Die
+Vertragstests senden gültige Basic-Daten, damit der 403 eindeutig die Herkunft
+bezeichnet.
+
+## Lesende Routen
+
+| Methode | Pfad | Rolle | Authentifizierung | Herkunft/CSRF | Zweck |
+|---|---|---|---|---|---|
+| `GET` | `/` | Betreiber | Basic | – | Dashboard-HTML |
+| `GET` | `/api/report` | Betreiber | Basic | – | Gesamtbericht für das Dashboard |
+| `GET` | `/api/company/overview` | Betreiber | Basic | – | Company-Kennzahlen, Agentenstatus, offene Aufgaben |
+| `GET` | `/api/company/learning` | Betreiber | Basic | – | Strategiegewichte und Lernstufen |
+| `GET` | `/api/company/paper-guard` | Betreiber | Basic | – | Paper-only-Status aus der Konfiguration |
+| `GET` | `/api/company/agents` | Betreiber | Basic | – | Agentenprofile und Status |
+| `GET` | `/api/company/tasks` | Betreiber | Basic | – | Aufgabenqueue mit Filtern |
+| `GET` | `/api/company/agents/{agent_id}/memories` | Betreiber | Basic | – | Erinnerungen eines Agenten |
+| `GET` | `/api/company/agents/{agent_id}` | Betreiber | Basic | – | Agentenprofil, Historie und Nachrichten |
+| `GET` | `/api/company/messages` | Betreiber | Basic | – | Nachrichten und Threads |
+| `GET` | `/api/company/messages/{message_id}` | Betreiber | Basic | – | Einzelne Nachricht |
+| `GET` | `/api/company/rooms` | Betreiber | Basic | – | Raumregister |
+| `GET` | `/api/company/conference/latest` | Betreiber | Basic | – | Letzte Konferenz |
+| `GET` | `/api/company/stream` | Betreiber | Basic | – | SSE-Stream für Dashboard-Aktualisierungen |
+| `GET` | `/api/sekretariat` | Betreiber | Basic | – | Sekretariatslage, Chat und Agenda |
+| `GET` | `/api/sitzung` | Betreiber | Basic | – | Aktueller Sitzungsstand |
+| `GET` | `/api/sitzung/protokolle` | Betreiber | Basic | – | Protokolle und Suche |
+| `GET` | `/api/vault/graph` | Betreiber | Basic | – | Vault-Graph |
+| `GET` | `/api/vault/suche` | Betreiber | Basic | – | Vault-Suche |
+| `GET` | `/api/globe` | Betreiber | Basic | – | Weltkugel-Daten |
+| `GET` | `/api/nexus/status` | Betreiber | Basic | – | Nexus-Gesamtstatus |
+| `GET` | `/api/nexus/claims` | Betreiber | Basic | – | Claims und Widersprüche |
+| `GET` | `/api/nexus/missionen` | Betreiber | Basic | – | Missionen und Statistik |
+| `GET` | `/api/nexus/mission/{kennung}` | Betreiber | Basic | – | Einzelne Mission |
+| `GET` | `/api/nexus/graph` | Betreiber | Basic | – | Nexus-Graph |
+| `GET` | `/api/nexus/raum` | Betreiber | Basic | – | Nexus-Raumansicht |
+| `GET` | `/api/nexus/kalibrierung` | Betreiber | Basic | – | Kalibrierungsstatus |
+| `GET` | `/api/betrieb` | Betreiber | Basic | – | Betriebsplan, Ressourcen und Jobs |
+| `GET` | `/api/health` | Öffentlich | – | – | Öffentlicher Health-Check für Container und Uptime |
+| `GET` | `/api/lauf/{lauf_id}` | Betreiber | Basic | – | Status eines Hintergrundlaufs |
+
+## Schreibende Routen
+
+Alle schreibenden Routen sind derzeit `POST`. Der Vertragstest erfasst auch
+`PUT`, `PATCH` und `DELETE`, damit eine spätere Ergänzung nicht unbemerkt am
+Inventar vorbeigeht.
+
+| Methode | Pfad | Rolle | Authentifizierung | Herkunft/CSRF | Zweck |
+|---|---|---|---|---|---|
+| `POST` | `/api/company/learning/refresh` | Betreiber | Basic | Origin/Referer | Gewichte neu berechnen und Audit-Snapshot schreiben |
+| `POST` | `/api/company/agents/{agent_id}/memories` | Betreiber | Basic | Origin/Referer | Erinnerung anlegen oder aktualisieren |
+| `POST` | `/api/company/messages` | Betreiber | Basic | Origin/Referer | Nachricht senden |
+| `POST` | `/api/company/messages/{message_id}/ack` | Betreiber | Basic | Origin/Referer | Nachricht quittieren |
+| `POST` | `/api/sekretariat/chat` | Betreiber | Basic | Origin/Referer | Chat mit dem Sekretariat |
+| `POST` | `/api/sekretariat/agenda` | Betreiber | Basic | Origin/Referer | Agenda erzeugen |
+| `POST` | `/api/sitzung/start` | Betreiber | Basic | Origin/Referer | Sitzung starten |
+| `POST` | `/api/sitzung/stimme` | Betreiber | Basic | Origin/Referer | Stimme abgeben |
+| `POST` | `/api/sitzung/weiter` | Betreiber | Basic | Origin/Referer | Sitzung fortsetzen |
+| `POST` | `/api/sitzung/ueberstimmen` | Betreiber | Basic | Origin/Referer | Beschluss überstimmen |
+| `POST` | `/api/sitzung/abschluss` | Betreiber | Basic | Origin/Referer | Sitzung abschließen |
+| `POST` | `/api/sekretariat/bericht` | Betreiber | Basic | Origin/Referer | Bericht erzeugen |
+| `POST` | `/api/nexus/mission` | Betreiber | Basic | Origin/Referer | Mission anlegen |
+| `POST` | `/api/nexus/mission/{kennung}/lauf` | Betreiber | Basic | Origin/Referer | Mission weiterarbeiten |
+| `POST` | `/api/nexus/prognose` | Betreiber | Basic | Origin/Referer | Prognose anlegen |
+| `POST` | `/api/lauf` | Betreiber | Basic | Origin/Referer | Hintergrundlauf einreihen |
+| `POST` | `/api/paper` | Betreiber | Basic | Origin/Referer | Paper-Takt auslösen |
+| `POST` | `/api/spider` | Betreiber | Basic | Origin/Referer | Spider-Lauf und Intel-Verarbeitung auslösen |
+| `POST` | `/api/intel/auftrag` | Betreiber | Basic | Origin/Referer | Forschungsauftrag ändern |
+| `POST` | `/api/intel/weiterleitung` | Betreiber | Basic | Origin/Referer | Weiterleitung ändern |
+| `POST` | `/api/konferenz` | Betreiber | Basic | Origin/Referer | Konferenz erzwingen |
+| `POST` | `/api/daten/import` | Transport | Bearer + X-Orakel-Key-Id | Origin/Referer | CSV-Upload vom Windows-Client |
+
+## Rahmenrouten
+
+`/docs`, `/redoc`, `/openapi.json`, `/docs/oauth2-redirect` und `/static/...`
+werden von FastAPI beziehungsweise Starlette registriert. Sie sind keine
+fachlichen API-Verträge, liegen aber ebenfalls hinter der Basic-Auth-Middleware
+und werden vom Inventartest ausgefiltert.

@@ -1,8 +1,8 @@
 # Review-Dossier Orakel
 
-**Stand:** 30. November 2026, Windows-Messstand Commit `f3298d4` und
-Linux-CI-Coverage zum Code-Commit `f3298d4` auf dem Branch
-`feature/trade-panel-verlauf`; Arbeitsbaum beim Paketlauf sauber.
+**Stand:** 30. November 2026, Windows-Messstand nach den Web-Vertragstests auf
+Basis `b39d513`; Linux-CI-Coverage zu `05608c4`; Arbeitsbaum beim Paketlauf
+sauber.
 **Zweck:** Eine externe KI soll das Repository realistisch einschätzen und die
 schwächsten Bereiche identifizieren. Dieses Dossier liefert dafür Architektur,
 Randbedingungen, gemessene Zahlen, Dateipfade und konkrete Prüfaufträge.
@@ -20,13 +20,12 @@ belegte Kandidatenliste, keine feststehende Wahrheit. Prüfe sie gegen den Code.
 > `trend_regime`) bleiben gültig. Der Strategie-Befund mit zehn Kandidaten und
 > null Bestandenen steht in [STRATEGIE-BEFUND.md](STRATEGIE-BEFUND.md).
 
-> **Nachmessung 30.11.2026:** 856 Tests, 15.444 Statements, 77,43 % Coverage
-> unter Windows, 77,40 % im Linux-CI und 93,71 % in den vier Kernmodulen bei
-> 46.847 Python-Zeilen. Der Linux-CI-Wert stammt aus dem Coverage-Job des
-> kombinierten Laufs zu `f3298d4`, der Windows-Wert aus dem lokalen Lauf;
-> danach wurde nur die Dokumentation geändert. Die Soak-Guards sind in
-> `39f3ed7` committet; das Review-Paket wurde im CI erfolgreich gebaut und
-> geprüft.
+> **Nachmessung 30.11.2026:** 861 Tests, 15.444 Statements, 77,46 % Coverage
+> unter Windows, 77,43 % im Linux-CI und 93,71 % in den vier Kernmodulen bei
+> 47.085 Python-Zeilen. Der Linux-CI-Wert stammt aus dem Coverage-Job des
+> kombinierten Laufs zu `05608c4`, der Windows-Wert aus dem lokalen Lauf mit
+> den neuen Web-Vertragstests. Die Soak-Guards sind in `39f3ed7` committet; das
+> Review-Paket prüft diesen Stand im CI.
 
 ## 0. Auftrag an die reviewende KI
 
@@ -100,8 +99,8 @@ Details: [ARCHITEKTUR-KERN.md](ARCHITEKTUR-KERN.md).
 | Betriebssystem | Windows 11 (Build 10.0.26300), AMD64 |
 | Python | 3.12.10 im lokalen `.venv` |
 | CPUs | 14 |
-| Messzeitpunkt | 30.11.2026, Windows und Linux-CI auf Branch `feature/trade-panel-verlauf` |
-| Suite | 856 Tests, 133,61 s Wanduhrzeit (Lauf mit Coverage) |
+| Messzeitpunkt | 30.11.2026, Windows lokal nach den Web-Vertragstests; Linux-CI zu `05608c4` |
+| Suite | 861 Tests, 133,68 s Wanduhrzeit (Lauf mit Coverage) |
 | Datenbank | SQLite, WAL, ein schreibender Prozess |
 
 Die Laufzeit ist maschinen- und cacheabhängig. Sie ist keine Zusage für CI
@@ -109,7 +108,7 @@ oder Produktion.
 
 ## 4. Gemessene Fakten
 
-Alle Werte wurden am 30.11.2026 auf dem Branch `feature/trade-panel-verlauf`
+Alle Werte wurden am 30.11.2026 auf dem Branch `feature/web-vertrag`
 mit den Befehlen aus Abschnitt 8 erhoben. Der Windows-Wert stammt aus dem
 lokalen Lauf, der Linux-CI-Wert aus dem Coverage-Job des kombinierten
 PR-Laufs. Coverage
@@ -119,18 +118,19 @@ zählt Statements, nicht Verhalten.
 
 | Kennzahl | Wert |
 |---|---|
-| Tests | **856 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
-| Testdateien | 78 |
+| Tests | **861 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
+| Testdateien | 79 |
 | Statements gesamt (`orakel/` + `scripts/`) | 15.444 |
-| Coverage gesamt (Linux/CI) | **77,40 %** |
-| Coverage gesamt (Windows/lokal) | **77,43 %** |
+| Coverage gesamt (Linux/CI) | **77,43 %** |
+| Coverage gesamt (Windows/lokal) | **77,46 %** |
 | Coverage der vier Kernmodule zusammen | **93,71 %** |
 | CI-Untergrenze Kern | 85 % |
 | Skip-/Xfail-Marker in Tests | 0 |
 
-Die Linux-Coverage ist im CI gemessen; der Windows-Wert wurde lokal neu
-gemessen. Die Differenz von 0,03 Prozentpunkten ist plattformbedingt und
-selbst ein Prüfpunkt. Geprüft wird der zur Laufzeit passende Wert.
+Die Linux-Coverage ist im CI zum Commit `05608c4` gemessen; der Windows-Wert wurde
+lokal mit den neuen Web-Vertragstests neu gemessen. Die Differenz von 0,03
+Prozentpunkten ist plattformbedingt und selbst ein Prüfpunkt. Geprüft wird der
+zur Laufzeit passende Wert.
 
 Kernmodule im Einzelnen:
 
@@ -149,7 +149,7 @@ Niedrige Coverage außerhalb des Kerns (nur Dateien ab 40 Statements):
 | `scripts/seed_trade_panel.py` | 0,0 % | 67 | 67 |
 | `scripts/seed_widerspruch.py` | 0,0 % | 53 | 53 |
 | `orakel/scheduler.py` | 42,9 % | 70 | 40 |
-| `orakel/web.py` | 47,9 % | 578 | 301 |
+| `orakel/web.py` | 48,6 % | 578 | 297 |
 | `orakel/sekretariat.py` | 48,7 % | 450 | 231 |
 | `scripts/messe_synthetisch.py` | 50,0 % | 274 | 137 |
 | `scripts/soak_abnahme.py` | 50,6 % | 261 | 129 |
@@ -160,7 +160,7 @@ Niedrige Coverage außerhalb des Kerns (nur Dateien ab 40 Statements):
 | `orakel/company/handlers.py` | 68,7 % | 246 | 77 |
 | `scripts/soak_monitor.py` | 75,5 % | 269 | 66 |
 | `scripts/transport_client.py` | 76,7 % | 970 | 226 |
-| `orakel/transport.py` | 85,2 % | 277 | 41 |
+| `orakel/transport.py` | 85,6 % | 277 | 40 |
 
 Sechs Dateien mit mindestens 40 Statements liegen unter 50 % Coverage.
 
@@ -170,7 +170,7 @@ Sechs Dateien mit mindestens 40 Statements liegen unter 50 % Coverage.
 |---|---|
 | `ruff check .` | **All checks passed** (Exit 0) |
 | `mypy` | **Success: no issues found in 4 source files** (Exit 0) |
-| Doku-Prüfung | **OK**: 40 Dateien inkl. diesem Dossier, 117 relative Links, 9 Ankerlinks, 0 Befunde |
+| Doku-Prüfung | **OK**: 41 Dateien inkl. diesem Dossier, 118 relative Links, 9 Ankerlinks, 0 Befunde |
 | `git diff --check` | Exit 0 |
 
 Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
@@ -188,14 +188,14 @@ Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
 
 | Kennzahl | Wert |
 |---|---|
-| Versionierte Dateien (Mess-Commit) | 306 |
-| Python-Dateien | 156 |
-| Python-Zeilen | 46.847 |
-| Testdateien | 78 |
+| Versionierte Dateien (Mess-Commit) | 308 |
+| Python-Dateien | 157 |
+| Python-Zeilen | 47.085 |
+| Testdateien | 79 |
 | JavaScript / ES-Module | 22 / 10 |
 | CSS / HTML | 10 / 1 |
 | SQL-Migrationen | 14 (7 hoch, 7 zurück) |
-| Markdown-Dateien (Mess-Commit) | 40 |
+| Markdown-Dateien (Mess-Commit) | 41 |
 
 Größte Python-Dateien:
 
@@ -241,9 +241,9 @@ Längste Funktionen (nur `orakel/`):
   Dossier und PR #315 den Coverage-Bericht im CI; der letzte Check-Lauf steht
   im jeweiligen Pull Request.
 - Offene GitHub-Issues: **keine** (Stand 27.11.2026).
-- Der Mess-Commit `f3298d4` liegt auf dem Arbeitsbranch
-  `feature/trade-panel-verlauf`; das Review-Paket prüfte diesen Commit im
-  CI.
+- Der frühere Mess-Commit `f3298d4` liegt auf dem Branch
+  `feature/trade-panel-verlauf`; der aktuelle Linux-CI-Wert stammt aus dem
+  Coverage-Job zu `05608c4`.
 
 ## 5. Was belastbar abgesichert ist
 
@@ -474,8 +474,8 @@ Linux/macOS im Projekt:
 git diff --check
 ```
 
-Erwartete Größenordnung auf dieser Maschine: 856 Tests in rund 134 s,
-Gesamt-Coverage 77,43 % unter Windows und 77,40 % im Linux-CI, Kern 93,71 %.
+Erwartete Größenordnung auf dieser Maschine: 861 Tests in rund 134 s,
+Gesamt-Coverage 77,46 % unter Windows und 77,43 % im Linux-CI, Kern 93,71 %.
 Abweichungen sind möglich und selbst ein Prüfpunkt.
 
 ## 9. Offene Datenlücken
