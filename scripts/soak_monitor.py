@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import shutil
 import signal
 import subprocess
 import sys
@@ -33,8 +34,7 @@ HEALTH_URL = "https://orakel-production-fb18.up.railway.app/api/health"
 PROBE_PFAD = Path(__file__).with_name("soak_probe.py")
 RAILWAY_CLI_VERSION = "5.77.0"
 DEEP_RETRY_SEKUNDEN = 15.0
-RAILWAY_CMD = [
-    "npx",
+RAILWAY_ARGUMENTE = [
     "--yes",
     f"@railway/cli@{RAILWAY_CLI_VERSION}",
     "ssh",
@@ -50,6 +50,18 @@ RAILWAY_CMD = [
     "ORAKEL_BACKUP_ORDNER=/data/backups python -",
 ]
 STOP = threading.Event()
+
+
+def railway_befehl() -> list[str]:
+    """Baut den Railway-Aufruf mit dem auf diesem System vorhandenen npx.
+
+    Unter nativem Windows heisst der Starter ``npx.cmd``; ein festes ``npx``
+    scheitert dort mit ``FileNotFoundError``.
+    """
+    npx = shutil.which("npx") or shutil.which("npx.cmd")
+    if not npx:
+        raise RuntimeError("npx nicht gefunden; Node.js installieren oder PATH prüfen")
+    return [npx, *RAILWAY_ARGUMENTE]
 
 
 def jetzt() -> datetime:
@@ -94,10 +106,10 @@ def deep_holen(timeout: float) -> dict[str, Any]:
     try:
         probe = PROBE_PFAD.read_text(encoding="utf-8")
         proc = subprocess.run(  # noqa: S603 - Programmaufruf mit fester Argumentliste, ohne Shell
-            RAILWAY_CMD,
+            railway_befehl(),
             input=probe,
             capture_output=True,
-            text=True,
+            encoding="utf-8",
             timeout=timeout,
             check=False,
         )

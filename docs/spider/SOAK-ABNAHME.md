@@ -71,7 +71,8 @@ Vor dem Start zusätzlich prüfen:
 - Auf dem Zielhost ist genug freier Speicher für Backups und Probe-Restore
   vorhanden; die DB liegt unter dem 512-MB-Limit.
 - Die Railway-CLI wird vom Monitor auf `5.77.0` gepinnt über `npx` geladen.
-  Der erste Tiefen-Abruf kann dadurch etwas länger dauern.
+  Der Monitor sucht den Starter über den `PATH` und findet damit unter Windows
+  auch `npx.cmd`. Der erste Tiefen-Abruf kann dadurch etwas länger dauern.
 - Der Monitor prüft vor dem ersten Health-Sample mit einem Tiefen-Sample, ob
   Railway-/SSH-Zugang und Probe funktionieren; der Sample wird nicht in die
   Messreihe übernommen. Bei Fehlschlag endet er mit Exit-Code 1, ohne
