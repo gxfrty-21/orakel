@@ -109,7 +109,7 @@ def deep_holen(timeout: float) -> dict[str, Any]:
             railway_befehl(),
             input=probe,
             capture_output=True,
-            text=True,
+            encoding="utf-8",
             timeout=timeout,
             check=False,
         )
