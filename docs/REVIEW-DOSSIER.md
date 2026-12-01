@@ -1,8 +1,8 @@
 # Review-Dossier Orakel
 
-**Stand:** 1. Dezember 2026, Windows-Messstand nach den Windows-Fixes am
-Soak-Monitor auf Basis `cceab6c`; Linux-CI-Coverage zu `cceab6c`; Arbeitsbaum
-beim Paketlauf sauber.
+**Stand:** 1. Dezember 2026, Windows-Messstand nach der Startklar-Prüfung auf
+Basis `a948cfd`; Linux-CI-Coverage zu `a948cfd`; Arbeitsbaum beim Paketlauf
+sauber.
 **Zweck:** Eine externe KI soll das Repository realistisch einschätzen und die
 schwächsten Bereiche identifizieren. Dieses Dossier liefert dafür Architektur,
 Randbedingungen, gemessene Zahlen, Dateipfade und konkrete Prüfaufträge.
@@ -20,13 +20,12 @@ belegte Kandidatenliste, keine feststehende Wahrheit. Prüfe sie gegen den Code.
 > `trend_regime`) bleiben gültig. Der Strategie-Befund mit zehn Kandidaten und
 > null Bestandenen steht in [STRATEGIE-BEFUND.md](STRATEGIE-BEFUND.md).
 
-> **Nachmessung 01.12.2026:** 862 Tests, 15.468 Statements, 77,36 % Coverage
-> unter Windows, 77,33 % im Linux-CI und 93,71 % in den vier Kernmodulen bei
-> 47.168 Python-Zeilen. Der Linux-CI-Wert stammt aus dem Coverage-Job zu
-> `cceab6c`; der Windows-Wert aus dem lokalen Lauf mit demselben Stand. Neu
-> gemessen wurde nach den Windows-Fixes am Soak-Monitor (npx-Auflösung,
-> UTF-8-Pipe); die Soak-Guards sind in `39f3ed7` committet; das Review-Paket
-> prüft diesen Stand im CI.
+> **Nachmessung 01.12.2026:** 867 Tests, 15.582 Statements, 77,07 % Coverage
+> unter Windows, 77,04 % im Linux-CI und 93,71 % in den vier Kernmodulen bei
+> 47.464 Python-Zeilen. Der Linux-CI-Wert stammt aus dem Coverage-Job zu
+> `a948cfd`; der Windows-Wert aus dem lokalen Lauf mit demselben Stand. Neu
+> gemessen wurde nach der Startklar-Prüfung `scripts/soak_startklar.py` samt
+> Tests; das Review-Paket prüft diesen Stand im CI.
 
 ## 0. Auftrag an die reviewende KI
 
@@ -100,8 +99,8 @@ Details: [ARCHITEKTUR-KERN.md](ARCHITEKTUR-KERN.md).
 | Betriebssystem | Windows 11 (Build 10.0.26300), AMD64 |
 | Python | 3.12.10 im lokalen `.venv` |
 | CPUs | 14 |
-| Messzeitpunkt | 01.12.2026, Windows lokal nach den Windows-Fixes am Soak-Monitor; Linux-CI zu `cceab6c` |
-| Suite | 862 Tests, 152,97 s Wanduhrzeit (Lauf mit Coverage) |
+| Messzeitpunkt | 01.12.2026, Windows lokal nach der Startklar-Prüfung; Linux-CI zu `a948cfd` |
+| Suite | 867 Tests, 152,20 s Wanduhrzeit (Lauf mit Coverage) |
 | Datenbank | SQLite, WAL, ein schreibender Prozess |
 
 Die Laufzeit ist maschinen- und cacheabhängig. Sie ist keine Zusage für CI
@@ -109,25 +108,25 @@ oder Produktion.
 
 ## 4. Gemessene Fakten
 
-Alle Werte wurden am 01.12.2026 auf dem Branch `fix/soak-monitor-npx-windows`
+Alle Werte wurden am 01.12.2026 auf dem Branch `feat/soak-startklar-skript`
 mit den Befehlen aus Abschnitt 8 erhoben. Der Windows-Wert stammt aus dem
-lokalen Lauf, der Linux-CI-Wert aus dem Coverage-Job zu `cceab6c`. Coverage
+lokalen Lauf, der Linux-CI-Wert aus dem Coverage-Job zu `a948cfd`. Coverage
 zählt Statements, nicht Verhalten.
 
 ### 4.1 Tests und Coverage
 
 | Kennzahl | Wert |
 |---|---|
-| Tests | **862 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
-| Testdateien | 79 |
-| Statements gesamt (`orakel/` + `scripts/`) | 15.468 |
-| Coverage gesamt (Linux/CI) | **77,33 %** |
-| Coverage gesamt (Windows/lokal) | **77,36 %** |
+| Tests | **867 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
+| Testdateien | 80 |
+| Statements gesamt (`orakel/` + `scripts/`) | 15.582 |
+| Coverage gesamt (Linux/CI) | **77,04 %** |
+| Coverage gesamt (Windows/lokal) | **77,07 %** |
 | Coverage der vier Kernmodule zusammen | **93,71 %** |
 | CI-Untergrenze Kern | 85 % |
 | Skip-/Xfail-Marker in Tests | 0 |
 
-Die Linux-Coverage ist im CI zum Commit `cceab6c` gemessen; der Windows-Wert
+Die Linux-Coverage ist im CI zum Commit `a948cfd` gemessen; der Windows-Wert
 wurde lokal auf demselben Stand gemessen. Die Differenz von 0,03 Prozentpunkten
 ist plattformbedingt und selbst ein Prüfpunkt. Geprüft wird der zur Laufzeit
 passende Wert.
@@ -136,10 +135,10 @@ Kernmodule im Einzelnen:
 
 | Modul | Coverage | Statements |
 |---|---:|---:|
-| `orakel/kern/paper.py` | 95,0 % | 267 |
-| `orakel/kern/risk.py` | 88,0 % | 99 |
-| `orakel/kern/backtest.py` | 97,0 % | 158 |
-| `orakel/kern/judge.py` | 93,0 % | 287 |
+| `orakel/kern/paper.py` | 95,1 % | 267 |
+| `orakel/kern/risk.py` | 87,9 % | 99 |
+| `orakel/kern/backtest.py` | 96,8 % | 158 |
+| `orakel/kern/judge.py` | 92,7 % | 287 |
 
 Niedrige Coverage außerhalb des Kerns (nur Dateien ab 40 Statements):
 
@@ -148,6 +147,7 @@ Niedrige Coverage außerhalb des Kerns (nur Dateien ab 40 Statements):
 | `scripts/backoff_fehlerfall.py` | 0,0 % | 86 | 86 |
 | `scripts/seed_trade_panel.py` | 0,0 % | 85 | 85 |
 | `scripts/seed_widerspruch.py` | 0,0 % | 53 | 53 |
+| `scripts/soak_startklar.py` | 37,7 % | 114 | 71 |
 | `orakel/scheduler.py` | 42,9 % | 70 | 40 |
 | `orakel/web.py` | 48,8 % | 578 | 296 |
 | `orakel/sekretariat.py` | 48,7 % | 450 | 231 |
@@ -159,10 +159,10 @@ Niedrige Coverage außerhalb des Kerns (nur Dateien ab 40 Statements):
 | `orakel/pipeline.py` | 66,7 % | 300 | 100 |
 | `orakel/company/handlers.py` | 68,7 % | 246 | 77 |
 | `scripts/soak_monitor.py` | 74,5 % | 275 | 70 |
-| `scripts/transport_client.py` | 76,7 % | 970 | 226 |
+| `scripts/transport_client.py` | 76,4 % | 970 | 229 |
 | `orakel/transport.py` | 85,6 % | 277 | 40 |
 
-Sechs Dateien mit mindestens 40 Statements liegen unter 50 % Coverage.
+Sieben Dateien mit mindestens 40 Statements liegen unter 50 % Coverage.
 
 ### 4.2 Statische Prüfungen
 
@@ -188,10 +188,10 @@ Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
 
 | Kennzahl | Wert |
 |---|---|
-| Versionierte Dateien (Mess-Commit) | 308 |
-| Python-Dateien | 157 |
-| Python-Zeilen | 47.168 |
-| Testdateien | 79 |
+| Versionierte Dateien (Mess-Commit) | 310 |
+| Python-Dateien | 159 |
+| Python-Zeilen | 47.464 |
+| Testdateien | 80 |
 | JavaScript / ES-Module | 22 / 10 |
 | CSS / HTML | 10 / 1 |
 | SQL-Migrationen | 14 (7 hoch, 7 zurück) |
@@ -274,7 +274,7 @@ Reihenfolge nach Schaden bei Fehlverhalten, Größe der unbelegten Fläche und
 ### 6.1 Reale Datenstrecke Windows/MT5 — höchstes Risiko
 
 **Befund:** Der Transportclient ist mit 1.349 Zeilen und 970 Statements der
-zweitgrößte Python-Baustein, hat 77,0 % Coverage und ist nur mit Fake-MT5,
+zweitgrößte Python-Baustein, hat 76,4 % Coverage und ist nur mit Fake-MT5,
 injiziertem HTTP und einem Loopback-Stub getestet. Die reale Abnahme auf
 Windows mit MT5, Broker-Symbolen, Zeitzonen und Abnahme-Server ist **nicht
 ausgeführt**. Das steht offen in [ABNAHME-PR-302.md](ABNAHME-PR-302.md).
@@ -474,8 +474,8 @@ Linux/macOS im Projekt:
 git diff --check
 ```
 
-Erwartete Größenordnung auf dieser Maschine: 862 Tests in rund 153 s,
-Gesamt-Coverage 77,36 % unter Windows und 77,33 % im Linux-CI, Kern 93,71 %.
+Erwartete Größenordnung auf dieser Maschine: 867 Tests in rund 152 s,
+Gesamt-Coverage 77,07 % unter Windows und 77,04 % im Linux-CI, Kern 93,71 %.
 Abweichungen sind möglich und selbst ein Prüfpunkt.
 
 ## 9. Offene Datenlücken
