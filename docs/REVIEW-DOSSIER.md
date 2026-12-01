@@ -1,7 +1,7 @@
 # Review-Dossier Orakel
 
-**Stand:** 30. November 2026, Windows-Messstand nach den Backtest-Label- und
-Cache-Tests auf Basis `e0ef25a`; Linux-CI-Coverage zu `e0ef25a`; Arbeitsbaum
+**Stand:** 1. Dezember 2026, Windows-Messstand nach den Windows-Fixes am
+Soak-Monitor auf Basis `cceab6c`; Linux-CI-Coverage zu `cceab6c`; Arbeitsbaum
 beim Paketlauf sauber.
 **Zweck:** Eine externe KI soll das Repository realistisch einschätzen und die
 schwächsten Bereiche identifizieren. Dieses Dossier liefert dafür Architektur,
@@ -20,13 +20,13 @@ belegte Kandidatenliste, keine feststehende Wahrheit. Prüfe sie gegen den Code.
 > `trend_regime`) bleiben gültig. Der Strategie-Befund mit zehn Kandidaten und
 > null Bestandenen steht in [STRATEGIE-BEFUND.md](STRATEGIE-BEFUND.md).
 
-> **Nachmessung 30.11.2026:** 862 Tests, 15.462 Statements, 77,38 % Coverage
-> unter Windows, 77,34 % im Linux-CI und 93,71 % in den vier Kernmodulen bei
-> 47.156 Python-Zeilen. Der Linux-CI-Wert stammt aus dem Coverage-Job zu
-> `e0ef25a`; der neue Index-Test deckt dort dieselbe plattformunabhängige
-> Zeile zusätzlich ab. Der Windows-Wert stammt aus dem lokalen Lauf mit dem
-> neuen Cache- und Index-Test. Die Soak-Guards sind in `39f3ed7` committet; das
-> Review-Paket prüft diesen Stand im CI.
+> **Nachmessung 01.12.2026:** 862 Tests, 15.468 Statements, 77,36 % Coverage
+> unter Windows, 77,33 % im Linux-CI und 93,71 % in den vier Kernmodulen bei
+> 47.168 Python-Zeilen. Der Linux-CI-Wert stammt aus dem Coverage-Job zu
+> `cceab6c`; der Windows-Wert aus dem lokalen Lauf mit demselben Stand. Neu
+> gemessen wurde nach den Windows-Fixes am Soak-Monitor (npx-Auflösung,
+> UTF-8-Pipe); die Soak-Guards sind in `39f3ed7` committet; das Review-Paket
+> prüft diesen Stand im CI.
 
 ## 0. Auftrag an die reviewende KI
 
@@ -100,8 +100,8 @@ Details: [ARCHITEKTUR-KERN.md](ARCHITEKTUR-KERN.md).
 | Betriebssystem | Windows 11 (Build 10.0.26300), AMD64 |
 | Python | 3.12.10 im lokalen `.venv` |
 | CPUs | 14 |
-| Messzeitpunkt | 30.11.2026, Windows lokal nach den Backtest-Label- und Cache-Tests; Linux-CI zu `e0ef25a` |
-| Suite | 862 Tests, 154,84 s Wanduhrzeit (Lauf mit Coverage) |
+| Messzeitpunkt | 01.12.2026, Windows lokal nach den Windows-Fixes am Soak-Monitor; Linux-CI zu `cceab6c` |
+| Suite | 862 Tests, 152,97 s Wanduhrzeit (Lauf mit Coverage) |
 | Datenbank | SQLite, WAL, ein schreibender Prozess |
 
 Die Laufzeit ist maschinen- und cacheabhängig. Sie ist keine Zusage für CI
@@ -109,9 +109,9 @@ oder Produktion.
 
 ## 4. Gemessene Fakten
 
-Alle Werte wurden am 30.11.2026 auf dem Branch `feature/backtest-trade-labels`
+Alle Werte wurden am 01.12.2026 auf dem Branch `fix/soak-monitor-npx-windows`
 mit den Befehlen aus Abschnitt 8 erhoben. Der Windows-Wert stammt aus dem
-lokalen Lauf, der Linux-CI-Wert aus dem Coverage-Job zu `e0ef25a`. Coverage
+lokalen Lauf, der Linux-CI-Wert aus dem Coverage-Job zu `cceab6c`. Coverage
 zählt Statements, nicht Verhalten.
 
 ### 4.1 Tests und Coverage
@@ -120,17 +120,16 @@ zählt Statements, nicht Verhalten.
 |---|---|
 | Tests | **862 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
 | Testdateien | 79 |
-| Statements gesamt (`orakel/` + `scripts/`) | 15.462 |
-| Coverage gesamt (Linux/CI) | **77,34 %** |
-| Coverage gesamt (Windows/lokal) | **77,38 %** |
+| Statements gesamt (`orakel/` + `scripts/`) | 15.468 |
+| Coverage gesamt (Linux/CI) | **77,33 %** |
+| Coverage gesamt (Windows/lokal) | **77,36 %** |
 | Coverage der vier Kernmodule zusammen | **93,71 %** |
 | CI-Untergrenze Kern | 85 % |
 | Skip-/Xfail-Marker in Tests | 0 |
 
-Die Linux-Coverage ist im CI zum Commit `e0ef25a` gemessen; der Windows-Wert wurde
-lokal mit dem neuen Index-Test neu gemessen. Der Test deckt dieselbe
-plattformunabhängige Indexzeile ab. Die Differenz von 0,04 Prozentpunkten ist
-plattformbedingt und selbst ein Prüfpunkt. Geprüft wird der zur Laufzeit
+Die Linux-Coverage ist im CI zum Commit `cceab6c` gemessen; der Windows-Wert
+wurde lokal auf demselben Stand gemessen. Die Differenz von 0,03 Prozentpunkten
+ist plattformbedingt und selbst ein Prüfpunkt. Geprüft wird der zur Laufzeit
 passende Wert.
 
 Kernmodule im Einzelnen:
@@ -159,7 +158,7 @@ Niedrige Coverage außerhalb des Kerns (nur Dateien ab 40 Statements):
 | `orakel/agents.py` | 61,6 % | 268 | 103 |
 | `orakel/pipeline.py` | 66,7 % | 300 | 100 |
 | `orakel/company/handlers.py` | 68,7 % | 246 | 77 |
-| `scripts/soak_monitor.py` | 75,5 % | 269 | 66 |
+| `scripts/soak_monitor.py` | 74,5 % | 275 | 70 |
 | `scripts/transport_client.py` | 76,7 % | 970 | 226 |
 | `orakel/transport.py` | 85,6 % | 277 | 40 |
 
@@ -191,7 +190,7 @@ Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
 |---|---|
 | Versionierte Dateien (Mess-Commit) | 308 |
 | Python-Dateien | 157 |
-| Python-Zeilen | 47.156 |
+| Python-Zeilen | 47.168 |
 | Testdateien | 79 |
 | JavaScript / ES-Module | 22 / 10 |
 | CSS / HTML | 10 / 1 |
@@ -244,7 +243,7 @@ Längste Funktionen (nur `orakel/`):
 - Offene GitHub-Issues: **keine** (Stand 27.11.2026).
 - Der frühere Mess-Commit `f3298d4` liegt auf dem Branch
   `feature/trade-panel-verlauf`; der aktuelle Linux-CI-Wert stammt aus dem
-  Coverage-Job zu `e0ef25a`.
+  Coverage-Job zu `cceab6c`.
 
 ## 5. Was belastbar abgesichert ist
 
@@ -475,8 +474,8 @@ Linux/macOS im Projekt:
 git diff --check
 ```
 
-Erwartete Größenordnung auf dieser Maschine: 862 Tests in rund 155 s,
-Gesamt-Coverage 77,38 % unter Windows und 77,34 % im Linux-CI, Kern 93,71 %.
+Erwartete Größenordnung auf dieser Maschine: 862 Tests in rund 153 s,
+Gesamt-Coverage 77,36 % unter Windows und 77,33 % im Linux-CI, Kern 93,71 %.
 Abweichungen sind möglich und selbst ein Prüfpunkt.
 
 ## 9. Offene Datenlücken
