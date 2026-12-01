@@ -79,6 +79,17 @@ Vor dem Start zusätzlich prüfen:
   `health.jsonl` oder `monitor-status.json` anzulegen. Die inhaltliche Abnahme
   der Tiefenwerte bleibt dem 24-Stunden-Lauf vorbehalten.
 
+Startklar-Prüfung vor dem Start:
+
+```bash
+python scripts/soak_startklar.py
+```
+
+Das Skript prüft Backup-Fenster (Alter ≤ 48 h), Speicherpuffer (> 256 MB),
+Windows-Update-Pause und Netzstrom des Messrechners und meldet nur bei
+vollständiger Erfüllung Startklarheit (Exit-Code 0). Es startet keinen Lauf
+und verändert nichts.
+
 Start:
 
 ```bash
