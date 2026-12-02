@@ -1,9 +1,10 @@
 # 24-Stunden-Soak – Abnahmekriterien und Bericht
 
-**Stand:** 30. November 2026
+**Stand:** 2. Dezember 2026
 **Geltung:** Dauerbetrieb der Orakel-Engine
 **Werkzeuge:** `scripts/soak_monitor.py`, `scripts/soak_abnahme.py`,
-`scripts/soak_auto_abnahme.py`
+`scripts/soak_auto_abnahme.py`, `scripts/soak_startklar.py`,
+`scripts/pruefe_backup.py`
 
 ---
 
@@ -55,7 +56,9 @@ Voraussetzungen:
 2. `ORAKEL_TAKT=1` ist auf dem Zielhost gesetzt; `/api/health` meldet den Takt.
 3. Railway-/SSH-Zugang für die Tiefen-Samples ist vorhanden.
 4. Unter `/data/backups` liegt ein lesbares SQLite-Backup
-   (`orakel-*.db`); der Monitor prüft eine Kopie und die Integrität.
+   (`orakel-*.db`); der Monitor prüft eine Kopie und die Integrität. Vor dem
+   Start wird es nach dem Vorstart-Ablauf unten erneuert; ein automatisches
+   Tagesbackup gibt es auf dem Zielhost nicht.
 5. Es werden keine Zugangsdaten, Tokens oder personenbezogenen Daten in den
    Bericht übernommen.
 
@@ -79,16 +82,65 @@ Vor dem Start zusätzlich prüfen:
   `health.jsonl` oder `monitor-status.json` anzulegen. Die inhaltliche Abnahme
   der Tiefenwerte bleibt dem 24-Stunden-Lauf vorbehalten.
 
-Startklar-Prüfung vor dem Start:
+**Vorstart-Ablauf: Backup erneuern, Integrität und Restore prüfen,
+Startklarheit herstellen**
 
-```bash
-python scripts/soak_startklar.py
-```
+Auf dem Railway-Zielhost läuft **kein automatisches tägliches SQLite-Backup**.
+Geprüft am 2. Dezember 2026: Es gibt keinen Cron-Daemon (`crontab` fehlt,
+`/etc/cron.d` fehlt, kein Cron-Prozess), keinen systemd-Timer und im
+Railway-Projekt nur den einen Service `orakel`. PID 1 ist
+`python -m orakel ... serve --takt`; der Betriebsplan in `orakel/betrieb.py`
+enthält keinen Backup-Job. Der Nachtlauf mit Backup existiert nur als manueller
+CLI-Aufruf (`python -m orakel.nexus nacht`). Backups entstehen deshalb nur,
+wenn sie ausdrücklich angestossen werden. Vor jedem Soak ist dieser Ablauf zu
+wiederholen:
 
-Das Skript prüft Backup-Fenster (Alter ≤ 48 h), Speicherpuffer (> 256 MB),
-Windows-Update-Pause und Netzstrom des Messrechners und meldet nur bei
-vollständiger Erfüllung Startklarheit (Exit-Code 0). Es startet keinen Lauf
-und verändert nichts.
+1. **Backup erneuern.** Das Image enthält `pruefe_backup.py` unter
+   `/app/scripts/`. Der Aufruf nutzt die SQLite-Online-Backup-API und ist damit
+   auch bei laufender App konsistent (WAL):
+
+   ```bash
+   npx --yes @railway/cli@5.77.0 ssh --service orakel \
+     --environment production -- \
+     python /app/scripts/pruefe_backup.py \
+     --db /data/orakel.db --ordner /data/backups
+   ```
+
+   Erwartet: `Sicherung: /data/backups/orakel-<JJJJ-MM-TT>.db (... Bytes,
+   integrity ok)` und Exit-Code 0. Die Aufbewahrung entfernt dabei
+   Tagesstände, die älter als 7 Tage sind (sonntags zusätzlich 4
+   Wochenstände); das ist beabsichtigt. Ein Tagesstand desselben Tages wird
+   überschrieben.
+
+2. **Integrität und Restore prüfen.** Derselbe Aufruf mit `--pruefen` öffnet
+   die neueste Sicherung nur lesend (`mode=ro&immutable=1`) und vergleicht die
+   Zeilenzahlen aller Tabellen mit der laufenden Datenbank:
+
+   ```bash
+   npx --yes @railway/cli@5.77.0 ssh --service orakel \
+     --environment production -- \
+     python /app/scripts/pruefe_backup.py \
+     --db /data/orakel.db --ordner /data/backups --pruefen
+   ```
+
+   Erwartet: `Restore-Probe: orakel-<JJJJ-MM-TT>.db · integrity ok · <n>
+   Tabellen · OK` und Exit-Code 0. Eine Abweichung oder ein anderer
+   Integritätswert blockiert den Start; die Ursache ist vor einem neuen Backup
+   zu klären.
+
+3. **Startklarheit prüfen.** Auf dem Messrechner:
+
+   ```bash
+   python scripts/soak_startklar.py
+   ```
+
+   Das Skript liest das neueste Backup über die Tiefen-Probe und prüft
+   Backup-Fenster (Alter ≤ 48 h), Speicherpuffer (> 256 MB),
+   Windows-Update-Pause und Netzstrom des Messrechners. Exit-Code 0 bedeutet
+   startklar; jeder `[OFFEN]`-Punkt muss vor dem Start behoben sein. Es startet
+   keinen Lauf und verändert nichts. Nach einem frischen Backup liegt der
+   späteste Start bei Backup-Zeitpunkt + 24 h (48-h-Grenze minus 24-h-Lauf);
+   den Wert nennt die Ausgabe.
 
 Start:
 
@@ -301,9 +353,10 @@ Pflichtangaben im Bericht:
   `artifacts/backoff-fehlerfall/` belegt zwei aufeinanderfolgende Fehler und
   die Verdopplung des Backoffs, ist aber kein Teil der sauberen
   24-Stunden-Abnahme.
-- **Backup und Restore:** Geprüft wird eine Kopie des neuesten Backups
-  (`integrity_check` und Lesbarkeit). Ein vollständiges Live-Rollback oder ein
-  Restore-Test mit Dienstneustart ist damit nicht bewiesen.
+- **Backup und Restore:** Der Soak prüft eine Kopie des neuesten Backups
+  (`integrity_check` und Lesbarkeit); der Vorstart-Ablauf vergleicht zusätzlich
+  die Zeilenzahlen mit der laufenden Datenbank. Ein vollständiges Live-Rollback
+  oder ein Restore-Test mit Dienstneustart ist damit nicht bewiesen.
 - **Broker/Order:** Es gibt keinen Broker-Aufruf; Paper-only wird durch die
   bestehenden Invariantentests geschützt.
 - **Externe Dienste:** Ein Ausfall von Railway, GitHub oder Healthchecks ist
