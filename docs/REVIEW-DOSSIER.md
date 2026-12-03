@@ -1,8 +1,8 @@
 # Review-Dossier Orakel
 
-**Stand:** 3. Dezember 2026, Windows-Messstand zur Backup-Rotation im
-Vorstart auf Basis von `feat/soak-rotation-3-tage`; Linux-CI-Coverage zu
-demselben Branch; Arbeitsbaum beim Paketlauf sauber.
+**Stand:** 3. Dezember 2026, Windows-Messstand zur Restlaufzeit der
+Startklar-Prüfung auf Basis von `feat/startklar-restlaufzeit`;
+Linux-CI-Coverage zu demselben Branch; Arbeitsbaum beim Paketlauf sauber.
 **Zweck:** Eine externe KI soll das Repository realistisch einschätzen und die
 schwächsten Bereiche identifizieren. Dieses Dossier liefert dafür Architektur,
 Randbedingungen, gemessene Zahlen, Dateipfade und konkrete Prüfaufträge.
@@ -20,13 +20,13 @@ belegte Kandidatenliste, keine feststehende Wahrheit. Prüfe sie gegen den Code.
 > `trend_regime`) bleiben gültig. Der Strategie-Befund mit zehn Kandidaten und
 > null Bestandenen steht in [STRATEGIE-BEFUND.md](STRATEGIE-BEFUND.md).
 
-> **Nachmessung 03.12.2026:** 878 Tests, 15.679 Statements, 77,18 % Coverage
-> unter Windows, 77,15 % im Linux-CI und 93,71 % in den vier Kernmodulen bei
-> 47.905 Python-Zeilen. Der Linux-CI-Wert stammt aus dem Coverage-Job zu
-> `feat/soak-rotation-3-tage`; der Windows-Wert aus dem lokalen Lauf mit
-> demselben Stand. Neu gemessen wurde nach der Backup-Rotation im Vorstart
-> (drei Tagesstände statt 7 + 4) samt Tests; das Review-Paket prüft diesen
-> Stand im CI.
+> **Nachmessung 03.12.2026:** 878 Tests, 15.678 Statements, 77,37 % Coverage
+> unter Windows, 77,34 % im Linux-CI und 93,71 % in den vier Kernmodulen bei
+> 47.923 Python-Zeilen. Der Linux-CI-Wert stammt aus dem Coverage-Job zu
+> `feat/startklar-restlaufzeit`; der Windows-Wert aus dem lokalen Lauf mit
+> demselben Stand. Neu gemessen wurde nach der Restlaufzeit-Anzeige der
+> Startklar-Prüfung `scripts/soak_startklar.py` samt Tests; das Review-Paket
+> prüft diesen Stand im CI.
 
 ## 0. Auftrag an die reviewende KI
 
@@ -100,8 +100,8 @@ Details: [ARCHITEKTUR-KERN.md](ARCHITEKTUR-KERN.md).
 | Betriebssystem | Windows 11 (Build 10.0.26300), AMD64 |
 | Python | 3.12.10 im lokalen `.venv` |
 | CPUs | 14 |
-| Messzeitpunkt | 03.12.2026, Windows lokal zur Backup-Rotation; Linux-CI zu `feat/soak-rotation-3-tage` |
-| Suite | 878 Tests, 226,06 s Wanduhrzeit (Lauf mit Coverage) |
+| Messzeitpunkt | 03.12.2026, Windows lokal zur Restlaufzeit-Anzeige; Linux-CI zu `feat/startklar-restlaufzeit` |
+| Suite | 878 Tests, 196,89 s Wanduhrzeit (Lauf mit Coverage) |
 | Datenbank | SQLite, WAL, ein schreibender Prozess |
 
 Die Laufzeit ist maschinen- und cacheabhängig. Sie ist keine Zusage für CI
@@ -109,7 +109,7 @@ oder Produktion.
 
 ## 4. Gemessene Fakten
 
-Alle Werte wurden am 03.12.2026 auf dem Branch `feat/soak-rotation-3-tage`
+Alle Werte wurden am 03.12.2026 auf dem Branch `feat/startklar-restlaufzeit`
 mit den Befehlen aus Abschnitt 8 erhoben. Der Windows-Wert stammt aus dem
 lokalen Lauf, der Linux-CI-Wert aus dem Coverage-Job desselben Branch. Coverage
 zählt Statements, nicht Verhalten.
@@ -120,17 +120,17 @@ zählt Statements, nicht Verhalten.
 |---|---|
 | Tests | **878 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
 | Testdateien | 81 |
-| Statements gesamt (`orakel/` + `scripts/`) | 15.679 |
-| Coverage gesamt (Linux/CI) | **77,15 %** |
-| Coverage gesamt (Windows/lokal) | **77,18 %** |
+| Statements gesamt (`orakel/` + `scripts/`) | 15.678 |
+| Coverage gesamt (Linux/CI) | **77,34 %** |
+| Coverage gesamt (Windows/lokal) | **77,37 %** |
 | Coverage der vier Kernmodule zusammen | **93,71 %** |
 | CI-Untergrenze Kern | 85 % |
 | Skip-/Xfail-Marker in Tests | 0 |
 
-Die Linux-Coverage ist im CI zu `feat/soak-vorstart` gemessen; der Windows-Wert
-wurde lokal auf demselben Stand gemessen. Die Differenz von 0,04 Prozentpunkten
-ist plattformbedingt und selbst ein Prüfpunkt. Geprüft wird der zur Laufzeit
-passende Wert.
+Die Linux-Coverage ist im CI zu `feat/startklar-restlaufzeit` gemessen; der
+Windows-Wert wurde lokal auf demselben Stand gemessen. Die Differenz von 0,03
+Prozentpunkten ist plattformbedingt und selbst ein Prüfpunkt; geprüft wird der
+zur Laufzeit passende Wert.
 
 Kernmodule im Einzelnen:
 
@@ -148,7 +148,6 @@ Niedrige Coverage außerhalb des Kerns (nur Dateien ab 40 Statements):
 | `scripts/backoff_fehlerfall.py` | 0,0 % | 86 | 86 |
 | `scripts/seed_trade_panel.py` | 0,0 % | 85 | 85 |
 | `scripts/seed_widerspruch.py` | 0,0 % | 53 | 53 |
-| `scripts/soak_startklar.py` | 37,7 % | 114 | 71 |
 | `orakel/scheduler.py` | 42,9 % | 70 | 40 |
 | `orakel/web.py` | 48,8 % | 578 | 296 |
 | `orakel/sekretariat.py` | 48,7 % | 450 | 231 |
@@ -157,13 +156,14 @@ Niedrige Coverage außerhalb des Kerns (nur Dateien ab 40 Statements):
 | `scripts/pruefe_doku.py` | 54,3 % | 337 | 154 |
 | `orakel/watchdog.py` | 54,8 % | 93 | 42 |
 | `orakel/agents.py` | 61,6 % | 268 | 103 |
+| `scripts/soak_startklar.py` | 64,3 % | 115 | 41 |
 | `orakel/pipeline.py` | 66,7 % | 300 | 100 |
 | `orakel/company/handlers.py` | 68,7 % | 246 | 77 |
 | `scripts/soak_monitor.py` | 74,6 % | 276 | 70 |
 | `scripts/transport_client.py` | 76,4 % | 970 | 229 |
 | `orakel/transport.py` | 85,6 % | 277 | 40 |
 
-Sieben Dateien mit mindestens 40 Statements liegen unter 50 % Coverage.
+Sechs Dateien mit mindestens 40 Statements liegen unter 50 % Coverage.
 
 ### 4.2 Statische Prüfungen
 
@@ -191,7 +191,7 @@ Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
 |---|---|
 | Versionierte Dateien (Mess-Commit) | 312 |
 | Python-Dateien | 161 |
-| Python-Zeilen | 47.905 |
+| Python-Zeilen | 47.923 |
 | Testdateien | 81 |
 | JavaScript / ES-Module | 22 / 10 |
 | CSS / HTML | 10 / 1 |
@@ -475,8 +475,8 @@ Linux/macOS im Projekt:
 git diff --check
 ```
 
-Erwartete Größenordnung auf dieser Maschine: 878 Tests in rund 226 s,
-Gesamt-Coverage 77,18 % unter Windows und 77,15 % im Linux-CI, Kern 93,71 %.
+Erwartete Größenordnung auf dieser Maschine: 878 Tests in rund 197 s,
+Gesamt-Coverage 77,37 % unter Windows und 77,34 % im Linux-CI, Kern 93,71 %.
 Abweichungen sind möglich und selbst ein Prüfpunkt.
 
 ## 9. Offene Datenlücken
