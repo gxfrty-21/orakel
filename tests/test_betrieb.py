@@ -246,6 +246,21 @@ def test_health_warnt_zwei_stunden_vor_der_frischegrenze(cfg):
     assert daten["warnungen"] == 0
 
 
+def test_betriebsstatus_enthaelt_die_daten_vorwarnung(cfg):
+    db = Facts(cfg.db_pfad)
+    cfg._d["daten"]["max_kurs_alter_stunden_m15"] = 4.0
+    _reihe_bis(db, START - timedelta(hours=2, minutes=30))
+
+    daten = betrieb_status(cfg, db, START)
+
+    assert daten["datenfrische"][0]["frisch"] is True
+    assert daten["daten_vorwarnung"]["aktiv"] is True
+    assert daten["daten_vorwarnung"]["reihen"][0]["alter_stunden"] == 2.5
+    # Die bestehende Warnungslogik bleibt unverändert: keine neue Warnung.
+    assert not [w for w in daten["warnungen"]
+                if w["stufe"] in ("warnung", "fehler")]
+
+
 def test_health_vorwarnung_schweigt_unter_zwei_stunden(cfg):
     db = Facts(cfg.db_pfad)
     cfg._d["daten"]["max_kurs_alter_stunden_m15"] = 4.0

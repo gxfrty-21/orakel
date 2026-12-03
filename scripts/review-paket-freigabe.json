@@ -211,6 +211,10 @@
       "ziel": "dateien/scripts/nexus_claim_baseline.py"
     },
     {
+      "quelle": "scripts/pruefe-betrieb-vorwarnung.mjs",
+      "ziel": "dateien/scripts/pruefe-betrieb-vorwarnung.mjs"
+    },
+    {
       "quelle": "scripts/pruefe-text250.mjs",
       "ziel": "dateien/scripts/pruefe-text250.mjs"
     },

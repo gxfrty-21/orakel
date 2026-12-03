@@ -604,6 +604,7 @@ class Betrieb:
             "ressourcen": {**snapshot, "limits": self.grenzen.als_dict()},
             "daten": daten,
             "datenfrische": datenfrische,
+            "daten_vorwarnung": _daten_vorwarnung(datenfrische),
             "statistik": statistik,
             "letzte_laeufe": historie,
             "warnungen": warnungen,
@@ -662,5 +663,5 @@ def betrieb_health(cfg: Config, db: Facts,
         "db_mb": daten["ressourcen"]["db_mb"],
         "rss_mb": daten["ressourcen"].get("rss_mb"),
         # Vorwarnung vor der 4-h-Sperre; die Frischeprüfung bleibt unverändert.
-        "daten_vorwarnung": _daten_vorwarnung(daten["datenfrische"]),
+        "daten_vorwarnung": daten["daten_vorwarnung"],
     }
