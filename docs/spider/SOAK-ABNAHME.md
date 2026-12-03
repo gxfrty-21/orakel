@@ -154,7 +154,8 @@ bleiben der manuelle Weg, wenn ein Schritt genauer untersucht werden soll.
    startklar; jeder `[OFFEN]`-Punkt muss vor dem Start behoben sein. Es startet
    keinen Lauf und verändert nichts. Nach einem frischen Backup liegt der
    späteste Start bei Backup-Zeitpunkt + 24 h (48-h-Grenze minus 24-h-Lauf);
-   den Wert nennt die Ausgabe.
+   die Ausgabe nennt diesen Zeitpunkt und die Restlaufzeit in Stunden
+   (`Start bis … möglich (Restlaufzeit 23.98 h)`).
 
 Start:
 
