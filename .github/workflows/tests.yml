@@ -71,11 +71,6 @@ jobs:
         with:
           node-version: "22"
 
-      # Frühwarnung gegen Dossier-Drift: Testzahl, Python-Zeilen und Dateizahl
-      # müssen zur Messung passen, bevor die Suite überhaupt läuft.
-      - name: Dossier-Zahlen prüfen
-        run: python scripts/pruefe_dossier_zahlen.py
-
       # Als Modul aufrufen, damit das Repo-Root für "import orakel" im Pfad liegt.
       # Protokoll und JUnit-XML werden als Artefakt an den Review-Job gegeben,
       # damit die Suite nur einmal läuft.
@@ -88,6 +83,12 @@ jobs:
           code=${PIPESTATUS[0]}
           echo "$code" > artifacts/pytest/exit_code
           exit "$code"
+
+      # Dossier-Drift fällt nach der Suite auf: Testzahl, Python-Zeilen und
+      # Dateizahl müssen passen. Die Testzahl kommt aus dem JUnit-Bericht,
+      # übersprungene Tests zählen nicht als bestanden.
+      - name: Dossier-Zahlen prüfen
+        run: python scripts/pruefe_dossier_zahlen.py --junit artifacts/pytest/junit.xml
 
       - name: pytest-Evidenz hochladen
         if: always()

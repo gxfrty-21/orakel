@@ -43,3 +43,22 @@ def test_gleiche_zahlen_melden_nichts():
 def test_fehlende_angabe_ist_ein_fehler():
     with pytest.raises(ValueError, match="Python-Zeilen"):
         modul.dossier_zahlen("| Tests | **884 bestanden** |")
+
+
+def test_junit_zaehlt_uebersprungene_nicht_als_bestanden(tmp_path):
+    bericht = tmp_path / "junit.xml"
+    bericht.write_text(
+        '<testsuites>'
+        '<testsuite tests="10" failures="1" errors="0" skipped="2"/>'
+        '<testsuite tests="5" failures="0" errors="1" skipped="0"/>'
+        '</testsuites>',
+        encoding="utf-8",
+    )
+
+    # 10 - 1 - 2 = 7, 5 - 1 = 4; die Summe der tests-Angaben (15) wäre falsch.
+    assert modul.bestandene_aus_junit(bericht) == 11
+
+
+def test_fehlender_junit_bericht_ist_ein_fehler(tmp_path):
+    with pytest.raises(ValueError, match="JUnit-Bericht fehlt"):
+        modul.bestandene_aus_junit(tmp_path / "fehlt.xml")

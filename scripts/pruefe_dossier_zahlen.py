@@ -2,14 +2,17 @@
 """Prüft die Kopfzahlen des Review-Dossiers gegen die Messung.
 
 Verglichen werden die bestandene Testzahl, die Python-Zeilen und die
-versionierten Dateien. Der Lauf braucht keine Coverage-Evidenz und läuft in der
-CI vor der Suite; die exakte Prüfung gegen JUnit bleibt beim Review-Paket.
+versionierten Dateien. Die Testzahl kommt aus dem JUnit-Bericht des
+pytest-Laufs; übersprungene Tests zählen damit nicht als bestanden und lösen
+keine falsche Drift aus. Der Lauf braucht keine Coverage-Evidenz.
 """
 from __future__ import annotations
 
+import argparse
 import re
 import subprocess
 import sys
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 WURZEL = Path(__file__).resolve().parents[1]
@@ -46,6 +49,25 @@ def dossier_zahlen(text: str) -> dict[str, int]:
     return werte
 
 
+def bestandene_aus_junit(pfad: Path) -> int:
+    """Summiert bestandene Tests aus JUnit; übersprungene und fehlerhafte nicht."""
+    try:
+        wurzel = ET.parse(pfad).getroot()  # noqa: S314 - eigener JUnit-Bericht aus dem CI-Lauf
+    except FileNotFoundError as fehler:
+        raise ValueError(f"JUnit-Bericht fehlt: {pfad}") from fehler
+    suiten = [wurzel] if wurzel.tag == "testsuite" else wurzel.findall("testsuite")
+    if not suiten:
+        raise ValueError(f"JUnit-Bericht enthält keine testsuite: {pfad}")
+    bestanden = 0
+    for suite in suiten:
+        tests = int(suite.get("tests") or 0)
+        nicht_bestanden = (int(suite.get("failures") or 0)
+                           + int(suite.get("errors") or 0)
+                           + int(suite.get("skipped") or 0))
+        bestanden += max(0, tests - nicht_bestanden)
+    return bestanden
+
+
 def git(*argumente: str) -> str:
     return subprocess.run(  # noqa: S603 - feste Argumentliste, keine Shell
         ["git", *argumente],  # noqa: S607 - Programmname fest verdrahtet
@@ -61,16 +83,6 @@ def messe_python_zeilen(dateien: list[str]) -> int:
                for pfad in dateien if pfad.endswith(".py"))
 
 
-def messe_testzahl() -> int:
-    ausgabe = subprocess.run(  # noqa: S603 - fester Programmaufruf, keine Shell
-        [sys.executable, "-m", "pytest", "--collect-only", "-q"],  # noqa: S607 - voller Pfad
-        cwd=WURZEL, capture_output=True, text=True, check=True).stdout
-    treffer = re.search(r"(\d+) tests? collected", ausgabe)
-    if treffer is None:
-        raise ValueError("pytest --collect-only nennt keine Testzahl.")
-    return int(treffer.group(1))
-
-
 def vergleiche(dossier: dict[str, int], ist: dict[str, int]) -> list[str]:
     """Liefert je abweichender Kennzahl eine Meldung."""
     return [
@@ -81,11 +93,17 @@ def vergleiche(dossier: dict[str, int], ist: dict[str, int]) -> list[str]:
     ]
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--junit", required=True,
+        help="JUnit-Bericht des pytest-Laufs (z. B. artifacts/pytest/junit.xml)",
+    )
+    args = parser.parse_args(argv)
     dossier = dossier_zahlen(DOSSIER.read_text(encoding="utf-8"))
     dateien = messe_dateien()
     ist = {
-        "tests": messe_testzahl(),
+        "tests": bestandene_aus_junit(Path(args.junit)),
         "python_zeilen": messe_python_zeilen(dateien),
         "dateien": len(dateien),
     }
