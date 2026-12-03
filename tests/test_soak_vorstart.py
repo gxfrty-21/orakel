@@ -4,8 +4,6 @@ import importlib.util
 import sys
 from pathlib import Path
 
-import pytest
-
 ROOT = Path(__file__).resolve().parents[1]
 
 SICHERUNG = "Sicherung: /data/backups/orakel-2026-12-03.db (21057536 Bytes, integrity ok)\n"
@@ -56,69 +54,69 @@ def _fern(monkeypatch, modul, antworten):
 def test_sicherungszeile_wird_gelesen():
     modul = _modul()
 
-    daten = modul.sicherung_lesen(SICHERUNG)
-
-    assert daten == {
+    assert modul.sicherung_lesen(SICHERUNG) == {
         "pfad": "/data/backups/orakel-2026-12-03.db",
         "bytes": 21057536,
         "integrity": "ok",
-        "ok": True,
     }
     assert modul.sicherung_lesen("FEHLER: Datenbank fehlt: /data/orakel.db") is None
-
-
-def test_nicht_integere_sicherung_gilt_nicht_als_nachweis():
-    modul = _modul()
-
-    daten = modul.sicherung_lesen(SICHERUNG.replace("integrity ok", "integrity malformed"))
-
-    assert daten is not None
-    assert daten["ok"] is False
 
 
 def test_restore_probe_wird_gelesen():
     modul = _modul()
 
-    daten = modul.restore_lesen(RESTORE)
-
-    assert daten == {
+    assert modul.restore_lesen(RESTORE) == {
         "pfad": "orakel-2026-12-03.db",
         "integrity": "ok",
         "tabellen": 47,
-        "abweichungen": False,
-        "ok": True,
+        "status": "OK",
     }
     assert modul.restore_lesen("keine Ausgabe") is None
 
 
-def test_restore_mit_abweichungen_ist_kein_nachweis():
+def test_fehlende_cli_gilt_als_aufruffehler(monkeypatch):
     modul = _modul()
 
-    daten = modul.restore_lesen(RESTORE.replace("· OK", "· ABWEICHUNGEN"))
+    def ohne_npx(*teile):
+        raise RuntimeError("npx nicht gefunden; Node.js installieren oder PATH prüfen")
 
-    assert daten is not None
-    assert daten["abweichungen"] is True
-    assert daten["ok"] is False
+    monkeypatch.setattr(modul, "railway_befehl", ohne_npx)
+
+    assert modul.fern_ausfuehren(["--db", "/data/orakel.db"], 5.0) == (
+        127,
+        "",
+        "npx nicht gefunden; Node.js installieren oder PATH prüfen",
+    )
 
 
-def test_railway_aufruf_nutzt_gepinnte_cli(monkeypatch):
+def test_fern_aufruf_haengt_skript_und_argumente_an(monkeypatch):
     modul = _modul()
-    monkeypatch.setattr(modul.shutil, "which",
-                        lambda name: "npx.cmd" if name == "npx.cmd" else None)
+    gesehen: dict[str, object] = {}
 
-    assert modul.railway_aufruf() == [
-        "npx.cmd", "--yes", "@railway/cli@5.77.0", "ssh",
-        "--service", "orakel", "--environment", "production", "--",
-    ]
+    class Fertig:
+        returncode = 0
+        stdout = "Ausgabe"
+        stderr = ""
 
+    def fake_befehl(*teile):
+        gesehen["befehl"] = teile
+        return ["railway-befehl"]
 
-def test_fehlendes_npx_bricht_den_aufruf_ab(monkeypatch):
-    modul = _modul()
-    monkeypatch.setattr(modul.shutil, "which", lambda name: None)
+    def fake_run(befehl, **kwargs):
+        gesehen["aufruf"] = befehl
+        return Fertig()
 
-    with pytest.raises(RuntimeError, match="npx"):
-        modul.railway_aufruf()
-    assert modul.fern_ausfuehren(["--db", "/data/orakel.db"], 5.0)[0] == 127
+    monkeypatch.setattr(modul, "railway_befehl", fake_befehl)
+    monkeypatch.setattr(modul.subprocess, "run", fake_run)
+
+    assert modul.fern_ausfuehren(["--db", "/data/orakel.db"], 5.0) == (0, "Ausgabe", "")
+    assert gesehen["aufruf"] == ["railway-befehl"]
+    assert gesehen["befehl"] == (
+        "python",
+        "/app/scripts/pruefe_backup.py",
+        "--db",
+        "/data/orakel.db",
+    )
 
 
 def test_vorstart_fuehrt_backup_restore_und_startklar_aus(monkeypatch, capsys):
@@ -165,6 +163,20 @@ def test_backup_ohne_sicherungszeile_gilt_als_abbruch(monkeypatch, capsys):
     assert "Ausgabe ohne Sicherungszeile" in capsys.readouterr().out
 
 
+def test_nicht_integere_sicherung_gilt_nicht_als_nachweis(monkeypatch, capsys):
+    modul = _modul()
+    _argv(monkeypatch)
+    _startklar_gruen(monkeypatch, modul)
+    aufrufe = _fern(
+        monkeypatch, modul, [(0, SICHERUNG.replace("integrity ok", "integrity malformed"), "")]
+    )
+
+    assert modul.main() == 2
+
+    assert len(aufrufe) == 1
+    assert "ABGEBROCHEN" in capsys.readouterr().out
+
+
 def test_offene_restore_probe_bleibt_offen(monkeypatch, capsys):
     modul = _modul()
     _argv(monkeypatch)
@@ -175,7 +187,7 @@ def test_offene_restore_probe_bleibt_offen(monkeypatch, capsys):
     assert modul.main() == 1
 
     ausgabe = capsys.readouterr().out
-    assert "GEPLANTER LAUF" in ausgabe
+    assert "ABWEICHUNGEN" in ausgabe
     assert "ERGEBNIS: NICHT STARTKLAR" in ausgabe
     assert "Restore-Probe" in ausgabe
 

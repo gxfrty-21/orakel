@@ -22,7 +22,6 @@ from __future__ import annotations
 
 import argparse
 import re
-import shutil
 import subprocess
 import sys
 from datetime import datetime, timezone
@@ -32,10 +31,8 @@ from typing import Any
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import soak_startklar  # noqa: E402 - Pfad oben ergänzt
-from soak_monitor import RAILWAY_CLI_VERSION  # noqa: E402 - Pfad oben ergänzt
+from soak_monitor import railway_befehl  # noqa: E402 - Pfad oben ergänzt
 
-SERVICE = "orakel"
-UMGEBUNG = "production"
 DB_PFAD = "/data/orakel.db"
 BACKUP_ORDNER = "/data/backups"
 PRUEFSKRIPT = "/app/scripts/pruefe_backup.py"
@@ -55,41 +52,15 @@ RESTORE = re.compile(
 )
 
 
-def railway_aufruf() -> list[str]:
-    """Baut den Railway-SSH-Aufruf mit dem auf diesem System vorhandenen npx.
-
-    Unter nativem Windows heisst der Starter ``npx.cmd``; ein festes ``npx``
-    scheitert dort mit ``FileNotFoundError``. Die CLI-Version ist gepinnt,
-    damit der Vorstart nicht unbemerkt eine andere CLI benutzt.
-    """
-    npx = shutil.which("npx") or shutil.which("npx.cmd")
-    if not npx:
-        raise RuntimeError("npx nicht gefunden; Node.js installieren oder PATH prüfen")
-    return [
-        npx,
-        "--yes",
-        f"@railway/cli@{RAILWAY_CLI_VERSION}",
-        "ssh",
-        "--service",
-        SERVICE,
-        "--environment",
-        UMGEBUNG,
-        "--",
-    ]
-
-
 def fern_ausfuehren(argumente: list[str], timeout: float) -> tuple[int, str, str]:
     """Führt ``pruefe_backup.py`` mit ``argumente`` auf dem Zielhost aus.
 
-    Liefert ``(exit_code, stdout, stderr)``. Fehlende CLI und Zeitüberschreitung
-    werden zu eigenen Exit-Codes, damit der Aufrufer sie von einem fachlichen
-    Fehler des Backup-Skripts unterscheiden kann.
+    Liefert ``(exit_code, stdout, stderr)``. Fehlende CLI (127) und
+    Zeitüberschreitung (124) bekommen eigene Codes, damit der Aufrufer sie von
+    einem fachlichen Fehler des Backup-Skripts unterscheiden kann.
     """
     try:
-        befehl = railway_aufruf() + [PYTHON, PRUEFSKRIPT, *argumente]
-    except RuntimeError as fehler:
-        return 127, "", str(fehler)
-    try:
+        befehl = railway_befehl(PYTHON, PRUEFSKRIPT, *argumente)
         proc = subprocess.run(  # noqa: S603 - feste Argumentliste, ohne Shell
             befehl,
             capture_output=True,
@@ -99,8 +70,8 @@ def fern_ausfuehren(argumente: list[str], timeout: float) -> tuple[int, str, str
         )
     except subprocess.TimeoutExpired:
         return 124, "", f"Zeitüberschreitung nach {timeout:g} s"
-    except OSError as fehler:
-        return 127, "", f"Start fehlgeschlagen: {fehler}"
+    except (OSError, RuntimeError) as fehler:
+        return 127, "", str(fehler)
     return proc.returncode, proc.stdout or "", proc.stderr or ""
 
 
@@ -113,12 +84,11 @@ def sicherung_lesen(ausgabe: str) -> dict[str, Any] | None:
         "pfad": treffer["pfad"],
         "bytes": int(treffer["bytes"]),
         "integrity": treffer["integrity"],
-        "ok": treffer["integrity"] == "ok",
     }
 
 
 def restore_lesen(ausgabe: str) -> dict[str, Any] | None:
-    """Liest die Restore-Probe samt Tabellenzahl und Zeilenvergleich."""
+    """Liest die Restore-Probe samt Tabellenzahl und Ergebnis des Zeilenvergleichs."""
     treffer = RESTORE.search(ausgabe)
     if treffer is None:
         return None
@@ -126,8 +96,7 @@ def restore_lesen(ausgabe: str) -> dict[str, Any] | None:
         "pfad": treffer["pfad"],
         "integrity": treffer["integrity"],
         "tabellen": int(treffer["tabellen"]),
-        "abweichungen": treffer["status"] != "OK",
-        "ok": treffer["integrity"] == "ok" and treffer["status"] == "OK",
+        "status": treffer["status"],
     }
 
 
@@ -162,7 +131,7 @@ def main() -> int:
 
     jetzt = datetime.now(timezone.utc)
     print(f"SOAK-VORSTART {jetzt:%Y-%m-%dT%H:%M:%SZ}")
-    print(f"ZIELHOST {SERVICE}/{UMGEBUNG} · DB {DB_PFAD} · BACKUPS {BACKUP_ORDNER}")
+    print(f"ZIELHOST orakel/production · DB {DB_PFAD} · BACKUPS {BACKUP_ORDNER}")
     print()
 
     print("SCHRITT 1/3 Backup auf dem Zielhost")
@@ -171,7 +140,7 @@ def main() -> int:
     )
     _zeige(ausgabe)
     backup = sicherung_lesen(ausgabe)
-    if code != 0 or backup is None or not backup["ok"]:
+    if code != 0 or backup is None or backup["integrity"] != "ok":
         grund = _fehlertext(fehler) or "Ausgabe ohne Sicherungszeile"
         _melde("FEHLER", f"Backup nicht angelegt (Exit {code}): {grund}")
         print()
@@ -193,7 +162,12 @@ def main() -> int:
     )
     _zeige(ausgabe)
     restore = restore_lesen(ausgabe)
-    restore_ok = code == 0 and restore is not None and bool(restore["ok"])
+    restore_ok = (
+        code == 0
+        and restore is not None
+        and restore["integrity"] == "ok"
+        and restore["status"] == "OK"
+    )
     if restore is None:
         grund = _fehlertext(fehler) or "Ausgabe ohne Restore-Zeile"
         _melde("FEHLER", f"Restore-Probe nicht auswertbar (Exit {code}): {grund}")
@@ -204,11 +178,10 @@ def main() -> int:
             f"integrity {restore['integrity']}",
         )
     else:
-        vergleich = "Zeilenvergleich mit Abweichungen" if restore["abweichungen"] \
-            else "Zeilenvergleich ohne Befund"
         _melde(
             "OFFEN",
-            f"Restore: integrity {restore['integrity']}, {vergleich} (Exit {code})",
+            f"Restore: integrity {restore['integrity']}, Zeilenvergleich "
+            f"{restore['status']}, {restore['tabellen']} Tabellen (Exit {code})",
         )
 
     print()
