@@ -583,6 +583,14 @@
       "ziel": "dateien/orakel/migrations/0007_lernen.sql"
     },
     {
+      "quelle": "orakel/migrations/0008_datenimporte_nachziehen.down.sql",
+      "ziel": "dateien/orakel/migrations/0008_datenimporte_nachziehen.down.sql"
+    },
+    {
+      "quelle": "orakel/migrations/0008_datenimporte_nachziehen.sql",
+      "ziel": "dateien/orakel/migrations/0008_datenimporte_nachziehen.sql"
+    },
+    {
       "quelle": "orakel/pipeline.py",
       "ziel": "dateien/orakel/pipeline.py"
     },
