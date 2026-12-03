@@ -8,6 +8,8 @@ orakel.db
 orakel.db-journal
 orakel.db-wal
 orakel.db-shm
+# Migrationssicherungen der lokalen DB, inklusive -shm/-wal
+*.vor-migration-*.bak*
 vault/
 dashboard.json
 *.log

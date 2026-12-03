@@ -35,7 +35,9 @@ setzt der Aufrufer vor der Transaktion.
    Spalten. Bestehende Zeilen bleiben dabei erhalten.
 3. Vor jedem Lauf, der auf einer bestehenden Datenbank tatsächlich etwas
    ändert, entsteht per SQLite-Online-Backup eine Sicherung
-   `<db>.vor-migration-JJJJMMTT-HHMMSS.bak` neben der Datenbank.
+   `<db>.vor-migration-JJJJMMTT-HHMMSS.bak` neben der Datenbank. Diese
+   Sicherungen bleiben lokal; `.gitignore` schliesst `*.vor-migration-*.bak*`
+   samt `-shm`/`-wal`-Begleitdateien aus.
 4. Jede offene Migration wird ausgeführt und mit Nummer, Name und Zeitpunkt in
    `schema_migrationen` eingetragen. `PRAGMA user_version` spiegelt danach die
    höchste angewendete Nummer.
