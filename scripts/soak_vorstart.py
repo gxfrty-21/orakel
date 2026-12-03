@@ -36,6 +36,12 @@ from soak_monitor import railway_befehl  # noqa: E402 - Pfad oben ergänzt
 DB_PFAD = "/data/orakel.db"
 BACKUP_ORDNER = "/data/backups"
 PRUEFSKRIPT = "/app/scripts/pruefe_backup.py"
+# Aufbewahrung auf dem Zielhost: Das Trial-Volume hat 433 MiB nutzbar und
+# verlangt 256 MiB freien Puffer, deshalb passen nur drei Tagesstaende ohne
+# Wochenstand. Das neue Backup entsteht vor jeder Loeschung und wird nie
+# entfernt; ohne diese Grenzen gilt der Standard 7 + 4 Staende.
+TAGESSTAENDE = 3
+WOCHENSTAENDE = 0
 PYTHON = "python"
 TIMEOUT_SEKUNDEN = 180.0
 # Railway druckt bei jedem SSH-Aufruf einen Hinweis zu railway.json. Er ist
@@ -136,7 +142,13 @@ def main() -> int:
 
     print("SCHRITT 1/3 Backup auf dem Zielhost")
     code, ausgabe, fehler = fern_ausfuehren(
-        ["--db", DB_PFAD, "--ordner", BACKUP_ORDNER], args.timeout
+        [
+            "--db", DB_PFAD,
+            "--ordner", BACKUP_ORDNER,
+            "--tage", str(TAGESSTAENDE),
+            "--wochen", str(WOCHENSTAENDE),
+        ],
+        args.timeout,
     )
     _zeige(ausgabe)
     backup = sicherung_lesen(ausgabe)

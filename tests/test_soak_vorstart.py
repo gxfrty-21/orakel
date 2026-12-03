@@ -127,15 +127,31 @@ def test_vorstart_fuehrt_backup_restore_und_startklar_aus(monkeypatch, capsys):
 
     assert modul.main() == 0
 
-    assert aufrufe == [
-        ["--db", "/data/orakel.db", "--ordner", "/data/backups"],
-        ["--db", "/data/orakel.db", "--ordner", "/data/backups", "--pruefen"],
+    assert aufrufe[1] == [
+        "--db", "/data/orakel.db", "--ordner", "/data/backups", "--pruefen",
     ]
     ausgabe = capsys.readouterr().out
     assert "SCHRITT 1/3" in ausgabe
     assert "SCHRITT 3/3" in ausgabe
     assert "21057536 Bytes" in ausgabe
     assert "ERGEBNIS: STARTKLAR" in ausgabe
+
+
+def test_backup_haelt_nur_drei_tagesstaende(monkeypatch):
+    """Der Vorstart reicht die Aufbewahrungsgrenzen des Backup-Skripts durch."""
+    modul = _modul()
+    _argv(monkeypatch)
+    _startklar_gruen(monkeypatch, modul)
+    aufrufe = _fern(monkeypatch, modul, [(0, SICHERUNG, ""), (0, RESTORE, "")])
+
+    assert modul.main() == 0
+
+    assert aufrufe[0] == [
+        "--db", "/data/orakel.db", "--ordner", "/data/backups",
+        "--tage", "3", "--wochen", "0",
+    ]
+    # Die Restore-Prüfung liest nur; Aufbewahrungsgrenzen gehören nicht dazu.
+    assert "--tage" not in aufrufe[1]
 
 
 def test_ohne_frisches_backup_entfaellt_die_startklar_pruefung(monkeypatch, capsys):
