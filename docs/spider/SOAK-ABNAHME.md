@@ -4,7 +4,7 @@
 **Geltung:** Dauerbetrieb der Orakel-Engine
 **Werkzeuge:** `scripts/soak_monitor.py`, `scripts/soak_abnahme.py`,
 `scripts/soak_auto_abnahme.py`, `scripts/soak_startklar.py`,
-`scripts/pruefe_backup.py`
+`scripts/soak_vorstart.py`, `scripts/pruefe_backup.py`
 
 ---
 
@@ -94,6 +94,20 @@ enthält keinen Backup-Job. Der Nachtlauf mit Backup existiert nur als manueller
 CLI-Aufruf (`python -m orakel.nexus nacht`). Backups entstehen deshalb nur,
 wenn sie ausdrücklich angestossen werden. Vor jedem Soak ist dieser Ablauf zu
 wiederholen:
+
+**Kurzweg: alle drei Schritte in einem Lauf**
+
+```bash
+python scripts/soak_vorstart.py
+```
+
+Das Skript legt den Tagesstand über Railway-SSH an, prüft Integrität und
+Restore (Zeilenzahlen aller Tabellen gegen die laufende Datenbank) und ruft
+danach die Startklar-Prüfung auf. Exit-Code `0` bedeutet startklar, `1` eine
+fehlerhafte Restore-Probe oder eine offene Bedingung, `2` einen Abbruch vor
+der Startklar-Prüfung, weil kein Backup angelegt wurde oder der Zielhost
+nicht erreichbar ist. Es startet keinen Soak. Die Einzelschritte unten
+bleiben der manuelle Weg, wenn ein Schritt genauer untersucht werden soll.
 
 1. **Backup erneuern.** Das Image enthält `pruefe_backup.py` unter
    `/app/scripts/`. Der Aufruf nutzt die SQLite-Online-Backup-API und ist damit
