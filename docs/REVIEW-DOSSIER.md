@@ -1,8 +1,8 @@
 # Review-Dossier Orakel
 
-**Stand:** 1. Dezember 2026, Windows-Messstand nach der Startklar-Prüfung auf
-Basis `a948cfd`; Linux-CI-Coverage zu `a948cfd`; Arbeitsbaum beim Paketlauf
-sauber.
+**Stand:** 3. Dezember 2026, Windows-Messstand zum Soak-Vorstart auf Basis von
+`feat/soak-vorstart` (PR #341); Linux-CI-Coverage zu demselben Branch;
+Arbeitsbaum beim Paketlauf sauber.
 **Zweck:** Eine externe KI soll das Repository realistisch einschätzen und die
 schwächsten Bereiche identifizieren. Dieses Dossier liefert dafür Architektur,
 Randbedingungen, gemessene Zahlen, Dateipfade und konkrete Prüfaufträge.
@@ -20,12 +20,13 @@ belegte Kandidatenliste, keine feststehende Wahrheit. Prüfe sie gegen den Code.
 > `trend_regime`) bleiben gültig. Der Strategie-Befund mit zehn Kandidaten und
 > null Bestandenen steht in [STRATEGIE-BEFUND.md](STRATEGIE-BEFUND.md).
 
-> **Nachmessung 01.12.2026:** 867 Tests, 15.582 Statements, 77,07 % Coverage
-> unter Windows, 77,04 % im Linux-CI und 93,71 % in den vier Kernmodulen bei
-> 47.464 Python-Zeilen. Der Linux-CI-Wert stammt aus dem Coverage-Job zu
-> `a948cfd`; der Windows-Wert aus dem lokalen Lauf mit demselben Stand. Neu
-> gemessen wurde nach der Startklar-Prüfung `scripts/soak_startklar.py` samt
-> Tests; das Review-Paket prüft diesen Stand im CI.
+> **Nachmessung 03.12.2026:** 877 Tests, 15.677 Statements, 77,18 % Coverage
+> unter Windows, 77,14 % im Linux-CI und 93,71 % in den vier Kernmodulen bei
+> 47.877 Python-Zeilen. Der Linux-CI-Wert stammt aus dem Coverage-Job zu
+> `feat/soak-vorstart` (PR #341); der Windows-Wert aus dem lokalen Lauf mit
+> demselben Stand. Neu gemessen wurde nach dem Soak-Vorstart
+> `scripts/soak_vorstart.py` samt Tests; das Review-Paket prüft diesen Stand
+> im CI.
 
 ## 0. Auftrag an die reviewende KI
 
@@ -99,8 +100,8 @@ Details: [ARCHITEKTUR-KERN.md](ARCHITEKTUR-KERN.md).
 | Betriebssystem | Windows 11 (Build 10.0.26300), AMD64 |
 | Python | 3.12.10 im lokalen `.venv` |
 | CPUs | 14 |
-| Messzeitpunkt | 01.12.2026, Windows lokal nach der Startklar-Prüfung; Linux-CI zu `a948cfd` |
-| Suite | 867 Tests, 152,20 s Wanduhrzeit (Lauf mit Coverage) |
+| Messzeitpunkt | 03.12.2026, Windows lokal zum Soak-Vorstart; Linux-CI zu `feat/soak-vorstart` |
+| Suite | 877 Tests, 152,32 s Wanduhrzeit (Lauf mit Coverage) |
 | Datenbank | SQLite, WAL, ein schreibender Prozess |
 
 Die Laufzeit ist maschinen- und cacheabhängig. Sie ist keine Zusage für CI
@@ -108,26 +109,26 @@ oder Produktion.
 
 ## 4. Gemessene Fakten
 
-Alle Werte wurden am 01.12.2026 auf dem Branch `feat/soak-startklar-skript`
+Alle Werte wurden am 03.12.2026 auf dem Branch `feat/soak-vorstart`
 mit den Befehlen aus Abschnitt 8 erhoben. Der Windows-Wert stammt aus dem
-lokalen Lauf, der Linux-CI-Wert aus dem Coverage-Job zu `a948cfd`. Coverage
+lokalen Lauf, der Linux-CI-Wert aus dem Coverage-Job desselben Branch. Coverage
 zählt Statements, nicht Verhalten.
 
 ### 4.1 Tests und Coverage
 
 | Kennzahl | Wert |
 |---|---|
-| Tests | **867 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
-| Testdateien | 80 |
-| Statements gesamt (`orakel/` + `scripts/`) | 15.582 |
-| Coverage gesamt (Linux/CI) | **77,04 %** |
-| Coverage gesamt (Windows/lokal) | **77,07 %** |
+| Tests | **877 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
+| Testdateien | 81 |
+| Statements gesamt (`orakel/` + `scripts/`) | 15.677 |
+| Coverage gesamt (Linux/CI) | **77,14 %** |
+| Coverage gesamt (Windows/lokal) | **77,18 %** |
 | Coverage der vier Kernmodule zusammen | **93,71 %** |
 | CI-Untergrenze Kern | 85 % |
 | Skip-/Xfail-Marker in Tests | 0 |
 
-Die Linux-Coverage ist im CI zum Commit `a948cfd` gemessen; der Windows-Wert
-wurde lokal auf demselben Stand gemessen. Die Differenz von 0,03 Prozentpunkten
+Die Linux-Coverage ist im CI zu `feat/soak-vorstart` gemessen; der Windows-Wert
+wurde lokal auf demselben Stand gemessen. Die Differenz von 0,04 Prozentpunkten
 ist plattformbedingt und selbst ein Prüfpunkt. Geprüft wird der zur Laufzeit
 passende Wert.
 
@@ -158,7 +159,7 @@ Niedrige Coverage außerhalb des Kerns (nur Dateien ab 40 Statements):
 | `orakel/agents.py` | 61,6 % | 268 | 103 |
 | `orakel/pipeline.py` | 66,7 % | 300 | 100 |
 | `orakel/company/handlers.py` | 68,7 % | 246 | 77 |
-| `scripts/soak_monitor.py` | 74,5 % | 275 | 70 |
+| `scripts/soak_monitor.py` | 74,6 % | 276 | 70 |
 | `scripts/transport_client.py` | 76,4 % | 970 | 229 |
 | `orakel/transport.py` | 85,6 % | 277 | 40 |
 
@@ -188,10 +189,10 @@ Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
 
 | Kennzahl | Wert |
 |---|---|
-| Versionierte Dateien (Mess-Commit) | 310 |
-| Python-Dateien | 159 |
-| Python-Zeilen | 47.464 |
-| Testdateien | 80 |
+| Versionierte Dateien (Mess-Commit) | 312 |
+| Python-Dateien | 161 |
+| Python-Zeilen | 47.877 |
+| Testdateien | 81 |
 | JavaScript / ES-Module | 22 / 10 |
 | CSS / HTML | 10 / 1 |
 | SQL-Migrationen | 14 (7 hoch, 7 zurück) |
@@ -243,7 +244,7 @@ Längste Funktionen (nur `orakel/`):
 - Offene GitHub-Issues: **keine** (Stand 27.11.2026).
 - Der frühere Mess-Commit `f3298d4` liegt auf dem Branch
   `feature/trade-panel-verlauf`; der aktuelle Linux-CI-Wert stammt aus dem
-  Coverage-Job zu `cceab6c`.
+  Coverage-Job zu `feat/soak-vorstart` (PR #341).
 
 ## 5. Was belastbar abgesichert ist
 
@@ -474,8 +475,8 @@ Linux/macOS im Projekt:
 git diff --check
 ```
 
-Erwartete Größenordnung auf dieser Maschine: 867 Tests in rund 152 s,
-Gesamt-Coverage 77,07 % unter Windows und 77,04 % im Linux-CI, Kern 93,71 %.
+Erwartete Größenordnung auf dieser Maschine: 877 Tests in rund 152 s,
+Gesamt-Coverage 77,18 % unter Windows und 77,14 % im Linux-CI, Kern 93,71 %.
 Abweichungen sind möglich und selbst ein Prüfpunkt.
 
 ## 9. Offene Datenlücken
