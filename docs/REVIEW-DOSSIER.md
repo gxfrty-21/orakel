@@ -20,13 +20,12 @@ belegte Kandidatenliste, keine feststehende Wahrheit. Prüfe sie gegen den Code.
 > `trend_regime`) bleiben gültig. Der Strategie-Befund mit zehn Kandidaten und
 > null Bestandenen steht in [STRATEGIE-BEFUND.md](STRATEGIE-BEFUND.md).
 
-> **Nachmessung 03.12.2026:** 879 Tests, 15.680 Statements, 77,37 % Coverage
-> unter Windows, 77,34 % im Linux-CI und 93,71 % in den vier Kernmodulen bei
-> 47.951 Python-Zeilen. Der Linux-CI-Wert stammt aus dem Coverage-Job zu
-> `feat/soak-rotation-3-tage`; der Windows-Wert aus dem lokalen Lauf mit
-> demselben Stand. Neu gemessen wurde nach der Backup-Rotation im Vorstart
-> (drei Tagesstände statt 7 + 4) samt Tests; das Review-Paket
-> prüft diesen Stand im CI.
+> **Nachmessung 03.12.2026:** 883 Tests, 15.729 Statements, 77,31 % Coverage
+> unter Windows, 77,28 % im Linux-CI und 93,71 % in den vier Kernmodulen bei
+> 48.100 Python-Zeilen. Der Windows-Wert stammt aus dem lokalen Lauf mit der
+> Dossier-Zahlenprüfung, der Linux-CI-Wert aus dem Coverage-Job zum Branch
+> `ci/dossier-zahlen`. Die neue Prüfung vergleicht Testzahl, Python-Zeilen und
+> Dateizahl bei jedem Lauf; das Review-Paket prüft diesen Stand im CI.
 
 ## 0. Auftrag an die reviewende KI
 
@@ -100,8 +99,8 @@ Details: [ARCHITEKTUR-KERN.md](ARCHITEKTUR-KERN.md).
 | Betriebssystem | Windows 11 (Build 10.0.26300), AMD64 |
 | Python | 3.12.10 im lokalen `.venv` |
 | CPUs | 14 |
-| Messzeitpunkt | 03.12.2026, Windows lokal zur Backup-Rotation; Linux-CI zu `feat/soak-rotation-3-tage` |
-| Suite | 879 Tests, 139,98 s Wanduhrzeit (Lauf mit Coverage) |
+| Messzeitpunkt | 03.12.2026, Windows lokal zur Dossier-Zahlenprüfung; Linux-CI zu `ci/dossier-zahlen` |
+| Suite | 883 Tests, 202,76 s Wanduhrzeit (Lauf mit Coverage) |
 | Datenbank | SQLite, WAL, ein schreibender Prozess |
 
 Die Laufzeit ist maschinen- und cacheabhängig. Sie ist keine Zusage für CI
@@ -118,11 +117,11 @@ zählt Statements, nicht Verhalten.
 
 | Kennzahl | Wert |
 |---|---|
-| Tests | **879 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
+| Tests | **883 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
 | Testdateien | 81 |
-| Statements gesamt (`orakel/` + `scripts/`) | 15.680 |
-| Coverage gesamt (Linux/CI) | **77,34 %** |
-| Coverage gesamt (Windows/lokal) | **77,37 %** |
+| Statements gesamt (`orakel/` + `scripts/`) | 15.729 |
+| Coverage gesamt (Linux/CI) | **77,28 %** |
+| Coverage gesamt (Windows/lokal) | **77,31 %** |
 | Coverage der vier Kernmodule zusammen | **93,71 %** |
 | CI-Untergrenze Kern | 85 % |
 | Skip-/Xfail-Marker in Tests | 0 |
@@ -189,9 +188,9 @@ Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
 
 | Kennzahl | Wert |
 |---|---|
-| Versionierte Dateien (Mess-Commit) | 312 |
+| Versionierte Dateien (Mess-Commit) | 314 |
 | Python-Dateien | 161 |
-| Python-Zeilen | 47.951 |
+| Python-Zeilen | 48.100 |
 | Testdateien | 81 |
 | JavaScript / ES-Module | 22 / 10 |
 | CSS / HTML | 10 / 1 |
@@ -475,8 +474,8 @@ Linux/macOS im Projekt:
 git diff --check
 ```
 
-Erwartete Größenordnung auf dieser Maschine: 879 Tests in rund 140 s,
-Gesamt-Coverage 77,37 % unter Windows und 77,34 % im Linux-CI, Kern 93,71 %.
+Erwartete Größenordnung auf dieser Maschine: 883 Tests in rund 203 s,
+Gesamt-Coverage 77,31 % unter Windows und 77,28 % im Linux-CI, Kern 93,71 %.
 Abweichungen sind möglich und selbst ein Prüfpunkt.
 
 ## 9. Offene Datenlücken

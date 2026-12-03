@@ -71,6 +71,11 @@ jobs:
         with:
           node-version: "22"
 
+      # Frühwarnung gegen Dossier-Drift: Testzahl, Python-Zeilen und Dateizahl
+      # müssen zur Messung passen, bevor die Suite überhaupt läuft.
+      - name: Dossier-Zahlen prüfen
+        run: python scripts/pruefe_dossier_zahlen.py
+
       # Als Modul aufrufen, damit das Repo-Root für "import orakel" im Pfad liegt.
       # Protokoll und JUnit-XML werden als Artefakt an den Review-Job gegeben,
       # damit die Suite nur einmal läuft.

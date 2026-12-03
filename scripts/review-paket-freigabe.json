@@ -211,6 +211,10 @@
       "ziel": "dateien/scripts/nexus_claim_baseline.py"
     },
     {
+      "quelle": "scripts/pruefe_dossier_zahlen.py",
+      "ziel": "dateien/scripts/pruefe_dossier_zahlen.py"
+    },
+    {
       "quelle": "scripts/pruefe-text250.mjs",
       "ziel": "dateien/scripts/pruefe-text250.mjs"
     },
@@ -949,6 +953,10 @@
     {
       "quelle": "tests/test_web.py",
       "ziel": "dateien/tests/test_web.py"
+    },
+    {
+      "quelle": "tests/test_pruefe_dossier_zahlen.py",
+      "ziel": "dateien/tests/test_pruefe_dossier_zahlen.py"
     },
     {
       "quelle": "tests/test_web_vertrag.py",
