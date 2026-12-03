@@ -216,6 +216,59 @@ def test_health_zaehlt_info_hinweise_nicht_als_warnung(cfg):
     assert daten["status"] == "aus"
     assert daten["warnungen"] == 0
     assert daten["hinweise"] == 1
+    assert daten["daten_vorwarnung"]["aktiv"] is False
+
+
+def _reihe_bis(db: Facts, ende: datetime, kerzen: int = 120) -> None:
+    df = synthetische_kerzen("TEST", kerzen=kerzen, seed=1)
+    df["ts"] = df["ts"] - (df["ts"].iloc[-1] - ende)
+    db.kerzen_speichern_df("TEST", "M15", df)
+
+
+def test_health_warnt_zwei_stunden_vor_der_frischegrenze(cfg):
+    db = Facts(cfg.db_pfad)
+    cfg._d["daten"]["max_kurs_alter_stunden_m15"] = 4.0
+    _reihe_bis(db, START - timedelta(hours=2, minutes=30))
+
+    daten = betrieb_health(cfg, db, START)
+
+    vorwarnung = daten["daten_vorwarnung"]
+    assert vorwarnung["aktiv"] is True
+    assert vorwarnung["grenze_stunden"] == 2.0
+    assert len(vorwarnung["reihen"]) == 1
+    reihe = vorwarnung["reihen"][0]
+    assert (reihe["symbol"], reihe["zeitrahmen"]) == ("TEST", "M15")
+    assert reihe["alter_stunden"] == 2.5
+    assert reihe["max_alter_stunden"] == 4.0
+    # Die bestehende Frischeprüfung bleibt unangetastet: die Reihe gilt weiter
+    # als frisch, und die Vorwarnung ist keine zusätzliche Warnung.
+    assert betrieb_status(cfg, db, START)["datenfrische"][0]["frisch"] is True
+    assert daten["warnungen"] == 0
+
+
+def test_health_vorwarnung_schweigt_unter_zwei_stunden(cfg):
+    db = Facts(cfg.db_pfad)
+    cfg._d["daten"]["max_kurs_alter_stunden_m15"] = 4.0
+    _reihe_bis(db, START - timedelta(hours=1))
+
+    vorwarnung = betrieb_health(cfg, db, START)["daten_vorwarnung"]
+
+    assert vorwarnung["aktiv"] is False
+    assert vorwarnung["reihen"] == []
+
+
+def test_health_vorwarnung_verdeckt_die_frischegrenze_nicht(cfg):
+    db = Facts(cfg.db_pfad)
+    cfg._d["daten"]["max_kurs_alter_stunden_m15"] = 4.0
+    _reihe_bis(db, START - timedelta(hours=5))
+
+    status = betrieb_status(cfg, db, START)
+    vorwarnung = betrieb_health(cfg, db, START)["daten_vorwarnung"]
+
+    # Über der Grenze bleibt es bei der regulären Sperre, nicht bei der Vorwarnung.
+    assert status["datenfrische"][0]["frisch"] is False
+    assert vorwarnung["aktiv"] is False
+    assert vorwarnung["reihen"] == []
 
 
 def test_monitoring_liefert_limits_protokoll_und_aktiven_takt(cfg):
