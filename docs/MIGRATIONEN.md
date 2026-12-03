@@ -42,6 +42,23 @@ setzt der Aufrufer vor der Transaktion.
    `schema_migrationen` eingetragen. `PRAGMA user_version` spiegelt danach die
    höchste angewendete Nummer.
 
+## Abweichende Nummern im Bestand
+
+`schema_migrationen` hält nur Nummern fest, und `migrationen.anwenden()`
+vergleicht ausschliesslich Nummern. Eine Datei, deren Nummer im Bestand schon
+verbucht ist, läuft nicht erneut — auch wenn dort früher eine andere Migration
+unter dieser Nummer stand. Für den Zielhost betrifft das Nummer 6: Sie ist
+dort seit dem 22.11.2026 als `position_margin` verbucht, sodass
+`0006_datenimporte.sql` nie lief und die Tabelle `datenimporte` fehlte. Jeder
+CSV- und jeder Transport-Import scheiterte dort an
+`no such table: datenimporte`.
+
+`0008_datenimporte_nachziehen.sql` legt Tabelle und Indizes deshalb idempotent
+(`CREATE TABLE IF NOT EXISTS`) erneut an. Vorhandene Zeilen und Indizes bleiben
+unberührt; auf Beständen, in denen 0006 normal lief, ist der Lauf ein
+Nachtrag ohne Wirkung. Der Rückfall entfernt nur das Prüfsummen-Register,
+nicht die Kerzen.
+
 `ADD COLUMN` auf einer Spalte, die es schon gibt, wird bewusst übersprungen:
 SQLite kennt kein `ADD COLUMN IF NOT EXISTS`, und auf einer frischen Datenbank
 sind die Spalten aus `0003` bereits in `0001`/`0002` enthalten. Alle anderen
