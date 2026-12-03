@@ -21,7 +21,7 @@ belegte Kandidatenliste, keine feststehende Wahrheit. Prüfe sie gegen den Code.
 > null Bestandenen steht in [STRATEGIE-BEFUND.md](STRATEGIE-BEFUND.md).
 
 > **Nachmessung 03.12.2026:** 878 Tests, 15.678 Statements, 77,37 % Coverage
-> unter Windows und im Linux-CI sowie 93,71 % in den vier Kernmodulen bei
+> unter Windows, 77,34 % im Linux-CI und 93,71 % in den vier Kernmodulen bei
 > 47.923 Python-Zeilen. Der Linux-CI-Wert stammt aus dem Coverage-Job zu
 > `feat/startklar-restlaufzeit`; der Windows-Wert aus dem lokalen Lauf mit
 > demselben Stand. Neu gemessen wurde nach der Restlaufzeit-Anzeige der
@@ -121,15 +121,16 @@ zählt Statements, nicht Verhalten.
 | Tests | **878 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
 | Testdateien | 81 |
 | Statements gesamt (`orakel/` + `scripts/`) | 15.678 |
-| Coverage gesamt (Linux/CI) | **77,37 %** |
+| Coverage gesamt (Linux/CI) | **77,34 %** |
 | Coverage gesamt (Windows/lokal) | **77,37 %** |
 | Coverage der vier Kernmodule zusammen | **93,71 %** |
 | CI-Untergrenze Kern | 85 % |
 | Skip-/Xfail-Marker in Tests | 0 |
 
 Die Linux-Coverage ist im CI zu `feat/startklar-restlaufzeit` gemessen; der
-Windows-Wert wurde lokal auf demselben Stand gemessen. Beide Plattformen
-liegen bei 77,37 %; geprüft wird der zur Laufzeit passende Wert.
+Windows-Wert wurde lokal auf demselben Stand gemessen. Die Differenz von 0,03
+Prozentpunkten ist plattformbedingt und selbst ein Prüfpunkt; geprüft wird der
+zur Laufzeit passende Wert.
 
 Kernmodule im Einzelnen:
 
@@ -475,7 +476,7 @@ git diff --check
 ```
 
 Erwartete Größenordnung auf dieser Maschine: 878 Tests in rund 197 s,
-Gesamt-Coverage 77,37 % unter Windows und im Linux-CI, Kern 93,71 %.
+Gesamt-Coverage 77,37 % unter Windows und 77,34 % im Linux-CI, Kern 93,71 %.
 Abweichungen sind möglich und selbst ein Prüfpunkt.
 
 ## 9. Offene Datenlücken
