@@ -117,14 +117,18 @@ bleiben der manuelle Weg, wenn ein Schritt genauer untersucht werden soll.
    npx --yes @railway/cli@5.77.0 ssh --service orakel \
      --environment production -- \
      python /app/scripts/pruefe_backup.py \
-     --db /data/orakel.db --ordner /data/backups
+     --db /data/orakel.db --ordner /data/backups --tage 3 --wochen 0
    ```
 
    Erwartet: `Sicherung: /data/backups/orakel-<JJJJ-MM-TT>.db (... Bytes,
-   integrity ok)` und Exit-Code 0. Die Aufbewahrung entfernt dabei
-   Tagesstände, die älter als 7 Tage sind (sonntags zusätzlich 4
-   Wochenstände); das ist beabsichtigt. Ein Tagesstand desselben Tages wird
-   überschrieben.
+   integrity ok)` und Exit-Code 0. `--tage 3 --wochen 0` begrenzt die
+   Aufbewahrung auf **drei Tagesstände ohne Wochenstand**: Das Trial-Volume
+   hat 433 MiB nutzbar und verlangt 256 MiB freien Puffer, mehr passt nicht.
+   Gelöscht wird erst nach erfolgreichem `integrity_check` und nur nach
+   Dateialter; die frisch erzeugte Sicherung bleibt immer stehen. Der
+   Vorstart reicht dieselben Grenzen durch, ein Tagesstand desselben Tages
+   wird überschrieben. Ohne die Flags gilt der Standard von
+   `pruefe_backup.py` (7 Tages- und 4 Wochenstände).
 
 2. **Integrität und Restore prüfen.** Derselbe Aufruf mit `--pruefen` öffnet
    die neueste Sicherung nur lesend (`mode=ro&immutable=1`) und vergleicht die

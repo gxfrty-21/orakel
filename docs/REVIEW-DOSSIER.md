@@ -1,8 +1,8 @@
 # Review-Dossier Orakel
 
-**Stand:** 3. Dezember 2026, Windows-Messstand zum Soak-Vorstart auf Basis von
-`feat/soak-vorstart` (PR #341); Linux-CI-Coverage zu demselben Branch;
-Arbeitsbaum beim Paketlauf sauber.
+**Stand:** 3. Dezember 2026, Windows-Messstand zur Backup-Rotation im
+Vorstart auf Basis von `feat/soak-rotation-3-tage`; Linux-CI-Coverage zu
+demselben Branch; Arbeitsbaum beim Paketlauf sauber.
 **Zweck:** Eine externe KI soll das Repository realistisch einschätzen und die
 schwächsten Bereiche identifizieren. Dieses Dossier liefert dafür Architektur,
 Randbedingungen, gemessene Zahlen, Dateipfade und konkrete Prüfaufträge.
@@ -20,13 +20,13 @@ belegte Kandidatenliste, keine feststehende Wahrheit. Prüfe sie gegen den Code.
 > `trend_regime`) bleiben gültig. Der Strategie-Befund mit zehn Kandidaten und
 > null Bestandenen steht in [STRATEGIE-BEFUND.md](STRATEGIE-BEFUND.md).
 
-> **Nachmessung 03.12.2026:** 877 Tests, 15.677 Statements, 77,18 % Coverage
-> unter Windows, 77,14 % im Linux-CI und 93,71 % in den vier Kernmodulen bei
-> 47.877 Python-Zeilen. Der Linux-CI-Wert stammt aus dem Coverage-Job zu
-> `feat/soak-vorstart` (PR #341); der Windows-Wert aus dem lokalen Lauf mit
-> demselben Stand. Neu gemessen wurde nach dem Soak-Vorstart
-> `scripts/soak_vorstart.py` samt Tests; das Review-Paket prüft diesen Stand
-> im CI.
+> **Nachmessung 03.12.2026:** 878 Tests, 15.679 Statements, 77,18 % Coverage
+> unter Windows, 77,15 % im Linux-CI und 93,71 % in den vier Kernmodulen bei
+> 47.905 Python-Zeilen. Der Linux-CI-Wert stammt aus dem Coverage-Job zu
+> `feat/soak-rotation-3-tage`; der Windows-Wert aus dem lokalen Lauf mit
+> demselben Stand. Neu gemessen wurde nach der Backup-Rotation im Vorstart
+> (drei Tagesstände statt 7 + 4) samt Tests; das Review-Paket prüft diesen
+> Stand im CI.
 
 ## 0. Auftrag an die reviewende KI
 
@@ -100,8 +100,8 @@ Details: [ARCHITEKTUR-KERN.md](ARCHITEKTUR-KERN.md).
 | Betriebssystem | Windows 11 (Build 10.0.26300), AMD64 |
 | Python | 3.12.10 im lokalen `.venv` |
 | CPUs | 14 |
-| Messzeitpunkt | 03.12.2026, Windows lokal zum Soak-Vorstart; Linux-CI zu `feat/soak-vorstart` |
-| Suite | 877 Tests, 152,32 s Wanduhrzeit (Lauf mit Coverage) |
+| Messzeitpunkt | 03.12.2026, Windows lokal zur Backup-Rotation; Linux-CI zu `feat/soak-rotation-3-tage` |
+| Suite | 878 Tests, 226,06 s Wanduhrzeit (Lauf mit Coverage) |
 | Datenbank | SQLite, WAL, ein schreibender Prozess |
 
 Die Laufzeit ist maschinen- und cacheabhängig. Sie ist keine Zusage für CI
@@ -109,7 +109,7 @@ oder Produktion.
 
 ## 4. Gemessene Fakten
 
-Alle Werte wurden am 03.12.2026 auf dem Branch `feat/soak-vorstart`
+Alle Werte wurden am 03.12.2026 auf dem Branch `feat/soak-rotation-3-tage`
 mit den Befehlen aus Abschnitt 8 erhoben. Der Windows-Wert stammt aus dem
 lokalen Lauf, der Linux-CI-Wert aus dem Coverage-Job desselben Branch. Coverage
 zählt Statements, nicht Verhalten.
@@ -118,10 +118,10 @@ zählt Statements, nicht Verhalten.
 
 | Kennzahl | Wert |
 |---|---|
-| Tests | **877 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
+| Tests | **878 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
 | Testdateien | 81 |
-| Statements gesamt (`orakel/` + `scripts/`) | 15.677 |
-| Coverage gesamt (Linux/CI) | **77,14 %** |
+| Statements gesamt (`orakel/` + `scripts/`) | 15.679 |
+| Coverage gesamt (Linux/CI) | **77,15 %** |
 | Coverage gesamt (Windows/lokal) | **77,18 %** |
 | Coverage der vier Kernmodule zusammen | **93,71 %** |
 | CI-Untergrenze Kern | 85 % |
@@ -191,7 +191,7 @@ Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
 |---|---|
 | Versionierte Dateien (Mess-Commit) | 312 |
 | Python-Dateien | 161 |
-| Python-Zeilen | 47.877 |
+| Python-Zeilen | 47.905 |
 | Testdateien | 81 |
 | JavaScript / ES-Module | 22 / 10 |
 | CSS / HTML | 10 / 1 |
@@ -475,8 +475,8 @@ Linux/macOS im Projekt:
 git diff --check
 ```
 
-Erwartete Größenordnung auf dieser Maschine: 877 Tests in rund 152 s,
-Gesamt-Coverage 77,18 % unter Windows und 77,14 % im Linux-CI, Kern 93,71 %.
+Erwartete Größenordnung auf dieser Maschine: 878 Tests in rund 226 s,
+Gesamt-Coverage 77,18 % unter Windows und 77,15 % im Linux-CI, Kern 93,71 %.
 Abweichungen sind möglich und selbst ein Prüfpunkt.
 
 ## 9. Offene Datenlücken
