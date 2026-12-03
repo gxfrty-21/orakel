@@ -22,7 +22,7 @@ belegte Kandidatenliste, keine feststehende Wahrheit. Prüfe sie gegen den Code.
 
 > **Nachmessung 03.12.2026:** 880 Tests, 15.680 Statements, 77,37 % Coverage
 > unter Windows, 77,34 % im Linux-CI und 93,71 % in den vier Kernmodulen bei
-> 47.951 Python-Zeilen. Der Linux-CI-Wert stammt aus dem Coverage-Job zu
+> 47.996 Python-Zeilen. Der Linux-CI-Wert stammt aus dem Coverage-Job zu
 > `feat/soak-rotation-3-tage`; der Windows-Wert aus dem lokalen Lauf mit
 > demselben Stand. Neu gemessen wurde nach der Backup-Rotation im Vorstart
 > (drei Tagesstände statt 7 + 4) samt Tests; das Review-Paket
@@ -191,7 +191,7 @@ Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
 |---|---|
 | Versionierte Dateien (Mess-Commit) | 312 |
 | Python-Dateien | 161 |
-| Python-Zeilen | 47.951 |
+| Python-Zeilen | 47.996 |
 | Testdateien | 81 |
 | JavaScript / ES-Module | 22 / 10 |
 | CSS / HTML | 10 / 1 |
