@@ -259,6 +259,10 @@
       "ziel": "dateien/scripts/soak_startklar.py"
     },
     {
+      "quelle": "scripts/soak_vorstart.py",
+      "ziel": "dateien/scripts/soak_vorstart.py"
+    },
+    {
       "quelle": "tests/fixtures/nexus_claim_korpus.json",
       "ziel": "dateien/tests/fixtures/nexus_claim_korpus.json"
     },
@@ -929,6 +933,10 @@
     {
       "quelle": "tests/test_soak_startklar.py",
       "ziel": "dateien/tests/test_soak_startklar.py"
+    },
+    {
+      "quelle": "tests/test_soak_vorstart.py",
+      "ziel": "dateien/tests/test_soak_vorstart.py"
     },
     {
       "quelle": "tests/test_spider.py",
