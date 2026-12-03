@@ -47,9 +47,9 @@ def dossier_zahlen(text: str) -> dict[str, int]:
 
 
 def git(*argumente: str) -> str:
-    return subprocess.run(
-        ["git", *argumente], cwd=WURZEL, capture_output=True, text=True,
-        check=True).stdout
+    return subprocess.run(  # noqa: S603 - feste Argumentliste, keine Shell
+        ["git", *argumente],  # noqa: S607 - Programmname fest verdrahtet
+        cwd=WURZEL, capture_output=True, text=True, check=True).stdout
 
 
 def messe_dateien() -> list[str]:
@@ -62,8 +62,8 @@ def messe_python_zeilen(dateien: list[str]) -> int:
 
 
 def messe_testzahl() -> int:
-    ausgabe = subprocess.run(
-        [sys.executable, "-m", "pytest", "--collect-only", "-q"],
+    ausgabe = subprocess.run(  # noqa: S603 - fester Programmaufruf, keine Shell
+        [sys.executable, "-m", "pytest", "--collect-only", "-q"],  # noqa: S607 - voller Pfad
         cwd=WURZEL, capture_output=True, text=True, check=True).stdout
     treffer = re.search(r"(\d+) tests? collected", ausgabe)
     if treffer is None:
