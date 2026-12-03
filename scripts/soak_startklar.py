@@ -144,13 +144,17 @@ def zielhost_pruefen(jetzt: datetime) -> list[tuple[str, bool, str]]:
         )
     else:
         backup_ok, spaetester_start = backup_fenster(alter, jetzt)
+        rest_stunden = (spaetester_start - jetzt).total_seconds() / 3600
         if backup_ok:
             fenster = (
-                "Start bis "
-                f"{spaetester_start.strftime('%Y-%m-%dT%H:%M:%SZ')} möglich"
+                f"Start bis {spaetester_start.strftime('%Y-%m-%dT%H:%M:%SZ')} "
+                f"möglich (Restlaufzeit {rest_stunden:.2f} h)"
             )
         else:
-            fenster = f"zu alt für einen Lauf von {DAUER_STUNDEN:g} h"
+            fenster = (
+                f"zu alt für einen Lauf von {DAUER_STUNDEN:g} h "
+                f"(Restlaufzeit {rest_stunden:.2f} h)"
+            )
         bytes_anzahl = int(_zahl(backup.get("bytes")) or 0)
         backup_text = (
             f"{backup.get('pfad')} ({bytes_anzahl} B), Alter {alter / 3600:.2f} h, "

@@ -51,6 +51,48 @@ def test_backup_fenster_lehnt_zu_altes_backup_ab():
     assert spaetester_start == jetzt - timedelta(seconds=1)
 
 
+def _tiefen_probe(alter_s: float) -> dict:
+    return {
+        "ok": True,
+        "daten": {
+            "backup": {
+                "pfad": "/data/backups/orakel-2026-12-01.db",
+                "bytes": 20_000_000,
+                "alter_s": alter_s,
+                "ok": True,
+                "integrity": "ok",
+                "restore_ok": True,
+            },
+            "ressourcen": {
+                "freier_speicher_mb": 300.0,
+                "db_mb": 20.0,
+                "rss_mb": 80.0,
+            },
+        },
+    }
+
+
+def test_backup_fenster_nennt_die_restlaufzeit_in_stunden(monkeypatch):
+    """Die Ausgabe soll die Restlaufzeit nennen, nicht nur den Endzeitpunkt."""
+    modul = _startklar_modul()
+    jetzt = datetime(2026, 12, 1, 20, 0, tzinfo=timezone.utc)
+    monkeypatch.setattr(modul, "vorstart_probe", lambda timeout: _tiefen_probe(60.0))
+
+    frisch = dict((name, text) for name, _, text in modul.zielhost_pruefen(jetzt))
+
+    assert "Start bis 2026-12-02T19:59:00Z" in frisch["Backup-Fenster"]
+    assert "Restlaufzeit 23.98 h" in frisch["Backup-Fenster"]
+
+    monkeypatch.setattr(
+        modul, "vorstart_probe", lambda timeout: _tiefen_probe(48 * 3600)
+    )
+
+    zu_alt = dict((name, text) for name, _, text in modul.zielhost_pruefen(jetzt))
+
+    assert "zu alt für einen Lauf von 24 h" in zu_alt["Backup-Fenster"]
+    assert "Restlaufzeit -24.00 h" in zu_alt["Backup-Fenster"]
+
+
 def _alle_bedingungen_gruen(monkeypatch, modul) -> None:
     monkeypatch.setattr(
         modul,
