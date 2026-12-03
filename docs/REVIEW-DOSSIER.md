@@ -20,7 +20,7 @@ belegte Kandidatenliste, keine feststehende Wahrheit. Prüfe sie gegen den Code.
 > `trend_regime`) bleiben gültig. Der Strategie-Befund mit zehn Kandidaten und
 > null Bestandenen steht in [STRATEGIE-BEFUND.md](STRATEGIE-BEFUND.md).
 
-> **Nachmessung 03.12.2026:** 879 Tests, 15.680 Statements, 77,37 % Coverage
+> **Nachmessung 03.12.2026:** 880 Tests, 15.680 Statements, 77,37 % Coverage
 > unter Windows, 77,34 % im Linux-CI und 93,71 % in den vier Kernmodulen bei
 > 47.951 Python-Zeilen. Der Linux-CI-Wert stammt aus dem Coverage-Job zu
 > `feat/soak-rotation-3-tage`; der Windows-Wert aus dem lokalen Lauf mit
@@ -101,7 +101,7 @@ Details: [ARCHITEKTUR-KERN.md](ARCHITEKTUR-KERN.md).
 | Python | 3.12.10 im lokalen `.venv` |
 | CPUs | 14 |
 | Messzeitpunkt | 03.12.2026, Windows lokal zur Backup-Rotation; Linux-CI zu `feat/soak-rotation-3-tage` |
-| Suite | 879 Tests, 139,98 s Wanduhrzeit (Lauf mit Coverage) |
+| Suite | 880 Tests, 146,30 s Wanduhrzeit (Lauf mit Coverage) |
 | Datenbank | SQLite, WAL, ein schreibender Prozess |
 
 Die Laufzeit ist maschinen- und cacheabhängig. Sie ist keine Zusage für CI
@@ -118,7 +118,7 @@ zählt Statements, nicht Verhalten.
 
 | Kennzahl | Wert |
 |---|---|
-| Tests | **879 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
+| Tests | **880 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
 | Testdateien | 81 |
 | Statements gesamt (`orakel/` + `scripts/`) | 15.680 |
 | Coverage gesamt (Linux/CI) | **77,34 %** |
@@ -475,7 +475,7 @@ Linux/macOS im Projekt:
 git diff --check
 ```
 
-Erwartete Größenordnung auf dieser Maschine: 879 Tests in rund 140 s,
+Erwartete Größenordnung auf dieser Maschine: 880 Tests in rund 146 s,
 Gesamt-Coverage 77,37 % unter Windows und 77,34 % im Linux-CI, Kern 93,71 %.
 Abweichungen sind möglich und selbst ein Prüfpunkt.
 
