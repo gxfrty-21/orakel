@@ -99,10 +99,15 @@ function renderBetrieb(){
     : '<div class="empty">Noch kein Job-Lauf protokolliert.</div>';
 
   const warnungen = d.warnungen || [];
-  $('#betriebHinweise').innerHTML = warnungen.length ? warnungen.map(w=>
+  const vorwarnung = d.daten_vorwarnung || {};
+  const vorwarnungen = (vorwarnung.aktiv ? (vorwarnung.reihen || []) : []).map(r=>
+    `<div class="betrieb-note"><span class="pill b">vorwarnung</span>
+      <span>${esc(r.symbol)} ${esc(r.zeitrahmen)}: jüngste Kerze ${num(r.alter_stunden,1)} h alt
+      (Grenze ${num(vorwarnung.grenze_stunden,0)} h, Sperre bei ${num(r.max_alter_stunden,0)} h).</span></div>`).join('');
+  $('#betriebHinweise').innerHTML = (vorwarnungen + warnungen.map(w=>
     `<div class="betrieb-note"><span class="pill ${w.stufe === 'fehler' ? 'r' : w.stufe === 'info' ? 'g' : 'w'}">${esc(w.stufe)}</span>
-      <span>${esc(w.text)}</span></div>`).join('')
-    : '<div class="empty">Keine Warnungen. Der Takt hat alle fälligen Jobs ohne Grenzüberschreitung ausgeführt.</div>';
+      <span>${esc(w.text)}</span></div>`).join(''))
+    || '<div class="empty">Keine Warnungen. Der Takt hat alle fälligen Jobs ohne Grenzüberschreitung ausgeführt.</div>';
 }
 
 const betriebRefreshBtn = $('#betriebRefresh');

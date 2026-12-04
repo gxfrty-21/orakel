@@ -604,6 +604,7 @@ class Betrieb:
             "ressourcen": {**snapshot, "limits": self.grenzen.als_dict()},
             "daten": daten,
             "datenfrische": datenfrische,
+            "daten_vorwarnung": _daten_vorwarnung(datenfrische),
             "statistik": statistik,
             "letzte_laeufe": historie,
             "warnungen": warnungen,
@@ -616,9 +617,40 @@ def betrieb_status(cfg: Config, db: Facts,
     return Betrieb(cfg, db).status_daten(jetzt_wert)
 
 
-def betrieb_health(cfg: Config, db: Facts) -> dict[str, Any]:
+VORWARNUNG_KURSE_STUNDEN = 2.0
+
+
+def _daten_vorwarnung(datenfrische: list[dict[str, Any]]) -> dict[str, Any]:
+    """Reihen zwischen Vorwarnschwelle und Frischegrenze für /api/health.
+
+    Die Vorwarnung ändert die Frischeprüfung nicht: Sie meldet nur Reihen, die
+    weiterhin als frisch gelten, aber älter als ``VORWARNUNG_KURSE_STUNDEN``
+    sind. Reihen über der Frischegrenze stehen bereits als ``frisch: false`` in
+    ``datenfrische``; sie sind keine Vorwarnung mehr.
+    """
+    reihen = [
+        {
+            "symbol": kennzahl.get("symbol"),
+            "zeitrahmen": kennzahl.get("zeitrahmen"),
+            "juengste": kennzahl.get("juengste"),
+            "alter_stunden": kennzahl.get("alter_stunden"),
+            "max_alter_stunden": kennzahl.get("max_alter_stunden"),
+        }
+        for kennzahl in datenfrische
+        if kennzahl.get("frisch") is True
+        and float(kennzahl.get("alter_stunden") or 0.0) > VORWARNUNG_KURSE_STUNDEN
+    ]
+    return {
+        "grenze_stunden": VORWARNUNG_KURSE_STUNDEN,
+        "aktiv": bool(reihen),
+        "reihen": reihen,
+    }
+
+
+def betrieb_health(cfg: Config, db: Facts,
+                   jetzt_wert: datetime | None = None) -> dict[str, Any]:
     """Kompakte, nicht geheime Betriebszeile für /api/health."""
-    daten = betrieb_status(cfg, db)
+    daten = betrieb_status(cfg, db, jetzt_wert)
     warnungen = daten["warnungen"]
     return {
         "status": daten["takt"]["status"],
@@ -630,4 +662,6 @@ def betrieb_health(cfg: Config, db: Facts) -> dict[str, Any]:
         "hinweise": sum(1 for w in warnungen if w.get("stufe") == "info"),
         "db_mb": daten["ressourcen"]["db_mb"],
         "rss_mb": daten["ressourcen"].get("rss_mb"),
+        # Vorwarnung vor der 4-h-Sperre; die Frischeprüfung bleibt unverändert.
+        "daten_vorwarnung": daten["daten_vorwarnung"],
     }

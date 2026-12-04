@@ -1,18 +1,242 @@
 {
   "schema": "review-paket-freigabe.v1",
-  "beschreibung": "Freigegebene Pfade für das Review-Paket. Nur diese Einträge nimmt scripts/baue_review_paket.py auf; alles andere lehnt der Builder ab. `ausnahmen` nennt Wurzeldateien, die bewusst nicht ins Paket gehören, jeweils mit Begründung; Code, Tests, Doku, Skripte und CI lassen sich nicht ausnehmen.",
+  "beschreibung": "Freigegebene Pfade fÃ¼r das Review-Paket. Nur diese EintrÃ¤ge nimmt scripts/baue_review_paket.py auf; alles andere lehnt der Builder ab. `ausnahmen` nennt Wurzeldateien, die bewusst nicht ins Paket gehÃ¶ren, jeweils mit BegrÃ¼ndung; Code, Tests, Doku, Skripte und CI lassen sich nicht ausnehmen.",
   "quellen": [
+    {
+      "quelle": ".githooks/pre-commit",
+      "ziel": "dateien/.githooks/pre-commit"
+    },
+    {
+      "quelle": ".github/workflows/branch-smoke.yml",
+      "ziel": "dateien/.github/workflows/branch-smoke.yml"
+    },
+    {
+      "quelle": ".github/workflows/deploy-check.yml",
+      "ziel": "dateien/.github/workflows/deploy-check.yml"
+    },
+    {
+      "quelle": ".github/workflows/tests.yml",
+      "ziel": "dateien/ci-tests.yml"
+    },
+    {
+      "quelle": ".github/workflows/watchdog.yml",
+      "ziel": "dateien/.github/workflows/watchdog.yml"
+    },
+    {
+      "quelle": ".importlinter",
+      "ziel": "dateien/.importlinter"
+    },
     {
       "quelle": "AGENTS.md",
       "ziel": "dateien/AGENTS.md"
+    },
+    {
+      "quelle": "DEPLOY.md",
+      "ziel": "dateien/DEPLOY.md"
+    },
+    {
+      "quelle": "Dockerfile",
+      "ziel": "dateien/Dockerfile"
+    },
+    {
+      "quelle": "RAILWAY.md",
+      "ziel": "dateien/RAILWAY.md"
     },
     {
       "quelle": "README.md",
       "ziel": "dateien/README.md"
     },
     {
-      "quelle": ".github/workflows/tests.yml",
-      "ziel": "dateien/ci-tests.yml"
+      "quelle": "config.toml",
+      "ziel": "dateien/config.toml"
+    },
+    {
+      "quelle": "deploy/Caddyfile",
+      "ziel": "dateien/deploy/Caddyfile"
+    },
+    {
+      "quelle": "deploy/orakel-nacht-fail.service",
+      "ziel": "dateien/deploy/orakel-nacht-fail.service"
+    },
+    {
+      "quelle": "deploy/orakel-nacht-fail.sh",
+      "ziel": "dateien/deploy/orakel-nacht-fail.sh"
+    },
+    {
+      "quelle": "deploy/orakel-nacht.service",
+      "ziel": "dateien/deploy/orakel-nacht.service"
+    },
+    {
+      "quelle": "deploy/orakel-nacht.timer",
+      "ziel": "dateien/deploy/orakel-nacht.timer"
+    },
+    {
+      "quelle": "docker-compose.yml",
+      "ziel": "dateien/docker-compose.yml"
+    },
+    {
+      "quelle": "docker-entrypoint.sh",
+      "ziel": "dateien/docker-entrypoint.sh"
+    },
+    {
+      "quelle": "docs/ABNAHME-PR-302.md",
+      "ziel": "dateien/docs/ABNAHME-PR-302.md"
+    },
+    {
+      "quelle": "docs/ARCHITEKTUR-KERN.md",
+      "ziel": "dateien/docs/ARCHITEKTUR-KERN.md"
+    },
+    {
+      "quelle": "docs/BENCHMARK.md",
+      "ziel": "dateien/docs/BENCHMARK.md"
+    },
+    {
+      "quelle": "docs/H1-RETEST-SPEZIFIKATION.md",
+      "ziel": "dateien/docs/H1-RETEST-SPEZIFIKATION.md"
+    },
+    {
+      "quelle": "docs/H1-RETEST.md",
+      "ziel": "dateien/docs/H1-RETEST.md"
+    },
+    {
+      "quelle": "docs/MIGRATIONEN.md",
+      "ziel": "dateien/docs/MIGRATIONEN.md"
+    },
+    {
+      "quelle": "docs/MT5-ORDERPFAD.md",
+      "ziel": "dateien/docs/MT5-ORDERPFAD.md"
+    },
+    {
+      "quelle": "docs/PERFORMANCE-SLO.md",
+      "ziel": "dateien/docs/PERFORMANCE-SLO.md"
+    },
+    {
+      "quelle": "docs/QUALITAET.md",
+      "ziel": "dateien/docs/QUALITAET.md"
+    },
+    {
+      "quelle": "docs/REVIEW-DOSSIER.md",
+      "ziel": "dateien/docs/REVIEW-DOSSIER.md"
+    },
+    {
+      "quelle": "docs/ROBUSTHEIT.md",
+      "ziel": "dateien/docs/ROBUSTHEIT.md"
+    },
+    {
+      "quelle": "docs/STRATEGIE-BEFUND.md",
+      "ziel": "dateien/docs/STRATEGIE-BEFUND.md"
+    },
+    {
+      "quelle": "docs/TRANSPORT-WINDOWS.md",
+      "ziel": "dateien/docs/TRANSPORT-WINDOWS.md"
+    },
+    {
+      "quelle": "docs/WEB-ROUTEN.md",
+      "ziel": "dateien/docs/WEB-ROUTEN.md"
+    },
+    {
+      "quelle": "docs/performance/GLOBE-DPR-CAP-2026-11-29.md",
+      "ziel": "dateien/docs/performance/GLOBE-DPR-CAP-2026-11-29.md"
+    },
+    {
+      "quelle": "docs/performance/globe-dpr-cap-vergleich.png",
+      "ziel": "dateien/docs/performance/globe-dpr-cap-vergleich.png"
+    },
+    {
+      "quelle": "docs/pr-schutz.md",
+      "ziel": "dateien/docs/pr-schutz.md"
+    },
+    {
+      "quelle": "docs/raumschiff/AGENTEN.md",
+      "ziel": "dateien/docs/raumschiff/AGENTEN.md"
+    },
+    {
+      "quelle": "docs/raumschiff/IPHONE-SAFARI-CHECKLISTE.md",
+      "ziel": "dateien/docs/raumschiff/IPHONE-SAFARI-CHECKLISTE.md"
+    },
+    {
+      "quelle": "docs/raumschiff/MASTERPLAN.md",
+      "ziel": "dateien/docs/raumschiff/MASTERPLAN.md"
+    },
+    {
+      "quelle": "docs/raumschiff/RAUMBUCH.md",
+      "ziel": "dateien/docs/raumschiff/RAUMBUCH.md"
+    },
+    {
+      "quelle": "docs/raumschiff/README.md",
+      "ziel": "dateien/docs/raumschiff/README.md"
+    },
+    {
+      "quelle": "docs/raumschiff/TOUCH-EMULATION.md",
+      "ziel": "dateien/docs/raumschiff/TOUCH-EMULATION.md"
+    },
+    {
+      "quelle": "docs/spider/FEED-ABDECKUNG.md",
+      "ziel": "dateien/docs/spider/FEED-ABDECKUNG.md"
+    },
+    {
+      "quelle": "docs/spider/NACHTBETRIEB.md",
+      "ziel": "dateien/docs/spider/NACHTBETRIEB.md"
+    },
+    {
+      "quelle": "docs/spider/NEXUS-PLAN.md",
+      "ziel": "dateien/docs/spider/NEXUS-PLAN.md"
+    },
+    {
+      "quelle": "docs/spider/ORACLE-MIGRATION.md",
+      "ziel": "dateien/docs/spider/ORACLE-MIGRATION.md"
+    },
+    {
+      "quelle": "docs/spider/PHASE-0-PLAN.md",
+      "ziel": "dateien/docs/spider/PHASE-0-PLAN.md"
+    },
+    {
+      "quelle": "docs/spider/PHASE-1.md",
+      "ziel": "dateien/docs/spider/PHASE-1.md"
+    },
+    {
+      "quelle": "docs/spider/PHASE-2.md",
+      "ziel": "dateien/docs/spider/PHASE-2.md"
+    },
+    {
+      "quelle": "docs/spider/PHASE-3.md",
+      "ziel": "dateien/docs/spider/PHASE-3.md"
+    },
+    {
+      "quelle": "docs/spider/PHASE-4.md",
+      "ziel": "dateien/docs/spider/PHASE-4.md"
+    },
+    {
+      "quelle": "docs/spider/PHASE-5.md",
+      "ziel": "dateien/docs/spider/PHASE-5.md"
+    },
+    {
+      "quelle": "docs/spider/PHASE-6.md",
+      "ziel": "dateien/docs/spider/PHASE-6.md"
+    },
+    {
+      "quelle": "docs/spider/PHASE-7.md",
+      "ziel": "dateien/docs/spider/PHASE-7.md"
+    },
+    {
+      "quelle": "docs/spider/PHASE-8.md",
+      "ziel": "dateien/docs/spider/PHASE-8.md"
+    },
+    {
+      "quelle": "docs/spider/SOAK-ABNAHME.md",
+      "ziel": "dateien/docs/spider/SOAK-ABNAHME.md"
+    },
+    {
+      "quelle": "mypy.ini",
+      "ziel": "dateien/mypy.ini"
+    },
+    {
+      "quelle": "orakel/__init__.py",
+      "ziel": "dateien/orakel/__init__.py"
+    },
+    {
+      "quelle": "orakel/__main__.py",
+      "ziel": "dateien/orakel/__main__.py"
     },
     {
       "quelle": "orakel/agents.py",
@@ -71,8 +295,144 @@
       "ziel": "dateien/code/config.py"
     },
     {
+      "quelle": "orakel/globe.py",
+      "ziel": "dateien/orakel/globe.py"
+    },
+    {
+      "quelle": "orakel/intel.py",
+      "ziel": "dateien/orakel/intel.py"
+    },
+    {
+      "quelle": "orakel/kern/__init__.py",
+      "ziel": "dateien/orakel/kern/__init__.py"
+    },
+    {
+      "quelle": "orakel/kern/backtest.py",
+      "ziel": "dateien/orakel/kern/backtest.py"
+    },
+    {
+      "quelle": "orakel/kern/data.py",
+      "ziel": "dateien/orakel/kern/data.py"
+    },
+    {
+      "quelle": "orakel/kern/datenimport.py",
+      "ziel": "dateien/orakel/kern/datenimport.py"
+    },
+    {
       "quelle": "orakel/kern/db.py",
       "ziel": "dateien/code/db.py"
+    },
+    {
+      "quelle": "orakel/kern/judge.py",
+      "ziel": "dateien/orakel/kern/judge.py"
+    },
+    {
+      "quelle": "orakel/kern/kosten.py",
+      "ziel": "dateien/orakel/kern/kosten.py"
+    },
+    {
+      "quelle": "orakel/kern/markt.py",
+      "ziel": "dateien/orakel/kern/markt.py"
+    },
+    {
+      "quelle": "orakel/kern/metrics.py",
+      "ziel": "dateien/orakel/kern/metrics.py"
+    },
+    {
+      "quelle": "orakel/kern/migrationen.py",
+      "ziel": "dateien/orakel/kern/migrationen.py"
+    },
+    {
+      "quelle": "orakel/kern/mt5_orders.py",
+      "ziel": "dateien/orakel/kern/mt5_orders.py"
+    },
+    {
+      "quelle": "orakel/kern/paper.py",
+      "ziel": "dateien/code/paper.py"
+    },
+    {
+      "quelle": "orakel/kern/risk.py",
+      "ziel": "dateien/orakel/kern/risk.py"
+    },
+    {
+      "quelle": "orakel/kern/robustheit.py",
+      "ziel": "dateien/orakel/kern/robustheit.py"
+    },
+    {
+      "quelle": "orakel/kern/strategies.py",
+      "ziel": "dateien/orakel/kern/strategies.py"
+    },
+    {
+      "quelle": "orakel/knowledge.py",
+      "ziel": "dateien/orakel/knowledge.py"
+    },
+    {
+      "quelle": "orakel/lauf_queue.py",
+      "ziel": "dateien/orakel/lauf_queue.py"
+    },
+    {
+      "quelle": "orakel/migrations/0001_basis.down.sql",
+      "ziel": "dateien/orakel/migrations/0001_basis.down.sql"
+    },
+    {
+      "quelle": "orakel/migrations/0001_basis.sql",
+      "ziel": "dateien/orakel/migrations/0001_basis.sql"
+    },
+    {
+      "quelle": "orakel/migrations/0002_company.down.sql",
+      "ziel": "dateien/orakel/migrations/0002_company.down.sql"
+    },
+    {
+      "quelle": "orakel/migrations/0002_company.sql",
+      "ziel": "dateien/orakel/migrations/0002_company.sql"
+    },
+    {
+      "quelle": "orakel/migrations/0003_spalten_nachziehen.down.sql",
+      "ziel": "dateien/orakel/migrations/0003_spalten_nachziehen.down.sql"
+    },
+    {
+      "quelle": "orakel/migrations/0003_spalten_nachziehen.sql",
+      "ziel": "dateien/orakel/migrations/0003_spalten_nachziehen.sql"
+    },
+    {
+      "quelle": "orakel/migrations/0004_laeufe.down.sql",
+      "ziel": "dateien/orakel/migrations/0004_laeufe.down.sql"
+    },
+    {
+      "quelle": "orakel/migrations/0004_laeufe.sql",
+      "ziel": "dateien/orakel/migrations/0004_laeufe.sql"
+    },
+    {
+      "quelle": "orakel/migrations/0005_laeufe_versuche.down.sql",
+      "ziel": "dateien/orakel/migrations/0005_laeufe_versuche.down.sql"
+    },
+    {
+      "quelle": "orakel/migrations/0005_laeufe_versuche.sql",
+      "ziel": "dateien/orakel/migrations/0005_laeufe_versuche.sql"
+    },
+    {
+      "quelle": "orakel/migrations/0006_datenimporte.down.sql",
+      "ziel": "dateien/orakel/migrations/0006_datenimporte.down.sql"
+    },
+    {
+      "quelle": "orakel/migrations/0006_datenimporte.sql",
+      "ziel": "dateien/orakel/migrations/0006_datenimporte.sql"
+    },
+    {
+      "quelle": "orakel/migrations/0007_lernen.down.sql",
+      "ziel": "dateien/orakel/migrations/0007_lernen.down.sql"
+    },
+    {
+      "quelle": "orakel/migrations/0007_lernen.sql",
+      "ziel": "dateien/orakel/migrations/0007_lernen.sql"
+    },
+    {
+      "quelle": "orakel/migrations/0008_datenimporte_nachziehen.down.sql",
+      "ziel": "dateien/orakel/migrations/0008_datenimporte_nachziehen.down.sql"
+    },
+    {
+      "quelle": "orakel/migrations/0008_datenimporte_nachziehen.sql",
+      "ziel": "dateien/orakel/migrations/0008_datenimporte_nachziehen.sql"
     },
     {
       "quelle": "orakel/nexus/__init__.py",
@@ -151,442 +511,6 @@
       "ziel": "dateien/code/nexus/status.py"
     },
     {
-      "quelle": "orakel/kern/paper.py",
-      "ziel": "dateien/code/paper.py"
-    },
-    {
-      "quelle": "orakel/web.py",
-      "ziel": "dateien/code/web.py"
-    },
-    {
-      "quelle": "docs/raumschiff/AGENTEN.md",
-      "ziel": "dateien/docs/raumschiff/AGENTEN.md"
-    },
-    {
-      "quelle": "docs/raumschiff/IPHONE-SAFARI-CHECKLISTE.md",
-      "ziel": "dateien/docs/raumschiff/IPHONE-SAFARI-CHECKLISTE.md"
-    },
-    {
-      "quelle": "docs/raumschiff/README.md",
-      "ziel": "dateien/docs/raumschiff/README.md"
-    },
-    {
-      "quelle": "docs/raumschiff/TOUCH-EMULATION.md",
-      "ziel": "dateien/docs/raumschiff/TOUCH-EMULATION.md"
-    },
-    {
-      "quelle": "docs/spider/NACHTBETRIEB.md",
-      "ziel": "dateien/docs/spider/NACHTBETRIEB.md"
-    },
-    {
-      "quelle": "docs/spider/PHASE-3.md",
-      "ziel": "dateien/docs/spider/PHASE-3.md"
-    },
-    {
-      "quelle": "docs/spider/PHASE-8.md",
-      "ziel": "dateien/docs/spider/PHASE-8.md"
-    },
-    {
-      "quelle": "docs/spider/SOAK-ABNAHME.md",
-      "ziel": "dateien/docs/spider/SOAK-ABNAHME.md"
-    },
-    {
-      "quelle": "requirements-dev.txt",
-      "ziel": "dateien/requirements-dev.txt"
-    },
-    {
-      "quelle": "requirements.txt",
-      "ziel": "dateien/requirements.txt"
-    },
-    {
-      "quelle": "scripts/backoff_fehlerfall.py",
-      "ziel": "dateien/scripts/backoff_fehlerfall.py"
-    },
-    {
-      "quelle": "scripts/mt5_abruf.py",
-      "ziel": "dateien/scripts/mt5_abruf.py"
-    },
-    {
-      "quelle": "scripts/nexus_claim_baseline.py",
-      "ziel": "dateien/scripts/nexus_claim_baseline.py"
-    },
-    {
-      "quelle": "scripts/pruefe_dossier_zahlen.py",
-      "ziel": "dateien/scripts/pruefe_dossier_zahlen.py"
-    },
-    {
-      "quelle": "scripts/pruefe-text250.mjs",
-      "ziel": "dateien/scripts/pruefe-text250.mjs"
-    },
-    {
-      "quelle": "scripts/pruefe-globe-robustheit.mjs",
-      "ziel": "dateien/scripts/pruefe-globe-robustheit.mjs"
-    },
-    {
-      "quelle": "scripts/messe-globe-frames.mjs",
-      "ziel": "dateien/scripts/messe-globe-frames.mjs"
-    },
-    {
-      "quelle": "scripts/messe-globe-synthetisch.mjs",
-      "ziel": "dateien/scripts/messe-globe-synthetisch.mjs"
-    },
-    {
-      "quelle": "scripts/pruefe-sidebar-navigation.mjs",
-      "ziel": "dateien/scripts/pruefe-sidebar-navigation.mjs"
-    },
-    {
-      "quelle": "scripts/pruefe-widerspruch-e2e.mjs",
-      "ziel": "dateien/scripts/pruefe-widerspruch-e2e.mjs"
-    },
-    {
-      "quelle": "scripts/setup-playwright-local.sh",
-      "ziel": "dateien/scripts/setup-playwright-local.sh"
-    },
-    {
-      "quelle": "scripts/soak_abnahme.py",
-      "ziel": "dateien/scripts/soak_abnahme.py"
-    },
-    {
-      "quelle": "scripts/soak_auto_abnahme.py",
-      "ziel": "dateien/scripts/soak_auto_abnahme.py"
-    },
-    {
-      "quelle": "scripts/soak_monitor.py",
-      "ziel": "dateien/scripts/soak_monitor.py"
-    },
-    {
-      "quelle": "scripts/soak_probe.py",
-      "ziel": "dateien/scripts/soak_probe.py"
-    },
-    {
-      "quelle": "scripts/soak_startklar.py",
-      "ziel": "dateien/scripts/soak_startklar.py"
-    },
-    {
-      "quelle": "scripts/soak_vorstart.py",
-      "ziel": "dateien/scripts/soak_vorstart.py"
-    },
-    {
-      "quelle": "tests/fixtures/nexus_claim_korpus.json",
-      "ziel": "dateien/tests/fixtures/nexus_claim_korpus.json"
-    },
-    {
-      "quelle": "tests/fixtures/nexus_pp_fremdwoerter_rss.json",
-      "ziel": "dateien/tests/fixtures/nexus_pp_fremdwoerter_rss.json"
-    },
-    {
-      "quelle": "tests/fixtures/nexus_pp_probe_korpus.json",
-      "ziel": "dateien/tests/fixtures/nexus_pp_probe_korpus.json"
-    },
-    {
-      "quelle": "orakel/web/static/brain2d.js",
-      "ziel": "dateien/web/static/brain2d.js"
-    },
-    {
-      "quelle": "orakel/web/static/globe2d.js",
-      "ziel": "dateien/web/static/globe2d.js"
-    },
-    {
-      "quelle": "orakel/web/static/data/world-land.json",
-      "ziel": "dateien/web/static/data/world-land.json"
-    },
-    {
-      "quelle": "orakel/web/static/index.html",
-      "ziel": "dateien/web/static/index.html"
-    },
-    {
-      "quelle": "orakel/web/static/ship-gross.js",
-      "ziel": "dateien/web/static/ship-gross.js"
-    },
-    {
-      "quelle": "orakel/web/static/style.css",
-      "ziel": "dateien/web/static/style.css"
-    },
-    {
-      "quelle": "orakel/strategiebericht.py",
-      "ziel": "dateien/orakel/strategiebericht.py"
-    },
-    {
-      "quelle": "tests/test_strategiebericht.py",
-      "ziel": "dateien/tests/test_strategiebericht.py"
-    },
-    {
-      "quelle": "tests/test_transport.py",
-      "ziel": "dateien/tests/test_transport.py"
-    },
-    {
-      "quelle": "scripts/baue_review_paket.py",
-      "ziel": "dateien/scripts/baue_review_paket.py"
-    },
-    {
-      "quelle": "scripts/erzeuge_review_dokumente.py",
-      "ziel": "dateien/scripts/erzeuge_review_dokumente.py"
-    },
-    {
-      "quelle": "tests/test_review_paket.py",
-      "ziel": "dateien/tests/test_review_paket.py"
-    },
-    {
-      "quelle": "tests/test_review_paket_dokumente.py",
-      "ziel": "dateien/tests/test_review_paket_dokumente.py"
-    },
-    {
-      "quelle": ".githooks/pre-commit",
-      "ziel": "dateien/.githooks/pre-commit"
-    },
-    {
-      "quelle": ".github/workflows/branch-smoke.yml",
-      "ziel": "dateien/.github/workflows/branch-smoke.yml"
-    },
-    {
-      "quelle": ".github/workflows/deploy-check.yml",
-      "ziel": "dateien/.github/workflows/deploy-check.yml"
-    },
-    {
-      "quelle": ".github/workflows/watchdog.yml",
-      "ziel": "dateien/.github/workflows/watchdog.yml"
-    },
-    {
-      "quelle": ".importlinter",
-      "ziel": "dateien/.importlinter"
-    },
-    {
-      "quelle": "DEPLOY.md",
-      "ziel": "dateien/DEPLOY.md"
-    },
-    {
-      "quelle": "Dockerfile",
-      "ziel": "dateien/Dockerfile"
-    },
-    {
-      "quelle": "RAILWAY.md",
-      "ziel": "dateien/RAILWAY.md"
-    },
-    {
-      "quelle": "config.toml",
-      "ziel": "dateien/config.toml"
-    },
-    {
-      "quelle": "deploy/Caddyfile",
-      "ziel": "dateien/deploy/Caddyfile"
-    },
-    {
-      "quelle": "deploy/orakel-nacht-fail.service",
-      "ziel": "dateien/deploy/orakel-nacht-fail.service"
-    },
-    {
-      "quelle": "deploy/orakel-nacht-fail.sh",
-      "ziel": "dateien/deploy/orakel-nacht-fail.sh"
-    },
-    {
-      "quelle": "deploy/orakel-nacht.service",
-      "ziel": "dateien/deploy/orakel-nacht.service"
-    },
-    {
-      "quelle": "deploy/orakel-nacht.timer",
-      "ziel": "dateien/deploy/orakel-nacht.timer"
-    },
-    {
-      "quelle": "docker-compose.yml",
-      "ziel": "dateien/docker-compose.yml"
-    },
-    {
-      "quelle": "docker-entrypoint.sh",
-      "ziel": "dateien/docker-entrypoint.sh"
-    },
-    {
-      "quelle": "docs/ARCHITEKTUR-KERN.md",
-      "ziel": "dateien/docs/ARCHITEKTUR-KERN.md"
-    },
-    {
-      "quelle": "docs/MIGRATIONEN.md",
-      "ziel": "dateien/docs/MIGRATIONEN.md"
-    },
-    {
-      "quelle": "docs/QUALITAET.md",
-      "ziel": "dateien/docs/QUALITAET.md"
-    },
-    {
-      "quelle": "docs/pr-schutz.md",
-      "ziel": "dateien/docs/pr-schutz.md"
-    },
-    {
-      "quelle": "docs/raumschiff/MASTERPLAN.md",
-      "ziel": "dateien/docs/raumschiff/MASTERPLAN.md"
-    },
-    {
-      "quelle": "docs/raumschiff/RAUMBUCH.md",
-      "ziel": "dateien/docs/raumschiff/RAUMBUCH.md"
-    },
-    {
-      "quelle": "docs/spider/FEED-ABDECKUNG.md",
-      "ziel": "dateien/docs/spider/FEED-ABDECKUNG.md"
-    },
-    {
-      "quelle": "docs/spider/NEXUS-PLAN.md",
-      "ziel": "dateien/docs/spider/NEXUS-PLAN.md"
-    },
-    {
-      "quelle": "docs/spider/ORACLE-MIGRATION.md",
-      "ziel": "dateien/docs/spider/ORACLE-MIGRATION.md"
-    },
-    {
-      "quelle": "docs/spider/PHASE-0-PLAN.md",
-      "ziel": "dateien/docs/spider/PHASE-0-PLAN.md"
-    },
-    {
-      "quelle": "docs/spider/PHASE-1.md",
-      "ziel": "dateien/docs/spider/PHASE-1.md"
-    },
-    {
-      "quelle": "docs/spider/PHASE-2.md",
-      "ziel": "dateien/docs/spider/PHASE-2.md"
-    },
-    {
-      "quelle": "docs/spider/PHASE-4.md",
-      "ziel": "dateien/docs/spider/PHASE-4.md"
-    },
-    {
-      "quelle": "docs/spider/PHASE-5.md",
-      "ziel": "dateien/docs/spider/PHASE-5.md"
-    },
-    {
-      "quelle": "docs/spider/PHASE-6.md",
-      "ziel": "dateien/docs/spider/PHASE-6.md"
-    },
-    {
-      "quelle": "docs/spider/PHASE-7.md",
-      "ziel": "dateien/docs/spider/PHASE-7.md"
-    },
-    {
-      "quelle": "mypy.ini",
-      "ziel": "dateien/mypy.ini"
-    },
-    {
-      "quelle": "orakel/__init__.py",
-      "ziel": "dateien/orakel/__init__.py"
-    },
-    {
-      "quelle": "orakel/__main__.py",
-      "ziel": "dateien/orakel/__main__.py"
-    },
-    {
-      "quelle": "orakel/globe.py",
-      "ziel": "dateien/orakel/globe.py"
-    },
-    {
-      "quelle": "orakel/intel.py",
-      "ziel": "dateien/orakel/intel.py"
-    },
-    {
-      "quelle": "orakel/kern/__init__.py",
-      "ziel": "dateien/orakel/kern/__init__.py"
-    },
-    {
-      "quelle": "orakel/kern/backtest.py",
-      "ziel": "dateien/orakel/kern/backtest.py"
-    },
-    {
-      "quelle": "orakel/kern/data.py",
-      "ziel": "dateien/orakel/kern/data.py"
-    },
-    {
-      "quelle": "orakel/kern/datenimport.py",
-      "ziel": "dateien/orakel/kern/datenimport.py"
-    },
-    {
-      "quelle": "orakel/transport.py",
-      "ziel": "dateien/orakel/transport.py"
-    },
-    {
-      "quelle": "orakel/kern/judge.py",
-      "ziel": "dateien/orakel/kern/judge.py"
-    },
-    {
-      "quelle": "orakel/kern/markt.py",
-      "ziel": "dateien/orakel/kern/markt.py"
-    },
-    {
-      "quelle": "orakel/kern/metrics.py",
-      "ziel": "dateien/orakel/kern/metrics.py"
-    },
-    {
-      "quelle": "orakel/kern/migrationen.py",
-      "ziel": "dateien/orakel/kern/migrationen.py"
-    },
-    {
-      "quelle": "orakel/kern/risk.py",
-      "ziel": "dateien/orakel/kern/risk.py"
-    },
-    {
-      "quelle": "orakel/kern/strategies.py",
-      "ziel": "dateien/orakel/kern/strategies.py"
-    },
-    {
-      "quelle": "orakel/knowledge.py",
-      "ziel": "dateien/orakel/knowledge.py"
-    },
-    {
-      "quelle": "orakel/lauf_queue.py",
-      "ziel": "dateien/orakel/lauf_queue.py"
-    },
-    {
-      "quelle": "orakel/migrations/0001_basis.down.sql",
-      "ziel": "dateien/orakel/migrations/0001_basis.down.sql"
-    },
-    {
-      "quelle": "orakel/migrations/0001_basis.sql",
-      "ziel": "dateien/orakel/migrations/0001_basis.sql"
-    },
-    {
-      "quelle": "orakel/migrations/0002_company.down.sql",
-      "ziel": "dateien/orakel/migrations/0002_company.down.sql"
-    },
-    {
-      "quelle": "orakel/migrations/0002_company.sql",
-      "ziel": "dateien/orakel/migrations/0002_company.sql"
-    },
-    {
-      "quelle": "orakel/migrations/0003_spalten_nachziehen.down.sql",
-      "ziel": "dateien/orakel/migrations/0003_spalten_nachziehen.down.sql"
-    },
-    {
-      "quelle": "orakel/migrations/0003_spalten_nachziehen.sql",
-      "ziel": "dateien/orakel/migrations/0003_spalten_nachziehen.sql"
-    },
-    {
-      "quelle": "orakel/migrations/0004_laeufe.down.sql",
-      "ziel": "dateien/orakel/migrations/0004_laeufe.down.sql"
-    },
-    {
-      "quelle": "orakel/migrations/0004_laeufe.sql",
-      "ziel": "dateien/orakel/migrations/0004_laeufe.sql"
-    },
-    {
-      "quelle": "orakel/migrations/0005_laeufe_versuche.down.sql",
-      "ziel": "dateien/orakel/migrations/0005_laeufe_versuche.down.sql"
-    },
-    {
-      "quelle": "orakel/migrations/0005_laeufe_versuche.sql",
-      "ziel": "dateien/orakel/migrations/0005_laeufe_versuche.sql"
-    },
-    {
-      "quelle": "orakel/migrations/0006_datenimporte.down.sql",
-      "ziel": "dateien/orakel/migrations/0006_datenimporte.down.sql"
-    },
-    {
-      "quelle": "orakel/migrations/0006_datenimporte.sql",
-      "ziel": "dateien/orakel/migrations/0006_datenimporte.sql"
-    },
-    {
-      "quelle": "orakel/migrations/0007_lernen.down.sql",
-      "ziel": "dateien/orakel/migrations/0007_lernen.down.sql"
-    },
-    {
-      "quelle": "orakel/migrations/0007_lernen.sql",
-      "ziel": "dateien/orakel/migrations/0007_lernen.sql"
-    },
-    {
       "quelle": "orakel/pipeline.py",
       "ziel": "dateien/orakel/pipeline.py"
     },
@@ -611,368 +535,24 @@
       "ziel": "dateien/orakel/spider.py"
     },
     {
+      "quelle": "orakel/strategiebericht.py",
+      "ziel": "dateien/orakel/strategiebericht.py"
+    },
+    {
+      "quelle": "orakel/transport.py",
+      "ziel": "dateien/orakel/transport.py"
+    },
+    {
       "quelle": "orakel/watchdog.py",
       "ziel": "dateien/orakel/watchdog.py"
     },
     {
-      "quelle": "ruff.toml",
-      "ziel": "dateien/ruff.toml"
+      "quelle": "orakel/web.py",
+      "ziel": "dateien/code/web.py"
     },
     {
-      "quelle": "scripts/ermittle-doku-aenderungen.sh",
-      "ziel": "dateien/scripts/ermittle-doku-aenderungen.sh"
-    },
-    {
-      "quelle": "scripts/oracle-bootstrap.sh",
-      "ziel": "dateien/scripts/oracle-bootstrap.sh"
-    },
-    {
-      "quelle": "scripts/oracle-nacht-install.sh",
-      "ziel": "dateien/scripts/oracle-nacht-install.sh"
-    },
-    {
-      "quelle": "scripts/oracle-restore.sh",
-      "ziel": "dateien/scripts/oracle-restore.sh"
-    },
-    {
-      "quelle": "scripts/package-lock.json",
-      "ziel": "dateien/scripts/package-lock.json"
-    },
-    {
-      "quelle": "scripts/package.json",
-      "ziel": "dateien/scripts/package.json"
-    },
-    {
-      "quelle": "scripts/pruefe-cluster-screenshotnamen.sh",
-      "ziel": "dateien/scripts/pruefe-cluster-screenshotnamen.sh"
-    },
-    {
-      "quelle": "scripts/pruefe-json-erwartung.mjs",
-      "ziel": "dateien/scripts/pruefe-json-erwartung.mjs"
-    },
-    {
-      "quelle": "scripts/pruefe-text250-ergebnis.mjs",
-      "ziel": "dateien/scripts/pruefe-text250-ergebnis.mjs"
-    },
-    {
-      "quelle": "scripts/pruefe-touch.mjs",
-      "ziel": "dateien/scripts/pruefe-touch.mjs"
-    },
-    {
-      "quelle": "scripts/pruefe-trade-panel.mjs",
-      "ziel": "dateien/scripts/pruefe-trade-panel.mjs"
-    },
-    {
-      "quelle": "scripts/pruefe_backup.py",
-      "ziel": "dateien/scripts/pruefe_backup.py"
-    },
-    {
-      "quelle": "scripts/pruefe_doku.py",
-      "ziel": "dateien/scripts/pruefe_doku.py"
-    },
-    {
-      "quelle": "scripts/railway-export.sh",
-      "ziel": "dateien/scripts/railway-export.sh"
-    },
-    {
-      "quelle": "scripts/review-paket-freigabe.json",
-      "ziel": "dateien/scripts/review-paket-freigabe.json"
-    },
-    {
-      "quelle": "scripts/seed_trade_panel.py",
-      "ziel": "dateien/scripts/seed_trade_panel.py"
-    },
-    {
-      "quelle": "scripts/seed_widerspruch.py",
-      "ziel": "dateien/scripts/seed_widerspruch.py"
-    },
-    {
-      "quelle": "scripts/systemcheck.ps1",
-      "ziel": "dateien/scripts/systemcheck.ps1"
-    },
-    {
-      "quelle": "scripts/systemcheck.sh",
-      "ziel": "dateien/scripts/systemcheck.sh"
-    },
-    {
-      "quelle": "scripts/text250-required-checks.json",
-      "ziel": "dateien/scripts/text250-required-checks.json"
-    },
-    {
-      "quelle": "seed/README.md",
-      "ziel": "dateien/seed/README.md"
-    },
-    {
-      "quelle": "tests/conftest.py",
-      "ziel": "dateien/tests/conftest.py"
-    },
-    {
-      "quelle": "tests/paper_strategies.py",
-      "ziel": "dateien/tests/paper_strategies.py"
-    },
-    {
-      "quelle": "tests/test_architektur.py",
-      "ziel": "dateien/tests/test_architektur.py"
-    },
-    {
-      "quelle": "tests/test_backtest.py",
-      "ziel": "dateien/tests/test_backtest.py"
-    },
-    {
-      "quelle": "tests/test_backup.py",
-      "ziel": "dateien/tests/test_backup.py"
-    },
-    {
-      "quelle": "tests/test_betrieb.py",
-      "ziel": "dateien/tests/test_betrieb.py"
-    },
-    {
-      "quelle": "tests/test_company.py",
-      "ziel": "dateien/tests/test_company.py"
-    },
-    {
-      "quelle": "tests/test_company_api.py",
-      "ziel": "dateien/tests/test_company_api.py"
-    },
-    {
-      "quelle": "tests/test_company_communication.py",
-      "ziel": "dateien/tests/test_company_communication.py"
-    },
-    {
-      "quelle": "tests/test_config.py",
-      "ziel": "dateien/tests/test_config.py"
-    },
-    {
-      "quelle": "tests/test_config_guards.py",
-      "ziel": "dateien/tests/test_config_guards.py"
-    },
-    {
-      "quelle": "tests/test_data.py",
-      "ziel": "dateien/tests/test_data.py"
-    },
-    {
-      "quelle": "tests/test_db_init.py",
-      "ziel": "dateien/tests/test_db_init.py"
-    },
-    {
-      "quelle": "tests/test_doku_aenderungen.py",
-      "ziel": "dateien/tests/test_doku_aenderungen.py"
-    },
-    {
-      "quelle": "tests/test_doku_migrationen.py",
-      "ziel": "dateien/tests/test_doku_migrationen.py"
-    },
-    {
-      "quelle": "tests/test_doku_pflichtverweis.py",
-      "ziel": "dateien/tests/test_doku_pflichtverweis.py"
-    },
-    {
-      "quelle": "tests/test_engine_vergleich.py",
-      "ziel": "dateien/tests/test_engine_vergleich.py"
-    },
-    {
-      "quelle": "tests/test_fehlerhygiene.py",
-      "ziel": "dateien/tests/test_fehlerhygiene.py"
-    },
-    {
-      "quelle": "tests/test_githooks.py",
-      "ziel": "dateien/tests/test_githooks.py"
-    },
-    {
-      "quelle": "tests/test_globe.py",
-      "ziel": "dateien/tests/test_globe.py"
-    },
-    {
-      "quelle": "tests/test_intel.py",
-      "ziel": "dateien/tests/test_intel.py"
-    },
-    {
-      "quelle": "tests/test_judge.py",
-      "ziel": "dateien/tests/test_judge.py"
-    },
-    {
-      "quelle": "tests/test_knowledge.py",
-      "ziel": "dateien/tests/test_knowledge.py"
-    },
-    {
-      "quelle": "tests/test_lauf_queue.py",
-      "ziel": "dateien/tests/test_lauf_queue.py"
-    },
-    {
-      "quelle": "tests/test_learning.py",
-      "ziel": "dateien/tests/test_learning.py"
-    },
-    {
-      "quelle": "tests/test_markt.py",
-      "ziel": "dateien/tests/test_markt.py"
-    },
-    {
-      "quelle": "tests/test_migration_befehl.py",
-      "ziel": "dateien/tests/test_migration_befehl.py"
-    },
-    {
-      "quelle": "tests/test_migrationen.py",
-      "ziel": "dateien/tests/test_migrationen.py"
-    },
-    {
-      "quelle": "tests/test_mt5_abruf.py",
-      "ziel": "dateien/tests/test_mt5_abruf.py"
-    },
-    {
-      "quelle": "tests/test_nexus_abruf.py",
-      "ziel": "dateien/tests/test_nexus_abruf.py"
-    },
-    {
-      "quelle": "tests/test_nexus_bewertung.py",
-      "ziel": "dateien/tests/test_nexus_bewertung.py"
-    },
-    {
-      "quelle": "tests/test_nexus_claim_baseline.py",
-      "ziel": "dateien/tests/test_nexus_claim_baseline.py"
-    },
-    {
-      "quelle": "tests/test_nexus_cli.py",
-      "ziel": "dateien/tests/test_nexus_cli.py"
-    },
-    {
-      "quelle": "tests/test_nexus_dedup.py",
-      "ziel": "dateien/tests/test_nexus_dedup.py"
-    },
-    {
-      "quelle": "tests/test_nexus_feeds.py",
-      "ziel": "dateien/tests/test_nexus_feeds.py"
-    },
-    {
-      "quelle": "tests/test_nexus_graph.py",
-      "ziel": "dateien/tests/test_nexus_graph.py"
-    },
-    {
-      "quelle": "tests/test_nexus_hn.py",
-      "ziel": "dateien/tests/test_nexus_hn.py"
-    },
-    {
-      "quelle": "tests/test_nexus_kalibrierung.py",
-      "ziel": "dateien/tests/test_nexus_kalibrierung.py"
-    },
-    {
-      "quelle": "tests/test_nexus_missionen.py",
-      "ziel": "dateien/tests/test_nexus_missionen.py"
-    },
-    {
-      "quelle": "tests/test_nexus_nacht.py",
-      "ziel": "dateien/tests/test_nexus_nacht.py"
-    },
-    {
-      "quelle": "tests/test_nexus_quellen.py",
-      "ziel": "dateien/tests/test_nexus_quellen.py"
-    },
-    {
-      "quelle": "tests/test_nexus_raum.py",
-      "ziel": "dateien/tests/test_nexus_raum.py"
-    },
-    {
-      "quelle": "tests/test_nexus_speicher.py",
-      "ziel": "dateien/tests/test_nexus_speicher.py"
-    },
-    {
-      "quelle": "tests/test_nexus_sprache.py",
-      "ziel": "dateien/tests/test_nexus_sprache.py"
-    },
-    {
-      "quelle": "tests/test_paper.py",
-      "ziel": "dateien/tests/test_paper.py"
-    },
-    {
-      "quelle": "tests/test_paper_datenqualitaet.py",
-      "ziel": "dateien/tests/test_paper_datenqualitaet.py"
-    },
-    {
-      "quelle": "tests/test_paper_long_short.py",
-      "ziel": "dateien/tests/test_paper_long_short.py"
-    },
-    {
-      "quelle": "tests/test_paper_strategies.py",
-      "ziel": "dateien/tests/test_paper_strategies.py"
-    },
-    {
-      "quelle": "tests/test_pipeline.py",
-      "ziel": "dateien/tests/test_pipeline.py"
-    },
-    {
-      "quelle": "tests/test_cockpit.py",
-      "ziel": "dateien/tests/test_cockpit.py"
-    },
-    {
-      "quelle": "tests/test_report.py",
-      "ziel": "dateien/tests/test_report.py"
-    },
-    {
-      "quelle": "tests/test_risiko_freigabe.py",
-      "ziel": "dateien/tests/test_risiko_freigabe.py"
-    },
-    {
-      "quelle": "tests/test_risk.py",
-      "ziel": "dateien/tests/test_risk.py"
-    },
-    {
-      "quelle": "tests/test_seed.py",
-      "ziel": "dateien/tests/test_seed.py"
-    },
-    {
-      "quelle": "tests/test_seed_konsistenz.py",
-      "ziel": "dateien/tests/test_seed_konsistenz.py"
-    },
-    {
-      "quelle": "tests/test_sekretariat.py",
-      "ziel": "dateien/tests/test_sekretariat.py"
-    },
-    {
-      "quelle": "tests/test_soak_abnahme.py",
-      "ziel": "dateien/tests/test_soak_abnahme.py"
-    },
-    {
-      "quelle": "tests/test_soak_auto_abnahme.py",
-      "ziel": "dateien/tests/test_soak_auto_abnahme.py"
-    },
-    {
-      "quelle": "tests/test_soak_startklar.py",
-      "ziel": "dateien/tests/test_soak_startklar.py"
-    },
-    {
-      "quelle": "tests/test_soak_vorstart.py",
-      "ziel": "dateien/tests/test_soak_vorstart.py"
-    },
-    {
-      "quelle": "tests/test_spider.py",
-      "ziel": "dateien/tests/test_spider.py"
-    },
-    {
-      "quelle": "tests/test_watchdog.py",
-      "ziel": "dateien/tests/test_watchdog.py"
-    },
-    {
-      "quelle": "tests/test_web.py",
-      "ziel": "dateien/tests/test_web.py"
-    },
-    {
-      "quelle": "tests/test_pruefe_dossier_zahlen.py",
-      "ziel": "dateien/tests/test_pruefe_dossier_zahlen.py"
-    },
-    {
-      "quelle": "tests/test_web_vertrag.py",
-      "ziel": "dateien/tests/test_web_vertrag.py"
-    },
-    {
-      "quelle": "tests/test_validierung_dedupe.py",
-      "ziel": "dateien/tests/test_validierung_dedupe.py"
-    },
-    {
-      "quelle": "requirements.in",
-      "ziel": "dateien/requirements.in"
-    },
-    {
-      "quelle": "requirements-dev.in",
-      "ziel": "dateien/requirements-dev.in"
+      "quelle": "orakel/web/static/brain2d.js",
+      "ziel": "dateien/web/static/brain2d.js"
     },
     {
       "quelle": "orakel/web/static/css/basis.css",
@@ -1009,6 +589,18 @@
     {
       "quelle": "orakel/web/static/css/wissen.css",
       "ziel": "dateien/web/static/css/wissen.css"
+    },
+    {
+      "quelle": "orakel/web/static/data/world-land.json",
+      "ziel": "dateien/web/static/data/world-land.json"
+    },
+    {
+      "quelle": "orakel/web/static/globe2d.js",
+      "ziel": "dateien/web/static/globe2d.js"
+    },
+    {
+      "quelle": "orakel/web/static/index.html",
+      "ziel": "dateien/web/static/index.html"
     },
     {
       "quelle": "orakel/web/static/js/ansichten/agenten.js",
@@ -1091,76 +683,484 @@
       "ziel": "dateien/web/static/js/vaultgraph.js"
     },
     {
-      "quelle": "scripts/widerspruch-api-pruefung.mjs",
-      "ziel": "dateien/scripts/widerspruch-api-pruefung.mjs"
+      "quelle": "orakel/web/static/ship-gross.js",
+      "ziel": "dateien/web/static/ship-gross.js"
     },
     {
-      "quelle": "tests/test_widerspruch_api_pruefung.py",
-      "ziel": "dateien/tests/test_widerspruch_api_pruefung.py"
+      "quelle": "orakel/web/static/style.css",
+      "ziel": "dateien/web/static/style.css"
     },
     {
-      "quelle": "orakel/kern/kosten.py",
-      "ziel": "dateien/orakel/kern/kosten.py"
+      "quelle": "pytest.ini",
+      "ziel": "dateien/pytest.ini"
     },
     {
-      "quelle": "tests/test_kosten.py",
-      "ziel": "dateien/tests/test_kosten.py"
+      "quelle": "requirements-dev.in",
+      "ziel": "dateien/requirements-dev.in"
     },
     {
-      "quelle": "scripts/report-api-pruefung.mjs",
-      "ziel": "dateien/scripts/report-api-pruefung.mjs"
+      "quelle": "requirements-dev.txt",
+      "ziel": "dateien/requirements-dev.txt"
+    },
+    {
+      "quelle": "requirements.in",
+      "ziel": "dateien/requirements.in"
+    },
+    {
+      "quelle": "requirements.txt",
+      "ziel": "dateien/requirements.txt"
+    },
+    {
+      "quelle": "ruff.toml",
+      "ziel": "dateien/ruff.toml"
+    },
+    {
+      "quelle": "scripts/backoff_fehlerfall.py",
+      "ziel": "dateien/scripts/backoff_fehlerfall.py"
+    },
+    {
+      "quelle": "scripts/baue_review_paket.py",
+      "ziel": "dateien/scripts/baue_review_paket.py"
     },
     {
       "quelle": "scripts/company-api-pruefung.mjs",
       "ziel": "dateien/scripts/company-api-pruefung.mjs"
     },
     {
-      "quelle": "tests/test_api_vertrag_live.py",
-      "ziel": "dateien/tests/test_api_vertrag_live.py"
+      "quelle": "scripts/ermittle-doku-aenderungen.sh",
+      "ziel": "dateien/scripts/ermittle-doku-aenderungen.sh"
     },
     {
-      "quelle": "docs/BENCHMARK.md",
-      "ziel": "dateien/docs/BENCHMARK.md"
+      "quelle": "scripts/erzeuge_review_dokumente.py",
+      "ziel": "dateien/scripts/erzeuge_review_dokumente.py"
+    },
+    {
+      "quelle": "scripts/messe-globe-frames.mjs",
+      "ziel": "dateien/scripts/messe-globe-frames.mjs"
+    },
+    {
+      "quelle": "scripts/messe-globe-synthetisch.mjs",
+      "ziel": "dateien/scripts/messe-globe-synthetisch.mjs"
     },
     {
       "quelle": "scripts/messe_synthetisch.py",
       "ziel": "dateien/scripts/messe_synthetisch.py"
     },
     {
-      "quelle": "tests/test_messe_synthetisch.py",
-      "ziel": "dateien/tests/test_messe_synthetisch.py"
+      "quelle": "scripts/mt5_abruf.py",
+      "ziel": "dateien/scripts/mt5_abruf.py"
     },
     {
-      "quelle": "docs/H1-RETEST-SPEZIFIKATION.md",
-      "ziel": "dateien/docs/H1-RETEST-SPEZIFIKATION.md"
+      "quelle": "scripts/nexus_claim_baseline.py",
+      "ziel": "dateien/scripts/nexus_claim_baseline.py"
     },
     {
-      "quelle": "docs/H1-RETEST.md",
-      "ziel": "dateien/docs/H1-RETEST.md"
+      "quelle": "scripts/oracle-bootstrap.sh",
+      "ziel": "dateien/scripts/oracle-bootstrap.sh"
     },
     {
-      "quelle": "docs/ROBUSTHEIT.md",
-      "ziel": "dateien/docs/ROBUSTHEIT.md"
+      "quelle": "scripts/oracle-nacht-install.sh",
+      "ziel": "dateien/scripts/oracle-nacht-install.sh"
     },
     {
-      "quelle": "docs/PERFORMANCE-SLO.md",
-      "ziel": "dateien/docs/PERFORMANCE-SLO.md"
+      "quelle": "scripts/oracle-restore.sh",
+      "ziel": "dateien/scripts/oracle-restore.sh"
     },
     {
-      "quelle": "docs/performance/GLOBE-DPR-CAP-2026-11-29.md",
-      "ziel": "dateien/docs/performance/GLOBE-DPR-CAP-2026-11-29.md"
+      "quelle": "scripts/package-lock.json",
+      "ziel": "dateien/scripts/package-lock.json"
     },
     {
-      "quelle": "docs/performance/globe-dpr-cap-vergleich.png",
-      "ziel": "dateien/docs/performance/globe-dpr-cap-vergleich.png"
+      "quelle": "scripts/package.json",
+      "ziel": "dateien/scripts/package.json"
     },
     {
-      "quelle": "orakel/kern/robustheit.py",
-      "ziel": "dateien/orakel/kern/robustheit.py"
+      "quelle": "scripts/pruefe-betrieb-vorwarnung.mjs",
+      "ziel": "dateien/scripts/pruefe-betrieb-vorwarnung.mjs"
+    },
+    {
+      "quelle": "scripts/pruefe-cluster-screenshotnamen.sh",
+      "ziel": "dateien/scripts/pruefe-cluster-screenshotnamen.sh"
+    },
+    {
+      "quelle": "scripts/pruefe-globe-robustheit.mjs",
+      "ziel": "dateien/scripts/pruefe-globe-robustheit.mjs"
+    },
+    {
+      "quelle": "scripts/pruefe-json-erwartung.mjs",
+      "ziel": "dateien/scripts/pruefe-json-erwartung.mjs"
+    },
+    {
+      "quelle": "scripts/pruefe-sidebar-navigation.mjs",
+      "ziel": "dateien/scripts/pruefe-sidebar-navigation.mjs"
+    },
+    {
+      "quelle": "scripts/pruefe-text250-ergebnis.mjs",
+      "ziel": "dateien/scripts/pruefe-text250-ergebnis.mjs"
+    },
+    {
+      "quelle": "scripts/pruefe-text250.mjs",
+      "ziel": "dateien/scripts/pruefe-text250.mjs"
+    },
+    {
+      "quelle": "scripts/pruefe-touch.mjs",
+      "ziel": "dateien/scripts/pruefe-touch.mjs"
+    },
+    {
+      "quelle": "scripts/pruefe-trade-panel.mjs",
+      "ziel": "dateien/scripts/pruefe-trade-panel.mjs"
+    },
+    {
+      "quelle": "scripts/pruefe-widerspruch-e2e.mjs",
+      "ziel": "dateien/scripts/pruefe-widerspruch-e2e.mjs"
+    },
+    {
+      "quelle": "scripts/pruefe_backup.py",
+      "ziel": "dateien/scripts/pruefe_backup.py"
+    },
+    {
+      "quelle": "scripts/pruefe_doku.py",
+      "ziel": "dateien/scripts/pruefe_doku.py"
+    },
+    {
+      "quelle": "scripts/pruefe_dossier_zahlen.py",
+      "ziel": "dateien/scripts/pruefe_dossier_zahlen.py"
+    },
+    {
+      "quelle": "scripts/railway-export.sh",
+      "ziel": "dateien/scripts/railway-export.sh"
+    },
+    {
+      "quelle": "scripts/report-api-pruefung.mjs",
+      "ziel": "dateien/scripts/report-api-pruefung.mjs"
+    },
+    {
+      "quelle": "scripts/review-paket-freigabe.json",
+      "ziel": "dateien/scripts/review-paket-freigabe.json"
+    },
+    {
+      "quelle": "scripts/seed_trade_panel.py",
+      "ziel": "dateien/scripts/seed_trade_panel.py"
+    },
+    {
+      "quelle": "scripts/seed_widerspruch.py",
+      "ziel": "dateien/scripts/seed_widerspruch.py"
+    },
+    {
+      "quelle": "scripts/setup-playwright-local.sh",
+      "ziel": "dateien/scripts/setup-playwright-local.sh"
+    },
+    {
+      "quelle": "scripts/soak_abnahme.py",
+      "ziel": "dateien/scripts/soak_abnahme.py"
+    },
+    {
+      "quelle": "scripts/soak_auto_abnahme.py",
+      "ziel": "dateien/scripts/soak_auto_abnahme.py"
+    },
+    {
+      "quelle": "scripts/soak_monitor.py",
+      "ziel": "dateien/scripts/soak_monitor.py"
+    },
+    {
+      "quelle": "scripts/soak_probe.py",
+      "ziel": "dateien/scripts/soak_probe.py"
+    },
+    {
+      "quelle": "scripts/soak_startklar.py",
+      "ziel": "dateien/scripts/soak_startklar.py"
+    },
+    {
+      "quelle": "scripts/soak_vorstart.py",
+      "ziel": "dateien/scripts/soak_vorstart.py"
+    },
+    {
+      "quelle": "scripts/systemcheck.ps1",
+      "ziel": "dateien/scripts/systemcheck.ps1"
+    },
+    {
+      "quelle": "scripts/systemcheck.sh",
+      "ziel": "dateien/scripts/systemcheck.sh"
+    },
+    {
+      "quelle": "scripts/text250-required-checks.json",
+      "ziel": "dateien/scripts/text250-required-checks.json"
+    },
+    {
+      "quelle": "scripts/transport_client.example.toml",
+      "ziel": "dateien/scripts/transport_client.example.toml"
+    },
+    {
+      "quelle": "scripts/transport_client.py",
+      "ziel": "dateien/scripts/transport_client.py"
+    },
+    {
+      "quelle": "scripts/widerspruch-api-pruefung.mjs",
+      "ziel": "dateien/scripts/widerspruch-api-pruefung.mjs"
+    },
+    {
+      "quelle": "scripts/windows_transport_task.ps1",
+      "ziel": "dateien/scripts/windows_transport_task.ps1"
+    },
+    {
+      "quelle": "seed/README.md",
+      "ziel": "dateien/seed/README.md"
+    },
+    {
+      "quelle": "tests/conftest.py",
+      "ziel": "dateien/tests/conftest.py"
+    },
+    {
+      "quelle": "tests/fixtures/nexus_claim_korpus.json",
+      "ziel": "dateien/tests/fixtures/nexus_claim_korpus.json"
+    },
+    {
+      "quelle": "tests/fixtures/nexus_pp_fremdwoerter_rss.json",
+      "ziel": "dateien/tests/fixtures/nexus_pp_fremdwoerter_rss.json"
+    },
+    {
+      "quelle": "tests/fixtures/nexus_pp_probe_korpus.json",
+      "ziel": "dateien/tests/fixtures/nexus_pp_probe_korpus.json"
+    },
+    {
+      "quelle": "tests/paper_strategies.py",
+      "ziel": "dateien/tests/paper_strategies.py"
+    },
+    {
+      "quelle": "tests/test_api_vertrag_live.py",
+      "ziel": "dateien/tests/test_api_vertrag_live.py"
+    },
+    {
+      "quelle": "tests/test_architektur.py",
+      "ziel": "dateien/tests/test_architektur.py"
+    },
+    {
+      "quelle": "tests/test_backtest.py",
+      "ziel": "dateien/tests/test_backtest.py"
+    },
+    {
+      "quelle": "tests/test_backup.py",
+      "ziel": "dateien/tests/test_backup.py"
+    },
+    {
+      "quelle": "tests/test_betrieb.py",
+      "ziel": "dateien/tests/test_betrieb.py"
+    },
+    {
+      "quelle": "tests/test_cockpit.py",
+      "ziel": "dateien/tests/test_cockpit.py"
+    },
+    {
+      "quelle": "tests/test_company.py",
+      "ziel": "dateien/tests/test_company.py"
+    },
+    {
+      "quelle": "tests/test_company_api.py",
+      "ziel": "dateien/tests/test_company_api.py"
+    },
+    {
+      "quelle": "tests/test_company_communication.py",
+      "ziel": "dateien/tests/test_company_communication.py"
+    },
+    {
+      "quelle": "tests/test_config.py",
+      "ziel": "dateien/tests/test_config.py"
+    },
+    {
+      "quelle": "tests/test_config_guards.py",
+      "ziel": "dateien/tests/test_config_guards.py"
+    },
+    {
+      "quelle": "tests/test_data.py",
+      "ziel": "dateien/tests/test_data.py"
+    },
+    {
+      "quelle": "tests/test_db_init.py",
+      "ziel": "dateien/tests/test_db_init.py"
+    },
+    {
+      "quelle": "tests/test_doku_aenderungen.py",
+      "ziel": "dateien/tests/test_doku_aenderungen.py"
+    },
+    {
+      "quelle": "tests/test_doku_migrationen.py",
+      "ziel": "dateien/tests/test_doku_migrationen.py"
+    },
+    {
+      "quelle": "tests/test_doku_pflichtverweis.py",
+      "ziel": "dateien/tests/test_doku_pflichtverweis.py"
+    },
+    {
+      "quelle": "tests/test_engine_vergleich.py",
+      "ziel": "dateien/tests/test_engine_vergleich.py"
+    },
+    {
+      "quelle": "tests/test_fehlerhygiene.py",
+      "ziel": "dateien/tests/test_fehlerhygiene.py"
+    },
+    {
+      "quelle": "tests/test_githooks.py",
+      "ziel": "dateien/tests/test_githooks.py"
+    },
+    {
+      "quelle": "tests/test_globe.py",
+      "ziel": "dateien/tests/test_globe.py"
     },
     {
       "quelle": "tests/test_h1_retest.py",
       "ziel": "dateien/tests/test_h1_retest.py"
+    },
+    {
+      "quelle": "tests/test_intel.py",
+      "ziel": "dateien/tests/test_intel.py"
+    },
+    {
+      "quelle": "tests/test_judge.py",
+      "ziel": "dateien/tests/test_judge.py"
+    },
+    {
+      "quelle": "tests/test_knowledge.py",
+      "ziel": "dateien/tests/test_knowledge.py"
+    },
+    {
+      "quelle": "tests/test_kosten.py",
+      "ziel": "dateien/tests/test_kosten.py"
+    },
+    {
+      "quelle": "tests/test_lauf_queue.py",
+      "ziel": "dateien/tests/test_lauf_queue.py"
+    },
+    {
+      "quelle": "tests/test_learning.py",
+      "ziel": "dateien/tests/test_learning.py"
+    },
+    {
+      "quelle": "tests/test_markt.py",
+      "ziel": "dateien/tests/test_markt.py"
+    },
+    {
+      "quelle": "tests/test_messe_synthetisch.py",
+      "ziel": "dateien/tests/test_messe_synthetisch.py"
+    },
+    {
+      "quelle": "tests/test_migration_befehl.py",
+      "ziel": "dateien/tests/test_migration_befehl.py"
+    },
+    {
+      "quelle": "tests/test_migrationen.py",
+      "ziel": "dateien/tests/test_migrationen.py"
+    },
+    {
+      "quelle": "tests/test_mt5_abruf.py",
+      "ziel": "dateien/tests/test_mt5_abruf.py"
+    },
+    {
+      "quelle": "tests/test_mt5_orders.py",
+      "ziel": "dateien/tests/test_mt5_orders.py"
+    },
+    {
+      "quelle": "tests/test_nexus_abruf.py",
+      "ziel": "dateien/tests/test_nexus_abruf.py"
+    },
+    {
+      "quelle": "tests/test_nexus_bewertung.py",
+      "ziel": "dateien/tests/test_nexus_bewertung.py"
+    },
+    {
+      "quelle": "tests/test_nexus_claim_baseline.py",
+      "ziel": "dateien/tests/test_nexus_claim_baseline.py"
+    },
+    {
+      "quelle": "tests/test_nexus_cli.py",
+      "ziel": "dateien/tests/test_nexus_cli.py"
+    },
+    {
+      "quelle": "tests/test_nexus_dedup.py",
+      "ziel": "dateien/tests/test_nexus_dedup.py"
+    },
+    {
+      "quelle": "tests/test_nexus_feeds.py",
+      "ziel": "dateien/tests/test_nexus_feeds.py"
+    },
+    {
+      "quelle": "tests/test_nexus_graph.py",
+      "ziel": "dateien/tests/test_nexus_graph.py"
+    },
+    {
+      "quelle": "tests/test_nexus_hn.py",
+      "ziel": "dateien/tests/test_nexus_hn.py"
+    },
+    {
+      "quelle": "tests/test_nexus_kalibrierung.py",
+      "ziel": "dateien/tests/test_nexus_kalibrierung.py"
+    },
+    {
+      "quelle": "tests/test_nexus_missionen.py",
+      "ziel": "dateien/tests/test_nexus_missionen.py"
+    },
+    {
+      "quelle": "tests/test_nexus_nacht.py",
+      "ziel": "dateien/tests/test_nexus_nacht.py"
+    },
+    {
+      "quelle": "tests/test_nexus_quellen.py",
+      "ziel": "dateien/tests/test_nexus_quellen.py"
+    },
+    {
+      "quelle": "tests/test_nexus_raum.py",
+      "ziel": "dateien/tests/test_nexus_raum.py"
+    },
+    {
+      "quelle": "tests/test_nexus_speicher.py",
+      "ziel": "dateien/tests/test_nexus_speicher.py"
+    },
+    {
+      "quelle": "tests/test_nexus_sprache.py",
+      "ziel": "dateien/tests/test_nexus_sprache.py"
+    },
+    {
+      "quelle": "tests/test_paper.py",
+      "ziel": "dateien/tests/test_paper.py"
+    },
+    {
+      "quelle": "tests/test_paper_datenqualitaet.py",
+      "ziel": "dateien/tests/test_paper_datenqualitaet.py"
+    },
+    {
+      "quelle": "tests/test_paper_long_short.py",
+      "ziel": "dateien/tests/test_paper_long_short.py"
+    },
+    {
+      "quelle": "tests/test_paper_strategies.py",
+      "ziel": "dateien/tests/test_paper_strategies.py"
+    },
+    {
+      "quelle": "tests/test_pipeline.py",
+      "ziel": "dateien/tests/test_pipeline.py"
+    },
+    {
+      "quelle": "tests/test_pruefe_dossier_zahlen.py",
+      "ziel": "dateien/tests/test_pruefe_dossier_zahlen.py"
+    },
+    {
+      "quelle": "tests/test_report.py",
+      "ziel": "dateien/tests/test_report.py"
+    },
+    {
+      "quelle": "tests/test_review_paket.py",
+      "ziel": "dateien/tests/test_review_paket.py"
+    },
+    {
+      "quelle": "tests/test_review_paket_dokumente.py",
+      "ziel": "dateien/tests/test_review_paket_dokumente.py"
+    },
+    {
+      "quelle": "tests/test_risiko_freigabe.py",
+      "ziel": "dateien/tests/test_risiko_freigabe.py"
+    },
+    {
+      "quelle": "tests/test_risk.py",
+      "ziel": "dateien/tests/test_risk.py"
     },
     {
       "quelle": "tests/test_robustheit.py",
@@ -1171,32 +1171,48 @@
       "ziel": "dateien/tests/test_robustheit_cli.py"
     },
     {
-      "quelle": "docs/TRANSPORT-WINDOWS.md",
-      "ziel": "dateien/docs/TRANSPORT-WINDOWS.md"
+      "quelle": "tests/test_seed.py",
+      "ziel": "dateien/tests/test_seed.py"
     },
     {
-      "quelle": "docs/ABNAHME-PR-302.md",
-      "ziel": "dateien/docs/ABNAHME-PR-302.md"
+      "quelle": "tests/test_seed_konsistenz.py",
+      "ziel": "dateien/tests/test_seed_konsistenz.py"
     },
     {
-      "quelle": "docs/REVIEW-DOSSIER.md",
-      "ziel": "dateien/docs/REVIEW-DOSSIER.md"
+      "quelle": "tests/test_sekretariat.py",
+      "ziel": "dateien/tests/test_sekretariat.py"
     },
     {
-      "quelle": "docs/WEB-ROUTEN.md",
-      "ziel": "dateien/docs/WEB-ROUTEN.md"
+      "quelle": "tests/test_soak_abnahme.py",
+      "ziel": "dateien/tests/test_soak_abnahme.py"
     },
     {
-      "quelle": "scripts/transport_client.py",
-      "ziel": "dateien/scripts/transport_client.py"
+      "quelle": "tests/test_soak_auto_abnahme.py",
+      "ziel": "dateien/tests/test_soak_auto_abnahme.py"
     },
     {
-      "quelle": "scripts/transport_client.example.toml",
-      "ziel": "dateien/scripts/transport_client.example.toml"
+      "quelle": "tests/test_soak_startklar.py",
+      "ziel": "dateien/tests/test_soak_startklar.py"
     },
     {
-      "quelle": "scripts/windows_transport_task.ps1",
-      "ziel": "dateien/scripts/windows_transport_task.ps1"
+      "quelle": "tests/test_soak_vorstart.py",
+      "ziel": "dateien/tests/test_soak_vorstart.py"
+    },
+    {
+      "quelle": "tests/test_spider.py",
+      "ziel": "dateien/tests/test_spider.py"
+    },
+    {
+      "quelle": "tests/test_strategiebericht.py",
+      "ziel": "dateien/tests/test_strategiebericht.py"
+    },
+    {
+      "quelle": "tests/test_symbol_mapping.py",
+      "ziel": "dateien/tests/test_symbol_mapping.py"
+    },
+    {
+      "quelle": "tests/test_transport.py",
+      "ziel": "dateien/tests/test_transport.py"
     },
     {
       "quelle": "tests/test_transport_client.py",
@@ -1207,32 +1223,28 @@
       "ziel": "dateien/tests/test_transport_client_state.py"
     },
     {
+      "quelle": "tests/test_validierung_dedupe.py",
+      "ziel": "dateien/tests/test_validierung_dedupe.py"
+    },
+    {
+      "quelle": "tests/test_watchdog.py",
+      "ziel": "dateien/tests/test_watchdog.py"
+    },
+    {
+      "quelle": "tests/test_web.py",
+      "ziel": "dateien/tests/test_web.py"
+    },
+    {
+      "quelle": "tests/test_web_vertrag.py",
+      "ziel": "dateien/tests/test_web_vertrag.py"
+    },
+    {
+      "quelle": "tests/test_widerspruch_api_pruefung.py",
+      "ziel": "dateien/tests/test_widerspruch_api_pruefung.py"
+    },
+    {
       "quelle": "tests/test_windows_transport_task.py",
       "ziel": "dateien/tests/test_windows_transport_task.py"
-    },
-    {
-      "quelle": "orakel/kern/mt5_orders.py",
-      "ziel": "dateien/orakel/kern/mt5_orders.py"
-    },
-    {
-      "quelle": "tests/test_mt5_orders.py",
-      "ziel": "dateien/tests/test_mt5_orders.py"
-    },
-    {
-      "quelle": "tests/test_symbol_mapping.py",
-      "ziel": "dateien/tests/test_symbol_mapping.py"
-    },
-    {
-      "quelle": "docs/MT5-ORDERPFAD.md",
-      "ziel": "dateien/docs/MT5-ORDERPFAD.md"
-    },
-    {
-      "quelle": "docs/STRATEGIE-BEFUND.md",
-      "ziel": "dateien/docs/STRATEGIE-BEFUND.md"
-    },
-    {
-      "quelle": "pytest.ini",
-      "ziel": "dateien/pytest.ini"
     }
   ],
   "dokumente": [
@@ -1280,22 +1292,22 @@
     {
       "name": "tests",
       "praefix": "dateien/tests/",
-      "zweck": "Vollständige Testsuite samt Fixtures, auf der die Testzahl beruht."
+      "zweck": "VollstÃ¤ndige Testsuite samt Fixtures, auf der die Testzahl beruht."
     },
     {
       "name": "scripts",
       "praefix": "dateien/scripts/",
-      "zweck": "Prüf-, Evidenz- und Betriebsskripte, mit denen die Nachweise entstehen."
+      "zweck": "PrÃ¼f-, Evidenz- und Betriebsskripte, mit denen die Nachweise entstehen."
     }
   ],
   "ausnahmen": [
     {
       "quelle": ".gitignore",
-      "grund": "Repository-Hygiene; ändert weder Laufzeitverhalten noch Nachweise."
+      "grund": "Repository-Hygiene; Ã¤ndert weder Laufzeitverhalten noch Nachweise."
     },
     {
       "quelle": ".dockerignore",
-      "grund": "Build-Kontext des Containers; das Ergebnis prüft der docker-Job."
+      "grund": "Build-Kontext des Containers; das Ergebnis prÃ¼ft der docker-Job."
     },
     {
       "quelle": ".env.example",
