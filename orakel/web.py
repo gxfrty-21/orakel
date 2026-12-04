@@ -50,7 +50,7 @@ from .kern.paper import tick
 from .lauf_queue import OFFEN, anlegen_wenn_frei as lauf_anlegen, stand as lauf_stand
 from .report import baue_bericht
 from .scheduler import Takt, _kontext
-from .spider import Spider
+from .spider import Spider, netz_aus_artikeln
 from .transport import TRANSPORT_PFAD, registriere_transport
 
 STATIC = Path(__file__).parent / "web" / "static"
@@ -144,6 +144,19 @@ def _bericht(cfg: Config) -> dict[str, Any]:
             zeilen.append(eintrag)
         spider["artikel"] = zeilen
     spider["statistik"] = db.artikel_statistik()
+    # Netz-Snapshot und Lauf-Status kommen ausschließlich aus gespeicherten
+    # Daten; die Ansicht soll nichts zeigen, was nicht in der Datenbank steht.
+    spider["netz"] = netz_aus_artikeln([dict(r) for r in db.artikel(40)])
+    spider["lauf"] = {
+        "status": "gespeichert" if spider.get("stand") else "kein Lauf",
+        "stand": spider.get("stand"),
+        "quellen": spider.get("quellen", 0),
+        "gelesen": spider.get("gelesen", 0),
+        "neu": spider.get("neu", 0),
+        "analysiert": spider.get("analysiert", 0),
+        "fehler": len(spider.get("fehler") or []),
+        "intervall_minuten": spider.get("intervall_minuten"),
+    }
     bericht["spider"] = spider
     bericht["paper"] = {
         "letzter_tick": db.zustand("paper_letzter_tick"),

@@ -302,3 +302,25 @@ def test_erlaubte_herkuenfte_konfigurierbar(cfg, monkeypatch):
         auth=("orakel", "geheim"),
     )
     assert weiterhin_fremd.status_code == 403
+
+
+def test_bericht_liefert_spider_netz_und_lauf(cfg, monkeypatch):
+    """Der Netz-Snapshot kommt aus gespeicherten Daten, nicht aus Schätzungen."""
+    monkeypatch.setattr(web, "load_config", lambda _pfad: cfg)
+    client = TestClient(web.create_app())
+
+    antwort = client.get("/api/report")
+
+    assert antwort.status_code == 200
+    spider = antwort.json()["spider"]
+    netz = spider["netz"]
+    assert set(netz) == {"knoten", "kanten", "gekuerzt", "anzahl"}
+    kennungen = {k["id"] for k in netz["knoten"]}
+    assert len(kennungen) == len(netz["knoten"])
+    for kante in netz["kanten"]:
+        assert kante["von"] in kennungen
+        assert kante["nach"] in kennungen
+    assert netz["anzahl"]["artikel"] == sum(
+        1 for k in netz["knoten"] if k["typ"] == "artikel")
+    assert spider["lauf"]["status"] in {"kein Lauf", "gespeichert"}
+    assert isinstance(spider["lauf"]["fehler"], int)
