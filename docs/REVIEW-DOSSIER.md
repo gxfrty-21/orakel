@@ -29,6 +29,12 @@ belegte Kandidatenliste, keine feststehende Wahrheit. Prüfe sie gegen den Code.
 > und Coverage-JSON, der Linux-CI-Wert aus dem Coverage-Job zu diesem Branch;
 > beide Berichte vergleicht die Dossier-Prüfung im CI.
 
+> **Nachtrag 04.12.2026 (Weiterleitungen ohne Obergrenze):** Die Grenze von
+> sechs Weiterleitungen je Spider-Lauf ist entfallen; ein neuer Test belegt,
+> dass jede Gruppe ankommt. Lokal unter Windows gemessen: 900 Tests,
+> 15.810 Statements, 77,33 % Coverage, 48.621 Python-Zeilen. Der Linux-Wert
+> wird im Coverage-Job dieses Pull Requests geprüft.
+
 ## 0. Auftrag an die reviewende KI
 
 Lies zuerst dieses Dossier, dann die in Abschnitt 7 genannten Dateien. Bewerte

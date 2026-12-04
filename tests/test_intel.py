@@ -59,6 +59,22 @@ def test_weiterleitung_bekommt_eigene_kennung_und_status(cfg):
     assert status.get("Trading Floor") == "übernommen"
 
 
+def test_alle_gruppen_werden_ohne_obergrenze_weitergeleitet(cfg):
+    n = netz(cfg)
+    symbole = ("EURUSD", "USDJPY", "GBPUSD", "US500", "US30", "GER40", "XAUUSD", "XTIUSD")
+    ids = [artikel(n.db, f"Meldung zu {s}", f"https://a.example/g{i}", symbole=(s,))
+           for i, s in enumerate(symbole)]
+    ids.append(artikel(n.db, "Meldung ohne Symbol", "https://a.example/ohne", symbole=()))
+    ergebnis = n.verarbeite(ids)
+
+    # Neun Gruppen (acht Symbole und eine ohne Symbol): früher kamen nur sechs an.
+    assert ergebnis["weiterleitungen"] == 9
+    wl = n.db.intel_weiterleitungen(50)
+    assert len(wl) == 9
+    weitergeleitet = {aid for w in wl for aid in json.loads(w["bezug"])["artikel"]}
+    assert weitergeleitet == set(ids), "Jeder Artikel muss bei einer Abteilung ankommen"
+
+
 def test_forschungsauftrag_hat_alle_felder_und_notiz(cfg):
     n = netz(cfg)
     ids = [artikel(n.db, f"EZB Meldung {i}", f"https://a.example/e{i}") for i in range(3)]
