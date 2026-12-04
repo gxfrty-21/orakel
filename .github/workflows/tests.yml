@@ -1061,6 +1061,11 @@ jobs:
           python -m coverage report --fail-under=85 \
             --include='orakel/kern/paper.py,orakel/kern/risk.py,orakel/kern/backtest.py,orakel/kern/judge.py'
 
+      # Statements und Coverage driften hier auf, nicht erst im Review-Paket:
+      # geprüft wird der plattformpassende Wert (im CI Linux) samt Kernmodulen.
+      - name: Dossier-Coverage prüfen
+        run: python scripts/pruefe_dossier_zahlen.py --coverage artifacts/coverage/coverage.json
+
       - name: Coverage-Evidenz hochladen
         uses: actions/upload-artifact@v6
         with:

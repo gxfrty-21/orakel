@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import importlib.util
+import json
 from pathlib import Path
 
 import pytest
@@ -12,9 +13,30 @@ assert _spezifikation.loader is not None
 _spezifikation.loader.exec_module(modul)
 
 BEISPIEL = """| Tests | **884 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
+| Statements gesamt (`orakel/` + `scripts/`) | 15.730 |
+| Coverage gesamt (Linux/CI) | **77,31 %** |
+| Coverage gesamt (Windows/lokal) | **77,34 %** |
+| Coverage der vier Kernmodule zusammen | **93,71 %** |
 | Versionierte Dateien (Mess-Commit) | 313 |
 | Python-Zeilen | 48.082 |
 """
+
+
+def _coverage_bericht(pfad: Path) -> Path:
+    pfad.write_text(json.dumps({
+        "totals": {"num_statements": 200, "missing_lines": 46},
+        "files": {
+            "orakel/kern/paper.py": {"summary": {
+                "num_statements": 100, "missing_lines": 5}},
+            "orakel/kern/risk.py": {"summary": {
+                "num_statements": 50, "missing_lines": 5}},
+            "orakel/kern/backtest.py": {"summary": {
+                "num_statements": 50, "missing_lines": 0}},
+            "orakel/kern/judge.py": {"summary": {
+                "num_statements": 30, "missing_lines": 10}},
+        },
+    }), encoding="utf-8")
+    return pfad
 
 
 def test_liest_die_drei_kopfzahlen():
@@ -62,3 +84,45 @@ def test_junit_zaehlt_uebersprungene_nicht_als_bestanden(tmp_path):
 def test_fehlender_junit_bericht_ist_ein_fehler(tmp_path):
     with pytest.raises(ValueError, match="JUnit-Bericht fehlt"):
         modul.bestandene_aus_junit(tmp_path / "fehlt.xml")
+
+
+def test_liest_statements_und_beide_coverage_werte():
+    werte = modul.dossier_coverage(BEISPIEL, "Coverage gesamt (Linux/CI)")
+
+    assert werte == {"statements": 15730, "prozent": 77.31,
+                     "kern_prozent": 93.71}
+
+
+def test_meldet_coverage_abweichungen():
+    dossier = modul.dossier_coverage(BEISPIEL, modul.coverage_label())
+
+    abweichungen = modul.vergleiche_coverage(
+        dossier, {"statements": 15731, "prozent": 77.50, "kern_prozent": 93.71})
+
+    assert len(abweichungen) == 2
+    assert "Statements: Dossier 15730, gemessen 15731" in abweichungen
+    assert abweichungen[1] == (f"{modul.coverage_label()}: Dossier "
+                              f"{dossier['prozent']:.2f} %, gemessen 77.50 %")
+
+
+def test_coverage_bericht_liefert_statements_und_kern(tmp_path):
+    werte = modul.messe_coverage(_coverage_bericht(tmp_path / "coverage.json"))
+
+    # 200 Statements, 46 verfehlt -> 77,0 %; Kern 230 Statements, 20 verfehlt.
+    assert werte == {"statements": 200, "prozent": 77.0, "kern_prozent": 91.3}
+
+
+def test_fehlender_coverage_bericht_ist_ein_fehler(tmp_path):
+    with pytest.raises(ValueError, match="Coverage-Bericht fehlt"):
+        modul.messe_coverage(tmp_path / "fehlt.json")
+
+
+def test_fehlendes_kernmodul_ist_ein_fehler(tmp_path):
+    pfad = tmp_path / "coverage.json"
+    pfad.write_text(json.dumps({
+        "totals": {"num_statements": 10, "missing_lines": 1},
+        "files": {},
+    }), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="orakel/kern/paper.py"):
+        modul.messe_coverage(pfad)
