@@ -21,6 +21,7 @@ import time
 import urllib.error
 import urllib.request
 import xml.etree.ElementTree as ET
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from typing import Any, Callable
 from urllib.parse import urlparse
@@ -186,6 +187,88 @@ def _prioritaet(artikel: Artikel, gewicht: float) -> tuple[str, str]:
     if (artikel.symbole and artikel.qualitaet >= 0.6) or hohe_quelle:
         return "wichtig", "wichtig: " + "; ".join(teile)
     return "normal", "normal: " + "; ".join(teile)
+
+
+def _symbole_lesen(wert: Any) -> list[str]:
+    """Liest die gespeicherte Symbolspalte als Liste, ohne etwas zu ergänzen."""
+    if isinstance(wert, (list, tuple, set)):
+        return [str(s) for s in wert if str(s).strip()]
+    if not wert:
+        return []
+    try:
+        geladen = json.loads(wert)
+    except (TypeError, ValueError):
+        return []
+    if not isinstance(geladen, list):
+        return []
+    return [str(s) for s in geladen if str(s).strip()]
+
+
+def netz_aus_artikeln(
+    zeilen: Iterable[Mapping[str, Any]], max_knoten: int = 60
+) -> dict[str, Any]:
+    """Baut den Netz-Snapshot der Spider-Ansicht aus gespeicherten Artikeln.
+
+    Knoten sind Quellen, Artikel und erkannte Symbole, Kanten führen von der
+    Quelle zum Artikel und vom Artikel zum Symbol. Es werden ausschließlich
+    gespeicherte Werte verwendet; nichts wird ergänzt oder geschätzt. Reicht das
+    Knotenbudget nicht, bleiben die zuerst gelieferten Artikel erhalten und
+    ``gekuerzt`` wird gesetzt.
+    """
+    knoten: dict[str, dict[str, Any]] = {}
+    kanten: list[dict[str, Any]] = []
+    gesehen: set[tuple[str, str, str]] = set()
+    gekuerzt = False
+
+    def lege_knoten(kennung: str, label: str, typ: str, tiefe: int) -> bool:
+        if kennung in knoten:
+            return True
+        if len(knoten) >= max_knoten:
+            return False
+        knoten[kennung] = {"id": kennung, "label": label, "typ": typ, "tiefe": tiefe}
+        return True
+
+    def fuge_kante(von: str, nach: str, art: str) -> None:
+        schluessel = (von, nach, art)
+        if schluessel in gesehen:
+            return
+        gesehen.add(schluessel)
+        kanten.append({"von": von, "nach": nach, "art": art})
+
+    for zeile in zeilen:
+        artikel_id = zeile.get("id")
+        if artikel_id is None:
+            continue
+        quelle = str(zeile.get("quelle") or "unbekannte Quelle").strip()
+        titel = str(zeile.get("titel") or zeile.get("url") or "Artikel").strip()
+        quelle_kennung = f"q:{quelle}"
+        artikel_kennung = f"a:{artikel_id}"
+        if not lege_knoten(quelle_kennung, quelle, "quelle", 0):
+            gekuerzt = True
+            break
+        if not lege_knoten(artikel_kennung, titel if len(titel) <= 70 else titel[:69] + "…",
+                           "artikel", 1):
+            gekuerzt = True
+            break
+        fuge_kante(quelle_kennung, artikel_kennung, "quelle")
+        for symbol in _symbole_lesen(zeile.get("symbole")):
+            symbol_kennung = f"s:{symbol}"
+            if not lege_knoten(symbol_kennung, symbol, "symbol", 2):
+                gekuerzt = True
+                continue
+            fuge_kante(artikel_kennung, symbol_kennung, "symbol")
+
+    sortiert = sorted(knoten.values(), key=lambda k: (k["tiefe"], k["label"], k["id"]))
+    return {
+        "knoten": sortiert,
+        "kanten": kanten,
+        "gekuerzt": gekuerzt,
+        "anzahl": {
+            "quellen": sum(1 for k in sortiert if k["typ"] == "quelle"),
+            "artikel": sum(1 for k in sortiert if k["typ"] == "artikel"),
+            "symbole": sum(1 for k in sortiert if k["typ"] == "symbol"),
+        },
+    }
 
 
 class Spider:

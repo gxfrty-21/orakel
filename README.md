@@ -1342,8 +1342,7 @@ python -m orakel crawler stand          # Zähler des letzten Laufs
 Der Crawler ergänzt den RSS-Spider: Er folgt von den Start-URLs aus Links bis
 `max_tiefe`, aber **nur auf Hosts aus `host_whitelist`**. Fremde Verweise
 bleiben als Kante gespeichert und werden nie abgerufen. Grundlage ist die
-Crawler-Spezifikation unter `docs/spider/crawler/` (Branch
-`spider/netz-snapshot`, noch nicht in `main`). Abweichend von deren Stack nutzt
+[Crawler-Spezifikation](docs/spider/crawler/SPEZIFIKATION.md). Abweichend von deren Stack nutzt
 der Crawler nur die Standardbibliothek (`urllib`, `html.parser`): keine neuen
 Abhängigkeiten. Code: `orakel/crawler/`; der Handelskern darf ihn nicht
 importieren (`.importlinter`).
