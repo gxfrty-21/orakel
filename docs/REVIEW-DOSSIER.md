@@ -20,7 +20,7 @@ belegte Kandidatenliste, keine feststehende Wahrheit. Prüfe sie gegen den Code.
 > null Bestandenen steht in [STRATEGIE-BEFUND.md](STRATEGIE-BEFUND.md).
 
 > **Nachmessung 04.12.2026:** 908 Tests, 15.888 Statements, 77,35 % Coverage
-> unter Windows, 77,31 % im Linux-CI und 93,71 % in den vier Kernmodulen bei
+> unter Windows, 77,32 % im Linux-CI und 93,71 % in den vier Kernmodulen bei
 > 48.866 Python-Zeilen. Der Stand ist `main` (`ca25740`) nach dem Merge von
 > #345 bis #348: Migration 0008 und Import-Register für Altbestände (#345),
 > Beleg für den Mischbetrieb von CLI-Import und Transport (#346), Vorwarnung
@@ -135,7 +135,7 @@ Coverage-Job zu diesem Branch. Coverage zählt Statements, nicht Verhalten.
 | Tests | **908 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
 | Testdateien | 82 |
 | Statements gesamt (`orakel/` + `scripts/`) | 15.888 |
-| Coverage gesamt (Linux/CI) | **77,31 %** |
+| Coverage gesamt (Linux/CI) | **77,32 %** |
 | Coverage gesamt (Windows/lokal) | **77,35 %** |
 | Coverage der vier Kernmodule zusammen | **93,71 %** |
 | CI-Untergrenze Kern | 85 % |
@@ -501,7 +501,7 @@ git diff --check
 ```
 
 Erwartete Größenordnung auf dieser Maschine: 908 Tests in rund 213 s,
-Gesamt-Coverage 77,35 % unter Windows und 77,31 % im Linux-CI, Kern 93,71 %.
+Gesamt-Coverage 77,35 % unter Windows und 77,32 % im Linux-CI, Kern 93,71 %.
 Die Dossier-Prüfung meldet `Dossier-Zahlen OK`; sie vergleicht Testzahl,
 Python-Zeilen, versionierte Dateien und die Strukturzahlen aus Abschnitt 4.3
 (Python-, Test- und JavaScript-Dateien). Abweichungen sind möglich und selbst
