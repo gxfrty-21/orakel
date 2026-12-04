@@ -51,8 +51,8 @@ belegte Kandidatenliste, keine feststehende Wahrheit. Prüfe sie gegen den Code.
 > **Nachtrag 04.12.2026 (Spider-Crawler, Schritt 2):** Extraktion
 > (`orakel/crawler/extraktion.py`: Haupttext, Zitate und Belege, Sprache,
 > Inhalts-Duplikate), Migration 0010 und 15 weitere Tests. Lokal unter Windows
-> gemessen: 956 Tests, 16.780 Statements, 78,37 % Coverage, 50.659
-> Python-Zeilen, 342 versionierte Dateien. Der Linux-Wert wird im
+> gemessen: 964 Tests, 16.858 Statements, 78,38 % Coverage, 50.904
+> Python-Zeilen, 345 versionierte Dateien. Der Linux-Wert wird im
 > Coverage-Job dieses Pull Requests geprüft.
 
 ## 0. Auftrag an die reviewende KI
@@ -145,11 +145,11 @@ Coverage-Job zu diesem Branch. Coverage zählt Statements, nicht Verhalten.
 
 | Kennzahl | Wert |
 |---|---|
-| Tests | **949 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
+| Tests | **964 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
 | Testdateien | 83 |
-| Statements gesamt (`orakel/` + `scripts/`) | 16.677 |
+| Statements gesamt (`orakel/` + `scripts/`) | 16.858 |
 | Coverage gesamt (Linux/CI) | **78,12 %** |
-| Coverage gesamt (Windows/lokal) | **78,15 %** |
+| Coverage gesamt (Windows/lokal) | **78,38 %** |
 | Coverage der vier Kernmodule zusammen | **93,71 %** |
 | CI-Untergrenze Kern | 85 % |
 | Skip-/Xfail-Marker in Tests | 0 |
@@ -215,9 +215,9 @@ Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
 
 | Kennzahl | Wert |
 |---|---|
-| Versionierte Dateien (Mess-Commit) | 342 |
+| Versionierte Dateien (Mess-Commit) | 345 |
 | Python-Dateien | 172 |
-| Python-Zeilen | 50.478 |
+| Python-Zeilen | 50.904 |
 | Testdateien | 83 |
 | JavaScript-Dateien (`.js`) / ES-Module (`.mjs`) | 23 / 14 |
 | CSS / HTML | 10 / 1 |
