@@ -46,7 +46,7 @@ belegte Kandidatenliste, keine feststehende Wahrheit. Prüfe sie gegen den Code.
 > `orakel/crawler/`, Migration 0009 und 41 Tests. Lokal unter Windows
 > gemessen (nach Zusammenführung mit #351/#352): 949 Tests, 16.677
 > Statements, 78,15 % Coverage, 50.478 Python-Zeilen, 342 versionierte Dateien.
-> Der Linux-Wert wird im Coverage-Job dieses Pull Requests geprüft.
+> Im Linux-CI dieses Pull Requests gemessen: 78,12 % Coverage.
 
 ## 0. Auftrag an die reviewende KI
 
@@ -141,7 +141,7 @@ Coverage-Job zu diesem Branch. Coverage zählt Statements, nicht Verhalten.
 | Tests | **949 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
 | Testdateien | 83 |
 | Statements gesamt (`orakel/` + `scripts/`) | 16.677 |
-| Coverage gesamt (Linux/CI) | **78,11 %** |
+| Coverage gesamt (Linux/CI) | **78,12 %** |
 | Coverage gesamt (Windows/lokal) | **78,15 %** |
 | Coverage der vier Kernmodule zusammen | **93,71 %** |
 | CI-Untergrenze Kern | 85 % |
