@@ -202,6 +202,35 @@ def test_health_ist_ohne_login_erreichbar(cfg, monkeypatch):
         assert geschuetzt.status_code == 401
 
 
+def test_betrieb_liefert_die_daten_vorwarnung(cfg, monkeypatch):
+    from datetime import datetime, timedelta, timezone
+
+    from orakel.kern.data import synthetische_kerzen
+    from orakel.kern.db import Facts
+
+    cfg._d["daten"]["max_kurs_alter_stunden_m15"] = 4.0
+    ende = datetime.now(timezone.utc) - timedelta(hours=2, minutes=30)
+    start = ende - timedelta(minutes=15 * 119)
+    db = Facts(cfg.db_pfad)
+    db.kerzen_speichern_df(
+        "TEST", "M15",
+        synthetische_kerzen("TEST", kerzen=120, seed=1, start=start.isoformat()),
+    )
+
+    with TestClient(_app(cfg, monkeypatch)) as client:
+        antwort = client.get("/api/betrieb", auth=AUTH)
+
+    assert antwort.status_code == 200, antwort.text
+    daten = antwort.json()
+    assert daten["datenfrische"][0]["frisch"] is True
+    vorwarnung = daten["daten_vorwarnung"]
+    assert vorwarnung["aktiv"] is True
+    assert vorwarnung["grenze_stunden"] == 2.0
+    assert vorwarnung["reihen"][0]["symbol"] == "TEST"
+    assert not [w for w in daten["warnungen"]
+                if w["stufe"] in ("warnung", "fehler")]
+
+
 def test_transport_ist_von_basic_auth_getrennt_aber_tokenpflichtig(cfg, monkeypatch):
     client = TestClient(_app(cfg, monkeypatch))
 

@@ -71,6 +71,11 @@ jobs:
         with:
           node-version: "22"
 
+      # DOM-Test der Betriebsansicht: minimales DOM, fester API-Antwortkörper,
+      # kein Browser und kein Server. Er sichert die Vorwarnung der Betriebsseite.
+      - name: Betriebs-Vorwarnung prüfen
+        run: node scripts/pruefe-betrieb-vorwarnung.mjs
+
       # Als Modul aufrufen, damit das Repo-Root für "import orakel" im Pfad liegt.
       # Protokoll und JUnit-XML werden als Artefakt an den Review-Job gegeben,
       # damit die Suite nur einmal läuft.

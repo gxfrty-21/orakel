@@ -30,7 +30,11 @@ bezeichnet deshalb Zugriffsklassen, keine Rechte-Stufen:
   antwortet er vor der Tokenprüfung mit **503** `transport_deaktiviert`.
 - `/api/health` ist absichtlich ohne Login erreichbar, damit Container- und
   Uptime-Prüfungen funktionieren. Der vollständige Betriebsplan liegt hinter
-  dem Login unter `/api/betrieb`.
+  dem Login unter `/api/betrieb`. Unter `betrieb.daten_vorwarnung` meldet der
+  Health-Check, wenn die jüngste Kerze älter als zwei Stunden ist, aber noch
+  innerhalb der Frischegrenze liegt; die Sperre ab vier Stunden bleibt
+  unverändert. Dieselbe Vorwarnung zeigt die Betriebsseite (`#/betrieb`) im
+  Hinweisbereich; `GET /api/betrieb` liefert sie als `daten_vorwarnung`.
 
 ## Herkunft und CSRF
 
