@@ -4,7 +4,8 @@
 Verglichen werden je nach Evidenz:
 
 * ``--junit``: bestandene Testzahl (übersprungene und fehlerhafte Tests zählen
-  nicht), Python-Zeilen und versionierte Dateien.
+  nicht), Python-Zeilen und versionierte Dateien sowie die Strukturzahlen aus
+  Abschnitt 4.3: Python-, Test- und JavaScript-Dateien (``.js``/``.mjs``).
 * ``--coverage``: Statements und Coverage aus dem JSON-Bericht des
   Coverage-Jobs, inklusive der vier Kernmodule. Geprüft wird der zur Plattform
   passende Wert (Windows/lokal bzw. Linux/CI).
@@ -29,6 +30,11 @@ MUSTER_TESTS = re.compile(r"\*\*(\d[\d.]*) bestanden\*\*")
 MUSTER_PYTHON = re.compile(r"\|\s*Python-Zeilen\s*\|\s*([\d.]+)\s*\|")
 MUSTER_DATEIEN = re.compile(
     r"\|\s*Versionierte Dateien \(Mess-Commit\)\s*\|\s*([\d.]+)\s*\|")
+MUSTER_PYTHON_DATEIEN = re.compile(r"\|\s*Python-Dateien\s*\|\s*([\d.]+)\s*\|")
+MUSTER_TESTDATEIEN = re.compile(r"\|\s*Testdateien\s*\|\s*([\d.]+)\s*\|")
+MUSTER_JAVASCRIPT = re.compile(
+    r"\|\s*JavaScript-Dateien \(`\.js`\) / ES-Module \(`\.mjs`\)\s*\|"
+    r"\s*([\d.]+)\s*/\s*([\d.]+)\s*\|")
 MUSTER_STATEMENTS = re.compile(
     r"^\|\s*Statements gesamt[^|]*\|\s*([\d.]+)\s*\|", re.MULTILINE)
 
@@ -36,6 +42,10 @@ NAMEN = {
     "tests": "Testzahl",
     "python_zeilen": "Python-Zeilen",
     "dateien": "Versionierte Dateien",
+    "python_dateien": "Python-Dateien",
+    "testdateien": "Testdateien",
+    "js": "JavaScript-Dateien (.js)",
+    "mjs": "ES-Module (.mjs)",
 }
 
 KERNMODULE = ("paper", "risk", "backtest", "judge")
@@ -68,6 +78,25 @@ def dossier_zahlen(text: str) -> dict[str, int]:
         if treffer is None:
             raise ValueError(f"Dossier nennt {NAMEN[schluessel]} nicht.")
         werte[schluessel] = _zahl(treffer.group(1))
+    return werte
+
+
+def dossier_struktur(text: str) -> dict[str, int]:
+    """Liest Python-, Test- und JavaScript-Zahlen aus Abschnitt 4.3."""
+    werte: dict[str, int] = {}
+    for schluessel, muster in (
+        ("python_dateien", MUSTER_PYTHON_DATEIEN),
+        ("testdateien", MUSTER_TESTDATEIEN),
+    ):
+        treffer = muster.search(text)
+        if treffer is None:
+            raise ValueError(f"Dossier nennt {NAMEN[schluessel]} nicht.")
+        werte[schluessel] = _zahl(treffer.group(1))
+    javascript = MUSTER_JAVASCRIPT.search(text)
+    if javascript is None:
+        raise ValueError("Dossier nennt die JavaScript-Zählung nicht.")
+    werte["js"] = _zahl(javascript.group(1))
+    werte["mjs"] = _zahl(javascript.group(2))
     return werte
 
 
@@ -161,6 +190,18 @@ def messe_python_zeilen(dateien: list[str]) -> int:
                for pfad in dateien if pfad.endswith(".py"))
 
 
+def messe_struktur(dateien: list[str]) -> dict[str, int]:
+    """Zählt Python-, Test- und JavaScript-Dateien wie in Abschnitt 4.3."""
+    python_dateien = [pfad for pfad in dateien if pfad.endswith(".py")]
+    return {
+        "python_dateien": len(python_dateien),
+        "testdateien": sum(1 for pfad in python_dateien
+                           if pfad.split("/")[0] == "tests"),
+        "js": sum(1 for pfad in dateien if pfad.endswith(".js")),
+        "mjs": sum(1 for pfad in dateien if pfad.endswith(".mjs")),
+    }
+
+
 def vergleiche(dossier: dict[str, int], ist: dict[str, int]) -> list[str]:
     """Liefert je abweichender Kennzahl eine Meldung."""
     return [
@@ -213,8 +254,13 @@ def main(argv: list[str] | None = None) -> int:
             "dateien": len(dateien),
         }
         abweichungen += vergleiche(dossier_zahlen(text), ist)
+        struktur = messe_struktur(dateien)
+        abweichungen += vergleiche(dossier_struktur(text), struktur)
         geprueft.append(f"{ist['tests']} Tests, {ist['python_zeilen']} "
                         f"Python-Zeilen, {ist['dateien']} Dateien")
+        geprueft.append(f"{struktur['python_dateien']} Python-Dateien, "
+                        f"{struktur['testdateien']} Testdateien, "
+                        f"{struktur['js']}/{struktur['mjs']} JS/MJS")
     if args.coverage:
         ist_coverage = messe_coverage(Path(args.coverage))
         abweichungen += vergleiche_coverage(dossier_coverage(text), ist_coverage)
