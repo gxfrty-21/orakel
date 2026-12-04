@@ -59,8 +59,8 @@ belegte Kandidatenliste, keine feststehende Wahrheit. Prüfe sie gegen den Code.
 > Sprachmodell (`orakel/crawler/routing.py`), offene Freigaben für Menschen,
 > Priorität der Warteschlange, Migration 0011 und 27 weitere Tests. Lokal unter
 > Windows gemessen: 991 Tests, 17.156 Statements, 78,75 % Coverage, 51.791
-> Python-Zeilen, 349 versionierte Dateien. Der Linux-Wert wird im
-> Coverage-Job dieses Pull Requests geprüft.
+> Python-Zeilen, 349 versionierte Dateien. Im Linux-CI dieses Pull Requests
+> gemessen: 78,72 % Coverage.
 
 ## 0. Auftrag an die reviewende KI
 
@@ -155,7 +155,7 @@ Coverage-Job zu diesem Branch. Coverage zählt Statements, nicht Verhalten.
 | Tests | **991 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
 | Testdateien | 84 |
 | Statements gesamt (`orakel/` + `scripts/`) | 17.156 |
-| Coverage gesamt (Linux/CI) | **78,35 %** |
+| Coverage gesamt (Linux/CI) | **78,72 %** |
 | Coverage gesamt (Windows/lokal) | **78,75 %** |
 | Coverage der vier Kernmodule zusammen | **93,71 %** |
 | CI-Untergrenze Kern | 85 % |
