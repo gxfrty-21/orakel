@@ -40,8 +40,8 @@ belegte Kandidatenliste, keine feststehende Wahrheit. Prüfe sie gegen den Code.
 > **Nachtrag 04.12.2026 (Spider-Crawler, Schritt 1):** Neues Paket
 > `orakel/crawler/`, Migration 0009 und 41 Tests. Lokal unter Windows
 > gemessen: 941 Tests, 16.599 Statements, 78,14 % Coverage, 50.233
-> Python-Zeilen, 339 versionierte Dateien. Der Linux-Wert wird im
-> Coverage-Job dieses Pull Requests geprüft.
+> Python-Zeilen, 339 versionierte Dateien. Im Linux-CI dieses Pull Requests
+> gemessen: 78,11 % Coverage.
 
 ## 0. Auftrag an die reviewende KI
 
@@ -137,14 +137,14 @@ nicht Verhalten.
 | Tests | **941 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
 | Testdateien | 82 |
 | Statements gesamt (`orakel/` + `scripts/`) | 16.599 |
-| Coverage gesamt (Linux/CI) | **77,30 %** |
+| Coverage gesamt (Linux/CI) | **78,11 %** |
 | Coverage gesamt (Windows/lokal) | **78,14 %** |
 | Coverage der vier Kernmodule zusammen | **93,71 %** |
 | CI-Untergrenze Kern | 85 % |
 | Skip-/Xfail-Marker in Tests | 0 |
 
-Die Linux-Coverage ist im CI zu `c392d51` gemessen, der Windows-Wert lokal auf
-demselben Stand. Die Differenz von 0,03 Prozentpunkten ist plattformbedingt und
+Die Linux-Coverage ist im CI zu PR #354 (Spider-Crawler, Schritt 1) gemessen,
+der Windows-Wert lokal auf demselben Stand. Die Differenz von 0,03 Prozentpunkten ist plattformbedingt und
 selbst ein Prüfpunkt; geprüft wird der zur Laufzeit passende Wert.
 
 Kernmodule im Einzelnen:
