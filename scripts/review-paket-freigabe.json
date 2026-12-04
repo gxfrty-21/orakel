@@ -327,6 +327,10 @@
       "ziel": "dateien/orakel/crawler/lauf.py"
     },
     {
+      "quelle": "orakel/crawler/netz.py",
+      "ziel": "dateien/orakel/crawler/netz.py"
+    },
+    {
       "quelle": "orakel/crawler/robots.py",
       "ziel": "dateien/orakel/crawler/robots.py"
     },
@@ -685,6 +689,10 @@
     {
       "quelle": "orakel/web/static/js/ansichten/cockpit.js",
       "ziel": "dateien/web/static/js/ansichten/cockpit.js"
+    },
+    {
+      "quelle": "orakel/web/static/js/ansichten/crawler-netz.js",
+      "ziel": "dateien/orakel/web/static/js/ansichten/crawler-netz.js"
     },
     {
       "quelle": "orakel/web/static/js/ansichten/globe.js",
@@ -1093,6 +1101,10 @@
     {
       "quelle": "tests/test_crawler.py",
       "ziel": "dateien/tests/test_crawler.py"
+    },
+    {
+      "quelle": "tests/test_crawler_netz.py",
+      "ziel": "dateien/tests/test_crawler_netz.py"
     },
     {
       "quelle": "tests/test_crawler_routing.py",

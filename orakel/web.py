@@ -288,6 +288,17 @@ def create_app(cfg_pfad: str = "config.toml", takt: bool = False,
     def report() -> JSONResponse:
         return JSONResponse(_bericht(konfig), headers={"Cache-Control": "no-store"})
 
+    @app.get("/api/spider/crawler")
+    def spider_crawler(lauf: int | None = None) -> JSONResponse:
+        """Netz-Snapshot eines Crawler-Laufs (Standard: letzter) aus gespeicherten Daten."""
+        from .crawler.netz import netz_snapshot
+
+        snapshot = netz_snapshot(Facts(konfig.db_pfad), lauf)
+        if lauf is not None and snapshot["lauf"] is None:
+            return JSONResponse({"fehler": f"Crawler-Lauf {lauf} gibt es nicht"},
+                                status_code=404)
+        return JSONResponse(snapshot, headers={"Cache-Control": "no-store"})
+
     @app.get("/api/company/overview")
     def company_overview() -> JSONResponse:
         """Kennzahlen, Agentenstatus und offene Aufgaben der Company-Schicht."""

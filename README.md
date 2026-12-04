@@ -1330,7 +1330,7 @@ python -m orakel spider          # RSS-Quellen abrufen und prüfen
 - Dubletten über URL **und** Titel-Hash; jeder Artikel behält Quelle und Link.
 - Ohne Netzwerkzugang bricht nichts: Der Lauf meldet Fehler und arbeitet weiter.
 
-### Spider-Crawler (Schritt 1–3: Abruf, Extraktion, Routing)
+### Spider-Crawler (Schritt 1–4: Abruf, Extraktion, Routing, Netzansicht)
 
 ```bash
 python -m orakel crawler start          # neuer Lauf ab [crawler] start_urls
@@ -1405,8 +1405,21 @@ importieren (`.importlinter`).
     bleibt stehen, bis eine gemessene Kalibrierung in `kalibrierung` eingetragen
     ist.
 
-Grenzen bis hier: Die Netzansicht in `#/spider` und die Weiterleitung an die
-Abteilungen folgen in den nächsten Schritten. Der Crawler läuft nur auf Befehl,
+- **Netzansicht** (Schritt 4): Das Panel «Crawler-Netz» in `#/spider` zeigt
+  einen Lauf als Netz: Seiten sind Knoten, Verweise Fäden (Link dünn, Zitat
+  kräftig, Canonical gestrichelt, Weiterleitung gepunktet), die wartende
+  Frontier blass. Die Farbe zeigt Status und Datenentscheidung (übernommen,
+  offen, verworfen, Fehler). Daten kommen nur aus `GET /api/spider/crawler`
+  (`orakel/crawler/netz.py`), also aus SQLite: Neuladen ergibt denselben
+  Graphen. Läuft ein Lauf, lädt die Ansicht alle 2,5 s nach, und eine Spinne
+  spinnt die neuen Fäden in Abrufreihenfolge; «Abspielen» spinnt einen
+  gespeicherten Lauf nach. Zoom mit dem Mausrad, Ziehen verschiebt, ein Klick
+  zeigt die Seite im Detail. Bei «Bewegung reduzieren» im Betriebssystem gibt
+  es keine Animation. Offene Freigaben stehen nur lesend darunter; beantwortet
+  werden sie mit `crawler freigabe`. Höchstens 600 Knoten je Ansicht.
+
+Grenzen bis hier: Die Weiterleitung an die Abteilungen folgt im nächsten
+Schritt. Der Crawler läuft nur auf Befehl,
 nicht im Dauerbetrieb.
 
 ### Paper-Trading im Dauerbetrieb (Phase 7)
