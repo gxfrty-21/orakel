@@ -18,7 +18,10 @@ BEISPIEL = """| Tests | **884 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
 | Coverage gesamt (Windows/lokal) | **77,34 %** |
 | Coverage der vier Kernmodule zusammen | **93,71 %** |
 | Versionierte Dateien (Mess-Commit) | 313 |
+| Python-Dateien | 160 |
 | Python-Zeilen | 48.082 |
+| Testdateien | 80 |
+| JavaScript-Dateien (`.js`) / ES-Module (`.mjs`) | 20 / 12 |
 """
 
 
@@ -65,6 +68,43 @@ def test_gleiche_zahlen_melden_nichts():
 def test_fehlende_angabe_ist_ein_fehler():
     with pytest.raises(ValueError, match="Python-Zeilen"):
         modul.dossier_zahlen("| Tests | **884 bestanden** |")
+
+
+def test_liest_die_strukturzahlen():
+    assert modul.dossier_struktur(BEISPIEL) == {
+        "python_dateien": 160, "testdateien": 80, "js": 20, "mjs": 12,
+    }
+
+
+def test_zaehlt_die_struktur_aus_der_dateiliste():
+    dateien = [
+        "orakel/a.py", "orakel/b.py", "tests/test_a.py",
+        "tests/fixtures/hilfe.py", "orakel/web/static/js/kern/x.js",
+        "orakel/web/static/js/y.js", "scripts/werkzeug.mjs",
+        "docs/README.md", "orakel/web/static/css/s.css",
+    ]
+
+    assert modul.messe_struktur(dateien) == {
+        "python_dateien": 4, "testdateien": 2, "js": 2, "mjs": 1,
+    }
+
+
+def test_meldet_abweichende_strukturzahlen():
+    abweichungen = modul.vergleiche(
+        modul.dossier_struktur(BEISPIEL),
+        {"python_dateien": 160, "testdateien": 81, "js": 21, "mjs": 12})
+
+    assert abweichungen == [
+        "Testdateien: Dossier 80, gemessen 81",
+        "JavaScript-Dateien (.js): Dossier 20, gemessen 21",
+    ]
+
+
+def test_fehlende_strukturangabe_ist_ein_fehler():
+    ohne_testdateien = BEISPIEL.replace("| Testdateien | 80 |\n", "")
+
+    with pytest.raises(ValueError, match="Testdateien"):
+        modul.dossier_struktur(ohne_testdateien)
 
 
 def test_junit_zaehlt_uebersprungene_nicht_als_bestanden(tmp_path):

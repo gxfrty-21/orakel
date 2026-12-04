@@ -227,6 +227,18 @@
       "ziel": "dateien/docs/spider/SOAK-ABNAHME.md"
     },
     {
+      "quelle": "docs/spider/crawler/ABTEILUNG-UND-ANSICHT.md",
+      "ziel": "dateien/docs/spider/crawler/ABTEILUNG-UND-ANSICHT.md"
+    },
+    {
+      "quelle": "docs/spider/crawler/BAUPLAN.md",
+      "ziel": "dateien/docs/spider/crawler/BAUPLAN.md"
+    },
+    {
+      "quelle": "docs/spider/crawler/SPEZIFIKATION.md",
+      "ziel": "dateien/docs/spider/crawler/SPEZIFIKATION.md"
+    },
+    {
       "quelle": "mypy.ini",
       "ziel": "dateien/mypy.ini"
     },

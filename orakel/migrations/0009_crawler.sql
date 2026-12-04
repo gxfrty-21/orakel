@@ -1,6 +1,6 @@
 -- Spider-Crawler (Schritt 1), Migration 9.
 -- Eigene Tabellen mit Präfix `crawler_`; Handelsdaten werden nicht berührt.
--- Grundlage: docs/spider/crawler/SPEZIFIKATION.md §6 (Branch spider/netz-snapshot).
+-- Grundlage: docs/spider/crawler/SPEZIFIKATION.md §6.
 
 CREATE TABLE IF NOT EXISTS crawler_laeufe (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
