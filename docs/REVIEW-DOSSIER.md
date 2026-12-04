@@ -54,6 +54,13 @@ belegte Kandidatenliste, keine feststehende Wahrheit. Prüfe sie gegen den Code.
 > gemessen: 964 Tests, 16.858 Statements, 78,38 % Coverage, 50.904
 > Python-Zeilen, 345 versionierte Dateien. Im Linux-CI dieses Pull Requests
 > gemessen: 78,35 % Coverage.
+>
+> **Nachtrag 04.12.2026 (Spider-Crawler, Schritt 3):** Confidence-Routing ohne
+> Sprachmodell (`orakel/crawler/routing.py`), offene Freigaben für Menschen,
+> Priorität der Warteschlange, Migration 0011 und 27 weitere Tests. Lokal unter
+> Windows gemessen: 991 Tests, 17.156 Statements, 78,75 % Coverage, 51.791
+> Python-Zeilen, 349 versionierte Dateien. Der Linux-Wert wird im
+> Coverage-Job dieses Pull Requests geprüft.
 
 ## 0. Auftrag an die reviewende KI
 
@@ -145,11 +152,11 @@ Coverage-Job zu diesem Branch. Coverage zählt Statements, nicht Verhalten.
 
 | Kennzahl | Wert |
 |---|---|
-| Tests | **964 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
-| Testdateien | 83 |
-| Statements gesamt (`orakel/` + `scripts/`) | 16.858 |
+| Tests | **991 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
+| Testdateien | 84 |
+| Statements gesamt (`orakel/` + `scripts/`) | 17.156 |
 | Coverage gesamt (Linux/CI) | **78,35 %** |
-| Coverage gesamt (Windows/lokal) | **78,38 %** |
+| Coverage gesamt (Windows/lokal) | **78,75 %** |
 | Coverage der vier Kernmodule zusammen | **93,71 %** |
 | CI-Untergrenze Kern | 85 % |
 | Skip-/Xfail-Marker in Tests | 0 |
@@ -215,10 +222,10 @@ Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
 
 | Kennzahl | Wert |
 |---|---|
-| Versionierte Dateien (Mess-Commit) | 345 |
-| Python-Dateien | 172 |
-| Python-Zeilen | 50.904 |
-| Testdateien | 83 |
+| Versionierte Dateien (Mess-Commit) | 349 |
+| Python-Dateien | 174 |
+| Python-Zeilen | 51.791 |
+| Testdateien | 84 |
 | JavaScript-Dateien (`.js`) / ES-Module (`.mjs`) | 23 / 14 |
 | CSS / HTML | 10 / 1 |
 | SQL-Migrationen | 16 (8 hoch, 8 zurück) |
@@ -237,8 +244,8 @@ Größte Python-Dateien:
 | `scripts/transport_client.py` | 1.349 |
 | `scripts/baue_review_paket.py` | 1.312 |
 | `tests/test_data.py` | 1.218 |
+| `orakel/__main__.py` | 1.020 |
 | `orakel/web.py` | 965 |
-| `orakel/__main__.py` | 989 |
 | `orakel/company/learning.py` | 907 |
 | `tests/test_company.py` | 811 |
 | `orakel/sekretariat.py` | 783 |
