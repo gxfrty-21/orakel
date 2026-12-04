@@ -162,7 +162,6 @@ user_agent = "OrakelResearchBot/0.1 (Paper-Trading-Forschung; kontaktloser Einze
 max_seiten_pro_lauf = 6             # Volltext-Analyse: höchstens 6 Seiten je Lauf
 max_text_zeichen = 6000             # Grössenlimit je analysierter Seite
 max_auftraege_pro_lauf = 3          # Forschungsaufträge je Lauf
-max_weiterleitungen_pro_lauf = 6
 
 # Nur frei zugängliche RSS-Quellen. robots.txt wird vor jedem Abruf geprüft.
 [[spider.quelle]]

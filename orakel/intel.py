@@ -25,7 +25,6 @@ from .knowledge import Vault
 
 SCHWELLE_RELEVANZ = 0.45
 KONFIRM_FENSTER_TAGE = 3
-MAX_WEITERLEITUNGEN = 6
 MAX_AUFTRAEGE = 3
 MARKT_KERZEN = 96          # 96 × M15 = 24 Stunden
 MARKT_ATR_FAKTOR = 1.0
@@ -172,7 +171,6 @@ class IntelNetz:
         self.vault = vault
         self.s = cfg.abschnitt("spider") or {}
         self.max_auftraege = int(self.s.get("max_auftraege_pro_lauf", MAX_AUFTRAEGE))
-        self.max_weiter = int(self.s.get("max_weiterleitungen_pro_lauf", MAX_WEITERLEITUNGEN))
 
     # ---------- Kennungen ----------
     def _kennung(self, prefix: str) -> str:
@@ -268,8 +266,10 @@ class IntelNetz:
         self.quellen_auffrischen()
 
         weiter = 0
+        # Jede Gruppe wird weitergeleitet; es gibt keine Obergrenze je Lauf.
+        # Dubletten sind schon beim Abruf (URL und Titel-Hash) aussortiert.
         for (abt, name, sym, thema), eintraege in sorted(
-                gruppen.items(), key=lambda kv: -len(kv[1]))[: self.max_weiter]:
+                gruppen.items(), key=lambda kv: -len(kv[1])):
             betreff = (f"{len(eintraege)} Meldung(en) zu {sym}" if sym
                        else f"{len(eintraege)} Meldung(en), Thema {thema}")
             self.weiterleiten(name, betreff, {
