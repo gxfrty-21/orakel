@@ -1330,7 +1330,7 @@ python -m orakel spider          # RSS-Quellen abrufen und prüfen
 - Dubletten über URL **und** Titel-Hash; jeder Artikel behält Quelle und Link.
 - Ohne Netzwerkzugang bricht nichts: Der Lauf meldet Fehler und arbeitet weiter.
 
-### Spider-Crawler (Schritt 1: Warteschlange und Abruf)
+### Spider-Crawler (Schritt 1–2: Abruf und Extraktion)
 
 ```bash
 python -m orakel crawler start          # neuer Lauf ab [crawler] start_urls
@@ -1368,11 +1368,24 @@ importieren (`.importlinter`).
   Jede Anfrage steht in `crawler_abrufe`.
 - **Kontakt im User-Agent**: nur über die Umgebungsvariable
   `ORAKEL_CRAWLER_KONTAKT` (z. B. in der `.env`), nie im Repository.
+- **Extraktion** (Schritt 2, `orakel/crawler/extraktion.py`): Je Seite werden
+  Titel, Haupttext, Sprache, Verweise und Zitate gespeichert (Migration 0010).
+  Der Haupttext kommt aus `<main>`, sonst `<article>`, sonst `<body>`, ohne
+  Navigation, Kopf- und Fusszeile, Seitenleisten, Skripte und «Bearbeiten»-Links;
+  er liegt in `crawler_texte`, ab `max_text_zeichen` gekürzt.
+- **Zitate**: Wörtliche Zitate (`<blockquote>`, `<q>`) mit Position und
+  Absatz im Haupttext sowie Belege aus Einzelnachweis-Listen, je mit
+  Quell-URL, in `crawler_zitate`. Verweise aus Zitaten und Belegen sind Kanten
+  der Art `zitat` und werden wie Links verfolgt.
+- **Sprache**: `lang`-Attribut der Seite, sonst eine offengelegte Heuristik
+  über häufige Wörter (de, en, fr, it); ist sie unsicher, bleibt das Feld leer.
+- **Inhalts-Duplikate**: Gleicher Haupttext (Gross-/Kleinschreibung und
+  Leerraum egal) wie eine frühere Seite desselben Laufs ergibt
+  `duplikat_von`; die Verweise eines Duplikats werden nicht erneut eingereiht.
 
-Grenzen dieses Schritts: Der Crawler liest nur Titel und Links. Haupttext,
-Zitate, Bewertung, die Netzansicht in `#/spider` und die Weiterleitung an die
-Abteilungen folgen in den nächsten Schritten. Er läuft nur auf Befehl, nicht im
-Dauerbetrieb.
+Grenzen bis hier: Bewertung, die Netzansicht in `#/spider` und die
+Weiterleitung an die Abteilungen folgen in den nächsten Schritten. Der Crawler
+läuft nur auf Befehl, nicht im Dauerbetrieb.
 
 ### Paper-Trading im Dauerbetrieb (Phase 7)
 
