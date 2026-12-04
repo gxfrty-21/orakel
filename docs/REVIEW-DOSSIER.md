@@ -42,6 +42,12 @@ belegte Kandidatenliste, keine feststehende Wahrheit. Prüfe sie gegen den Code.
 > 15.810 Statements, 77,33 % Coverage, 48.621 Python-Zeilen. Der Linux-Wert
 > wird im Coverage-Job dieses Pull Requests geprüft.
 
+> **Nachtrag 04.12.2026 (Spider-Crawler, Schritt 1):** Neues Paket
+> `orakel/crawler/`, Migration 0009 und 41 Tests. Lokal unter Windows
+> gemessen (nach Zusammenführung mit #351/#352): 949 Tests, 16.677
+> Statements, 78,15 % Coverage, 50.478 Python-Zeilen, 342 versionierte Dateien.
+> Im Linux-CI dieses Pull Requests gemessen: 78,12 % Coverage.
+
 ## 0. Auftrag an die reviewende KI
 
 Lies zuerst dieses Dossier, dann die in Abschnitt 7 genannten Dateien. Bewerte
@@ -132,11 +138,11 @@ Coverage-Job zu diesem Branch. Coverage zählt Statements, nicht Verhalten.
 
 | Kennzahl | Wert |
 |---|---|
-| Tests | **908 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
-| Testdateien | 82 |
-| Statements gesamt (`orakel/` + `scripts/`) | 15.888 |
-| Coverage gesamt (Linux/CI) | **77,32 %** |
-| Coverage gesamt (Windows/lokal) | **77,35 %** |
+| Tests | **949 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
+| Testdateien | 83 |
+| Statements gesamt (`orakel/` + `scripts/`) | 16.677 |
+| Coverage gesamt (Linux/CI) | **78,12 %** |
+| Coverage gesamt (Windows/lokal) | **78,15 %** |
 | Coverage der vier Kernmodule zusammen | **93,71 %** |
 | CI-Untergrenze Kern | 85 % |
 | Skip-/Xfail-Marker in Tests | 0 |
@@ -202,10 +208,10 @@ Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
 
 | Kennzahl | Wert |
 |---|---|
-| Versionierte Dateien (Mess-Commit) | 320 |
-| Python-Dateien | 163 |
-| Python-Zeilen | 48.866 |
-| Testdateien | 82 |
+| Versionierte Dateien (Mess-Commit) | 342 |
+| Python-Dateien | 172 |
+| Python-Zeilen | 50.478 |
+| Testdateien | 83 |
 | JavaScript-Dateien (`.js`) / ES-Module (`.mjs`) | 23 / 14 |
 | CSS / HTML | 10 / 1 |
 | SQL-Migrationen | 16 (8 hoch, 8 zurück) |
@@ -225,7 +231,7 @@ Größte Python-Dateien:
 | `scripts/baue_review_paket.py` | 1.312 |
 | `tests/test_data.py` | 1.218 |
 | `orakel/web.py` | 965 |
-| `orakel/__main__.py` | 919 |
+| `orakel/__main__.py` | 989 |
 | `orakel/company/learning.py` | 907 |
 | `tests/test_company.py` | 811 |
 | `orakel/sekretariat.py` | 783 |

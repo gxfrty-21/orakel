@@ -298,7 +298,8 @@ def test_datenimporte_werden_nach_position_margin_nachgezogen(tmp_path):
     c.commit()
     c.close()
 
-    erster = migrationen.anwenden(pfad)
+    # Bis 8 begrenzt: Diese Prüfung gilt dem Nachtrag 0008, nicht späteren Nummern.
+    erster = migrationen.anwenden(pfad, bis=8)
 
     assert erster["angewendet"] == [8]
     assert erster["backup"] is not None
@@ -314,7 +315,7 @@ def test_datenimporte_werden_nach_position_margin_nachgezogen(tmp_path):
     assert {"sha256", "symbol", "zeitrahmen", "zeitzone", "versatz",
             "kerzen", "importiert_am"} <= spalten
 
-    zweiter = migrationen.anwenden(pfad)
+    zweiter = migrationen.anwenden(pfad, bis=8)
 
     assert zweiter["angewendet"] == []
     assert migrationen.angewendet(pfad) == list(range(1, 8)) + [8]
@@ -334,7 +335,7 @@ def test_nachgezogene_migration_laesst_vorhandene_importe_unveraendert(tmp_path)
     c.commit()
     c.close()
 
-    ergebnis = migrationen.anwenden(pfad)
+    ergebnis = migrationen.anwenden(pfad, bis=8)
 
     assert ergebnis["angewendet"] == [8]
     c = sqlite3.connect(pfad)

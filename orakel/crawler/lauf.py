@@ -1,0 +1,282 @@
+"""Ein Crawler-Lauf: Warteschlange abarbeiten, höflich abrufen, Links einreihen.
+
+Reihenfolge je Seite: Whitelist → ``robots.txt`` → Pause nach 429 →
+Mindestabstand je Host → Abruf → Auswertung. Jede Anfrage steht in
+``crawler_abrufe``; jede Seite endet in genau einem Zustand mit Grund.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import time
+from dataclasses import dataclass, field
+from typing import Any, Callable
+
+from ..kern.db import Facts, jetzt
+from . import abruf, speicher
+from .einstellungen import Einstellungen, pruefen
+from .links import lese_html
+from .robots import Robots, basis_von
+from .speicher import Speicher, Verweiseintrag
+from .url import abrufbar, host_von, normalisiere
+
+MAX_UMLEITUNGEN = 5
+HTML_TYPEN = ("text/html", "application/xhtml+xml")
+
+
+@dataclass(slots=True)
+class Ergebnis:
+    lauf_id: int
+    status: str
+    zaehler: dict[str, int] = field(default_factory=dict)
+
+
+class Crawler:
+    def __init__(self, einstellungen: Einstellungen, db: Facts,
+                 abrufer: abruf.Abrufer | None = None, *,
+                 uhr: Callable[[], float] = time.time,
+                 monotonic: Callable[[], float] = time.monotonic,
+                 schlafen: Callable[[float], None] = time.sleep,
+                 ereignis: Callable[[dict[str, Any]], None] | None = None) -> None:
+        self.e = pruefen(einstellungen)
+        self.speicher = Speicher(db)
+        self.abrufer = abrufer or abruf.HttpAbrufer(
+            self.e.user_agent, self.e.timeout_sekunden, self.e.max_bytes)
+        self._uhr = uhr
+        self._mono = monotonic
+        self._schlafen = schlafen
+        self._ereignis = ereignis or (lambda _daten: None)
+        self._letzter: dict[str, float] = {}
+        self._pause_bis: dict[str, float] = {}
+        self._lauf_id = 0
+        self._robots = Robots(self._robots_holen, self.e.user_agent, self.e.host_erlaubt)
+        self._regeln_gespeichert: set[str] = set()
+
+    # ---------- Einstieg ----------
+    def starten(self) -> Ergebnis:
+        lauf_id = self.speicher.lauf_anlegen(self.e.als_dict())
+        for url in self.e.start_urls:
+            ziel = abrufbar(url)
+            norm = normalisiere(url)
+            if ziel and norm:
+                self.speicher.einreihen(lauf_id, ziel, norm, host_von(ziel), 0)
+        return self._laufen(lauf_id)
+
+    def fortsetzen(self, lauf_id: int) -> Ergebnis:
+        lauf = self.speicher.lauf(lauf_id)
+        if lauf is None:
+            raise ValueError(f"Crawler-Lauf {lauf_id} gibt es nicht")
+        if lauf["status"] == "fertig":
+            raise ValueError(f"Crawler-Lauf {lauf_id} ist bereits fertig")
+        self.speicher.leases_freigeben(lauf_id, self._uhr())
+        return self._laufen(lauf_id)
+
+    @staticmethod
+    def einstellungen_des_laufs(db: Facts, lauf_id: int) -> Einstellungen:
+        """Die beim Start gespeicherten Einstellungen; Fortsetzen nutzt dieselben."""
+        lauf = Speicher(db).lauf(lauf_id)
+        if lauf is None:
+            raise ValueError(f"Crawler-Lauf {lauf_id} gibt es nicht")
+        daten = json.loads(lauf["konfiguration"])
+        daten["start_urls"] = tuple(daten["start_urls"])
+        daten["host_whitelist"] = tuple(daten["host_whitelist"])
+        return pruefen(Einstellungen(**daten))
+
+    # ---------- Schleife ----------
+    def _laufen(self, lauf_id: int) -> Ergebnis:
+        self._lauf_id = lauf_id
+        self.speicher.lauf_setzen(lauf_id, "laeuft", beendet=False)
+        ende = self._mono() + self.e.zeitlimit_minuten * 60
+        lease = self.e.timeout_sekunden * 2 + 60
+        try:
+            while True:
+                if self.speicher.abgerufen(lauf_id) >= self.e.max_seiten:
+                    status = "budget_erreicht"
+                    break
+                if self._mono() >= ende:
+                    status = "zeitlimit"
+                    break
+                seite = self.speicher.naechste(lauf_id, self._uhr(), lease)
+                if seite is None:
+                    faellig = self.speicher.frueheste_faelligkeit(lauf_id)
+                    if faellig is None:
+                        status = "fertig"
+                        break
+                    warten = max(0.0, faellig - self._uhr())
+                    if self._mono() + warten >= ende:
+                        status = "zeitlimit"
+                        break
+                    self._schlafen(warten)
+                    continue
+                self._seite(seite)
+        except KeyboardInterrupt:
+            self.speicher.leases_freigeben(lauf_id, float("inf"))
+            self.speicher.lauf_setzen(lauf_id, "unterbrochen", beendet=False)
+            raise
+        if status != "fertig":
+            # Offene Leases freigeben, damit ein Fortsetzen dort weitermacht.
+            self.speicher.leases_freigeben(lauf_id, float("inf"))
+        self.speicher.lauf_setzen(lauf_id, status, beendet=True)
+        ergebnis = Ergebnis(lauf_id, status, self.speicher.zaehler(lauf_id))
+        self._ereignis({"art": "zaehler", "lauf_id": lauf_id, "status": status,
+                        "zaehler": ergebnis.zaehler})
+        return ergebnis
+
+    # ---------- Abruf mit Abstand ----------
+    def _warten_auf_host(self, host: str, abstand: float) -> None:
+        letzter = self._letzter.get(host)
+        if letzter is not None:
+            rest = abstand - (self._mono() - letzter)
+            if rest > 0:
+                self._schlafen(rest)
+        self._letzter[host] = self._mono()
+
+    def _holen(self, url: str, seite_id: int | None, art: str, abstand: float,
+               *, annehmen: str, nur_text: bool) -> abruf.Antwort:
+        host = host_von(url)
+        self._warten_auf_host(host, abstand)
+        zeit = self._uhr()
+        antwort = self.abrufer.abrufen(url, annehmen=annehmen, nur_text=nur_text)
+        self.speicher.abruf_protokollieren(
+            self._lauf_id, seite_id, art, url, host, zeit, antwort.http_status,
+            antwort.fehlerklasse, antwort.dauer_ms)
+        return antwort
+
+    def _robots_holen(self, url: str) -> abruf.Antwort:
+        return self._holen(url, None, "robots", self.e.min_abstand_sekunden,
+                           annehmen="text/plain", nur_text=False)
+
+    def _regel(self, url: str):  # type: ignore[no-untyped-def]
+        regel = self._robots.regel(url)
+        if regel.basis not in self._regeln_gespeichert:
+            self._regeln_gespeichert.add(regel.basis)
+            self.speicher.host_regel_speichern(
+                regel.basis, regel.http_status, regel.crawl_delay,
+                regel.text if regel.text is not None else regel.grund)
+        return regel
+
+    # ---------- Eine Seite ----------
+    def _seite(self, seite: Any) -> None:
+        sid = int(seite["id"])
+        url = str(seite["url"])
+        host = str(seite["host"])
+        setzen = self.speicher.seite_setzen
+
+        if not self.e.host_erlaubt(host):
+            setzen(sid, status=speicher.UEBERSPRUNGEN, grund="host_nicht_erlaubt", lease_bis=None)
+            return
+        regel = self._regel(url)
+        if not regel.erlaubt(url, self.e.user_agent):
+            grund = ("robots: Pfad durch robots.txt gesperrt" if regel.zustand == "geladen"
+                     else f"robots: {regel.grund}")
+            setzen(sid, status=speicher.UEBERSPRUNGEN, grund=grund, lease_bis=None)
+            self._melden(sid, url)
+            return
+        pause = self._pause_bis.get(basis_von(url), 0.0) - self._mono()
+        if pause > 0:
+            setzen(sid, status=speicher.WARTEND, lease_bis=None,
+                   naechster_versuch=self._uhr() + pause)
+            return
+
+        abstand = max(self.e.min_abstand_sekunden, regel.crawl_delay or 0.0)
+        antwort = self._holen(url, sid, "seite", abstand, annehmen="text/html", nur_text=True)
+        versuche = int(seite["versuche"]) + 1
+        basis = dict(versuche=versuche, http_status=antwort.http_status,
+                     inhaltstyp=antwort.inhaltstyp or None, lease_bis=None)
+        klasse = antwort.fehlerklasse
+
+        if klasse is None:
+            self._inhalt(seite, antwort, basis)
+        elif klasse == abruf.WEITERLEITUNG:
+            self._weiterleitung(seite, antwort, basis)
+        elif klasse == abruf.HTTP_429 or klasse in abruf.WIEDERHOLBAR:
+            self._wiederholen(seite, antwort, basis, versuche)
+        elif klasse in (abruf.BINAER, abruf.ZU_GROSS):
+            setzen(sid, status=speicher.UEBERSPRUNGEN, grund=klasse, geholt_am=jetzt(), **basis)
+        else:
+            grund = f"{klasse} (HTTP {antwort.http_status})" if antwort.http_status else klasse
+            setzen(sid, status=speicher.FEHLER, grund=grund, geholt_am=jetzt(), **basis)
+        self._melden(sid, url)
+
+    def _inhalt(self, seite: Any, antwort: abruf.Antwort, basis: dict[str, Any]) -> None:
+        sid = int(seite["id"])
+        url = str(seite["url"])
+        text = antwort.inhalt.decode(antwort.charset or "utf-8", errors="replace")
+        felder = dict(basis, status=speicher.OK, grund=None, geholt_am=jetzt(),
+                      bytes=len(antwort.inhalt), zeichenzahl=len(text),
+                      inhalt_hash=hashlib.sha256(antwort.inhalt).hexdigest())
+        if antwort.inhaltstyp not in HTML_TYPEN:
+            self.speicher.seite_setzen(sid, **felder)
+            return
+        inhalt = lese_html(text)
+        felder["titel"] = inhalt.titel or None
+        basis_url = abrufbar(inhalt.basis, basis=url) if inhalt.basis else url
+        folgen = int(seite["tiefe"]) < self.e.max_tiefe and not inhalt.nofollow
+        eintraege: list[Verweiseintrag] = []
+        for verweis in inhalt.verweise:
+            norm = normalisiere(verweis.href, basis=basis_url)
+            ziel = abrufbar(verweis.href, basis=basis_url)
+            if norm is None or ziel is None:
+                continue
+            eintraege.append(Verweiseintrag(
+                norm=norm, ziel=ziel, host=host_von(ziel), art=verweis.art,
+                ankertext=verweis.ankertext, position=verweis.position, rel=verweis.rel,
+                einreihen=(folgen and verweis.art == "link" and not verweis.nofollow
+                           and self.e.host_erlaubt(host_von(ziel)))))
+        # Seite, Kanten und neue Warteschlangen-Einträge in einer Transaktion:
+        # schnell bei hunderten Links und ohne halbe Zustände nach einem Absturz.
+        self.speicher.seite_mit_verweisen(int(seite["lauf_id"]), sid, int(seite["tiefe"]) + 1,
+                                          felder, eintraege)
+
+    def _weiterleitung(self, seite: Any, antwort: abruf.Antwort, basis: dict[str, Any]) -> None:
+        sid = int(seite["id"])
+        url = str(seite["url"])
+        ziel = abrufbar(antwort.ziel or "", basis=url)
+        norm = normalisiere(antwort.ziel or "", basis=url)
+        felder = dict(basis, geholt_am=jetzt())
+        if ziel is None or norm is None:
+            self.speicher.seite_setzen(sid, status=speicher.FEHLER,
+                                       grund="weiterleitung ohne gültiges Ziel", **felder)
+            return
+        umleitungen = int(seite["umleitungen"]) + 1
+        nach_id: int | None = None
+        if umleitungen > MAX_UMLEITUNGEN:
+            grund = f"zu viele Weiterleitungen -> {ziel}"
+        elif not self.e.host_erlaubt(host_von(ziel)):
+            grund = f"Ziel nicht auf der Whitelist -> {ziel}"
+        else:
+            grund = f"-> {ziel}"
+            nach_id, _neu = self.speicher.einreihen(
+                int(seite["lauf_id"]), ziel, norm, host_von(ziel), int(seite["tiefe"]),
+                umleitungen)
+        self.speicher.seite_setzen(sid, status=speicher.WEITERLEITUNG, grund=grund, **felder)
+        self.speicher.kante(int(seite["lauf_id"]), sid, norm, nach_id, "weiterleitung")
+
+    def _wiederholen(self, seite: Any, antwort: abruf.Antwort, basis: dict[str, Any],
+                     versuche: int) -> None:
+        sid = int(seite["id"])
+        klasse = str(antwort.fehlerklasse)
+        if klasse == abruf.HTTP_429:
+            warten = (antwort.retry_after if antwort.retry_after is not None
+                      else self.e.backoff_sekunden * 2 ** (versuche - 1))
+            if warten > self.e.max_pause_sekunden:
+                self.speicher.seite_setzen(
+                    sid, status=speicher.FEHLER, geholt_am=jetzt(),
+                    grund=f"http_429: Retry-After {warten:.0f} s über max_pause_sekunden",
+                    **basis)
+                return
+            self._pause_bis[basis_von(str(seite["url"]))] = self._mono() + warten
+        else:
+            warten = self.e.backoff_sekunden * 2 ** (versuche - 1)
+        if versuche >= self.e.max_versuche:
+            self.speicher.seite_setzen(sid, status=speicher.FEHLER, geholt_am=jetzt(),
+                                       grund=f"{klasse} nach {versuche} Versuchen", **basis)
+            return
+        self.speicher.seite_setzen(sid, status=speicher.WARTEND, grund=klasse,
+                                   naechster_versuch=self._uhr() + warten, **basis)
+
+    def _melden(self, seite_id: int, url: str) -> None:
+        zeile = self.speicher.seite(seite_id)
+        self._ereignis({"art": "seite", "lauf_id": self._lauf_id, "seite_id": seite_id,
+                        "url": url, "status": zeile["status"] if zeile else None,
+                        "grund": zeile["grund"] if zeile else None})

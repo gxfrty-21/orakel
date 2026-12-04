@@ -15,6 +15,9 @@ ausschliesslich beim Start; die Historie steht in der Tabelle
 | `0004_laeufe.sql` | Warteschlange für lange Engine-Läufe |
 | `0005_laeufe_versuche.sql` | Versuchszähler gegen Absturzschleifen |
 | `0006_datenimporte.sql` | Prüfsummen-Register für den CSV-Import |
+| `0007_lernen.sql` | Momentaufnahmen der Selbstlernschleife |
+| `0008_datenimporte_nachziehen.sql` | Prüfsummen-Register für Bestände mit abweichender Nummer 6 |
+| `0009_crawler.sql` | Spider-Crawler: Läufe, Seiten (Warteschlange), Kanten, Abrufprotokoll, robots.txt je Host |
 | `NNNN_name.down.sql` | Rückweg einer Migration (Pflicht für jeden Downgrade) |
 
 Eine Migration läuft genau einmal. Die Nummer muss vierstellig und eindeutig

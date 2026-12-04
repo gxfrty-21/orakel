@@ -1,0 +1,228 @@
+"""Crawler-Tabellen in der Fakten-Datenbank (Migration 0009).
+
+``crawler_seiten`` ist zugleich Warteschlange (Frontier, FR-2) und Ergebnis.
+Eine Seite wird per Lease vergeben; stirbt der Prozess, läuft die Lease ab
+und die Seite geht beim Fortsetzen zurück in die Warteschlange. Abgeschlossene
+Seiten werden nie erneut vergeben.
+"""
+from __future__ import annotations
+
+import json
+import sqlite3
+from dataclasses import dataclass
+from typing import Any
+
+from ..kern.db import Facts, jetzt
+
+WARTEND = "wartend"
+IN_ARBEIT = "in_arbeit"
+OK = "ok"
+FEHLER = "fehler"
+UEBERSPRUNGEN = "uebersprungen"
+WEITERLEITUNG = "weiterleitung"
+OFFEN = (WARTEND, IN_ARBEIT)
+
+SEITEN_FELDER = frozenset({
+    "status", "grund", "versuche", "lease_bis", "naechster_versuch", "http_status",
+    "inhaltstyp", "bytes", "titel", "sprache", "zeichenzahl", "inhalt_hash", "geholt_am",
+})
+
+
+@dataclass(frozen=True, slots=True)
+class Verweiseintrag:
+    """Ein Verweis einer Seite; ``einreihen`` = Ziel in die Warteschlange."""
+
+    norm: str
+    ziel: str
+    host: str
+    art: str
+    ankertext: str
+    position: int
+    rel: str
+    einreihen: bool
+
+
+class Speicher:
+    def __init__(self, db: Facts) -> None:
+        self.db = db
+
+    # ---------- Läufe ----------
+    def lauf_anlegen(self, konfiguration: dict[str, Any]) -> int:
+        with self.db.conn() as c:
+            cur = c.execute(
+                "INSERT INTO crawler_laeufe(gestartet_am, konfiguration, status)"
+                " VALUES (?, ?, 'laeuft')",
+                (jetzt(), json.dumps(konfiguration, ensure_ascii=False, sort_keys=True)))
+            return int(cur.lastrowid or 0)
+
+    def lauf(self, lauf_id: int) -> sqlite3.Row | None:
+        with self.db.conn() as c:
+            row: sqlite3.Row | None = c.execute(
+                "SELECT * FROM crawler_laeufe WHERE id = ?", (lauf_id,)).fetchone()
+            return row
+
+    def letzter_lauf(self, nur_offen: bool = False) -> sqlite3.Row | None:
+        sql = ("SELECT * FROM crawler_laeufe WHERE status != 'fertig' ORDER BY id DESC LIMIT 1"
+               if nur_offen else "SELECT * FROM crawler_laeufe ORDER BY id DESC LIMIT 1")
+        with self.db.conn() as c:
+            row: sqlite3.Row | None = c.execute(sql).fetchone()
+            return row
+
+    def lauf_setzen(self, lauf_id: int, status: str, *, beendet: bool) -> None:
+        zaehler = json.dumps(self.zaehler(lauf_id), sort_keys=True)
+        with self.db.conn() as c:
+            c.execute("UPDATE crawler_laeufe SET status = ?, zaehler = ?, beendet_am = ?"
+                      " WHERE id = ?", (status, zaehler, jetzt() if beendet else None, lauf_id))
+
+    # ---------- Warteschlange ----------
+    def einreihen(self, lauf_id: int, url: str, url_normal: str, host: str, tiefe: int,
+                  umleitungen: int = 0) -> tuple[int, bool]:
+        """Reiht eine URL ein. Rückgabe: Seiten-ID und ob sie neu war."""
+        with self.db.conn() as c:
+            cur = c.execute(
+                "INSERT OR IGNORE INTO crawler_seiten"
+                "(lauf_id, url, url_normal, host, tiefe, umleitungen, status)"
+                " VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (lauf_id, url, url_normal, host, tiefe, umleitungen, WARTEND))
+            if cur.rowcount:
+                return int(cur.lastrowid or 0), True
+            row = c.execute("SELECT id FROM crawler_seiten WHERE lauf_id = ? AND url_normal = ?",
+                            (lauf_id, url_normal)).fetchone()
+            return int(row["id"]), False
+
+    def naechste(self, lauf_id: int, zeit: float, lease_sekunden: float) -> sqlite3.Row | None:
+        """Vergibt die nächste fällige Seite (flachste Tiefe zuerst) per Lease."""
+        with self.db.conn() as c:
+            c.execute("BEGIN IMMEDIATE")
+            row: sqlite3.Row | None = c.execute(
+                "SELECT * FROM crawler_seiten WHERE lauf_id = ? AND status = ?"
+                " AND naechster_versuch <= ? ORDER BY tiefe, id LIMIT 1",
+                (lauf_id, WARTEND, zeit)).fetchone()
+            if row is None:
+                return None
+            c.execute("UPDATE crawler_seiten SET status = ?, lease_bis = ? WHERE id = ?",
+                      (IN_ARBEIT, zeit + lease_sekunden, row["id"]))
+            return row
+
+    def frueheste_faelligkeit(self, lauf_id: int) -> float | None:
+        with self.db.conn() as c:
+            wert = c.execute("SELECT MIN(naechster_versuch) FROM crawler_seiten"
+                             " WHERE lauf_id = ? AND status = ?", (lauf_id, WARTEND)).fetchone()[0]
+            return None if wert is None else float(wert)
+
+    def leases_freigeben(self, lauf_id: int, zeit: float) -> int:
+        """Abgelaufene Leases zurück in die Warteschlange (nach Absturz)."""
+        with self.db.conn() as c:
+            return c.execute(
+                "UPDATE crawler_seiten SET status = ?, lease_bis = NULL"
+                " WHERE lauf_id = ? AND status = ? AND (lease_bis IS NULL OR lease_bis < ?)",
+                (WARTEND, lauf_id, IN_ARBEIT, zeit)).rowcount
+
+    def seite_setzen(self, seite_id: int, **felder: Any) -> None:
+        unbekannt = set(felder) - SEITEN_FELDER
+        if unbekannt:
+            raise ValueError(f"Unbekannte Seitenfelder: {sorted(unbekannt)}")
+        spalten = ", ".join(f"{name} = ?" for name in felder)
+        with self.db.conn() as c:
+            c.execute(f"UPDATE crawler_seiten SET {spalten} WHERE id = ?",  # noqa: S608 - Spaltennamen nur aus SEITEN_FELDER, Werte als Parameter
+                      (*felder.values(), seite_id))
+
+    def seite_mit_verweisen(self, lauf_id: int, seite_id: int, tiefe_ziel: int,
+                            felder: dict[str, Any], verweise: list[Verweiseintrag]) -> None:
+        """Seitenergebnis, Kanten und neue Ziele atomar in einer Transaktion."""
+        unbekannt = set(felder) - SEITEN_FELDER
+        if unbekannt:
+            raise ValueError(f"Unbekannte Seitenfelder: {sorted(unbekannt)}")
+        spalten = ", ".join(f"{name} = ?" for name in felder)
+        with self.db.conn() as c:
+            c.execute(f"UPDATE crawler_seiten SET {spalten} WHERE id = ?",  # noqa: S608 - Spaltennamen nur aus SEITEN_FELDER, Werte als Parameter
+                      (*felder.values(), seite_id))
+            for v in verweise:
+                nach_id: int | None = None
+                if v.einreihen:
+                    c.execute(
+                        "INSERT OR IGNORE INTO crawler_seiten"
+                        "(lauf_id, url, url_normal, host, tiefe, status) VALUES (?, ?, ?, ?, ?, ?)",
+                        (lauf_id, v.ziel, v.norm, v.host, tiefe_ziel, WARTEND))
+                    nach_id = int(c.execute(
+                        "SELECT id FROM crawler_seiten WHERE lauf_id = ? AND url_normal = ?",
+                        (lauf_id, v.norm)).fetchone()["id"])
+                c.execute(
+                    "INSERT INTO crawler_kanten(lauf_id, von_seite_id, nach_url_norm,"
+                    " nach_seite_id, art, ankertext, position, rel)"
+                    " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                    (lauf_id, seite_id, v.norm, nach_id, v.art, v.ankertext or None,
+                     v.position, v.rel or None))
+
+    def seite(self, seite_id: int) -> sqlite3.Row | None:
+        with self.db.conn() as c:
+            row: sqlite3.Row | None = c.execute(
+                "SELECT * FROM crawler_seiten WHERE id = ?", (seite_id,)).fetchone()
+            return row
+
+    def seiten(self, lauf_id: int) -> list[sqlite3.Row]:
+        with self.db.conn() as c:
+            return list(c.execute("SELECT * FROM crawler_seiten WHERE lauf_id = ? ORDER BY id",
+                                  (lauf_id,)))
+
+    def abgerufen(self, lauf_id: int) -> int:
+        with self.db.conn() as c:
+            return int(c.execute("SELECT COUNT(*) FROM crawler_seiten WHERE lauf_id = ?"
+                                 " AND geholt_am IS NOT NULL", (lauf_id,)).fetchone()[0])
+
+    # ---------- Kanten, Protokoll, Hostregeln ----------
+    def kante(self, lauf_id: int, von_seite_id: int, nach_url_norm: str,
+              nach_seite_id: int | None, art: str, ankertext: str = "",
+              position: int | None = None, rel: str = "") -> None:
+        with self.db.conn() as c:
+            c.execute(
+                "INSERT INTO crawler_kanten(lauf_id, von_seite_id, nach_url_norm, nach_seite_id,"
+                " art, ankertext, position, rel) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                (lauf_id, von_seite_id, nach_url_norm, nach_seite_id, art, ankertext or None,
+                 position, rel or None))
+
+    def kanten(self, lauf_id: int) -> list[sqlite3.Row]:
+        with self.db.conn() as c:
+            return list(c.execute("SELECT * FROM crawler_kanten WHERE lauf_id = ? ORDER BY id",
+                                  (lauf_id,)))
+
+    def abruf_protokollieren(self, lauf_id: int, seite_id: int | None, art: str, url: str,
+                             host: str, zeit: float, http_status: int | None,
+                             fehlerklasse: str | None, dauer_ms: int) -> None:
+        with self.db.conn() as c:
+            c.execute(
+                "INSERT INTO crawler_abrufe(lauf_id, seite_id, art, url, host, zeit, http_status,"
+                " fehlerklasse, dauer_ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (lauf_id, seite_id, art, url, host, zeit, http_status, fehlerklasse, dauer_ms))
+
+    def abrufe(self, lauf_id: int | None = None) -> list[sqlite3.Row]:
+        with self.db.conn() as c:
+            if lauf_id is None:
+                return list(c.execute("SELECT * FROM crawler_abrufe ORDER BY id"))
+            return list(c.execute("SELECT * FROM crawler_abrufe WHERE lauf_id = ? ORDER BY id",
+                                  (lauf_id,)))
+
+    def host_regel_speichern(self, host: str, http_status: int | None,
+                             crawl_delay: float | None, robots_text: str | None) -> None:
+        with self.db.conn() as c:
+            c.execute(
+                "INSERT INTO crawler_host_regeln(host, http_status, crawl_delay, robots_text,"
+                " geladen_am) VALUES (?, ?, ?, ?, ?) ON CONFLICT(host) DO UPDATE SET"
+                " http_status = excluded.http_status, crawl_delay = excluded.crawl_delay,"
+                " robots_text = excluded.robots_text, geladen_am = excluded.geladen_am",
+                (host, http_status, crawl_delay, robots_text, jetzt()))
+
+    def zaehler(self, lauf_id: int) -> dict[str, int]:
+        with self.db.conn() as c:
+            werte = {str(r["status"]): int(r["n"]) for r in c.execute(
+                "SELECT status, COUNT(*) AS n FROM crawler_seiten WHERE lauf_id = ?"
+                " GROUP BY status", (lauf_id,))}
+            werte["seiten"] = sum(werte.values())
+            werte["abgerufen"] = int(c.execute(
+                "SELECT COUNT(*) FROM crawler_seiten WHERE lauf_id = ? AND geholt_am IS NOT NULL",
+                (lauf_id,)).fetchone()[0])
+            werte["anfragen"] = int(c.execute(
+                "SELECT COUNT(*) FROM crawler_abrufe WHERE lauf_id = ?", (lauf_id,)).fetchone()[0])
+            werte["kanten"] = int(c.execute(
+                "SELECT COUNT(*) FROM crawler_kanten WHERE lauf_id = ?", (lauf_id,)).fetchone()[0])
+        return werte

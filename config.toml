@@ -151,6 +151,23 @@ allow_tests = false                 # H3 darf keinen pytest-Subprozess starten
 # Fristen und Broadcast-Limits liegen als company_policies in SQLite.
 erinnerungen_intervall_minuten = 5
 
+[crawler]
+# Spider-Crawler (Schritt 1): folgt Links ab den Start-URLs, nur auf Hosts der
+# Whitelist. robots.txt, Crawl-delay und min_abstand_sekunden gelten je Host.
+# Kontakt-Adresse für den User-Agent nur über ORAKEL_CRAWLER_KONTAKT (.env).
+start_urls = ["https://de.wikipedia.org/wiki/Leitzins"]
+host_whitelist = ["de.wikipedia.org"]
+max_seiten = 20                     # Seitenbudget je Lauf
+max_tiefe = 1                       # 0 = nur Start-URLs, 1 = deren Links
+zeitlimit_minuten = 20
+min_abstand_sekunden = 2.0          # Mindestabstand je Host (Crawl-delay sticht, wenn grösser)
+timeout_sekunden = 10
+max_bytes = 2000000                 # Grössenlimit je Antwort
+max_versuche = 3                    # Timeout/5xx/429: höchstens so viele Versuche
+backoff_sekunden = 2.0
+max_pause_sekunden = 300            # längeres Retry-After = Fehler statt Warten
+user_agent = "OrakelCrawler/0.1 (Paper-Trading-Forschung)"
+
 [spider]
 aktiv = true
 max_artikel_pro_lauf = 24

@@ -307,6 +307,38 @@
       "ziel": "dateien/code/config.py"
     },
     {
+      "quelle": "orakel/crawler/__init__.py",
+      "ziel": "dateien/orakel/crawler/__init__.py"
+    },
+    {
+      "quelle": "orakel/crawler/abruf.py",
+      "ziel": "dateien/orakel/crawler/abruf.py"
+    },
+    {
+      "quelle": "orakel/crawler/einstellungen.py",
+      "ziel": "dateien/orakel/crawler/einstellungen.py"
+    },
+    {
+      "quelle": "orakel/crawler/lauf.py",
+      "ziel": "dateien/orakel/crawler/lauf.py"
+    },
+    {
+      "quelle": "orakel/crawler/links.py",
+      "ziel": "dateien/orakel/crawler/links.py"
+    },
+    {
+      "quelle": "orakel/crawler/robots.py",
+      "ziel": "dateien/orakel/crawler/robots.py"
+    },
+    {
+      "quelle": "orakel/crawler/speicher.py",
+      "ziel": "dateien/orakel/crawler/speicher.py"
+    },
+    {
+      "quelle": "orakel/crawler/url.py",
+      "ziel": "dateien/orakel/crawler/url.py"
+    },
+    {
       "quelle": "orakel/globe.py",
       "ziel": "dateien/orakel/globe.py"
     },
@@ -445,6 +477,14 @@
     {
       "quelle": "orakel/migrations/0008_datenimporte_nachziehen.sql",
       "ziel": "dateien/orakel/migrations/0008_datenimporte_nachziehen.sql"
+    },
+    {
+      "quelle": "orakel/migrations/0009_crawler.down.sql",
+      "ziel": "dateien/orakel/migrations/0009_crawler.down.sql"
+    },
+    {
+      "quelle": "orakel/migrations/0009_crawler.sql",
+      "ziel": "dateien/orakel/migrations/0009_crawler.sql"
     },
     {
       "quelle": "orakel/nexus/__init__.py",
@@ -923,6 +963,50 @@
       "ziel": "dateien/tests/conftest.py"
     },
     {
+      "quelle": "tests/fixtures/crawler_site/dokument.pdf",
+      "ziel": "dateien/tests/fixtures/crawler_site/dokument.pdf"
+    },
+    {
+      "quelle": "tests/fixtures/crawler_site/index.html",
+      "ziel": "dateien/tests/fixtures/crawler_site/index.html"
+    },
+    {
+      "quelle": "tests/fixtures/crawler_site/nofollow-ziel.html",
+      "ziel": "dateien/tests/fixtures/crawler_site/nofollow-ziel.html"
+    },
+    {
+      "quelle": "tests/fixtures/crawler_site/privat/geheim.html",
+      "ziel": "dateien/tests/fixtures/crawler_site/privat/geheim.html"
+    },
+    {
+      "quelle": "tests/fixtures/crawler_site/robots.txt",
+      "ziel": "dateien/tests/fixtures/crawler_site/robots.txt"
+    },
+    {
+      "quelle": "tests/fixtures/crawler_site/seite-a.html",
+      "ziel": "dateien/tests/fixtures/crawler_site/seite-a.html"
+    },
+    {
+      "quelle": "tests/fixtures/crawler_site/seite-b.html",
+      "ziel": "dateien/tests/fixtures/crawler_site/seite-b.html"
+    },
+    {
+      "quelle": "tests/fixtures/crawler_site/seite-c.html",
+      "ziel": "dateien/tests/fixtures/crawler_site/seite-c.html"
+    },
+    {
+      "quelle": "tests/fixtures/crawler_site/tiefe-2.html",
+      "ziel": "dateien/tests/fixtures/crawler_site/tiefe-2.html"
+    },
+    {
+      "quelle": "tests/fixtures/crawler_site/zyklus-1.html",
+      "ziel": "dateien/tests/fixtures/crawler_site/zyklus-1.html"
+    },
+    {
+      "quelle": "tests/fixtures/crawler_site/zyklus-2.html",
+      "ziel": "dateien/tests/fixtures/crawler_site/zyklus-2.html"
+    },
+    {
       "quelle": "tests/fixtures/nexus_claim_korpus.json",
       "ziel": "dateien/tests/fixtures/nexus_claim_korpus.json"
     },
@@ -981,6 +1065,10 @@
     {
       "quelle": "tests/test_config_guards.py",
       "ziel": "dateien/tests/test_config_guards.py"
+    },
+    {
+      "quelle": "tests/test_crawler.py",
+      "ziel": "dateien/tests/test_crawler.py"
     },
     {
       "quelle": "tests/test_data.py",
