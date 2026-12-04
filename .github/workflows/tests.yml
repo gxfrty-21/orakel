@@ -89,6 +89,12 @@ jobs:
           echo "$code" > artifacts/pytest/exit_code
           exit "$code"
 
+      # Dossier-Drift fällt nach der Suite auf: Testzahl, Python-Zeilen und
+      # Dateizahl müssen passen. Die Testzahl kommt aus dem JUnit-Bericht,
+      # übersprungene Tests zählen nicht als bestanden.
+      - name: Dossier-Zahlen prüfen
+        run: python scripts/pruefe_dossier_zahlen.py --junit artifacts/pytest/junit.xml
+
       - name: pytest-Evidenz hochladen
         if: always()
         uses: actions/upload-artifact@v6
@@ -1059,6 +1065,11 @@ jobs:
             --cov-report=json:artifacts/coverage/coverage.json
           python -m coverage report --fail-under=85 \
             --include='orakel/kern/paper.py,orakel/kern/risk.py,orakel/kern/backtest.py,orakel/kern/judge.py'
+
+      # Statements und Coverage driften hier auf, nicht erst im Review-Paket:
+      # geprüft wird der plattformpassende Wert (im CI Linux) samt Kernmodulen.
+      - name: Dossier-Coverage prüfen
+        run: python scripts/pruefe_dossier_zahlen.py --coverage artifacts/coverage/coverage.json
 
       - name: Coverage-Evidenz hochladen
         uses: actions/upload-artifact@v6
