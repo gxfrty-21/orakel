@@ -19,9 +19,9 @@ belegte Kandidatenliste, keine feststehende Wahrheit. Prüfe sie gegen den Code.
 > `trend_regime`) bleiben gültig. Der Strategie-Befund mit zehn Kandidaten und
 > null Bestandenen steht in [STRATEGIE-BEFUND.md](STRATEGIE-BEFUND.md).
 
-> **Nachmessung 04.12.2026:** 903 Tests, 15.834 Statements, 77,34 % Coverage
+> **Nachmessung 04.12.2026:** 904 Tests, 15.832 Statements, 77,34 % Coverage
 > unter Windows, 77,31 % im Linux-CI und 93,71 % in den vier Kernmodulen bei
-> 48.691 Python-Zeilen. Der Stand ist `main` (`88cd2ee`) nach dem Merge von
+> 48.707 Python-Zeilen. Der Stand ist `main` (`7368806`) nach dem Merge von
 > #345 bis #348: Migration 0008 und Import-Register für Altbestände (#345),
 > Beleg für den Mischbetrieb von CLI-Import und Transport (#346), Vorwarnung
 > der Betriebsseite vor der Frischegrenze (#347) und die Dossier-Prüfung gegen
@@ -111,7 +111,7 @@ Details: [ARCHITEKTUR-KERN.md](ARCHITEKTUR-KERN.md).
 | Python | 3.12.10 im lokalen `.venv` |
 | CPUs | 14 |
 | Messzeitpunkt | 04.12.2026, Windows lokal und Linux-CI auf diesem Branch über `main` (`88cd2ee`) |
-| Suite | 903 Tests, 160,35 s Wanduhrzeit (Lauf mit Coverage) |
+| Suite | 904 Tests, 220,83 s Wanduhrzeit (Lauf mit Coverage) |
 | Datenbank | SQLite, WAL, ein schreibender Prozess |
 
 Die Laufzeit ist maschinen- und cacheabhängig. Sie ist keine Zusage für CI
@@ -128,9 +128,9 @@ Coverage-Job zu diesem Branch. Coverage zählt Statements, nicht Verhalten.
 
 | Kennzahl | Wert |
 |---|---|
-| Tests | **903 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
+| Tests | **904 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
 | Testdateien | 82 |
-| Statements gesamt (`orakel/` + `scripts/`) | 15.834 |
+| Statements gesamt (`orakel/` + `scripts/`) | 15.832 |
 | Coverage gesamt (Linux/CI) | **77,31 %** |
 | Coverage gesamt (Windows/lokal) | **77,34 %** |
 | Coverage der vier Kernmodule zusammen | **93,71 %** |
@@ -200,7 +200,7 @@ Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
 |---|---|
 | Versionierte Dateien (Mess-Commit) | 317 |
 | Python-Dateien | 163 |
-| Python-Zeilen | 48.691 |
+| Python-Zeilen | 48.707 |
 | Testdateien | 82 |
 | JavaScript-Dateien (`.js`) / ES-Module (`.mjs`) | 23 / 14 |
 | CSS / HTML | 10 / 1 |
@@ -496,7 +496,7 @@ Linux/macOS im Projekt:
 git diff --check
 ```
 
-Erwartete Größenordnung auf dieser Maschine: 903 Tests in rund 160 s,
+Erwartete Größenordnung auf dieser Maschine: 904 Tests in rund 220 s,
 Gesamt-Coverage 77,34 % unter Windows und 77,31 % im Linux-CI, Kern 93,71 %.
 Die Dossier-Prüfung meldet `Dossier-Zahlen OK`; sie vergleicht Testzahl,
 Python-Zeilen, versionierte Dateien und die Strukturzahlen aus Abschnitt 4.3
