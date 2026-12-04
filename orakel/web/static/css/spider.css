@@ -61,3 +61,10 @@
 .nacht-kpis{padding:12px 14px 0}
 
 .nacht-status{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12.5px;color:var(--muted)}
+
+/* Netz-Snapshot der Spider-Ansicht: Canvas mit fester Höhe, nie breiter als
+   der Container, damit die 240-px-Prüfung bei 250 % Schrift nicht überläuft. */
+.netzWrap{padding:0 14px 12px;min-width:0}
+
+.netzWrap canvas{display:block;width:100%;height:auto;max-width:100%;
+  border:1px solid var(--line);border-radius:6px;background:var(--panel2)}

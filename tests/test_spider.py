@@ -6,7 +6,7 @@ from pathlib import Path
 from orakel.globe import _kanal
 from orakel.kern.db import Facts
 from orakel.knowledge import Vault
-from orakel.spider import Spider, _qualitaet, _symbole_erkennen
+from orakel.spider import Spider, _qualitaet, _symbole_erkennen, netz_aus_artikeln
 
 WURZEL = Path(__file__).resolve().parents[1]
 
@@ -25,6 +25,47 @@ RSS = b"""<?xml version="1.0" encoding="utf-8"?>
   <description>Goldpreis steigt um 2 Prozent.</description>
 </item>
 </channel></rss>"""
+
+
+def test_netz_aus_artikeln_baut_quelle_artikel_symbol():
+    zeilen = [
+        {"id": 7, "titel": "EZB laesst Leitzins", "quelle": "EZB",
+         "symbole": '["EURUSD"]'},
+        {"id": 8, "titel": "Gold steigt", "quelle": "Gold-Feed",
+         "symbole": '["XAUUSD", "EURUSD"]'},
+    ]
+
+    netz = netz_aus_artikeln(zeilen)
+
+    assert netz["gekuerzt"] is False
+    assert netz["anzahl"] == {"quellen": 2, "artikel": 2, "symbole": 2}
+    assert {k["id"] for k in netz["knoten"]} == {
+        "q:EZB", "q:Gold-Feed", "a:7", "a:8", "s:EURUSD", "s:XAUUSD",
+    }
+    # Das zweite Vorkommen von EURUSD legt keine zweite Kante an.
+    assert len(netz["kanten"]) == 5
+    assert {"von": "a:8", "nach": "s:EURUSD", "art": "symbol"} in netz["kanten"]
+
+
+def test_netz_aus_artikeln_kuerzt_ueber_dem_budget():
+    zeilen = [{"id": i, "titel": f"Artikel {i}", "quelle": f"Q{i}",
+               "symbole": "[]"} for i in range(10)]
+
+    netz = netz_aus_artikeln(zeilen, max_knoten=4)
+
+    assert netz["gekuerzt"] is True
+    assert len(netz["knoten"]) == 4
+    kennungen = {k["id"] for k in netz["knoten"]}
+    for kante in netz["kanten"]:
+        assert kante["von"] in kennungen
+        assert kante["nach"] in kennungen
+
+
+def test_netz_aus_artikeln_ohne_daten_ist_leer():
+    assert netz_aus_artikeln([]) == {
+        "knoten": [], "kanten": [], "gekuerzt": False,
+        "anzahl": {"quellen": 0, "artikel": 0, "symbole": 0},
+    }
 
 
 def test_rss_parsing_und_qualitaet(cfg):
