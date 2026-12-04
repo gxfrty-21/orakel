@@ -259,6 +259,106 @@ document.querySelectorAll('#graphWindow [data-w]').forEach(btn => {
   });
 });
 
+let netzDaten = null;
+
+const netzKennung = wert => {
+  let h = 0;
+  const s = String(wert ?? '');
+  for(let i=0;i<s.length;i++) h = (h*31 + s.charCodeAt(i)) % 360;
+  return h;
+};
+
+function zeichneNetz(){
+  if(!$('#netzKpis')) return;
+  const sp = R.spider || {};
+  const netz = sp.netz || {};
+  const knoten = netz.knoten || [];
+  const kanten = netz.kanten || [];
+  const lauf = sp.lauf || {};
+  const a = netz.anzahl || {};
+  $('#netzTag').textContent = knoten.length
+    ? `${num(knoten.length,0)} Knoten · ${num(kanten.length,0)} Kanten` : 'kein Netz';
+  $('#netzKpis').innerHTML = [
+    ['Lauf', esc(lauf.status || 'kein Lauf'),
+      lauf.stand ? 'Stand ' + zeitKurz(lauf.stand) : 'noch nicht gelaufen'],
+    ['Gelesen', num(lauf.gelesen,0), `${num(lauf.quellen,0)} Quellen · ${num(lauf.fehler,0)} Fehler`],
+    ['Neu', num(lauf.neu,0), `${num(lauf.analysiert,0)} analysiert`],
+    ['Netz', num(knoten.length,0),
+      `${num(a.quellen,0)} Quellen · ${num(a.artikel,0)} Artikel · ${num(a.symbole,0)} Symbole`],
+    ['Kanten', num(kanten.length,0), netz.gekuerzt ? 'gekürzt' : 'aus gespeicherten Daten'],
+  ].map(q=>`<div class="kpi"><div class="l">${q[0]}</div><div class="v">${q[1]}</div><div class="n">${q[2]}</div></div>`).join('');
+  $('#netzHinweis').textContent = knoten.length
+    ? 'Netz aus gespeicherten Quellen, Artikeln und Symbolen. Es wird nichts geschätzt.'
+    : 'Noch kein Netz: Sobald Artikel gespeichert sind, erscheinen Quelle, Artikel und Symbol als Knoten.';
+  netzDaten = {knoten, kanten};
+  zeichneNetzCanvas();
+}
+
+function zeichneNetzCanvas(){
+  const canvas = $('#netzCanvas');
+  if(!canvas || !netzDaten) return;
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const breite = Math.max(240, canvas.clientWidth || 320);
+  const hoehe = 360;
+  canvas.width = Math.round(breite * dpr);
+  canvas.height = Math.round(hoehe * dpr);
+  const ctx = canvas.getContext('2d');
+  if(!ctx) return;
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  ctx.clearRect(0,0,breite,hoehe);
+  const {knoten, kanten} = netzDaten;
+  if(!knoten.length) return;
+  const mitte = {x: breite/2, y: hoehe/2};
+  const nachTiefe = new Map();
+  for(const k of knoten){
+    const t = Number(k.tiefe) || 0;
+    if(!nachTiefe.has(t)) nachTiefe.set(t, []);
+    nachTiefe.get(t).push(k);
+  }
+  const maxRadius = Math.max(48, Math.min(breite, hoehe)/2 - 24);
+  const pos = new Map();
+  for(const [tiefe, liste] of [...nachTiefe.entries()].sort((x,y)=>x[0]-y[0])){
+    const radius = Math.min(maxRadius, 30 + tiefe * Math.max(44, maxRadius/3));
+    const geordnet = [...liste].sort((x,y)=>netzKennung(x.id)-netzKennung(y.id)
+      || String(x.label).localeCompare(String(y.label)));
+    geordnet.forEach((k, i)=>{
+      const winkel = (netzKennung(k.id) % 360) * Math.PI/180
+        + (i / Math.max(1, geordnet.length)) * Math.PI * 2;
+      pos.set(k.id, {x: mitte.x + Math.cos(winkel)*radius,
+                     y: mitte.y + Math.sin(winkel)*radius});
+    });
+  }
+  for(const k of kanten){
+    const a = pos.get(k.von), b = pos.get(k.nach);
+    if(!a || !b) continue;
+    ctx.strokeStyle = k.art === 'symbol' ? 'rgba(111,227,176,.45)' : 'rgba(143,184,255,.35)';
+    ctx.lineWidth = k.art === 'symbol' ? 0.9 : 0.7;
+    const mx = (a.x+b.x)/2 + (netzKennung(k.von+k.nach)%18 - 9);
+    const my = (a.y+b.y)/2 + (netzKennung(k.nach+k.von)%18 - 9);
+    ctx.beginPath();
+    ctx.moveTo(a.x, a.y);
+    ctx.quadraticCurveTo(mx, my, b.x, b.y);
+    ctx.stroke();
+  }
+  const stil = {quelle: ['#c9a7ff', 4.2], artikel: ['#8fb8ff', 3.0], symbol: ['#6fe3b0', 2.4]};
+  for(const k of knoten){
+    const p = pos.get(k.id);
+    if(!p) continue;
+    const [farbe, r] = stil[k.typ] || ['#9aa0b5', 2.4];
+    ctx.fillStyle = farbe;
+    ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI*2); ctx.fill();
+  }
+}
+
+let netzBreite = 0;
+window.addEventListener('resize', () => {
+  if(!netzDaten || !$('#netzCanvas')) return;
+  const breite = $('#netzCanvas').clientWidth || 0;
+  if(breite === netzBreite) return;
+  netzBreite = breite;
+  zeichneNetzCanvas();
+});
+
 function renderSpider(){
   ladeNacht();
   const sp = R.spider || {};
@@ -353,6 +453,7 @@ function renderSpider(){
     </div></div>`;}).join('')
     : '<div class="empty">Noch keine Weiterleitungen.</div>';
 
+  zeichneNetz();
   ladeGraph();
   ladeKalibrierung();
 }

@@ -1,0 +1,91 @@
+# Spider-Crawler – Abteilung B und Ansicht „Spider"
+
+Fachliche Grundlage: [SPEZIFIKATION.md](SPEZIFIKATION.md). Reihenfolge und
+Tests: [BAUPLAN.md](BAUPLAN.md).
+
+Der Crawler gehört zur Abteilung **B Spider Intelligence** (B1–B10,
+`docs/raumschiff/AGENTEN.md`) und bekommt **keinen eigenen Menüpunkt**: Er wird
+Teil der bestehenden Dashboard-Ansicht `#/spider` („Quellen und Erkenntnisse").
+
+## 1. Bestand (aus dem Code)
+
+| Baustein | Fundstelle | Verhalten heute |
+|---|---|---|
+| Spider-Lauf | `orakel/spider.py` | RSS/Atom, `robots.txt` je Host, 1,5 s Mindestabstand, 2 MB Limit, Dubletten über URL + Titel-Hash, Quellenbewertung, Symbolzuordnung |
+| Nexus | `orakel/nexus/` | 47 Quellen mit ETag-Cache, Fehlerbudget |
+| Ansicht | `orakel/web/static/js/main.js` → `renderSpider` in `…/ansichten/spider.js` | Quellen, Artikel, Kernaussagen, Missionen, Kalibrierung |
+| Daten | `GET /api/report`, Block `spider` | Artikel, `quellen_status`, `statistik`, `intervall_minuten` |
+| Lauf starten | `POST /api/spider` | `Spider(...).lauf()`, Ergebnis in `spider_letzter_lauf` |
+| Prüfungen | `text250.240.spider`, `scripts/pruefe-sidebar-navigation.mjs`, `tests/test_web_vertrag.py` | 240 px/250 % ohne Querüberlauf; Deep-Link, `aria-current`, Fokus; jede Route in `docs/WEB-ROUTEN.md` |
+
+Der neue Crawler ersetzt das **nicht**. Er ergänzt Breiten-Crawl mit Tiefe,
+Kanten/Zitate als eigene Daten, Live-Ansicht und kalibriertes Routing.
+
+## 2. Aufgaben der Abteilung B
+
+| ID | Rolle | Was der Crawler liefern muss | Anforderung |
+|---|---|---|---|
+| B1 Lyra | Nachrichten-Spinne, Leitung | Seiten mit Quelle, Zeitstempel, Symbolbezug | FR-7, FR-12 |
+| B2 Falk | Studien-Spinne | Volltext plus Referenzliste als `zitat`-Kanten | FR-7 |
+| B3 Nia | Bücher-Spinne | absatzgenaue Zitate mit Position | FR-7 |
+| B4 Silas | Video-Spinne | Notizen/Transkripte als Seiten mit Quelle, ohne Deutung | FR-7 |
+| B5 Ines | Quellenprüfer | `ankertext`, Ziel-URL und Herkunftsseite an jeder Kante | §6 |
+| B6 Argo | Dublettenprüfer | `inhalt_hash`, stabile Normalisierung | FR-3 |
+| B7 Yara | Widerspruchsprüfer | Zitate mit Position im Dokument | FR-7 |
+| B8 Emil | Aktualitätsprüfer | `geholt_am`, Änderung über `inhalt_hash` | FR-2, FR-12 |
+| B9 Noor | Weiterleiter | Entscheidung `daten_uebernehmen` mit Begründung | FR-9, §8 |
+| B10 Juno | Limitwächter | `robots.txt`, Abstände, Budgets, Whitelist – hart, nicht abschaltbar | FR-4, FR-5 |
+
+Übergabe an die Abteilung: Seiten (Artikelgrundlage), Kanten (Prüfgrundlage),
+Entscheidungen (Grundlage für Weiterleitungen), offene Freigaben (dürfen Agenten
+nicht schliessen). Der Crawler trifft keine Handelsentscheidung.
+
+## 3. Grenzen aus dem Repo
+
+Paper-only, kein Pfad zu Ordern/Konten; Quellenpflicht (fehlt sie, wird der
+Datensatz verworfen, nicht ergänzt); „kalibriert" nur nach Messung; `robots.txt`
+gilt auch für Agenten; kein automatisches Veröffentlichen oder Versenden; keine
+Bewertung von Personen; kein LLM-Zugriff ohne Budget und Protokoll.
+
+## 4. Einbau in `#/spider`
+
+Zielbild: oben Lauf und Zähler (Status, geholt/ok/Fehler, Routenverteilung,
+offene Freigaben, „kalibriert"), darunter das Netz als Canvas, darunter die
+Reiter „Quellen", „Erkenntnisse", „Entscheidungen", „Freigaben". Bestehende
+Inhalte bleiben vollständig erhalten; die Blöcke kommen additiv dazu.
+
+`GET /api/report` → `spider` behält alle Felder und bekommt zusätzlich `lauf`
+(Status, Zähler), `netz` (Knoten/Kanten-Snapshot mit `gekuerzt`), `routen`,
+`freigaben_offen`, `kalibriert`. Neue Endpunkte, alle hinter dem bestehenden
+Basic-Login: `POST /api/spider/lauf`, `POST /api/spider/lauf/stopp`,
+`GET /api/spider/stand`, `GET /api/spider/entscheidungen`,
+`GET /api/spider/freigaben`, `POST /api/spider/freigaben/{id}`.
+
+**Sicherheit:** Starlettes HTTP-Basic-Middleware greift beim WebSocket nicht –
+der Live-Kanal muss die Anmeldung selbst prüfen, sonst wäre das Netz ohne Login
+lesbar. Kein Ereignis enthält Kopfzeilen, Cookies oder personenbezogene Daten.
+
+Bestehende Prüfungen: `text250.240.spider` bleibt grün (Canvas `max-width:100%`,
+feste Höhe, Tabellen in scrollbarem Container); neue Blöcke brauchen eigene
+Fälle in `scripts/text250-required-checks.json`; Deep-Link/`aria-current`/Fokus
+bleiben; jede neue Route gehört in `docs/WEB-ROUTEN.md`.
+
+Umsetzungsreihenfolge: (1) Zähler und Lauf-Status aus bestehenden Daten,
+(2) Netz als Snapshot ohne Live-Kanal, (3) authentifizierter WebSocket,
+(4) Reiter „Entscheidungen"/„Freigaben", Freigabe erst nach getestetem `POST`.
+
+Abnahme: bisherige Inhalte unverändert; Lauf start-/stoppbar; Netz wächst live
+und der Snapshot nach Neuladen zeigt denselben Graphen; ohne Login 401 bzw.
+Socket-Abbruch; 240 px/250 % ohne Querüberlauf; offene Freigaben bleiben ohne
+Klick offen.
+
+## 5. Offene Punkte vor einer Umsetzung im Repo
+
+1. **Ort:** eigener Ordner `spider_crawler/` neben `spider/` statt Eingriff in
+   `orakel/spider.py`; Anbindung über eine dünne Schnittstelle in
+   `orakel/intel.py`.
+2. **Keine doppelte Wahrheit:** eigene Tabellen (`laeufe`, `seiten`, `kanten`, …),
+   keine Schreibzugriffe auf die Handels-DB; Übergabe an den Vault über den
+   bestehenden Schreibpfad.
+3. **Messstand:** Nach einem echten Lauf werden Testzahl, Statements, Zeilen und
+   Dateizahlen im Dossier neu gemessen, nicht geschätzt.

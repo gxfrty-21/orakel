@@ -1,7 +1,7 @@
 """Spider-Crawler — läuft von Start-URLs aus einen begrenzten Ausschnitt ab.
 
 Schritt 1 (Gerüst, Warteschlange, Abruf). Grundlage ist
-``docs/spider/crawler/SPEZIFIKATION.md`` (Branch ``spider/netz-snapshot``).
+``docs/spider/crawler/SPEZIFIKATION.md``.
 Der Crawler ergänzt ``orakel/spider.py`` (RSS) und ersetzt ihn nicht.
 
 Harte Grenzen, die dieser Code nicht abschaltbar einhält:
