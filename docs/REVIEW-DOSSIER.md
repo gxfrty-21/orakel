@@ -1,8 +1,7 @@
 # Review-Dossier Orakel
 
-**Stand:** 4. Dezember 2026, Windows-Messstand und Linux-CI-Coverage zu
-`main` (`243b19f`), dem Stand nach dem Merge von #345 bis #348; Arbeitsbaum
-beim Messlauf sauber.
+**Stand:** 4. Dezember 2026, Windows-Messstand und Linux-CI-Coverage auf
+diesem Branch über `main` (`88cd2ee`); Arbeitsbaum beim Messlauf sauber.
 **Zweck:** Eine externe KI soll das Repository realistisch einschätzen und die
 schwächsten Bereiche identifizieren. Dieses Dossier liefert dafür Architektur,
 Randbedingungen, gemessene Zahlen, Dateipfade und konkrete Prüfaufträge.
@@ -20,16 +19,18 @@ belegte Kandidatenliste, keine feststehende Wahrheit. Prüfe sie gegen den Code.
 > `trend_regime`) bleiben gültig. Der Strategie-Befund mit zehn Kandidaten und
 > null Bestandenen steht in [STRATEGIE-BEFUND.md](STRATEGIE-BEFUND.md).
 
-> **Nachmessung 04.12.2026:** 899 Tests, 15.812 Statements, 77,33 % Coverage
+> **Nachmessung 04.12.2026:** 903 Tests, 15.834 Statements, 77,34 % Coverage
 > unter Windows, 77,30 % im Linux-CI und 93,71 % in den vier Kernmodulen bei
-> 48.605 Python-Zeilen. Der Stand ist `main` (`243b19f`) nach dem Merge von
+> 48.691 Python-Zeilen. Der Stand ist `main` (`88cd2ee`) nach dem Merge von
 > #345 bis #348: Migration 0008 und Import-Register für Altbestände (#345),
 > Beleg für den Mischbetrieb von CLI-Import und Transport (#346), Vorwarnung
 > der Betriebsseite vor der Frischegrenze (#347) und die Dossier-Prüfung gegen
-> JUnit- und Coverage-Bericht (#348). Der Windows-Wert stammt aus dem lokalen
-> Lauf mit `--junitxml` und Coverage-JSON, der Linux-CI-Wert aus dem
-> Coverage-Job zu `c392d51`; beide Berichte vergleicht die Dossier-Prüfung im
-> CI.
+> JUnit- und Coverage-Bericht (#348); #349 und #350 zogen Dossier-Zahlen und
+> JavaScript-Zählung nach. Diese Änderung prüft zusätzlich die Strukturzahlen
+> aus Abschnitt 4.3 und bringt eigene Tests mit, deshalb steigen Testzahl,
+> Statements und Python-Zeilen. Der Windows-Wert stammt aus dem lokalen Lauf
+> mit `--junitxml` und Coverage-JSON, der Linux-CI-Wert aus dem Coverage-Job
+> zu diesem Branch; beide Berichte vergleicht die Dossier-Prüfung im CI.
 
 ## 0. Auftrag an die reviewende KI
 
@@ -103,8 +104,8 @@ Details: [ARCHITEKTUR-KERN.md](ARCHITEKTUR-KERN.md).
 | Betriebssystem | Windows 11 (Build 10.0.26300), AMD64 |
 | Python | 3.12.10 im lokalen `.venv` |
 | CPUs | 14 |
-| Messzeitpunkt | 04.12.2026, Windows lokal und Linux-CI zu `main` (`243b19f`) |
-| Suite | 899 Tests, 179,91 s Wanduhrzeit (Lauf mit Coverage) |
+| Messzeitpunkt | 04.12.2026, Windows lokal und Linux-CI auf diesem Branch über `main` (`88cd2ee`) |
+| Suite | 903 Tests, 160,35 s Wanduhrzeit (Lauf mit Coverage) |
 | Datenbank | SQLite, WAL, ein schreibender Prozess |
 
 Die Laufzeit ist maschinen- und cacheabhängig. Sie ist keine Zusage für CI
@@ -112,28 +113,27 @@ oder Produktion.
 
 ## 4. Gemessene Fakten
 
-Alle Werte wurden am 04.12.2026 mit den Befehlen aus Abschnitt 8 auf `main`
-(`243b19f`) erhoben. Der Windows-Wert stammt aus dem lokalen Lauf mit JUnit-
-und Coverage-Bericht, der Linux-CI-Wert aus dem Coverage-Job zu `c392d51`,
-dessen Baum mit dem gemergten `main` identisch ist. Coverage zählt Statements,
-nicht Verhalten.
+Alle Werte wurden am 04.12.2026 mit den Befehlen aus Abschnitt 8 auf diesem
+Branch über `main` (`88cd2ee`) erhoben. Der Windows-Wert stammt aus dem
+lokalen Lauf mit JUnit- und Coverage-Bericht, der Linux-CI-Wert aus dem
+Coverage-Job zu diesem Branch. Coverage zählt Statements, nicht Verhalten.
 
 ### 4.1 Tests und Coverage
 
 | Kennzahl | Wert |
 |---|---|
-| Tests | **899 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
+| Tests | **903 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
 | Testdateien | 82 |
-| Statements gesamt (`orakel/` + `scripts/`) | 15.812 |
+| Statements gesamt (`orakel/` + `scripts/`) | 15.834 |
 | Coverage gesamt (Linux/CI) | **77,30 %** |
-| Coverage gesamt (Windows/lokal) | **77,33 %** |
+| Coverage gesamt (Windows/lokal) | **77,34 %** |
 | Coverage der vier Kernmodule zusammen | **93,71 %** |
 | CI-Untergrenze Kern | 85 % |
 | Skip-/Xfail-Marker in Tests | 0 |
 
-Die Linux-Coverage ist im CI zu `c392d51` gemessen, der Windows-Wert lokal auf
-demselben Stand. Die Differenz von 0,03 Prozentpunkten ist plattformbedingt und
-selbst ein Prüfpunkt; geprüft wird der zur Laufzeit passende Wert.
+Die Linux-Coverage ist im CI zu diesem Branch gemessen, der Windows-Wert lokal
+auf demselben Stand. Die Differenz von 0,03 Prozentpunkten ist plattformbedingt
+und selbst ein Prüfpunkt; geprüft wird der zur Laufzeit passende Wert.
 
 Kernmodule im Einzelnen:
 
@@ -194,12 +194,17 @@ Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
 |---|---|
 | Versionierte Dateien (Mess-Commit) | 317 |
 | Python-Dateien | 163 |
-| Python-Zeilen | 48.605 |
+| Python-Zeilen | 48.691 |
 | Testdateien | 82 |
 | JavaScript-Dateien (`.js`) / ES-Module (`.mjs`) | 23 / 14 |
 | CSS / HTML | 10 / 1 |
 | SQL-Migrationen | 16 (8 hoch, 8 zurück) |
 | Markdown-Dateien (Mess-Commit) | 41 |
+
+Der pytest-Job vergleicht die Zeilen zu Python-, Test- und
+JavaScript-Dateien sowie Python-Zeilen und versionierten Dateien mit
+`scripts/pruefe_dossier_zahlen.py` gegen `git ls-files`; eine Abweichung lässt
+die CI scheitern.
 
 Größte Python-Dateien:
 
@@ -485,10 +490,12 @@ Linux/macOS im Projekt:
 git diff --check
 ```
 
-Erwartete Größenordnung auf dieser Maschine: 899 Tests in rund 180 s,
-Gesamt-Coverage 77,33 % unter Windows und 77,30 % im Linux-CI, Kern 93,71 %.
-Die Dossier-Prüfung meldet `Dossier-Zahlen OK`; Abweichungen sind möglich und
-selbst ein Prüfpunkt.
+Erwartete Größenordnung auf dieser Maschine: 903 Tests in rund 160 s,
+Gesamt-Coverage 77,34 % unter Windows und 77,30 % im Linux-CI, Kern 93,71 %.
+Die Dossier-Prüfung meldet `Dossier-Zahlen OK`; sie vergleicht Testzahl,
+Python-Zeilen, versionierte Dateien und die Strukturzahlen aus Abschnitt 4.3
+(Python-, Test- und JavaScript-Dateien). Abweichungen sind möglich und selbst
+ein Prüfpunkt.
 
 ## 9. Offene Datenlücken
 
