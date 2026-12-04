@@ -21,7 +21,7 @@ belegte Kandidatenliste, keine feststehende Wahrheit. Prüfe sie gegen den Code.
 > null Bestandenen steht in [STRATEGIE-BEFUND.md](STRATEGIE-BEFUND.md).
 
 > **Nachmessung 03.12.2026:** 888 Tests, 15.684 Statements, 77,39 % Coverage
-> unter Windows, 77,34 % im Linux-CI und 93,71 % in den vier Kernmodulen bei
+> unter Windows, 77,36 % im Linux-CI und 93,71 % in den vier Kernmodulen bei
 > 48.243 Python-Zeilen. Der Windows-Wert wurde lokal nach der Migration 0008
 > samt CSV-Import-Test gemessen. Der Linux-CI-Wert stammt aus dem Coverage-Job zu
 > `feat/soak-rotation-3-tage`; Migration 0008 ändert weder Statements noch
@@ -123,7 +123,7 @@ zählt Statements, nicht Verhalten.
 | Tests | **888 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
 | Testdateien | 81 |
 | Statements gesamt (`orakel/` + `scripts/`) | 15.684 |
-| Coverage gesamt (Linux/CI) | **77,34 %** |
+| Coverage gesamt (Linux/CI) | **77,36 %** |
 | Coverage gesamt (Windows/lokal) | **77,39 %** |
 | Coverage der vier Kernmodule zusammen | **93,71 %** |
 | CI-Untergrenze Kern | 85 % |
