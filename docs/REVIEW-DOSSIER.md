@@ -21,7 +21,7 @@ belegte Kandidatenliste, keine feststehende Wahrheit. Prüfe sie gegen den Code.
 > null Bestandenen steht in [STRATEGIE-BEFUND.md](STRATEGIE-BEFUND.md).
 
 > **Nachmessung 03.12.2026:** 890 Tests, 15.808 Statements, 77,32 % Coverage
-> unter Windows, 77,29 % im Linux-CI und 93,71 % in den vier Kernmodulen bei
+> unter Windows, 77,28 % im Linux-CI und 93,71 % in den vier Kernmodulen bei
 > 48.313 Python-Zeilen. Der Windows-Wert stammt aus dem lokalen Lauf mit der
 > Dossier-Zahlenprüfung, der Linux-CI-Wert aus dem Coverage-Job zum Branch
 > `ci/dossier-zahlen`. Die Prüfung liest die bestandene Testzahl aus dem
@@ -122,7 +122,7 @@ zählt Statements, nicht Verhalten.
 | Tests | **890 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
 | Testdateien | 81 |
 | Statements gesamt (`orakel/` + `scripts/`) | 15.808 |
-| Coverage gesamt (Linux/CI) | **77,29 %** |
+| Coverage gesamt (Linux/CI) | **77,28 %** |
 | Coverage gesamt (Windows/lokal) | **77,32 %** |
 | Coverage der vier Kernmodule zusammen | **93,71 %** |
 | CI-Untergrenze Kern | 85 % |
@@ -477,7 +477,7 @@ git diff --check
 ```
 
 Erwartete Größenordnung auf dieser Maschine: 890 Tests in rund 165 s,
-Gesamt-Coverage 77,32 % unter Windows und 77,29 % im Linux-CI, Kern 93,71 %.
+Gesamt-Coverage 77,32 % unter Windows und 77,28 % im Linux-CI, Kern 93,71 %.
 Abweichungen sind möglich und selbst ein Prüfpunkt.
 
 ## 9. Offene Datenlücken
