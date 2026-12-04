@@ -196,7 +196,7 @@ Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
 | Python-Dateien | 163 |
 | Python-Zeilen | 48.605 |
 | Testdateien | 82 |
-| JavaScript / ES-Module | 22 / 10 |
+| JavaScript-Dateien (`.js`) / ES-Module (`.mjs`) | 23 / 14 |
 | CSS / HTML | 10 / 1 |
 | SQL-Migrationen | 16 (8 hoch, 8 zurück) |
 | Markdown-Dateien (Mess-Commit) | 41 |
