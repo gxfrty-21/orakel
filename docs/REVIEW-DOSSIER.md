@@ -1,7 +1,7 @@
 # Review-Dossier Orakel
 
 **Stand:** 4. Dezember 2026, Windows-Messstand und Linux-CI-Coverage auf
-diesem Branch über `main` (`88cd2ee`); Arbeitsbaum beim Messlauf sauber.
+diesem Branch über `main` (`7368806`); Arbeitsbaum beim Messlauf sauber.
 **Zweck:** Eine externe KI soll das Repository realistisch einschätzen und die
 schwächsten Bereiche identifizieren. Dieses Dossier liefert dafür Architektur,
 Randbedingungen, gemessene Zahlen, Dateipfade und konkrete Prüfaufträge.
@@ -19,10 +19,10 @@ belegte Kandidatenliste, keine feststehende Wahrheit. Prüfe sie gegen den Code.
 > `trend_regime`) bleiben gültig. Der Strategie-Befund mit zehn Kandidaten und
 > null Bestandenen steht in [STRATEGIE-BEFUND.md](STRATEGIE-BEFUND.md).
 
-> **Nachmessung 04.12.2026:** 903 Tests, 15.868 Statements, 77,34 % Coverage
+> **Nachmessung 04.12.2026:** 904 Tests, 15.866 Statements, 77,34 % Coverage
 > unter Windows, 77,31 % im Linux-CI und 93,71 % in den vier Kernmodulen bei
-> 48.764 Python-Zeilen. Der Stand ist `main` (`88cd2ee`) nach den Merges #345
-> bis #350. Diese Änderung bringt die Spider-Spezifikation als drei Dokumente
+> 48.780 Python-Zeilen. Der Stand ist `main` (`7368806`) nach den Merges #345
+> bis #353. Diese Änderung bringt die Spider-Spezifikation als drei Dokumente
 > ins Repo und zeigt in der Spider-Ansicht Zähler und Netz-Snapshot aus den
 > gespeicherten Artikeln; die neuen Tests verschieben Testzahl, Statements
 > und Zeilen. Der Windows-Wert stammt aus dem lokalen Lauf mit `--junitxml`
@@ -107,8 +107,8 @@ Details: [ARCHITEKTUR-KERN.md](ARCHITEKTUR-KERN.md).
 | Betriebssystem | Windows 11 (Build 10.0.26300), AMD64 |
 | Python | 3.12.10 im lokalen `.venv` |
 | CPUs | 14 |
-| Messzeitpunkt | 04.12.2026, Windows lokal und Linux-CI auf diesem Branch über `main` (`88cd2ee`) |
-| Suite | 903 Tests, 204,81 s Wanduhrzeit (Lauf mit Coverage) |
+| Messzeitpunkt | 04.12.2026, Windows lokal und Linux-CI auf diesem Branch über `main` (`7368806`) |
+| Suite | 904 Tests, 238,84 s Wanduhrzeit (Lauf mit Coverage) |
 | Datenbank | SQLite, WAL, ein schreibender Prozess |
 
 Die Laufzeit ist maschinen- und cacheabhängig. Sie ist keine Zusage für CI
@@ -117,7 +117,7 @@ oder Produktion.
 ## 4. Gemessene Fakten
 
 Alle Werte wurden am 04.12.2026 mit den Befehlen aus Abschnitt 8 auf diesem
-Branch über `main` (`88cd2ee`) erhoben. Der Windows-Wert stammt aus dem
+Branch über `main` (`7368806`) erhoben. Der Windows-Wert stammt aus dem
 lokalen Lauf mit JUnit- und Coverage-Bericht, der Linux-CI-Wert aus dem
 Coverage-Job zu diesem Branch. Coverage zählt Statements, nicht Verhalten.
 
@@ -125,9 +125,9 @@ Coverage-Job zu diesem Branch. Coverage zählt Statements, nicht Verhalten.
 
 | Kennzahl | Wert |
 |---|---|
-| Tests | **903 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
+| Tests | **904 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
 | Testdateien | 82 |
-| Statements gesamt (`orakel/` + `scripts/`) | 15.868 |
+| Statements gesamt (`orakel/` + `scripts/`) | 15.866 |
 | Coverage gesamt (Linux/CI) | **77,31 %** |
 | Coverage gesamt (Windows/lokal) | **77,34 %** |
 | Coverage der vier Kernmodule zusammen | **93,71 %** |
@@ -197,7 +197,7 @@ Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
 |---|---|
 | Versionierte Dateien (Mess-Commit) | 320 |
 | Python-Dateien | 163 |
-| Python-Zeilen | 48.764 |
+| Python-Zeilen | 48.780 |
 | Testdateien | 82 |
 | JavaScript-Dateien (`.js`) / ES-Module (`.mjs`) | 23 / 14 |
 | CSS / HTML | 10 / 1 |
@@ -248,8 +248,8 @@ Längste Funktionen (nur `orakel/`):
   Dossier und PR #315 den Coverage-Bericht im CI; der letzte Check-Lauf steht
   im jeweiligen Pull Request.
 - Offene GitHub-Issues: **keine** (Stand 27.11.2026).
-- Der aktuelle Mess-Commit ist `88cd2ee` auf `main`, der Stand nach den
-  Merges #345 bis #350; alle Check-Runs des Laufs dazu waren grün (14 Erfolg, 1
+- Der aktuelle Mess-Commit ist `7368806` auf `main`, der Stand nach den
+  Merges #345 bis #353; alle Check-Runs des Laufs dazu waren grün (14 Erfolg, 1
   übersprungen). Der frühere Mess-Commit `f3298d4` liegt auf dem Branch
   `feature/trade-panel-verlauf`.
 
@@ -488,7 +488,7 @@ Linux/macOS im Projekt:
 git diff --check
 ```
 
-Erwartete Größenordnung auf dieser Maschine: 903 Tests in rund 205 s,
+Erwartete Größenordnung auf dieser Maschine: 904 Tests in rund 239 s,
 Gesamt-Coverage 77,34 % unter Windows und 77,31 % im Linux-CI, Kern 93,71 %.
 Die Dossier-Prüfung meldet `Dossier-Zahlen OK`; Abweichungen sind möglich und
 selbst ein Prüfpunkt.
