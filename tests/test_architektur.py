@@ -32,7 +32,7 @@ ERWARTETE_MODULE = {
 # Module, die der Kern niemals importieren darf.
 VERBOTEN = {
     "orakel.web", "orakel.__main__", "orakel.agents", "orakel.betrieb",
-    "orakel.company", "orakel.globe", "orakel.intel", "orakel.knowledge",
+    "orakel.company", "orakel.crawler", "orakel.globe", "orakel.intel", "orakel.knowledge",
     "orakel.nexus", "orakel.pipeline", "orakel.report", "orakel.scheduler",
     "orakel.seed", "orakel.sekretariat", "orakel.spider", "orakel.watchdog",
 }

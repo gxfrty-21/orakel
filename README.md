@@ -1330,6 +1330,51 @@ python -m orakel spider          # RSS-Quellen abrufen und prüfen
 - Dubletten über URL **und** Titel-Hash; jeder Artikel behält Quelle und Link.
 - Ohne Netzwerkzugang bricht nichts: Der Lauf meldet Fehler und arbeitet weiter.
 
+### Spider-Crawler (Schritt 1: Warteschlange und Abruf)
+
+```bash
+python -m orakel crawler start          # neuer Lauf ab [crawler] start_urls
+python -m orakel crawler start -v --start-url https://de.wikipedia.org/wiki/Leitzins --max-seiten 5
+python -m orakel crawler fortsetzen     # letzten offenen Lauf weiterführen
+python -m orakel crawler stand          # Zähler des letzten Laufs
+```
+
+Der Crawler ergänzt den RSS-Spider: Er folgt von den Start-URLs aus Links bis
+`max_tiefe`, aber **nur auf Hosts aus `host_whitelist`**. Fremde Verweise
+bleiben als Kante gespeichert und werden nie abgerufen. Grundlage ist die
+Crawler-Spezifikation unter `docs/spider/crawler/` (Branch
+`spider/netz-snapshot`, noch nicht in `main`). Abweichend von deren Stack nutzt
+der Crawler nur die Standardbibliothek (`urllib`, `html.parser`): keine neuen
+Abhängigkeiten. Code: `orakel/crawler/`; der Handelskern darf ihn nicht
+importieren (`.importlinter`).
+
+- **robots.txt** je Host vor dem ersten Abruf; `Disallow` und `Crawl-delay`
+  (auch mit Nachkommastellen) gelten. Ist die Datei nicht lesbar (401/403,
+  429, 5xx, Zeitüberschreitung), wird der Host in diesem Lauf nicht abgerufen.
+- **Abstand** je Host: der grössere Wert aus `min_abstand_sekunden` und
+  `Crawl-delay`. Grenzen: `timeout_sekunden`, `max_bytes`, `max_seiten`,
+  `zeitlimit_minuten`.
+- **Fehler**: Timeout, Verbindungsfehler und 5xx werden bis `max_versuche` mit
+  Backoff wiederholt; 429 pausiert den Host gemäss `Retry-After` (länger als
+  `max_pause_sekunden` = Fehler); andere 4xx sind endgültig. Weiterleitungen
+  reiht der Crawler als eigene Seite ein (höchstens fünf hintereinander), damit
+  Whitelist und robots.txt auch für das Ziel gelten. Binärdateien wie PDFs
+  werden nur mit Typ vermerkt, nicht gelesen.
+- **Dubletten**: URLs werden normalisiert (ohne `www.`, Fragment,
+  Tracking-Parameter wie `utm_*`, Standardport; Parameter sortiert). Jede
+  normalisierte URL wird je Lauf höchstens einmal abgerufen.
+- **Fortsetzen**: Die Warteschlange liegt in SQLite (`crawler_seiten`,
+  Migration 0009). Nach Abbruch, Budgetende oder Absturz macht
+  `crawler fortsetzen` dort weiter, ohne fertige Seiten erneut zu holen.
+  Jede Anfrage steht in `crawler_abrufe`.
+- **Kontakt im User-Agent**: nur über die Umgebungsvariable
+  `ORAKEL_CRAWLER_KONTAKT` (z. B. in der `.env`), nie im Repository.
+
+Grenzen dieses Schritts: Der Crawler liest nur Titel und Links. Haupttext,
+Zitate, Bewertung, die Netzansicht in `#/spider` und die Weiterleitung an die
+Abteilungen folgen in den nächsten Schritten. Er läuft nur auf Befehl, nicht im
+Dauerbetrieb.
+
 ### Paper-Trading im Dauerbetrieb (Phase 7)
 
 ```bash

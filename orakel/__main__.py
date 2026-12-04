@@ -591,6 +591,64 @@ def cmd_spider(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_crawler(args: argparse.Namespace) -> int:
+    """Spider-Crawler: starten, fortsetzen oder den Stand eines Laufs zeigen."""
+    from .crawler.einstellungen import aus_config
+    from .crawler.lauf import Crawler
+    from .crawler.speicher import Speicher
+
+    cfg = _cfg(args.config)
+    db = Facts(cfg.db_pfad)
+    speicher = Speicher(db)
+
+    def zeige(lauf_id: int) -> None:
+        lauf = speicher.lauf(lauf_id)
+        if lauf is None:
+            print(f"Crawler-Lauf {lauf_id} gibt es nicht.")
+            return
+        zaehler = speicher.zaehler(lauf_id)
+        print(f"Lauf {lauf_id} · Status: {lauf['status']} · gestartet: {lauf['gestartet_am']}"
+              f" · beendet: {lauf['beendet_am'] or '—'}")
+        print("  " + " · ".join(f"{name}: {wert}" for name, wert in sorted(zaehler.items())))
+
+    def melden(ereignis: dict) -> None:
+        if args.ausfuehrlich and ereignis.get("art") == "seite":
+            grund = f" ({ereignis['grund']})" if ereignis.get("grund") else ""
+            print(f"  [{ereignis['status']}] {ereignis['url']}{grund}")
+
+    if args.aktion == "stand":
+        zeile = speicher.lauf(args.lauf) if args.lauf else speicher.letzter_lauf()
+        if zeile is None:
+            print("Noch kein Crawler-Lauf vorhanden.")
+            return 1
+        zeige(int(zeile["id"]))
+        return 0
+    try:
+        if args.aktion == "fortsetzen":
+            zeile = speicher.lauf(args.lauf) if args.lauf else speicher.letzter_lauf(nur_offen=True)
+            if zeile is None:
+                print("Kein offener Crawler-Lauf zum Fortsetzen.")
+                return 1
+            einst = Crawler.einstellungen_des_laufs(db, int(zeile["id"]))
+            ergebnis = Crawler(einst, db, ereignis=melden).fortsetzen(int(zeile["id"]))
+        else:
+            abschnitt = dict(cfg.abschnitt("crawler") or {})
+            for name, wert in (("start_urls", args.start_url), ("max_seiten", args.max_seiten),
+                               ("max_tiefe", args.max_tiefe)):
+                if wert is not None:
+                    abschnitt[name] = wert
+            einst = aus_config(abschnitt)
+            ergebnis = Crawler(einst, db, ereignis=melden).starten()
+    except ValueError as fehler:
+        print(f"orakel: {fehler}", file=sys.stderr)
+        return 2
+    except KeyboardInterrupt:
+        print("Abgebrochen. Weiter mit: python -m orakel crawler fortsetzen")
+        return 130
+    zeige(ergebnis.lauf_id)
+    return 0
+
+
 def cmd_paper(args: argparse.Namespace) -> int:
     from .kern.paper import tick
 
@@ -861,6 +919,18 @@ def main(argv: list[str] | None = None) -> int:
 
     sp = sub.add_parser("spider", help="Spider Intelligence: Quellen abrufen und prüfen")
     sp.set_defaults(func=cmd_spider)
+
+    cr = sub.add_parser("crawler", help="Spider-Crawler: Seiten der Whitelist abrufen")
+    cr.add_argument("aktion", choices=("start", "fortsetzen", "stand"),
+                    help="start: neuer Lauf · fortsetzen: offenen Lauf weiterführen"
+                         " · stand: Zähler eines Laufs")
+    cr.add_argument("--lauf", type=int, help="Lauf-ID (Standard: letzter bzw. letzter offener)")
+    cr.add_argument("--start-url", action="append",
+                    help="Start-URL statt [crawler] start_urls (mehrfach möglich)")
+    cr.add_argument("--max-seiten", type=int, help="Seitenbudget dieses Laufs")
+    cr.add_argument("--max-tiefe", type=int, help="Linktiefe dieses Laufs")
+    cr.add_argument("-v", "--ausfuehrlich", action="store_true", help="jede Seite ausgeben")
+    cr.set_defaults(func=cmd_crawler)
 
     pa = sub.add_parser("paper", help="Einen Paper-Takt ausführen")
     pa.set_defaults(func=cmd_paper)

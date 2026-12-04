@@ -16,6 +16,7 @@ forbidden_modules =
     orakel.agents
     orakel.betrieb
     orakel.company
+    orakel.crawler
     orakel.globe
     orakel.intel
     orakel.knowledge
