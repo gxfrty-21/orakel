@@ -1,4 +1,4 @@
-"""Crawler-Tabellen in der Fakten-Datenbank (Migration 0009).
+"""Crawler-Tabellen in der Fakten-Datenbank (Migrationen 0009 bis 0011).
 
 ``crawler_seiten`` ist zugleich Warteschlange (Frontier, FR-2) und Ergebnis.
 Eine Seite wird per Lease vergeben; stirbt der Prozess, läuft die Lease ab
@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from ..kern.db import Facts, jetzt
+from .routing import LINK_FOLGEN, MENSCH, Entscheidung
 
 WARTEND = "wartend"
 IN_ARBEIT = "in_arbeit"
@@ -21,6 +22,10 @@ FEHLER = "fehler"
 UEBERSPRUNGEN = "uebersprungen"
 WEITERLEITUNG = "weiterleitung"
 OFFEN = (WARTEND, IN_ARBEIT)
+
+FREIGABE_OFFEN = "pending"
+FREIGABE_JA = "ja"
+FREIGABE_NEIN = "nein"
 
 SEITEN_FELDER = frozenset({
     "status", "grund", "versuche", "lease_bis", "naechster_versuch", "http_status",
@@ -41,6 +46,9 @@ class Verweiseintrag:
     position: int
     rel: str
     einreihen: bool
+    rahmen: bool = False
+    prioritaet: float = 0.0
+    entscheidung: Entscheidung | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -86,14 +94,14 @@ class Speicher:
 
     # ---------- Warteschlange ----------
     def einreihen(self, lauf_id: int, url: str, url_normal: str, host: str, tiefe: int,
-                  umleitungen: int = 0) -> tuple[int, bool]:
+                  umleitungen: int = 0, prioritaet: float = 0.0) -> tuple[int, bool]:
         """Reiht eine URL ein. Rückgabe: Seiten-ID und ob sie neu war."""
         with self.db.conn() as c:
             cur = c.execute(
                 "INSERT OR IGNORE INTO crawler_seiten"
-                "(lauf_id, url, url_normal, host, tiefe, umleitungen, status)"
-                " VALUES (?, ?, ?, ?, ?, ?, ?)",
-                (lauf_id, url, url_normal, host, tiefe, umleitungen, WARTEND))
+                "(lauf_id, url, url_normal, host, tiefe, umleitungen, status, prioritaet)"
+                " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                (lauf_id, url, url_normal, host, tiefe, umleitungen, WARTEND, prioritaet))
             if cur.rowcount:
                 return int(cur.lastrowid or 0), True
             row = c.execute("SELECT id FROM crawler_seiten WHERE lauf_id = ? AND url_normal = ?",
@@ -101,12 +109,16 @@ class Speicher:
             return int(row["id"]), False
 
     def naechste(self, lauf_id: int, zeit: float, lease_sekunden: float) -> sqlite3.Row | None:
-        """Vergibt die nächste fällige Seite (flachste Tiefe zuerst) per Lease."""
+        """Vergibt die nächste fällige Seite per Lease.
+
+        Reihenfolge: flachste Tiefe zuerst, darin die höchste Routing-Priorität,
+        bei Gleichstand die Reihenfolge des Einreihens.
+        """
         with self.db.conn() as c:
             c.execute("BEGIN IMMEDIATE")
             row: sqlite3.Row | None = c.execute(
                 "SELECT * FROM crawler_seiten WHERE lauf_id = ? AND status = ?"
-                " AND naechster_versuch <= ? ORDER BY tiefe, id LIMIT 1",
+                " AND naechster_versuch <= ? ORDER BY tiefe, prioritaet DESC, id LIMIT 1",
                 (lauf_id, WARTEND, zeit)).fetchone()
             if row is None:
                 return None
@@ -149,8 +161,10 @@ class Speicher:
     def seite_mit_verweisen(self, lauf_id: int, seite_id: int, tiefe_ziel: int,
                             felder: dict[str, Any], verweise: list[Verweiseintrag],
                             haupttext: str | None = None, gekuerzt: bool = False,
-                            zitate: list[Zitateintrag] | None = None) -> None:
-        """Seitenergebnis, Text, Zitate, Kanten und neue Ziele in einer Transaktion."""
+                            zitate: list[Zitateintrag] | None = None,
+                            entscheidung: Entscheidung | None = None) -> None:
+        """Seitenergebnis, Text, Zitate, Entscheidungen, Kanten und neue Ziele in
+        einer Transaktion."""
         unbekannt = set(felder) - SEITEN_FELDER
         if unbekannt:
             raise ValueError(f"Unbekannte Seitenfelder: {sorted(unbekannt)}")
@@ -168,13 +182,24 @@ class Speicher:
                 " quelle_url) VALUES (?, ?, ?, ?, ?, ?, ?)",
                 [(lauf_id, seite_id, z.art, z.text, z.position, z.absatz, z.quelle_url)
                  for z in zitate or []])
+            if entscheidung is not None:
+                self._entscheidung_eintragen(c, lauf_id, seite_id, entscheidung, {})
             for v in verweise:
                 nach_id: int | None = None
+                if v.entscheidung is not None:
+                    self._entscheidung_eintragen(
+                        c, lauf_id, seite_id, v.entscheidung,
+                        {"ziel": v.ziel, "host": v.host, "tiefe": tiefe_ziel,
+                         "ankertext": v.ankertext})
                 if v.einreihen:
                     c.execute(
-                        "INSERT OR IGNORE INTO crawler_seiten"
-                        "(lauf_id, url, url_normal, host, tiefe, status) VALUES (?, ?, ?, ?, ?, ?)",
-                        (lauf_id, v.ziel, v.norm, v.host, tiefe_ziel, WARTEND))
+                        "INSERT OR IGNORE INTO crawler_seiten(lauf_id, url, url_normal, host,"
+                        " tiefe, status, prioritaet) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                        (lauf_id, v.ziel, v.norm, v.host, tiefe_ziel, WARTEND, v.prioritaet))
+                    c.execute(
+                        "UPDATE crawler_seiten SET prioritaet = MAX(prioritaet, ?)"
+                        " WHERE lauf_id = ? AND url_normal = ? AND status = ?",
+                        (v.prioritaet, lauf_id, v.norm, WARTEND))
                     nach_id = int(c.execute(
                         "SELECT id FROM crawler_seiten WHERE lauf_id = ? AND url_normal = ?",
                         (lauf_id, v.norm)).fetchone()["id"])
@@ -184,6 +209,97 @@ class Speicher:
                     " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                     (lauf_id, seite_id, v.norm, nach_id, v.art, v.ankertext or None,
                      v.position, v.rel or None))
+
+    # ---------- Entscheidungen und Freigaben ----------
+    @staticmethod
+    def _entscheidung_eintragen(c: sqlite3.Connection, lauf_id: int, seite_id: int,
+                                e: Entscheidung, kontext: dict[str, Any]) -> int | None:
+        """Je Lauf, Gegenstand und Bezug zählt die erste Entscheidung; Route
+        ``human`` legt eine offene Freigabe an. Rückgabe: ID oder ``None``."""
+        e.pruefen()
+        cur = c.execute(
+            "INSERT OR IGNORE INTO crawler_entscheidungen(lauf_id, seite_id, gegenstand, bezug,"
+            " merkmale, teilwerte, rohwert, konfidenz, schwelle, route, ergebnis, begruendung,"
+            " regel_version, erstellt_am) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (lauf_id, seite_id, e.gegenstand, e.bezug,
+             json.dumps(e.merkmale, ensure_ascii=False, sort_keys=True),
+             json.dumps(e.teilwerte, sort_keys=True), e.rohwert, e.konfidenz, e.schwelle,
+             e.route, e.ergebnis, e.begruendung, e.regel_version, jetzt()))
+        if not cur.rowcount:
+            return None
+        eid = int(cur.lastrowid or 0)
+        if e.route == MENSCH:
+            frage = ("Diesem Verweis folgen?" if e.gegenstand == LINK_FOLGEN
+                     else "Inhalt dieser Seite an die Abteilungen geben?")
+            c.execute("INSERT INTO crawler_freigaben(lauf_id, entscheidung_id, frage, kontext)"
+                      " VALUES (?, ?, ?, ?)",
+                      (lauf_id, eid, frage,
+                       json.dumps({"bezug": e.bezug, **kontext}, ensure_ascii=False,
+                                  sort_keys=True)))
+        return eid
+
+    def link_ergebnisse(self, lauf_id: int, bezuege: set[str]) -> dict[str, tuple[str, float]]:
+        """Bereits getroffene ``link_folgen``-Entscheidungen: Bezug → (Ergebnis, Konfidenz)."""
+        if not bezuege:
+            return {}
+        with self.db.conn() as c:
+            return {str(r["bezug"]): (str(r["ergebnis"]), float(r["konfidenz"]))
+                    for r in c.execute(
+                        "SELECT bezug, ergebnis, konfidenz FROM crawler_entscheidungen"
+                        " WHERE lauf_id = ? AND gegenstand = ?"
+                        " AND bezug IN (SELECT value FROM json_each(?))",
+                        (lauf_id, LINK_FOLGEN, json.dumps(sorted(bezuege))))}
+
+    def entscheidungen(self, lauf_id: int, gegenstand: str | None = None) -> list[sqlite3.Row]:
+        sql = "SELECT * FROM crawler_entscheidungen WHERE lauf_id = ?"
+        werte: tuple[Any, ...] = (lauf_id,)
+        if gegenstand is not None:
+            sql += " AND gegenstand = ?"
+            werte += (gegenstand,)
+        with self.db.conn() as c:
+            return list(c.execute(sql + " ORDER BY id", werte))
+
+    def freigaben(self, lauf_id: int | None = None,
+                  status: str | None = FREIGABE_OFFEN) -> list[sqlite3.Row]:
+        with self.db.conn() as c:
+            return list(c.execute(
+                "SELECT f.*, e.gegenstand, e.bezug, e.konfidenz, e.begruendung"
+                " FROM crawler_freigaben f JOIN crawler_entscheidungen e"
+                " ON e.id = f.entscheidung_id"
+                " WHERE (? IS NULL OR f.lauf_id = ?) AND (? IS NULL OR f.status = ?)"
+                " ORDER BY f.id", (lauf_id, lauf_id, status, status)))
+
+    def freigabe_entscheiden(self, freigabe_id: int, ja: bool, von: str,
+                             notiz: str = "") -> sqlite3.Row:
+        """Ein Mensch beantwortet eine offene Freigabe. Ein Ja zu ``link_folgen``
+        reiht das Ziel ein; der Lauf lässt sich danach fortsetzen."""
+        if not von.strip():
+            raise ValueError("Eine Freigabe braucht einen Namen (--von)")
+        with self.db.conn() as c:
+            c.execute("BEGIN IMMEDIATE")
+            f = c.execute(
+                "SELECT f.*, e.gegenstand FROM crawler_freigaben f JOIN crawler_entscheidungen e"
+                " ON e.id = f.entscheidung_id WHERE f.id = ?", (freigabe_id,)).fetchone()
+            if f is None:
+                raise ValueError(f"Freigabe {freigabe_id} gibt es nicht")
+            if f["status"] != FREIGABE_OFFEN:
+                raise ValueError(f"Freigabe {freigabe_id} ist bereits entschieden ({f['status']})")
+            c.execute("UPDATE crawler_freigaben SET status = ?, entschieden_am = ?,"
+                      " entschieden_von = ?, notiz = ? WHERE id = ?",
+                      (FREIGABE_JA if ja else FREIGABE_NEIN, jetzt(), von.strip(),
+                       notiz.strip() or None, freigabe_id))
+            if ja and f["gegenstand"] == LINK_FOLGEN:
+                kontext = json.loads(f["kontext"])
+                c.execute(
+                    "INSERT OR IGNORE INTO crawler_seiten(lauf_id, url, url_normal, host, tiefe,"
+                    " status, prioritaet) VALUES (?, ?, ?, ?, ?, ?, 1.0)",
+                    (f["lauf_id"], kontext["ziel"], kontext["bezug"], kontext["host"],
+                     int(kontext["tiefe"]), WARTEND))
+                c.execute("UPDATE crawler_laeufe SET status = 'freigegeben' WHERE id = ?"
+                          " AND status = 'fertig'", (f["lauf_id"],))
+            row: sqlite3.Row = c.execute("SELECT * FROM crawler_freigaben WHERE id = ?",
+                                         (freigabe_id,)).fetchone()
+            return row
 
     def seite(self, seite_id: int) -> sqlite3.Row | None:
         with self.db.conn() as c:
@@ -267,4 +383,10 @@ class Speicher:
                 "SELECT COUNT(*) FROM crawler_abrufe WHERE lauf_id = ?", (lauf_id,)).fetchone()[0])
             werte["kanten"] = int(c.execute(
                 "SELECT COUNT(*) FROM crawler_kanten WHERE lauf_id = ?", (lauf_id,)).fetchone()[0])
+            for r in c.execute("SELECT route, COUNT(*) AS n FROM crawler_entscheidungen"
+                               " WHERE lauf_id = ? GROUP BY route", (lauf_id,)):
+                werte[f"route_{r['route']}"] = int(r["n"])
+            werte["freigaben_offen"] = int(c.execute(
+                "SELECT COUNT(*) FROM crawler_freigaben WHERE lauf_id = ? AND status = ?",
+                (lauf_id, FREIGABE_OFFEN)).fetchone()[0])
         return werte

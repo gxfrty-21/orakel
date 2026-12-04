@@ -97,6 +97,10 @@ def nach_url(db: Facts, lauf_id: int) -> dict[str, dict]:
     ("http://example.com:8080/x", "http://example.com:8080/x"),
     ("https://example.com/x?utm_source=a&utm_medium=b&id=7&fbclid=z", "https://example.com/x?id=7"),
     ("https://example.com/x?leer=", "https://example.com/x?leer="),
+    ("https://de.wikipedia.org/wiki/Europäische_Zentralbank",
+     "https://de.wikipedia.org/wiki/Europ%C3%A4ische_Zentralbank"),
+    ("https://de.wikipedia.org/wiki/Europ%C3%A4ische_Zentralbank",
+     "https://de.wikipedia.org/wiki/Europ%C3%A4ische_Zentralbank"),
 ])
 def test_normalisierung(roh, erwartet):
     assert normalisiere(roh) == erwartet
@@ -110,6 +114,7 @@ def test_normalisierung_relativ_und_ungueltig():
         assert normalisiere(roh) is None, roh
     assert abrufbar("seite.html#x", basis="http://www.Example.com/a/") == "http://www.Example.com/a/seite.html"
     assert host_von("https://WWW.example.com./x") == "example.com"
+    assert abrufbar("/wiki/Ä b?q=ü", basis="https://x.ch/") == "https://x.ch/wiki/%C3%84%20b?q=%C3%BC"
 
 
 # ---------- robots.txt (FR-4) ----------
@@ -504,7 +509,7 @@ def test_migration_0009_rueckweg_entfernt_nur_crawler_tabellen(tmp_path):
     pfad = tmp_path / "rueckweg.db"
     migrationen.anwenden(pfad)
     ergebnis = migrationen.zurueckrollen(pfad, bis=8)
-    assert ergebnis["zurueckgerollt"] == [10, 9]
+    assert ergebnis["zurueckgerollt"] == [11, 10, 9]
     c = sqlite3.connect(pfad)
     try:
         tabellen = {r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type='table'")}
@@ -557,7 +562,7 @@ def test_migration_0010_rueckweg_behaelt_crawler_grundtabellen(tmp_path):
 
     pfad = tmp_path / "rueckweg10.db"
     migrationen.anwenden(pfad)
-    assert migrationen.zurueckrollen(pfad, bis=9)["zurueckgerollt"] == [10]
+    assert migrationen.zurueckrollen(pfad, bis=9)["zurueckgerollt"] == [11, 10]
     c = sqlite3.connect(pfad)
     try:
         tabellen = {r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type='table'")}

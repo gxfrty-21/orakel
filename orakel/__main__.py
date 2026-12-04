@@ -592,7 +592,7 @@ def cmd_spider(args: argparse.Namespace) -> int:
 
 
 def cmd_crawler(args: argparse.Namespace) -> int:
-    """Spider-Crawler: starten, fortsetzen oder den Stand eines Laufs zeigen."""
+    """Spider-Crawler: starten, fortsetzen, Stand zeigen, Freigaben beantworten."""
     from .crawler.einstellungen import aus_config
     from .crawler.lauf import Crawler
     from .crawler.speicher import Speicher
@@ -610,12 +610,38 @@ def cmd_crawler(args: argparse.Namespace) -> int:
         print(f"Lauf {lauf_id} · Status: {lauf['status']} · gestartet: {lauf['gestartet_am']}"
               f" · beendet: {lauf['beendet_am'] or '—'}")
         print("  " + " · ".join(f"{name}: {wert}" for name, wert in sorted(zaehler.items())))
+        regeln = Crawler.einstellungen_des_laufs(db, lauf_id).regeln
+        print(f"  Routing: regel_version {regeln.regel_version} · kalibriert: "
+              f"{'ja' if regeln.kalibriert else 'nein'}")
 
     def melden(ereignis: dict) -> None:
         if args.ausfuehrlich and ereignis.get("art") == "seite":
             grund = f" ({ereignis['grund']})" if ereignis.get("grund") else ""
             print(f"  [{ereignis['status']}] {ereignis['url']}{grund}")
 
+    if args.aktion == "freigaben":
+        offen = speicher.freigaben(args.lauf)
+        if not offen:
+            print("Keine offenen Freigaben.")
+            return 0
+        for f in offen:
+            print(f"#{f['id']} · Lauf {f['lauf_id']} · {f['gegenstand']} · p {f['konfidenz']:.3f}")
+            print(f"    {f['frage']} {f['bezug']}")
+            print(f"    Grund: {f['begruendung']}")
+        print("Beantworten: python -m orakel crawler freigabe --id N --antwort ja|nein --von NAME")
+        return 0
+    if args.aktion == "freigabe":
+        if args.id is None or args.antwort is None or not args.von:
+            print("orakel: freigabe braucht --id, --antwort ja|nein und --von", file=sys.stderr)
+            return 2
+        try:
+            zeile = speicher.freigabe_entscheiden(args.id, args.antwort == "ja", args.von,
+                                                  args.notiz or "")
+        except ValueError as fehler:
+            print(f"orakel: {fehler}", file=sys.stderr)
+            return 2
+        print(f"Freigabe #{zeile['id']}: {zeile['status']} (von {zeile['entschieden_von']})")
+        return 0
     if args.aktion == "stand":
         zeile = speicher.lauf(args.lauf) if args.lauf else speicher.letzter_lauf()
         if zeile is None:
@@ -921,15 +947,20 @@ def main(argv: list[str] | None = None) -> int:
     sp.set_defaults(func=cmd_spider)
 
     cr = sub.add_parser("crawler", help="Spider-Crawler: Seiten der Whitelist abrufen")
-    cr.add_argument("aktion", choices=("start", "fortsetzen", "stand"),
+    cr.add_argument("aktion", choices=("start", "fortsetzen", "stand", "freigaben", "freigabe"),
                     help="start: neuer Lauf · fortsetzen: offenen Lauf weiterführen"
-                         " · stand: Zähler eines Laufs")
+                         " · stand: Zähler eines Laufs · freigaben: offene Fälle für"
+                         " Menschen · freigabe: einen Fall mit ja/nein beantworten")
     cr.add_argument("--lauf", type=int, help="Lauf-ID (Standard: letzter bzw. letzter offener)")
     cr.add_argument("--start-url", action="append",
                     help="Start-URL statt [crawler] start_urls (mehrfach möglich)")
     cr.add_argument("--max-seiten", type=int, help="Seitenbudget dieses Laufs")
     cr.add_argument("--max-tiefe", type=int, help="Linktiefe dieses Laufs")
     cr.add_argument("-v", "--ausfuehrlich", action="store_true", help="jede Seite ausgeben")
+    cr.add_argument("--id", type=int, help="Freigabe-ID (für «freigabe»)")
+    cr.add_argument("--antwort", choices=("ja", "nein"), help="Antwort auf die Freigabe")
+    cr.add_argument("--von", help="Wer die Freigabe beantwortet")
+    cr.add_argument("--notiz", help="Begründung zur Freigabe (optional)")
     cr.set_defaults(func=cmd_crawler)
 
     pa = sub.add_parser("paper", help="Einen Paper-Takt ausführen")

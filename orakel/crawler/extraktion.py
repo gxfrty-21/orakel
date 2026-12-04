@@ -64,6 +64,7 @@ class Verweis:
     ankertext: str
     position: int
     rel: str = ""
+    rahmen: bool = False  # steht in Navigation, Kopf-/Fusszeile o. Ä., nicht im Haupttext
 
     @property
     def nofollow(self) -> bool:
@@ -150,6 +151,7 @@ class _Leser(HTMLParser):
         self._anker: dict[str, str] | None = None
         self._ankertext: list[str] = []
         self._anker_zitat = False
+        self._anker_rahmen = False
         self._woertlich: list[tuple[_Knoten, list[str]]] = []
         self._beleg: tuple[_Knoten, list[str], list[str]] | None = None
         self._belege = 0
@@ -193,6 +195,7 @@ class _Leser(HTMLParser):
             self._anker = a
             self._ankertext = []
             self._anker_zitat = self._in_zitat()
+            self._anker_rahmen = self._in_rahmen()
             # Quelle eines Belegs: erster Verweis ausserhalb des Rahmens, der
             # nicht nur innerhalb der Seite springt (z. B. Rücksprung «↑»).
             href = a["href"].strip()
@@ -280,14 +283,16 @@ class _Leser(HTMLParser):
             return
         text = " ".join("".join(self._ankertext).split())[:MAX_ANKERTEXT]
         art = "zitat" if self._anker_zitat else "link"
-        self._verweis(self._anker["href"], art, text, self._anker.get("rel", ""))
+        self._verweis(self._anker["href"], art, text, self._anker.get("rel", ""),
+                      rahmen=self._anker_rahmen)
         self._anker = None
         self._ankertext = []
         self._anker_zitat = False
 
-    def _verweis(self, href: str, art: str, text: str, rel: str) -> None:
+    def _verweis(self, href: str, art: str, text: str, rel: str, *, rahmen: bool = False) -> None:
         self.inhalt.verweise.append(Verweis(href=href.strip(), art=art, ankertext=text,
-                                            position=len(self.inhalt.verweise), rel=rel))
+                                            position=len(self.inhalt.verweise), rel=rel,
+                                            rahmen=rahmen))
 
     def _fertigstellen(self) -> None:
         """Haupttext wählen und die Zitatpositionen auf ihn umrechnen."""

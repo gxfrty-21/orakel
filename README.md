@@ -1330,13 +1330,15 @@ python -m orakel spider          # RSS-Quellen abrufen und prüfen
 - Dubletten über URL **und** Titel-Hash; jeder Artikel behält Quelle und Link.
 - Ohne Netzwerkzugang bricht nichts: Der Lauf meldet Fehler und arbeitet weiter.
 
-### Spider-Crawler (Schritt 1–2: Abruf und Extraktion)
+### Spider-Crawler (Schritt 1–3: Abruf, Extraktion, Routing)
 
 ```bash
 python -m orakel crawler start          # neuer Lauf ab [crawler] start_urls
 python -m orakel crawler start -v --start-url https://de.wikipedia.org/wiki/Leitzins --max-seiten 5
 python -m orakel crawler fortsetzen     # letzten offenen Lauf weiterführen
 python -m orakel crawler stand          # Zähler des letzten Laufs
+python -m orakel crawler freigaben      # offene Fälle für Menschen
+python -m orakel crawler freigabe --id 3 --antwort ja --von NAME
 ```
 
 Der Crawler ergänzt den RSS-Spider: Er folgt von den Start-URLs aus Links bis
@@ -1383,9 +1385,29 @@ importieren (`.importlinter`).
   Leerraum egal) wie eine frühere Seite desselben Laufs ergibt
   `duplikat_von`; die Verweise eines Duplikats werden nicht erneut eingereiht.
 
-Grenzen bis hier: Bewertung, die Netzansicht in `#/spider` und die
-Weiterleitung an die Abteilungen folgen in den nächsten Schritten. Der Crawler
-läuft nur auf Befehl, nicht im Dauerbetrieb.
+- **Routing** (Schritt 3, `orakel/crawler/routing.py`, Migration 0011): Jede
+  Entscheidung bekommt vier Teilwerte (Relevanz, Belegtheit, Mehrdeutigkeit,
+  Freigabeverdacht), daraus einen Rohwert und eine Konfidenz `p`; Gewichte,
+  Schwellen und das Laufziel (`stichworte`) stehen in `[crawler.routing]`. Jede
+  Entscheidung steht vollständig in `crawler_entscheidungen` (Merkmale,
+  Teilwerte, Rohwert, `p`, Schwelle, Route, Begründung, `regel_version`).
+  - `link_folgen`: Neue Linkziele werden nach `p` priorisiert (Fachlinks vor
+    Navigation); unter `schwelle_verwerfen` wird nicht gefolgt. Ziele, die
+    `robots.txt` sperrt, bewertet das Routing nicht.
+  - `daten_uebernehmen`: Je Seite ab `schwelle_deterministisch` übernehmen,
+    unter `schwelle_verwerfen` verwerfen, dazwischen entscheidet ein Mensch.
+  - Freigabeverdacht (Login, Kaufen, Löschen, Bearbeiten …) geht immer an
+    einen Menschen. Offene Freigaben bleiben `pending`, bis jemand mit
+    `crawler freigabe` antwortet; ein Ja zu einem Link reiht ihn ein,
+    `crawler fortsetzen` holt ihn dann.
+  - **Kein Sprachmodell:** Anders als die Spezifikation (Route `claude`) ruft
+    der Crawler kein Modell auf; Unsicheres geht an Menschen. `kalibriert: nein`
+    bleibt stehen, bis eine gemessene Kalibrierung in `kalibrierung` eingetragen
+    ist.
+
+Grenzen bis hier: Die Netzansicht in `#/spider` und die Weiterleitung an die
+Abteilungen folgen in den nächsten Schritten. Der Crawler läuft nur auf Befehl,
+nicht im Dauerbetrieb.
 
 ### Paper-Trading im Dauerbetrieb (Phase 7)
 

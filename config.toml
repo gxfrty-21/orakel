@@ -169,6 +169,22 @@ max_pause_sekunden = 300            # längeres Retry-After = Fehler statt Warte
 max_text_zeichen = 100000          # Haupttext je Seite wird danach gekürzt gespeichert
 user_agent = "OrakelCrawler/0.1 (Paper-Trading-Forschung)"
 
+[crawler.routing]
+# Schritt 3: Confidence-Routing ohne Sprachmodell. Unsichere Fälle und jeder
+# Freigabeverdacht (Login, Kaufen, Löschen …) gehen als offene Freigabe an einen
+# Menschen: python -m orakel crawler freigaben. Jede Änderung hier ergibt eine
+# neue regel_version im Protokoll.
+stichworte = ["Leitzins", "Zins", "Notenbank", "Zentralbank", "Geldpolitik", "Inflation",
+              "Konjunktur", "Anleihe", "Rendite", "Aktie", "Wechselkurs", "Rohstoff"]
+gewicht_relevanz = 0.7
+gewicht_belegtheit = 0.3
+gewicht_mehrdeutigkeit = 0.3
+gewicht_freigabe = 0.5
+schwelle_deterministisch = 0.95    # ab hier: Seite ohne Rückfrage übernehmen
+schwelle_verwerfen = 0.3           # darunter: Seite verwerfen bzw. Link nicht folgen
+freigabe_ab = 0.6                  # Freigabeverdacht ab hier: immer Mensch
+kalibrierung = []                  # leer = nicht kalibriert (Anzeige «kalibriert: nein»)
+
 [spider]
 aktiv = true
 max_artikel_pro_lauf = 24
