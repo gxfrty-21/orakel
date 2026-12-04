@@ -31,6 +31,12 @@ belegte Kandidatenliste, keine feststehende Wahrheit. Prüfe sie gegen den Code.
 > Coverage-Job zu `c392d51`; beide Berichte vergleicht die Dossier-Prüfung im
 > CI.
 
+> **Nachtrag 04.12.2026 (Weiterleitungen ohne Obergrenze):** Die Grenze von
+> sechs Weiterleitungen je Spider-Lauf ist entfallen; ein neuer Test belegt,
+> dass jede Gruppe ankommt. Lokal unter Windows gemessen: 900 Tests,
+> 15.810 Statements, 77,33 % Coverage, 48.621 Python-Zeilen. Der Linux-Wert
+> wird im Coverage-Job dieses Pull Requests geprüft.
+
 ## 0. Auftrag an die reviewende KI
 
 Lies zuerst dieses Dossier, dann die in Abschnitt 7 genannten Dateien. Bewerte
@@ -122,9 +128,9 @@ nicht Verhalten.
 
 | Kennzahl | Wert |
 |---|---|
-| Tests | **899 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
+| Tests | **900 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
 | Testdateien | 82 |
-| Statements gesamt (`orakel/` + `scripts/`) | 15.812 |
+| Statements gesamt (`orakel/` + `scripts/`) | 15.810 |
 | Coverage gesamt (Linux/CI) | **77,30 %** |
 | Coverage gesamt (Windows/lokal) | **77,33 %** |
 | Coverage der vier Kernmodule zusammen | **93,71 %** |
@@ -194,7 +200,7 @@ Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
 |---|---|
 | Versionierte Dateien (Mess-Commit) | 317 |
 | Python-Dateien | 163 |
-| Python-Zeilen | 48.605 |
+| Python-Zeilen | 48.621 |
 | Testdateien | 82 |
 | JavaScript-Dateien (`.js`) / ES-Module (`.mjs`) | 23 / 14 |
 | CSS / HTML | 10 / 1 |
