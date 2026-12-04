@@ -19,9 +19,9 @@ belegte Kandidatenliste, keine feststehende Wahrheit. Prüfe sie gegen den Code.
 > `trend_regime`) bleiben gültig. Der Strategie-Befund mit zehn Kandidaten und
 > null Bestandenen steht in [STRATEGIE-BEFUND.md](STRATEGIE-BEFUND.md).
 
-> **Nachmessung 04.12.2026:** 907 Tests, 15.890 Statements, 77,35 % Coverage
+> **Nachmessung 04.12.2026:** 903 Tests, 15.868 Statements, 77,34 % Coverage
 > unter Windows, 77,30 % im Linux-CI und 93,71 % in den vier Kernmodulen bei
-> 48.850 Python-Zeilen. Der Stand ist `main` (`88cd2ee`) nach den Merges #345
+> 48.764 Python-Zeilen. Der Stand ist `main` (`88cd2ee`) nach den Merges #345
 > bis #350. Diese Änderung bringt die Spider-Spezifikation als drei Dokumente
 > ins Repo und zeigt in der Spider-Ansicht Zähler und Netz-Snapshot aus den
 > gespeicherten Artikeln; die neuen Tests verschieben Testzahl, Statements
@@ -102,7 +102,7 @@ Details: [ARCHITEKTUR-KERN.md](ARCHITEKTUR-KERN.md).
 | Python | 3.12.10 im lokalen `.venv` |
 | CPUs | 14 |
 | Messzeitpunkt | 04.12.2026, Windows lokal und Linux-CI auf diesem Branch über `main` (`88cd2ee`) |
-| Suite | 907 Tests, 186,83 s Wanduhrzeit (Lauf mit Coverage) |
+| Suite | 903 Tests, 204,81 s Wanduhrzeit (Lauf mit Coverage) |
 | Datenbank | SQLite, WAL, ein schreibender Prozess |
 
 Die Laufzeit ist maschinen- und cacheabhängig. Sie ist keine Zusage für CI
@@ -119,11 +119,11 @@ Coverage-Job zu diesem Branch. Coverage zählt Statements, nicht Verhalten.
 
 | Kennzahl | Wert |
 |---|---|
-| Tests | **907 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
+| Tests | **903 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
 | Testdateien | 82 |
-| Statements gesamt (`orakel/` + `scripts/`) | 15.890 |
+| Statements gesamt (`orakel/` + `scripts/`) | 15.868 |
 | Coverage gesamt (Linux/CI) | **77,30 %** |
-| Coverage gesamt (Windows/lokal) | **77,35 %** |
+| Coverage gesamt (Windows/lokal) | **77,34 %** |
 | Coverage der vier Kernmodule zusammen | **93,71 %** |
 | CI-Untergrenze Kern | 85 % |
 | Skip-/Xfail-Marker in Tests | 0 |
@@ -191,7 +191,7 @@ Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
 |---|---|
 | Versionierte Dateien (Mess-Commit) | 320 |
 | Python-Dateien | 163 |
-| Python-Zeilen | 48.850 |
+| Python-Zeilen | 48.764 |
 | Testdateien | 82 |
 | JavaScript-Dateien (`.js`) / ES-Module (`.mjs`) | 23 / 14 |
 | CSS / HTML | 10 / 1 |
@@ -482,8 +482,8 @@ Linux/macOS im Projekt:
 git diff --check
 ```
 
-Erwartete Größenordnung auf dieser Maschine: 907 Tests in rund 187 s,
-Gesamt-Coverage 77,35 % unter Windows und 77,30 % im Linux-CI, Kern 93,71 %.
+Erwartete Größenordnung auf dieser Maschine: 903 Tests in rund 205 s,
+Gesamt-Coverage 77,34 % unter Windows und 77,30 % im Linux-CI, Kern 93,71 %.
 Die Dossier-Prüfung meldet `Dossier-Zahlen OK`; Abweichungen sind möglich und
 selbst ein Prüfpunkt.
 
