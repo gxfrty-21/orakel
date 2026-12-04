@@ -20,12 +20,15 @@ belegte Kandidatenliste, keine feststehende Wahrheit. Prüfe sie gegen den Code.
 > `trend_regime`) bleiben gültig. Der Strategie-Befund mit zehn Kandidaten und
 > null Bestandenen steht in [STRATEGIE-BEFUND.md](STRATEGIE-BEFUND.md).
 
-> **Nachmessung 03.12.2026:** 884 Tests, 15.684 Statements, 77,39 % Coverage
-> unter Windows, 77,36 % im Linux-CI und 93,71 % in den vier Kernmodulen bei
-> 48.082 Python-Zeilen. Der Windows-Wert stammt aus dem lokalen Lauf mit der
-> Health- und Betriebsseiten-Vorwarnung, der Linux-CI-Wert aus dem Coverage-Job
-> zum Branch `feat/health-vorwarnung`. Die Vorwarnungs-Zweige sind durch die
-> Python- und den DOM-Test abgedeckt; das Review-Paket prüft diesen Stand im CI.
+> **Nachmessung 03.12.2026:** 888 Tests, 15.684 Statements, 77,39 % Coverage
+> unter Windows, 77,34 % im Linux-CI und 93,71 % in den vier Kernmodulen bei
+> 48.243 Python-Zeilen. Der Windows-Wert wurde lokal nach der Migration 0008
+> samt CSV-Import-Test gemessen. Der Linux-CI-Wert stammt aus dem Coverage-Job zu
+> `feat/soak-rotation-3-tage`; Migration 0008 ändert weder Statements noch
+> Kernmodule, deshalb bleibt er gültig. Neu gemessen wurde nach der
+> Backup-Rotation im Vorstart und dem Nachziehen des Import-Registers
+> (drei Tagesstände statt 7 + 4, `datenimporte` für Altbestände); das
+> Review-Paket prüft diesen Stand im CI.
 
 ## 0. Auftrag an die reviewende KI
 
@@ -99,8 +102,8 @@ Details: [ARCHITEKTUR-KERN.md](ARCHITEKTUR-KERN.md).
 | Betriebssystem | Windows 11 (Build 10.0.26300), AMD64 |
 | Python | 3.12.10 im lokalen `.venv` |
 | CPUs | 14 |
-| Messzeitpunkt | 03.12.2026, Windows lokal zur Betriebsseiten-Vorwarnung; Linux-CI zu `feat/health-vorwarnung` |
-| Suite | 884 Tests, 175,82 s Wanduhrzeit (Lauf mit Coverage) |
+| Messzeitpunkt | 03.12.2026, Windows lokal zu Migration 0008; Linux-CI zu `feat/soak-rotation-3-tage` |
+| Suite | 888 Tests, 154,77 s Wanduhrzeit (Lauf mit Coverage) |
 | Datenbank | SQLite, WAL, ein schreibender Prozess |
 
 Die Laufzeit ist maschinen- und cacheabhängig. Sie ist keine Zusage für CI
@@ -109,18 +112,18 @@ oder Produktion.
 ## 4. Gemessene Fakten
 
 Alle Werte wurden am 03.12.2026 mit den Befehlen aus Abschnitt 8 erhoben. Der
-Windows-Wert stammt aus dem lokalen Lauf zur Betriebsseiten-Vorwarnung, der
-Linux-CI-Wert aus dem Coverage-Job zum Branch `feat/health-vorwarnung`.
-Coverage zählt Statements, nicht Verhalten.
+Windows-Wert stammt aus dem lokalen Lauf nach der Migration 0008, der
+Linux-CI-Wert aus dem Coverage-Job zu `feat/soak-rotation-3-tage`. Coverage
+zählt Statements, nicht Verhalten.
 
 ### 4.1 Tests und Coverage
 
 | Kennzahl | Wert |
 |---|---|
-| Tests | **884 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
+| Tests | **888 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
 | Testdateien | 81 |
 | Statements gesamt (`orakel/` + `scripts/`) | 15.684 |
-| Coverage gesamt (Linux/CI) | **77,36 %** |
+| Coverage gesamt (Linux/CI) | **77,34 %** |
 | Coverage gesamt (Windows/lokal) | **77,39 %** |
 | Coverage der vier Kernmodule zusammen | **93,71 %** |
 | CI-Untergrenze Kern | 85 % |
@@ -188,13 +191,13 @@ Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
 
 | Kennzahl | Wert |
 |---|---|
-| Versionierte Dateien (Mess-Commit) | 313 |
+| Versionierte Dateien (Mess-Commit) | 315 |
 | Python-Dateien | 161 |
-| Python-Zeilen | 48.082 |
+| Python-Zeilen | 48.243 |
 | Testdateien | 81 |
 | JavaScript / ES-Module | 22 / 10 |
 | CSS / HTML | 10 / 1 |
-| SQL-Migrationen | 14 (7 hoch, 7 zurück) |
+| SQL-Migrationen | 16 (8 hoch, 8 zurück) |
 | Markdown-Dateien (Mess-Commit) | 41 |
 
 Größte Python-Dateien:
@@ -474,8 +477,8 @@ Linux/macOS im Projekt:
 git diff --check
 ```
 
-Erwartete Größenordnung auf dieser Maschine: 884 Tests in rund 176 s,
-Gesamt-Coverage 77,39 % unter Windows und 77,36 % im Linux-CI, Kern 93,71 %.
+Erwartete Größenordnung auf dieser Maschine: 882 Tests in rund 155 s,
+Gesamt-Coverage 77,37 % unter Windows und 77,34 % im Linux-CI, Kern 93,71 %.
 Abweichungen sind möglich und selbst ein Prüfpunkt.
 
 ## 9. Offene Datenlücken

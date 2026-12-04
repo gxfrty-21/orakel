@@ -243,6 +243,35 @@ Get-Content "$env:LOCALAPPDATA\Orakel\Transport\status.json"
 Get-Content "$env:LOCALAPPDATA\Orakel\Transport\logs\transport.jsonl" -Tail 50
 ```
 
+## Mischbetrieb mit dem CSV-Import
+
+CLI-Importe (`orakel daten --csv`) und Transport dürfen parallel laufen. Ein
+zusätzlicher Import nach gesetztem Bootstrap-Marker macht den Marker nicht
+ungültig: `bootstrap_gesetzt` verlangt nur die gespeicherte Mindestkerzenzahl
+und einen Endpunkt, den die Reihe noch erreicht (`MAX(ts) >= bis`), keine
+Gleichheit. Der Server prüft außerdem keinen Anschluss an den letzten
+Endpunkt; ein Tagesblock, der vor oder nach dem CLI-Fenster liegt, wird
+gebucht. Überlappende Zeitstempel werden ersetzt, `datenimporte` erhält eine
+Zeile je Datei und SHA-256.
+
+Belegt durch `tests/test_transport.py::test_cli_import_nach_bootstrap_blockiert_den_tagesblock_nicht`
+(Marker setzen → 50 Kerzen per CLI → Tagesblock mit 96 Kerzen).
+
+Die drei Gates prüfen die gesamte zusammengeführte Reihe, nicht nur den
+hochgeladenen Block:
+
+| Gate | Grenze | Antwort bei Verstoß |
+|---|---|---|
+| Frische | jüngste Kerze höchstens 4 h alt (`max_kurs_alter_stunden_m15`) | 409 `daten_veraltet` |
+| Lücken | höchstens 5 % der Abstände über dem Dreifachen des Medians (`max_luecke_pct`) | 400 `datenqualitaet` |
+| Sprünge | Preissprung höchstens 25 % (`max_sprung_pct`) | 400 `datenqualitaet` |
+
+Gemeinsame Datenquelle: CLI-Export und Tagesblock müssen aus derselben
+MT5-Instanz mit derselben Serverzeitzone (`server_zeitzone`) und demselben
+Versatz (`server_versatz_stunden`) stammen. Ein zweiter Feed liefert
+abweichende Zeitstempel und Preise; der zuletzt importierte Wert gewinnt, und
+die Sprungprüfung kann den Transport blockieren.
+
 ## Grenzen
 
 - Die automatisierte Prüfung deckt den Client mit Fake-MT5 und injiziertem
