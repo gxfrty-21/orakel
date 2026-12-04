@@ -149,8 +149,8 @@ Niedrige Coverage außerhalb des Kerns (nur Dateien ab 40 Statements):
 | `scripts/seed_trade_panel.py` | 0,0 % | 85 | 85 |
 | `scripts/seed_widerspruch.py` | 0,0 % | 53 | 53 |
 | `orakel/scheduler.py` | 42,9 % | 70 | 40 |
-| `orakel/web.py` | 48,8 % | 578 | 296 |
 | `orakel/sekretariat.py` | 48,7 % | 450 | 231 |
+| `orakel/web.py` | 49,3 % | 580 | 294 |
 | `scripts/messe_synthetisch.py` | 50,0 % | 274 | 137 |
 | `scripts/soak_abnahme.py` | 50,6 % | 261 | 129 |
 | `scripts/pruefe_doku.py` | 54,3 % | 337 | 154 |
@@ -206,7 +206,7 @@ Größte Python-Dateien:
 | `scripts/transport_client.py` | 1.349 |
 | `scripts/baue_review_paket.py` | 1.312 |
 | `tests/test_data.py` | 1.218 |
-| `orakel/web.py` | 952 |
+| `orakel/web.py` | 965 |
 | `orakel/__main__.py` | 919 |
 | `orakel/company/learning.py` | 907 |
 | `tests/test_company.py` | 811 |
