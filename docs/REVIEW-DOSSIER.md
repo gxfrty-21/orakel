@@ -52,8 +52,8 @@ belegte Kandidatenliste, keine feststehende Wahrheit. Prüfe sie gegen den Code.
 > (`orakel/crawler/extraktion.py`: Haupttext, Zitate und Belege, Sprache,
 > Inhalts-Duplikate), Migration 0010 und 15 weitere Tests. Lokal unter Windows
 > gemessen: 964 Tests, 16.858 Statements, 78,38 % Coverage, 50.904
-> Python-Zeilen, 345 versionierte Dateien. Der Linux-Wert wird im
-> Coverage-Job dieses Pull Requests geprüft.
+> Python-Zeilen, 345 versionierte Dateien. Im Linux-CI dieses Pull Requests
+> gemessen: 78,35 % Coverage.
 
 ## 0. Auftrag an die reviewende KI
 
@@ -148,7 +148,7 @@ Coverage-Job zu diesem Branch. Coverage zählt Statements, nicht Verhalten.
 | Tests | **964 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
 | Testdateien | 83 |
 | Statements gesamt (`orakel/` + `scripts/`) | 16.858 |
-| Coverage gesamt (Linux/CI) | **78,12 %** |
+| Coverage gesamt (Linux/CI) | **78,35 %** |
 | Coverage gesamt (Windows/lokal) | **78,38 %** |
 | Coverage der vier Kernmodule zusammen | **93,71 %** |
 | CI-Untergrenze Kern | 85 % |
