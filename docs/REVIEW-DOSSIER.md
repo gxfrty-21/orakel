@@ -222,7 +222,7 @@ Größte Python-Dateien:
 | `scripts/baue_review_paket.py` | 1.312 |
 | `tests/test_data.py` | 1.218 |
 | `orakel/web.py` | 952 |
-| `orakel/__main__.py` | 919 |
+| `orakel/__main__.py` | 989 |
 | `orakel/company/learning.py` | 907 |
 | `tests/test_company.py` | 811 |
 | `orakel/sekretariat.py` | 783 |
