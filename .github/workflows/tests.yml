@@ -90,8 +90,9 @@ jobs:
           exit "$code"
 
       # Dossier-Drift fällt nach der Suite auf: Testzahl, Python-Zeilen und
-      # Dateizahl müssen passen. Die Testzahl kommt aus dem JUnit-Bericht,
-      # übersprungene Tests zählen nicht als bestanden.
+      # Dateizahl müssen passen, ebenso die Strukturzahlen aus Abschnitt 4.3
+      # (Python-, Test- und JavaScript-Dateien). Die Testzahl kommt aus dem
+      # JUnit-Bericht, übersprungene Tests zählen nicht als bestanden.
       - name: Dossier-Zahlen prüfen
         run: python scripts/pruefe_dossier_zahlen.py --junit artifacts/pytest/junit.xml
 
