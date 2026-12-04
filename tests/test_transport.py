@@ -527,3 +527,48 @@ def test_cli_parser_kennt_transport_bootstrap(monkeypatch):
     ]) == 0
     assert gesehen[0].symbol == ["EURUSD", "US500"]
     assert gesehen[0].zeitrahmen == "M15"
+
+
+def test_cli_import_nach_bootstrap_blockiert_den_tagesblock_nicht(cfg, monkeypatch):
+    """Mischbetrieb: der Marker bleibt gültig, ein älterer Block wird gebucht."""
+    from orakel.kern.datenimport import importiere_datei
+
+    _transport_aktiv(monkeypatch)
+    db = Facts(cfg.db_pfad)
+    reihe = _frische_m15()
+    db.kerzen_speichern_df(SYMBOL, TF, reihe.iloc[:1200])
+    _bootstrap(db, cfg)
+    assert transport.bootstrap_gesetzt(db, SYMBOL, TF) is True
+
+    # Zusätzlicher CSV-Import wie `orakel daten --csv`: die letzten 50 Kerzen.
+    zusatz = reihe.iloc[-50:]
+    pfad = cfg.daten_ordner / "cli_zusatz.csv"
+    pfad.parent.mkdir(parents=True, exist_ok=True)
+    pfad.write_bytes(_als_mt5(zusatz))
+    cli = importiere_datei(db, pfad, SYMBOL, TF, daten_cfg=cfg["daten"])
+
+    assert cli.kerzen == 50
+    assert cli.uebersprungen is False
+    assert len(db.kerzen(SYMBOL, TF)) == 1250
+    # Der Marker prüft Mindestzahl und Endpunkt, nicht Gleichheit: die neueren
+    # Kerzen aus dem CLI-Import halten ihn gültig.
+    assert transport.bootstrap_gesetzt(db, SYMBOL, TF) is True
+
+    # Tagesblock, der vollständig vor dem CLI-Fenster liegt.
+    tag = (reihe["ts"].iloc[-1] - pd.Timedelta(days=1)).date()
+    block = reihe[reihe["ts"].dt.date == tag]
+    assert len(block) == 96
+
+    client = _client(cfg, monkeypatch)
+    with client:
+        antwort = _post(client, block)
+
+    assert antwort.status_code == 200, antwort.text
+    daten = antwort.json()
+    assert daten["code"] == "importiert"
+    assert daten["kerzen"] == 96
+    assert daten["frische"]["frisch"] is True
+    # Kein Anschluss-Gate: der Block liegt vor dem CLI-Import und wird gebucht.
+    assert len(db.datenimporte()) == 2
+    assert len(db.kerzen(SYMBOL, TF)) == 1250
+    assert transport.bootstrap_gesetzt(db, SYMBOL, TF) is True
