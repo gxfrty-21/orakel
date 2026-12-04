@@ -282,3 +282,119 @@ def test_jeder_befehl_meldet_alten_bestand(tmp_path, monkeypatch, capsys, befehl
     assert "älteres Schema" in ausgabe
     assert "docs/MIGRATIONEN.md" in ausgabe
     assert "Traceback" not in ausgabe
+
+
+def test_datenimporte_werden_nach_position_margin_nachgezogen(tmp_path):
+    """Nummer 6 ist auf dem Zielhost «position_margin»; 0008 legt die Tabelle nach."""
+    pfad = tmp_path / "host.db"
+    c = sqlite3.connect(pfad)
+    c.executescript(migrationen.SCHEMA_TABELLE_SQL)
+    c.executemany(
+        "INSERT INTO schema_migrationen (nummer, name, angewendet_am) VALUES (?, ?, ?)",
+        [(nummer, "position_margin" if nummer == 6 else f"alt_{nummer}",
+          "2026-11-20T15:11:14+00:00") for nummer in range(1, 8)],
+    )
+    c.execute("CREATE TABLE positionen (id INTEGER PRIMARY KEY)")
+    c.commit()
+    c.close()
+
+    erster = migrationen.anwenden(pfad)
+
+    assert erster["angewendet"] == [8]
+    assert erster["backup"] is not None
+    assert "datenimporte" in _tabellen(pfad)
+    c = sqlite3.connect(pfad)
+    try:
+        indizes = {r[0] for r in c.execute(
+            "SELECT name FROM sqlite_master WHERE type='index'")}
+        spalten = {r[1] for r in c.execute("PRAGMA table_info(datenimporte)")}
+    finally:
+        c.close()
+    assert {"ux_datenimporte_quelle", "ix_datenimporte_zeit"} <= indizes
+    assert {"sha256", "symbol", "zeitrahmen", "zeitzone", "versatz",
+            "kerzen", "importiert_am"} <= spalten
+
+    zweiter = migrationen.anwenden(pfad)
+
+    assert zweiter["angewendet"] == []
+    assert migrationen.angewendet(pfad) == list(range(1, 8)) + [8]
+
+
+def test_nachgezogene_migration_laesst_vorhandene_importe_unveraendert(tmp_path):
+    """Wo das Register schon existiert, bleiben Zeilen und Indizes unberührt."""
+    pfad = tmp_path / "bestand.db"
+    migrationen.anwenden(pfad, bis=7)
+    c = sqlite3.connect(pfad)
+    c.execute(
+        "INSERT INTO datenimporte (sha256,datei,symbol,zeitrahmen,zeitzone,"
+        "versatz,kerzen,von,bis,importiert_am) VALUES "
+        "('abc','EURUSD_M15.csv','EURUSD','M15','','',96,'2026-01-01 00:00:00',"
+        "'2026-01-02 00:00:00','2026-01-02T00:00:00+00:00')"
+    )
+    c.commit()
+    c.close()
+
+    ergebnis = migrationen.anwenden(pfad)
+
+    assert ergebnis["angewendet"] == [8]
+    c = sqlite3.connect(pfad)
+    try:
+        zeilen = c.execute(
+            "SELECT COUNT(*), MIN(symbol), MIN(kerzen) FROM datenimporte").fetchone()
+        indizes = {r[0] for r in c.execute(
+            "SELECT name FROM sqlite_master WHERE type='index'")}
+    finally:
+        c.close()
+    assert tuple(zeilen) == (1, "EURUSD", 96)
+    assert {"ux_datenimporte_quelle", "ix_datenimporte_zeit"} <= indizes
+
+
+def test_nachgezogenes_register_nimmt_einen_csv_import_auf(tmp_path):
+    """Nach 0008 bucht ein echter CSV-Import seine Prüfsumme in ``datenimporte``."""
+    from orakel.kern.db import Facts
+    from orakel.kern.datenimport import importiere_datei
+
+    pfad = tmp_path / "host.db"
+    migrationen.anwenden(pfad, bis=7)
+    c = sqlite3.connect(pfad)
+    # Zielhost-Zustand: Nummer 6 ist als «position_margin» verbucht, und die
+    # Tabelle aus 0006 hat es dort nie gegeben.
+    c.execute("UPDATE schema_migrationen SET name='position_margin' WHERE nummer=6")
+    c.execute("DROP TABLE datenimporte")
+    c.commit()
+    c.close()
+    assert "datenimporte" not in _tabellen(pfad)
+
+    # Der Startpfad der Anwendung öffnet Facts und wendet die offene 0008 an.
+    db = Facts(pfad)
+    assert "datenimporte" in _tabellen(pfad)
+
+    csv = tmp_path / "EURUSD_M15.csv"
+    csv.write_text(
+        "<DATE>\t<TIME>\t<OPEN>\t<HIGH>\t<LOW>\t<CLOSE>\t<TICKVOL>\n"
+        "2025.01.02\t09:00:00\t1.03500\t1.03600\t1.03400\t1.03550\t120\n"
+        "2025.01.02\t09:15:00\t1.03550\t1.03700\t1.03500\t1.03650\t140\n"
+        "2025.01.02\t09:30:00\t1.03650\t1.03800\t1.03600\t1.03750\t90\n",
+        encoding="utf-8",
+    )
+    daten_cfg = {"max_alter_tage": 5, "max_kurs_alter_stunden_m15": 4}
+
+    ergebnis = importiere_datei(db, csv, "EURUSD", "M15", daten_cfg=daten_cfg)
+
+    assert ergebnis.uebersprungen is False
+    assert ergebnis.kerzen == 3
+    assert len(db.kerzen("EURUSD", "M15")) == 3
+    eintraege = db.datenimporte()
+    assert len(eintraege) == 1
+    eintrag = eintraege[0]
+    assert eintrag["datei"] == "EURUSD_M15.csv"
+    assert eintrag["symbol"] == "EURUSD"
+    assert eintrag["zeitrahmen"] == "M15"
+    assert eintrag["kerzen"] == 3
+    assert eintrag["sha256"] == ergebnis.sha256
+
+    # Derselbe Inhalt wird über die Prüfsumme erkannt und nicht doppelt gebucht.
+    wiederholung = importiere_datei(db, csv, "EURUSD", "M15", daten_cfg=daten_cfg)
+
+    assert wiederholung.uebersprungen is True
+    assert len(db.datenimporte()) == 1
