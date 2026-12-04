@@ -13,7 +13,7 @@ from dataclasses import dataclass, field, replace
 from typing import Any, Callable
 
 from ..kern.db import Facts, jetzt
-from . import abruf, speicher
+from . import abruf, routing, speicher
 from .einstellungen import Einstellungen, pruefen
 from .extraktion import lese_html, text_hash
 from .robots import Robots, basis_von
@@ -59,7 +59,7 @@ class Crawler:
             ziel = abrufbar(url)
             norm = normalisiere(url)
             if ziel and norm:
-                self.speicher.einreihen(lauf_id, ziel, norm, host_von(ziel), 0)
+                self.speicher.einreihen(lauf_id, ziel, norm, host_von(ziel), 0, prioritaet=1.0)
         return self._laufen(lauf_id)
 
     def fortsetzen(self, lauf_id: int) -> Ergebnis:
@@ -80,6 +80,7 @@ class Crawler:
         daten = json.loads(lauf["konfiguration"])
         daten["start_urls"] = tuple(daten["start_urls"])
         daten["host_whitelist"] = tuple(daten["host_whitelist"])
+        daten["regeln"] = routing.regeln_aus_dict(daten.get("regeln"))
         return pruefen(Einstellungen(**daten))
 
     # ---------- Schleife ----------
@@ -206,7 +207,7 @@ class Crawler:
         if antwort.inhaltstyp not in HTML_TYPEN:
             haupttext = "\n".join(" ".join(z.split()) for z in text.splitlines() if z.strip())
             felder.update(zeichenzahl=len(haupttext), inhalt_hash=text_hash(haupttext))
-            self._text_speichern(seite, felder, haupttext, [], [])
+            self._text_speichern(seite, felder, haupttext, [], [], titel="", sprache=None)
             return
         inhalt = lese_html(text)
         felder.update(titel=inhalt.titel or None, sprache=inhalt.sprache,
@@ -225,29 +226,86 @@ class Crawler:
             eintraege.append(Verweiseintrag(
                 norm=norm, ziel=ziel, host=host_von(ziel), art=verweis.art,
                 ankertext=verweis.ankertext, position=verweis.position, rel=verweis.rel,
+                rahmen=verweis.rahmen,
                 einreihen=(folgen and verweis.art in ("link", "zitat") and not verweis.nofollow
                            and self.e.host_erlaubt(host_von(ziel)))))
-        self._text_speichern(seite, felder, inhalt.haupttext, zitate, eintraege)
+        self._text_speichern(seite, felder, inhalt.haupttext, zitate, eintraege,
+                             titel=inhalt.titel, sprache=inhalt.sprache)
 
     def _text_speichern(self, seite: Any, felder: dict[str, Any], haupttext: str,
-                        zitate: list[Zitateintrag], eintraege: list[Verweiseintrag]) -> None:
-        """Seite, Text, Zitate, Kanten und neue Ziele in einer Transaktion.
+                        zitate: list[Zitateintrag], eintraege: list[Verweiseintrag], *,
+                        titel: str, sprache: str | None) -> None:
+        """Seite, Text, Zitate, Entscheidungen, Kanten und neue Ziele in einer
+        Transaktion.
 
         Hat eine frühere Seite desselben Laufs denselben Haupttext, wird die
         Seite als Duplikat vermerkt; ihre Verweise werden nicht erneut
-        eingereiht, weil die Vorlage sie schon geliefert hat.
+        eingereiht und nicht neu entschieden, weil die Vorlage das schon getan
+        hat. Sonst routet die Entscheidungs-Engine jedes neue Linkziel
+        (``link_folgen``) und den Inhalt der Seite (``daten_uebernehmen``).
         """
         sid = int(seite["id"])
         lauf_id = int(seite["lauf_id"])
-        if haupttext:
-            vorlage = self.speicher.duplikat_von(lauf_id, sid, str(felder["inhalt_hash"]))
-            if vorlage is not None:
-                felder.update(duplikat_von=vorlage, grund=f"duplikat von Seite {vorlage}")
-                eintraege = [replace(v, einreihen=False) for v in eintraege]
+        tiefe_ziel = int(seite["tiefe"]) + 1
+        entscheidung: routing.Entscheidung | None = None
+        vorlage = (self.speicher.duplikat_von(lauf_id, sid, str(felder["inhalt_hash"]))
+                   if haupttext else None)
+        if vorlage is not None:
+            felder.update(duplikat_von=vorlage, grund=f"duplikat von Seite {vorlage}")
+            eintraege = [replace(v, einreihen=False) for v in eintraege]
+        else:
+            eintraege = self._links_routen(lauf_id, tiefe_ziel, eintraege)
+            if haupttext:
+                entscheidung = routing.daten_uebernehmen(
+                    str(seite["url_normal"]), titel=titel, haupttext=haupttext,
+                    sprache=sprache, zitate=sum(z.art == "woertlich" for z in zitate),
+                    belege=sum(z.art == "beleg" for z in zitate), regeln=self.e.regeln)
         gekuerzt = len(haupttext) > self.e.max_text_zeichen
         self.speicher.seite_mit_verweisen(
-            lauf_id, sid, int(seite["tiefe"]) + 1, felder, eintraege,
-            haupttext=haupttext[: self.e.max_text_zeichen], gekuerzt=gekuerzt, zitate=zitate)
+            lauf_id, sid, tiefe_ziel, felder, eintraege,
+            haupttext=haupttext[: self.e.max_text_zeichen], gekuerzt=gekuerzt, zitate=zitate,
+            entscheidung=entscheidung)
+
+    def _links_routen(self, lauf_id: int, tiefe_ziel: int,
+                      eintraege: list[Verweiseintrag]) -> list[Verweiseintrag]:
+        """``link_folgen`` je neuem Ziel: einreihen nur bei «folgen», mit Priorität.
+
+        Je Ziel gilt im Lauf genau eine Entscheidung. Kommt ein Ziel auf einer
+        Seite mehrfach vor, zählt das stärkste Vorkommen (Freigabeverdacht vor
+        höchster Konfidenz); ein schon früher entschiedenes Ziel wird nicht neu
+        bewertet. Ziele, die robots.txt sperrt, bewertet das Routing nicht: Sie
+        werden wie bisher eingereiht und dort mit Grund «robots» übersprungen.
+        """
+        kandidaten = [v for v in eintraege
+                      if v.einreihen and self._regel(v.ziel).erlaubt(v.ziel, self.e.user_agent)]
+        gesperrt = {v.norm for v in eintraege if v.einreihen} - {v.norm for v in kandidaten}
+        bekannt = self.speicher.link_ergebnisse(lauf_id, {v.norm for v in kandidaten})
+        beste: dict[str, routing.Entscheidung] = {}
+        for v in kandidaten:
+            if v.norm in bekannt:
+                continue
+            e = routing.link_folgen(v.norm, ankertext=v.ankertext, art=v.art,
+                                    im_rahmen=v.rahmen, tiefe_ziel=tiefe_ziel,
+                                    max_tiefe=self.e.max_tiefe, regeln=self.e.regeln)
+            alt = beste.get(v.norm)
+            if alt is None or ((e.route == routing.MENSCH, e.konfidenz)
+                               > (alt.route == routing.MENSCH, alt.konfidenz)):
+                beste[v.norm] = e
+        ergebnis: list[Verweiseintrag] = []
+        vergeben: set[str] = set()
+        for v in eintraege:
+            if not v.einreihen or v.norm in gesperrt:
+                ergebnis.append(v)
+            elif v.norm in bekannt:
+                art, p = bekannt[v.norm]
+                ergebnis.append(replace(v, einreihen=art == routing.FOLGEN, prioritaet=p))
+            else:
+                e = beste[v.norm]
+                ergebnis.append(replace(v, einreihen=e.ergebnis == routing.FOLGEN,
+                                        prioritaet=e.konfidenz,
+                                        entscheidung=None if v.norm in vergeben else e))
+                vergeben.add(v.norm)
+        return ergebnis
 
     def _weiterleitung(self, seite: Any, antwort: abruf.Antwort, basis: dict[str, Any]) -> None:
         sid = int(seite["id"])

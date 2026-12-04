@@ -319,6 +319,10 @@
       "ziel": "dateien/orakel/crawler/robots.py"
     },
     {
+      "quelle": "orakel/crawler/routing.py",
+      "ziel": "dateien/orakel/crawler/routing.py"
+    },
+    {
       "quelle": "orakel/crawler/speicher.py",
       "ziel": "dateien/orakel/crawler/speicher.py"
     },
@@ -481,6 +485,14 @@
     {
       "quelle": "orakel/migrations/0010_crawler_inhalt.sql",
       "ziel": "dateien/orakel/migrations/0010_crawler_inhalt.sql"
+    },
+    {
+      "quelle": "orakel/migrations/0011_crawler_routing.down.sql",
+      "ziel": "dateien/orakel/migrations/0011_crawler_routing.down.sql"
+    },
+    {
+      "quelle": "orakel/migrations/0011_crawler_routing.sql",
+      "ziel": "dateien/orakel/migrations/0011_crawler_routing.sql"
     },
     {
       "quelle": "orakel/nexus/__init__.py",
@@ -1069,6 +1081,10 @@
     {
       "quelle": "tests/test_crawler.py",
       "ziel": "dateien/tests/test_crawler.py"
+    },
+    {
+      "quelle": "tests/test_crawler_routing.py",
+      "ziel": "dateien/tests/test_crawler_routing.py"
     },
     {
       "quelle": "tests/test_data.py",

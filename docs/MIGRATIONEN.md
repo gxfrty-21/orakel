@@ -19,6 +19,7 @@ ausschliesslich beim Start; die Historie steht in der Tabelle
 | `0008_datenimporte_nachziehen.sql` | Prüfsummen-Register für Bestände mit abweichender Nummer 6 |
 | `0009_crawler.sql` | Spider-Crawler: Läufe, Seiten (Warteschlange), Kanten, Abrufprotokoll, robots.txt je Host |
 | `0010_crawler_inhalt.sql` | Spider-Crawler: Haupttext je Seite, Zitate und Belege, Duplikat-Verweis (`duplikat_von`) |
+| `0011_crawler_routing.sql` | Spider-Crawler: Entscheidungen mit Protokoll, offene Freigaben, Priorität der Warteschlange |
 | `NNNN_name.down.sql` | Rückweg einer Migration (Pflicht für jeden Downgrade) |
 
 Eine Migration läuft genau einmal. Die Nummer muss vierstellig und eindeutig

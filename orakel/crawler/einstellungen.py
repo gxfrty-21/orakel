@@ -6,6 +6,7 @@ import os
 from dataclasses import asdict, dataclass, replace
 from typing import Any
 
+from .routing import Regeln, regeln_aus_dict
 from .url import host_von, normalisiere
 
 KONTAKT_VARIABLE = "ORAKEL_CRAWLER_KONTAKT"
@@ -26,6 +27,7 @@ class Einstellungen:
     backoff_sekunden: float = 2.0
     max_pause_sekunden: float = 300.0
     user_agent: str = "OrakelCrawler/0.1"
+    regeln: Regeln = Regeln()
 
     def host_erlaubt(self, host: str) -> bool:
         return host_von(f"http://{host}/") in self.host_whitelist if host else False
@@ -95,4 +97,5 @@ def aus_config(abschnitt: dict[str, Any] | None) -> Einstellungen:
         backoff_sekunden=_zahl(werte, "backoff_sekunden", 2.0, minimum=0.0),
         max_pause_sekunden=_zahl(werte, "max_pause_sekunden", 300.0, minimum=0.0),
         user_agent=agent,
+        regeln=regeln_aus_dict(werte.get("routing")),
     ))
