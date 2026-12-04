@@ -1,4 +1,5 @@
-"""Spider-Crawler Schritt 1: Normalisierung, robots.txt, Warteschlange, Abruf, Lauf.
+"""Spider-Crawler Schritt 1 und 2: Normalisierung, robots.txt, Warteschlange, Abruf,
+Lauf sowie Extraktion (Haupttext, Zitate, Sprache, Duplikate).
 
 Alle Tests laufen ohne Internet: gegen eine lokale Test-Website
 (``tests/fixtures/crawler_site``) oder gegen einen Abrufer-Ersatz.
@@ -19,7 +20,7 @@ from orakel.crawler import abruf
 from orakel.crawler.abruf import Antwort, HttpAbrufer, retry_after_sekunden
 from orakel.crawler.einstellungen import KONTAKT_VARIABLE, Einstellungen, aus_config
 from orakel.crawler.lauf import Crawler
-from orakel.crawler.links import lese_html
+from orakel.crawler.extraktion import lese_html, sprache_schaetzen, text_hash
 from orakel.crawler.robots import Robots, auswerten
 from orakel.crawler.speicher import Speicher
 from orakel.crawler.url import abrufbar, host_von, normalisiere
@@ -183,6 +184,84 @@ def test_links_aus_html():
     assert lese_html('<meta name="robots" content="noindex, nofollow">').nofollow
 
 
+# ---------- Extraktion (Schritt 2) ----------
+def _artikel():
+    return lese_html((SITE / "artikel.html").read_text(encoding="utf-8"))
+
+
+def test_haupttext_ohne_rahmen_skripte_und_bearbeiten_links():
+    inhalt = _artikel()
+    text = inhalt.haupttext
+    assert text.splitlines()[0] == "Leitzins der Notenbank"
+    assert "Viertelprozentpunkt gesenkt" in text
+    assert "Testartikel" not in text, "Titel gehört nicht zum Haupttext"
+    for rahmen in ("Kopfzeile", "Navigation", "Cookies", "Werbung", "Impressum",
+                   "verfolgung", "color", "[Bearbeiten]"):
+        assert rahmen not in text, rahmen
+    assert "Mehr dazu im Artikel über Geldpolitik." in text.splitlines()
+
+
+def test_main_wird_body_vorgezogen_kurzer_bereich_nicht():
+    rand = "<nav>Menü</nav><p>" + "Randtext " * 10 + "</p>"
+    lang = "<main><p>" + "Kerntext " * 40 + "</p></main>"
+    assert "Randtext" not in lese_html(f"<body>{rand}{lang}</body>").haupttext
+    kurz = lese_html(f"<body>{rand}<main><p>kurz</p></main></body>").haupttext
+    assert "Randtext" in kurz and "kurz" in kurz, "zu kurzer <main> gilt nicht als Haupttext"
+    artikel = lese_html("<body><p>Rand</p><article><p>" + "Wort " * 60 + "</p></article></body>")
+    assert "Rand" not in artikel.haupttext
+
+
+def test_woertliche_zitate_mit_position_absatz_und_quelle():
+    inhalt = _artikel()
+    woertlich = [z for z in inhalt.zitate if z.art == "woertlich"]
+    assert [(z.text, z.quelle) for z in woertlich] == [
+        ("Die Inflation ist auf dem Weg zum Ziel.", "https://notenbank.example/rede"),
+        ("Wir bleiben bereit, weitere Schritte zu unternehmen.",
+         "https://notenbank.example/medienmitteilung"),
+    ]
+    zeilen = inhalt.haupttext.split("\n")
+    for z in woertlich:
+        assert inhalt.haupttext[z.position:z.position + len(z.text)] == z.text
+        assert z.text in zeilen[z.absatz]
+    assert woertlich[0].absatz == 2
+
+
+def test_belege_aus_einzelnachweisen_und_zitat_kanten():
+    inhalt = _artikel()
+    belege = [z for z in inhalt.zitate if z.art == "beleg"]
+    assert [(z.position, z.quelle) for z in belege] == [
+        (0, "https://zeitung.example/zins"), (1, "")]
+    assert [z.text for z in belege] == [
+        "Zeitung: Zinsentscheid, abgerufen am 4. Dezember 2026.",
+        "Jahresbericht der Notenbank 2025, S. 12."], "ohne Rücksprung-Pfeil"
+    arten = {v.href: v.art for v in inhalt.verweise}
+    assert arten["https://zeitung.example/zins"] == "zitat"
+    assert arten["/wiki/Geldpolitik"] == "link"
+    assert arten["#cite_note-1"] == "link"
+
+
+@pytest.mark.parametrize("html, erwartet", [
+    ('<html lang="de-CH"><p>x</p></html>', "de"),
+    ('<html lang="EN_us"><p>x</p></html>', "en"),
+    ("<p>Der Zins ist nicht mit den Erwartungen von der Bank und dem Markt.</p>", "de"),
+    ("<p>The rate is in line with the outlook of the bank and it is on hold.</p>", "en"),
+    ("<p>Zins Bank Markt</p>", None),
+    ('<html lang="!!"><p>Zins</p></html>', None),
+])
+def test_sprache_aus_attribut_oder_heuristik(html, erwartet):
+    assert lese_html(html).sprache == erwartet
+
+
+def test_sprache_unsicher_bleibt_leer():
+    assert sprache_schaetzen("") is None
+    assert sprache_schaetzen("der die das und ist the and of to is") is None
+
+
+def test_text_hash_ignoriert_gross_klein_und_leerraum():
+    assert text_hash("Inhalt  der\nSeite") == text_hash("inhalt der seite")
+    assert text_hash("Inhalt der Seite") != text_hash("Inhalt der Seite B")
+
+
 # ---------- Warteschlange (FR-2) ----------
 def test_warteschlange_dedupe_lease_und_freigabe(db):
     sp = Speicher(db)
@@ -240,6 +319,11 @@ def test_lauf_holt_jede_erlaubte_seite_genau_einmal(site, db):
     assert seiten["umleitung"]["status"] == "weiterleitung"
     assert seiten["index.html"]["titel"] == "Startseite der Testseite"
     assert seiten["seite-b.html"]["inhalt_hash"] and seiten["seite-b.html"]["zeichenzahl"] > 0
+    assert seiten["seite-b.html"]["sprache"] == "de"
+    assert seiten["seite-c.html"]["duplikat_von"] == seiten["seite-b.html"]["id"]
+    assert seiten["seite-c.html"]["grund"] == f"duplikat von Seite {seiten['seite-b.html']['id']}"
+    assert seiten["seite-b.html"]["duplikat_von"] is None
+    assert Speicher(db).text(seiten["seite-b.html"]["id"]) == "Inhalt der Seite B.\nStart"
     assert seiten["tiefe-2.html"]["tiefe"] == 2
     for fehlt in ("nofollow-ziel.html", "tiefe-3.html"):
         assert fehlt not in seiten
@@ -420,7 +504,7 @@ def test_migration_0009_rueckweg_entfernt_nur_crawler_tabellen(tmp_path):
     pfad = tmp_path / "rueckweg.db"
     migrationen.anwenden(pfad)
     ergebnis = migrationen.zurueckrollen(pfad, bis=8)
-    assert ergebnis["zurueckgerollt"] == [9]
+    assert ergebnis["zurueckgerollt"] == [10, 9]
     c = sqlite3.connect(pfad)
     try:
         tabellen = {r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type='table'")}
@@ -428,3 +512,59 @@ def test_migration_0009_rueckweg_entfernt_nur_crawler_tabellen(tmp_path):
         c.close()
     assert not {t for t in tabellen if t.startswith("crawler_")}
     assert {"kerzen", "artikel", "datenimporte"} <= tabellen
+
+
+def test_lauf_speichert_text_zitate_und_folgt_zitat_verweisen(db):
+    start = "http://h.example/artikel"
+    html = ('<html lang="de"><title>Artikel</title><body><main><p>' + "Inhalt " * 40
+            + '</p><blockquote cite="/rede">Wir handeln.</blockquote>'
+            '<ol class="references"><li><a href="/quelle">Quelle</a> 2026</li></ol>'
+            "</main></body></html>").encode()
+    holer = Ersatz({start: [Antwort(start, 200, None, inhaltstyp="text/html", inhalt=html)],
+                    "http://h.example/quelle": [_html("http://h.example/quelle")]})
+    ergebnis = Crawler(einst(start, max_text_zeichen=50), db, holer).starten()
+    assert ergebnis.status == "fertig"
+    assert "http://h.example/quelle" in holer.anfragen, "Verweis aus Einzelnachweis wird verfolgt"
+
+    seiten = nach_url(db, ergebnis.lauf_id)
+    sid = seiten["artikel"]["id"]
+    assert seiten["artikel"]["zeichenzahl"] > 50
+    assert len(Speicher(db).text(sid)) == 50
+    with db.conn() as c:
+        assert c.execute("SELECT gekuerzt FROM crawler_texte WHERE seite_id = ?",
+                         (sid,)).fetchone()[0] == 1
+    zitate = [(z["art"], z["text"], z["quelle_url"]) for z in Speicher(db).zitate(ergebnis.lauf_id)]
+    assert zitate == [("beleg", "Quelle 2026", "http://h.example/quelle"),
+                      ("woertlich", "Wir handeln.", "http://h.example/rede")]
+    kanten = {k["nach_url_norm"]: k["art"] for k in Speicher(db).kanten(ergebnis.lauf_id)}
+    assert kanten["http://h.example/quelle"] == "zitat"
+
+
+def test_nicht_html_text_wird_zeilenweise_gespeichert(db):
+    start = "http://h.example/notiz.txt"
+    holer = Ersatz({start: [Antwort(start, 200, None, inhaltstyp="text/plain",
+                                    inhalt=b"  Erste   Zeile \n\n Zweite\n")]})
+    ergebnis = Crawler(einst(start), db, holer).starten()
+    seite = nach_url(db, ergebnis.lauf_id)["notiz.txt"]
+    assert Speicher(db).text(seite["id"]) == "Erste Zeile\nZweite"
+    assert seite["inhalt_hash"] == text_hash("erste zeile zweite")
+
+
+def test_migration_0010_rueckweg_behaelt_crawler_grundtabellen(tmp_path):
+    import sqlite3
+
+    from orakel.kern import migrationen
+
+    pfad = tmp_path / "rueckweg10.db"
+    migrationen.anwenden(pfad)
+    assert migrationen.zurueckrollen(pfad, bis=9)["zurueckgerollt"] == [10]
+    c = sqlite3.connect(pfad)
+    try:
+        tabellen = {r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        spalten = {r[1] for r in c.execute("PRAGMA table_info(crawler_seiten)")}
+    finally:
+        c.close()
+    assert {"crawler_laeufe", "crawler_seiten", "crawler_kanten"} <= tabellen
+    assert not {"crawler_texte", "crawler_zitate"} & tabellen
+    assert "duplikat_von" not in spalten
+    migrationen.anwenden(pfad)

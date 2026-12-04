@@ -21,6 +21,7 @@ class Einstellungen:
     min_abstand_sekunden: float = 1.0
     timeout_sekunden: float = 10.0
     max_bytes: int = 2_000_000
+    max_text_zeichen: int = 100_000
     max_versuche: int = 3
     backoff_sekunden: float = 2.0
     max_pause_sekunden: float = 300.0
@@ -88,6 +89,8 @@ def aus_config(abschnitt: dict[str, Any] | None) -> Einstellungen:
         min_abstand_sekunden=_zahl(werte, "min_abstand_sekunden", 1.0, minimum=0.0),
         timeout_sekunden=_zahl(werte, "timeout_sekunden", 10.0, minimum=0.1),
         max_bytes=int(_zahl(werte, "max_bytes", 2_000_000, minimum=1, ganzzahl=True)),
+        max_text_zeichen=int(_zahl(werte, "max_text_zeichen", 100_000, minimum=1,
+                                   ganzzahl=True)),
         max_versuche=int(_zahl(werte, "max_versuche", 3, minimum=1, ganzzahl=True)),
         backoff_sekunden=_zahl(werte, "backoff_sekunden", 2.0, minimum=0.0),
         max_pause_sekunden=_zahl(werte, "max_pause_sekunden", 300.0, minimum=0.0),

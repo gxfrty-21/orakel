@@ -9,15 +9,15 @@ from __future__ import annotations
 import hashlib
 import json
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any, Callable
 
 from ..kern.db import Facts, jetzt
 from . import abruf, speicher
 from .einstellungen import Einstellungen, pruefen
-from .links import lese_html
+from .extraktion import lese_html, text_hash
 from .robots import Robots, basis_von
-from .speicher import Speicher, Verweiseintrag
+from .speicher import Speicher, Verweiseintrag, Zitateintrag
 from .url import abrufbar, host_von, normalisiere
 
 MAX_UMLEITUNGEN = 5
@@ -35,7 +35,7 @@ class Crawler:
     def __init__(self, einstellungen: Einstellungen, db: Facts,
                  abrufer: abruf.Abrufer | None = None, *,
                  uhr: Callable[[], float] = time.time,
-                 monotonic: Callable[[], float] = time.monotonic,
+                 monotonic: Callable[[], float] = time.perf_counter,
                  schlafen: Callable[[float], None] = time.sleep,
                  ereignis: Callable[[dict[str, Any]], None] | None = None) -> None:
         self.e = pruefen(einstellungen)
@@ -199,18 +199,22 @@ class Crawler:
         self._melden(sid, url)
 
     def _inhalt(self, seite: Any, antwort: abruf.Antwort, basis: dict[str, Any]) -> None:
-        sid = int(seite["id"])
         url = str(seite["url"])
         text = antwort.inhalt.decode(antwort.charset or "utf-8", errors="replace")
         felder = dict(basis, status=speicher.OK, grund=None, geholt_am=jetzt(),
-                      bytes=len(antwort.inhalt), zeichenzahl=len(text),
-                      inhalt_hash=hashlib.sha256(antwort.inhalt).hexdigest())
+                      bytes=len(antwort.inhalt))
         if antwort.inhaltstyp not in HTML_TYPEN:
-            self.speicher.seite_setzen(sid, **felder)
+            haupttext = "\n".join(" ".join(z.split()) for z in text.splitlines() if z.strip())
+            felder.update(zeichenzahl=len(haupttext), inhalt_hash=text_hash(haupttext))
+            self._text_speichern(seite, felder, haupttext, [], [])
             return
         inhalt = lese_html(text)
-        felder["titel"] = inhalt.titel or None
+        felder.update(titel=inhalt.titel or None, sprache=inhalt.sprache,
+                      zeichenzahl=len(inhalt.haupttext), inhalt_hash=inhalt.inhalt_hash)
         basis_url = abrufbar(inhalt.basis, basis=url) if inhalt.basis else url
+        zitate = [Zitateintrag(z.art, z.text, z.position, z.absatz,
+                               abrufbar(z.quelle, basis=basis_url) if z.quelle else None)
+                  for z in inhalt.zitate]
         folgen = int(seite["tiefe"]) < self.e.max_tiefe and not inhalt.nofollow
         eintraege: list[Verweiseintrag] = []
         for verweis in inhalt.verweise:
@@ -221,12 +225,29 @@ class Crawler:
             eintraege.append(Verweiseintrag(
                 norm=norm, ziel=ziel, host=host_von(ziel), art=verweis.art,
                 ankertext=verweis.ankertext, position=verweis.position, rel=verweis.rel,
-                einreihen=(folgen and verweis.art == "link" and not verweis.nofollow
+                einreihen=(folgen and verweis.art in ("link", "zitat") and not verweis.nofollow
                            and self.e.host_erlaubt(host_von(ziel)))))
-        # Seite, Kanten und neue Warteschlangen-Einträge in einer Transaktion:
-        # schnell bei hunderten Links und ohne halbe Zustände nach einem Absturz.
-        self.speicher.seite_mit_verweisen(int(seite["lauf_id"]), sid, int(seite["tiefe"]) + 1,
-                                          felder, eintraege)
+        self._text_speichern(seite, felder, inhalt.haupttext, zitate, eintraege)
+
+    def _text_speichern(self, seite: Any, felder: dict[str, Any], haupttext: str,
+                        zitate: list[Zitateintrag], eintraege: list[Verweiseintrag]) -> None:
+        """Seite, Text, Zitate, Kanten und neue Ziele in einer Transaktion.
+
+        Hat eine frühere Seite desselben Laufs denselben Haupttext, wird die
+        Seite als Duplikat vermerkt; ihre Verweise werden nicht erneut
+        eingereiht, weil die Vorlage sie schon geliefert hat.
+        """
+        sid = int(seite["id"])
+        lauf_id = int(seite["lauf_id"])
+        if haupttext:
+            vorlage = self.speicher.duplikat_von(lauf_id, sid, str(felder["inhalt_hash"]))
+            if vorlage is not None:
+                felder.update(duplikat_von=vorlage, grund=f"duplikat von Seite {vorlage}")
+                eintraege = [replace(v, einreihen=False) for v in eintraege]
+        gekuerzt = len(haupttext) > self.e.max_text_zeichen
+        self.speicher.seite_mit_verweisen(
+            lauf_id, sid, int(seite["tiefe"]) + 1, felder, eintraege,
+            haupttext=haupttext[: self.e.max_text_zeichen], gekuerzt=gekuerzt, zitate=zitate)
 
     def _weiterleitung(self, seite: Any, antwort: abruf.Antwort, basis: dict[str, Any]) -> None:
         sid = int(seite["id"])

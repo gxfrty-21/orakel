@@ -307,12 +307,12 @@
       "ziel": "dateien/orakel/crawler/einstellungen.py"
     },
     {
-      "quelle": "orakel/crawler/lauf.py",
-      "ziel": "dateien/orakel/crawler/lauf.py"
+      "quelle": "orakel/crawler/extraktion.py",
+      "ziel": "dateien/orakel/crawler/extraktion.py"
     },
     {
-      "quelle": "orakel/crawler/links.py",
-      "ziel": "dateien/orakel/crawler/links.py"
+      "quelle": "orakel/crawler/lauf.py",
+      "ziel": "dateien/orakel/crawler/lauf.py"
     },
     {
       "quelle": "orakel/crawler/robots.py",
@@ -473,6 +473,14 @@
     {
       "quelle": "orakel/migrations/0009_crawler.sql",
       "ziel": "dateien/orakel/migrations/0009_crawler.sql"
+    },
+    {
+      "quelle": "orakel/migrations/0010_crawler_inhalt.down.sql",
+      "ziel": "dateien/orakel/migrations/0010_crawler_inhalt.down.sql"
+    },
+    {
+      "quelle": "orakel/migrations/0010_crawler_inhalt.sql",
+      "ziel": "dateien/orakel/migrations/0010_crawler_inhalt.sql"
     },
     {
       "quelle": "orakel/nexus/__init__.py",
@@ -949,6 +957,10 @@
     {
       "quelle": "tests/conftest.py",
       "ziel": "dateien/tests/conftest.py"
+    },
+    {
+      "quelle": "tests/fixtures/crawler_site/artikel.html",
+      "ziel": "dateien/tests/fixtures/crawler_site/artikel.html"
     },
     {
       "quelle": "tests/fixtures/crawler_site/dokument.pdf",

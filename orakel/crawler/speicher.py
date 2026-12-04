@@ -25,6 +25,7 @@ OFFEN = (WARTEND, IN_ARBEIT)
 SEITEN_FELDER = frozenset({
     "status", "grund", "versuche", "lease_bis", "naechster_versuch", "http_status",
     "inhaltstyp", "bytes", "titel", "sprache", "zeichenzahl", "inhalt_hash", "geholt_am",
+    "duplikat_von",
 })
 
 
@@ -40,6 +41,15 @@ class Verweiseintrag:
     position: int
     rel: str
     einreihen: bool
+
+
+@dataclass(frozen=True, slots=True)
+class Zitateintrag:
+    art: str
+    text: str
+    position: int
+    absatz: int | None
+    quelle_url: str | None
 
 
 class Speicher:
@@ -127,9 +137,20 @@ class Speicher:
             c.execute(f"UPDATE crawler_seiten SET {spalten} WHERE id = ?",  # noqa: S608 - Spaltennamen nur aus SEITEN_FELDER, Werte als Parameter
                       (*felder.values(), seite_id))
 
+    def duplikat_von(self, lauf_id: int, seite_id: int, inhalt_hash: str) -> int | None:
+        """Frühere Seite desselben Laufs mit gleichem Haupttext, sonst ``None``."""
+        with self.db.conn() as c:
+            row = c.execute(
+                "SELECT id FROM crawler_seiten WHERE lauf_id = ? AND inhalt_hash = ? AND id != ?"
+                " AND status = ? AND duplikat_von IS NULL ORDER BY id LIMIT 1",
+                (lauf_id, inhalt_hash, seite_id, OK)).fetchone()
+            return int(row["id"]) if row else None
+
     def seite_mit_verweisen(self, lauf_id: int, seite_id: int, tiefe_ziel: int,
-                            felder: dict[str, Any], verweise: list[Verweiseintrag]) -> None:
-        """Seitenergebnis, Kanten und neue Ziele atomar in einer Transaktion."""
+                            felder: dict[str, Any], verweise: list[Verweiseintrag],
+                            haupttext: str | None = None, gekuerzt: bool = False,
+                            zitate: list[Zitateintrag] | None = None) -> None:
+        """Seitenergebnis, Text, Zitate, Kanten und neue Ziele in einer Transaktion."""
         unbekannt = set(felder) - SEITEN_FELDER
         if unbekannt:
             raise ValueError(f"Unbekannte Seitenfelder: {sorted(unbekannt)}")
@@ -137,6 +158,16 @@ class Speicher:
         with self.db.conn() as c:
             c.execute(f"UPDATE crawler_seiten SET {spalten} WHERE id = ?",  # noqa: S608 - Spaltennamen nur aus SEITEN_FELDER, Werte als Parameter
                       (*felder.values(), seite_id))
+            if haupttext is not None:
+                c.execute("INSERT OR REPLACE INTO crawler_texte(seite_id, lauf_id, haupttext,"
+                          " gekuerzt) VALUES (?, ?, ?, ?)",
+                          (seite_id, lauf_id, haupttext, int(gekuerzt)))
+            c.execute("DELETE FROM crawler_zitate WHERE seite_id = ?", (seite_id,))
+            c.executemany(
+                "INSERT INTO crawler_zitate(lauf_id, seite_id, art, text, position, absatz,"
+                " quelle_url) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                [(lauf_id, seite_id, z.art, z.text, z.position, z.absatz, z.quelle_url)
+                 for z in zitate or []])
             for v in verweise:
                 nach_id: int | None = None
                 if v.einreihen:
@@ -180,6 +211,17 @@ class Speicher:
                 " art, ankertext, position, rel) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                 (lauf_id, von_seite_id, nach_url_norm, nach_seite_id, art, ankertext or None,
                  position, rel or None))
+
+    def text(self, seite_id: int) -> str | None:
+        with self.db.conn() as c:
+            row = c.execute("SELECT haupttext FROM crawler_texte WHERE seite_id = ?",
+                            (seite_id,)).fetchone()
+            return None if row is None else str(row["haupttext"])
+
+    def zitate(self, lauf_id: int) -> list[sqlite3.Row]:
+        with self.db.conn() as c:
+            return list(c.execute("SELECT * FROM crawler_zitate WHERE lauf_id = ?"
+                                  " ORDER BY seite_id, art, position, id", (lauf_id,)))
 
     def kanten(self, lauf_id: int) -> list[sqlite3.Row]:
         with self.db.conn() as c:
