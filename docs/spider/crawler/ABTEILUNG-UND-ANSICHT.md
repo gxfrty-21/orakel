@@ -99,3 +99,23 @@ Klick offen.
    bestehenden Schreibpfad.
 3. **Messstand:** Nach einem echten Lauf werden Testzahl, Statements, Zeilen und
    Dateizahlen im Dossier neu gemessen, nicht geschätzt.
+
+## 6. Auswertung eines Laufs (Skript)
+
+`python scripts/crawler_auswertung.py --db orakel.db [--lauf N] [--json]` liest
+einen Lauf **nur lesend** und nennt: Frontier (gesamt und offen), **geholt**
+(`status = 'ok'`, darunter Duplikate), **verworfen** (`uebersprungen` = gar nicht
+abgerufen, `fehler` = Abruf gescheitert) mit den gespeicherten Gründen,
+Weiterleitungen sowie die HTTP-Abrufe je Art aus `crawler_abrufe`. Tiefe und
+Budget des Crawlers ändert das Skript nicht.
+
+**Listen statt Artikel** ist eine Näherung aus gespeicherten Daten, keine Messung
+der Absicht einer Seite: Eine geholte Seite gilt als Listenseite, wenn sie
+mindestens 8 gespeicherte ausgehende Verweise hat und ihr Ankertext mindestens
+50 % des Haupttexts ausmacht. `--min-verweise` und `--anker-anteil` ändern die
+Schwellen, beide stehen im Bericht. Die Zeilen der Listenseiten nennen Tiefe,
+Verweise, Zeichen und Ankeranteil, damit jede Einordnung nachprüfbar bleibt;
+Seiten ohne Haupttext werden getrennt gezählt und nie als Artikel ausgegeben.
+
+Prüfung: `tests/test_crawler_auswertung.py` (Fixture-Lauf, einstellbare
+Schwellen, Kommandozeile, fehlende Crawler-Tabellen).

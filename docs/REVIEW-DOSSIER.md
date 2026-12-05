@@ -105,6 +105,16 @@ belegte Kandidatenliste, keine feststehende Wahrheit. Prüfe sie gegen den Code.
 > 17.551 Statements, 79,08 % Coverage, 53.193 Python-Zeilen, 365 versionierte
 > Dateien, 26 JavaScript-Dateien, 15 ES-Module. Im Linux-CI dieses Pull
 > Requests gemessen: 79,05 % Coverage.
+>
+> **Nachtrag 05.12.2026 (Auswertung eines Crawler-Laufs):**
+> `scripts/crawler_auswertung.py` wertet einen Lauf nur lesend aus (geholt,
+> verworfen mit Gründen, Listen statt Artikel als benannte Näherung) und
+> ändert Tiefe und Budget nicht; 6 neue Tests in
+> `tests/test_crawler_auswertung.py` gegen einen echten Fixture-Lauf. Lokal
+> unter Windows gemessen: 1.029 Tests, 17.660 Statements, 79,20 % Coverage,
+> 53.532 Python-Zeilen, 367 versionierte Dateien, 184 Python-Dateien,
+> 89 Testdateien, 26 JavaScript-Dateien, 15 ES-Module. Der Linux-CI-Wert
+> dieses Branches wird nach dem Push nachgezogen, nicht geschätzt.
 
 ## 0. Auftrag an die reviewende KI
 
@@ -196,18 +206,21 @@ Coverage-Job zu diesem Branch. Coverage zählt Statements, nicht Verhalten.
 
 | Kennzahl | Wert |
 |---|---|
-| Tests | **1.023 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
-| Testdateien | 88 |
-| Statements gesamt (`orakel/` + `scripts/`) | 17.551 |
+| Tests | **1.029 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
+| Testdateien | 89 |
+| Statements gesamt (`orakel/` + `scripts/`) | 17.660 |
 | Coverage gesamt (Linux/CI) | **79,05 %** |
-| Coverage gesamt (Windows/lokal) | **79,08 %** |
+| Coverage gesamt (Windows/lokal) | **79,20 %** |
 | Coverage der vier Kernmodule zusammen | **93,71 %** |
 | CI-Untergrenze Kern | 85 % |
 | Skip-/Xfail-Marker in Tests | 0 |
 
-Die Linux-Coverage ist im CI zu diesem Branch gemessen, der Windows-Wert lokal
-auf demselben Stand. Die Differenz von 0,03 Prozentpunkten ist plattformbedingt
-und selbst ein Prüfpunkt; geprüft wird der zur Laufzeit passende Wert.
+Die Linux-Coverage stammt aus dem CI-Lauf vor der Auswertung des Crawler-Laufs
+(79,05 %); der Windows-Wert ist lokal auf dem aktuellen Stand gemessen
+(79,20 %). Kleine Unterschiede zwischen den Plattformen sind normal und selbst
+ein Prüfpunkt; geprüft wird der zur Laufzeit passende Wert. Der Linux-Wert
+dieser Änderung wird in der CI nachgemessen und dann eingetragen, nicht
+geschätzt.
 
 Kernmodule im Einzelnen:
 
@@ -266,10 +279,10 @@ Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
 
 | Kennzahl | Wert |
 |---|---|
-| Versionierte Dateien (Mess-Commit) | 365 |
-| Python-Dateien | 182 |
-| Python-Zeilen | 53.193 |
-| Testdateien | 88 |
+| Versionierte Dateien (Mess-Commit) | 367 |
+| Python-Dateien | 184 |
+| Python-Zeilen | 53.532 |
+| Testdateien | 89 |
 | JavaScript-Dateien (`.js`) / ES-Module (`.mjs`) | 26 / 15 |
 | CSS / HTML | 10 / 1 |
 | SQL-Migrationen | 16 (8 hoch, 8 zurück) |
