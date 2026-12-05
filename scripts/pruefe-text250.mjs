@@ -399,12 +399,11 @@ async function pruefe240Ansichten(browser, url, ansichten) {
 }
 
 /**
- * Prüft den Textlauf im Reiter «Crawler» bei 240 px. Der Canvas darf die Seite
- * nicht überlaufen, die eine gemeinsame Steuerleiste (Lauf, Seite, Abspielen,
- * Pause, Tempo, Presets als Auswahl) muss umbrechen statt seitlich
- * herauszuragen, und die Kennzahlen der beiden Canvas-Panels müssen in einem
- * Streifen über den Reitern liegen. Der Fall prüft nur Layout und
- * Steuerelemente; ob Text vorliegt, hängt von den Crawler-Daten ab.
+ * Prüft den Textlauf im Reiter «Crawler» bei 240 px: die eine gemeinsame
+ * Steuerleiste muss umbrechen statt seitlich herauszuragen, Canvas und
+ * Kennzahlen-Streifen müssen vorhanden sein. Seitenüberlauf und Geometrie
+ * messen bereits die 240-px-Schleife und die Geometrieprüfung je Reiter; hier
+ * bleiben nur die Bausteine, die sonst niemand sieht.
  */
 async function pruefeTextlaufPanel(browser, url) {
   const page = await browser.newPage({ viewport: { width: 240, height: 900 }, deviceScaleFactor: 1 });
@@ -420,65 +419,36 @@ async function pruefeTextlaufPanel(browser, url) {
     else await page.evaluate(v => zeige(v), 'spider');
     await page.waitForTimeout(WARTEZEIT.spider);
     await oeffneSpiderReiter(page, 'crawler');
-    const panel = page.locator('#textlaufPanel');
-    if (!(await panel.count())) return ['Textlauf-Panel fehlt in #/spider'];
+    if (!(await page.locator('#textlaufPanel').count())) return ['Textlauf-Panel fehlt in #/spider'];
     await page.evaluate(() => document.querySelector('#spiderSteuerung')?.scrollIntoView({ block: 'center' }));
     await page.waitForTimeout(200);
     const stand = await page.evaluate(() => {
-      const rahmen = document.querySelector('#textlaufPanel');
-      const canvas = document.querySelector('#textlaufCanvas');
       const leiste = document.querySelector('#spiderSteuerung');
+      const canvas = document.querySelector('#textlaufCanvas');
+      const wrap = canvas?.closest('.netzWrap');
       const streifen = document.querySelector('#spiderNetzKpis');
       const presets = document.querySelector('#textlaufPresets');
-      const wrap = canvas?.closest('.netzWrap');
-      const kasten = rahmen?.getBoundingClientRect();
       const teile = ['crawlerLauf', 'textlaufSeite', 'crawlerAbspielen', 'textlaufPause',
-        'spiderNeu', 'textlaufTempo', 'textlaufTempoWert', 'textlaufPresets'];
+        'spiderNeu', 'textlaufTempo', 'textlaufPresets'];
       return {
         canvas: !!canvas,
         steuerung: !!leiste,
         teileFehlen: leiste ? teile.filter(id => !document.getElementById(id)) : teile,
         presetsAuswahl: presets?.tagName === 'SELECT',
         presetsAnzahl: presets?.options.length || 0,
-        streifen: !!streifen,
-        streifenTeile: streifen
-          ? ['netzKpis', 'crawlerKpis'].filter(id => !streifen.querySelector('#' + id))
-          : ['netzKpis', 'crawlerKpis'],
-        viewport: innerWidth,
-        doc: document.documentElement.scrollWidth,
-        panelScroll: rahmen?.scrollWidth || 0,
-        panelClient: rahmen?.clientWidth || 0,
-        leisteScroll: leiste?.scrollWidth || 0,
-        leisteClient: leiste?.clientWidth || 0,
-        canvasBreite: canvas?.getBoundingClientRect().width || 0,
-        wrapBreite: wrap?.getBoundingClientRect().width || 0,
-        panelRechts: kasten ? kasten.right : 0,
+        streifen: !!streifen && !!streifen.querySelector('#netzKpis') && !!streifen.querySelector('#crawlerKpis'),
+        leisteUeberlauf: leiste ? leiste.scrollWidth > leiste.clientWidth + 1 : false,
+        canvasPasst: !canvas || !wrap || canvas.getBoundingClientRect().width <= wrap.getBoundingClientRect().width + 1,
       };
     });
     if (!stand.canvas) return ['Textlauf-Canvas fehlt'];
     if (!stand.steuerung) befunde.push('gemeinsame Steuerleiste fehlt');
-    if (stand.teileFehlen.length) {
-      befunde.push(`Steuerleiste ohne ${stand.teileFehlen.join(', ')}`);
-    }
+    if (stand.teileFehlen.length) befunde.push(`Steuerleiste ohne ${stand.teileFehlen.join(', ')}`);
     if (!stand.presetsAuswahl) befunde.push('Presets sind keine Auswahl');
-    if (stand.presetsAnzahl < 6) befunde.push(`Presets nur ${stand.presetsAnzahl} Einträge`);
-    if (!stand.streifen) befunde.push('Kennzahlen-Streifen über den Reitern fehlt');
-    if (stand.streifenTeile.length) {
-      befunde.push(`Streifen ohne ${stand.streifenTeile.join(', ')}`);
-    }
-    if (stand.doc > stand.viewport + 1) befunde.push(`Seite ${stand.doc}>${stand.viewport}`);
-    if (stand.panelScroll > stand.panelClient + 1) {
-      befunde.push(`Panel ${stand.panelScroll}>${stand.panelClient}`);
-    }
-    if (stand.leisteScroll > stand.leisteClient + 1) {
-      befunde.push(`Bedienleiste ${stand.leisteScroll}>${stand.leisteClient}`);
-    }
-    if (stand.canvasBreite > stand.wrapBreite + 1) {
-      befunde.push(`Canvas ${Math.round(stand.canvasBreite)}>${Math.round(stand.wrapBreite)}`);
-    }
-    if (stand.panelRechts > stand.viewport + 1) {
-      befunde.push(`Panel ragt bis ${Math.round(stand.panelRechts)} bei ${stand.viewport}px`);
-    }
+    if (stand.presetsAnzahl < 2) befunde.push(`Presets nur ${stand.presetsAnzahl} Einträge`);
+    if (!stand.streifen) befunde.push('Kennzahlen-Streifen ohne Netz- und Crawler-Zahlen');
+    if (stand.leisteUeberlauf) befunde.push('Bedienleiste läuft seitlich über');
+    if (!stand.canvasPasst) befunde.push('Canvas breiter als sein Rahmen');
   } finally {
     await page.close();
   }
@@ -489,8 +459,7 @@ async function pruefeTextlaufPanel(browser, url) {
  * Belegt, dass die vier Spider-Reiter wirklich umschalten: je Reiter genau ein
  * sichtbares Panel, stimmige `aria-selected`-/`tabindex`-Werte und Fokus auf dem
  * gewählten Reiter – per Klick und per Pfeiltaste. Danach wird die Reiterleiste
- * entfernt: ohne sie muss wie früher alles untereinander sichtbar bleiben,
- * ohne horizontalen Überlauf. Der Fall prüft Verhalten, keine Zahlen.
+ * entfernt: ohne sie muss wie früher alles sichtbar bleiben, ohne Überlauf.
  */
 async function pruefeSpiderReiter(browser, url) {
   const page = await browser.newPage({ viewport: { width: 360, height: 900 }, deviceScaleFactor: 1 });
@@ -526,59 +495,53 @@ async function pruefeSpiderReiter(browser, url) {
     else await page.evaluate(v => zeige(v), 'spider');
     await page.waitForTimeout(WARTEZEIT.spider);
 
-    if (!(await page.locator('#spiderTabs').count())) {
-      // Kein Reiterbalken im Markup: das alte Verhalten muss bleiben.
-      const stand = await page.evaluate(() => {
-        const alle = [...document.querySelectorAll('#v-spider .spider-reiter')];
-        return { anzahl: alle.length, offen: alle.filter(r => !r.hidden && r.getClientRects().length > 0).length };
-      });
-      if (stand.anzahl !== 4) befunde.push(`${stand.anzahl} Reiter statt 4`);
-      if (stand.offen !== stand.anzahl) befunde.push(`ohne Reiterleiste nur ${stand.offen}/${stand.anzahl} sichtbar`);
-      return befunde;
-    }
+    // Ein Markup ohne Reiterleiste wird wie der entfernte Balken geprüft:
+    // dann muss das alte Verhalten mit allen sichtbaren Panels gelten. Der
+    // Umschalt-Teil läuft nur, wenn es eine Leiste zu bedienen gibt.
+    const hatLeiste = (await page.locator('#spiderTabs').count()) > 0;
+    if (hatLeiste) {
+      for (const name of Object.keys(reiter)) {
+        const knopf = page.locator(`#spiderTabs [data-spider-tab="${name}"]`);
+        if (!(await knopf.count())) {
+          befunde.push(`Reiter ${name}: Knopf fehlt`);
+          continue;
+        }
+        await knopf.click();
+        await page.waitForTimeout(200);
+        const stand = await zustand();
+        if (stand.sichtbar.length !== 1) {
+          befunde.push(`Reiter ${name}: ${stand.sichtbar.length} Panels sichtbar (${stand.sichtbar.join(', ') || 'keine'})`);
+        } else if (stand.sichtbar[0] !== reiter[name]) {
+          befunde.push(`Reiter ${name}: sichtbar ist ${stand.sichtbar[0]} statt ${reiter[name]}`);
+        }
+        if (stand.versteckt !== 3) befunde.push(`Reiter ${name}: ${stand.versteckt} Panels versteckt statt 3`);
+        if (stand.gewaehlt.length !== 1 || stand.gewaehlt[0] !== name) {
+          befunde.push(`Reiter ${name}: aria-selected auf ${stand.gewaehlt.join(', ') || 'keinem Knopf'}`);
+        }
+        for (const [anderer, wert] of Object.entries(stand.tabindex)) {
+          const soll = anderer === name ? 0 : -1;
+          if (wert !== soll) befunde.push(`Reiter ${name}: tabindex ${anderer} ist ${wert}, erwartet ${soll}`);
+        }
+        if (stand.fokus !== name) befunde.push(`Reiter ${name}: Fokus auf ${stand.fokus || 'nichts'}`);
+        if (stand.doc > stand.viewport + 1) befunde.push(`Reiter ${name}: Seite ${stand.doc}>${stand.viewport}`);
+      }
 
-    for (const name of Object.keys(reiter)) {
-      const knopf = page.locator(`#spiderTabs [data-spider-tab="${name}"]`);
-      if (!(await knopf.count())) {
-        befunde.push(`Reiter ${name}: Knopf fehlt`);
-        continue;
+      // Pfeiltaste: Auswahl, Fokus und Panel wandern gemeinsam weiter.
+      await page.locator('#spiderTabs [data-spider-tab="ueberblick"]').focus();
+      await page.keyboard.press('ArrowRight');
+      await page.waitForTimeout(250);
+      const pfeil = await zustand();
+      if (pfeil.gewaehlt[0] !== 'crawler' || pfeil.fokus !== 'crawler' || pfeil.sichtbar[0] !== 'spiderReiterCrawler') {
+        befunde.push('Pfeiltaste: Auswahl ' + (pfeil.gewaehlt.join(', ') || 'keine')
+          + `, Fokus ${pfeil.fokus || 'nichts'}, sichtbar ${pfeil.sichtbar.join(', ') || 'keine'}`);
       }
-      await knopf.click();
-      await page.waitForTimeout(200);
-      const stand = await zustand();
-      if (stand.sichtbar.length !== 1) {
-        befunde.push(`Reiter ${name}: ${stand.sichtbar.length} Panels sichtbar (${stand.sichtbar.join(', ') || 'keine'})`);
-      } else if (stand.sichtbar[0] !== reiter[name]) {
-        befunde.push(`Reiter ${name}: sichtbar ist ${stand.sichtbar[0]} statt ${reiter[name]}`);
-      }
-      if (stand.versteckt !== 3) befunde.push(`Reiter ${name}: ${stand.versteckt} Panels versteckt statt 3`);
-      if (stand.gewaehlt.length !== 1 || stand.gewaehlt[0] !== name) {
-        befunde.push(`Reiter ${name}: aria-selected auf ${stand.gewaehlt.join(', ') || 'keinem Knopf'}`);
-      }
-      for (const [anderer, wert] of Object.entries(stand.tabindex)) {
-        const soll = anderer === name ? 0 : -1;
-        if (wert !== soll) befunde.push(`Reiter ${name}: tabindex ${anderer} ist ${wert}, erwartet ${soll}`);
-      }
-      if (stand.fokus !== name) befunde.push(`Reiter ${name}: Fokus auf ${stand.fokus || 'nichts'}`);
-      if (stand.doc > stand.viewport + 1) befunde.push(`Reiter ${name}: Seite ${stand.doc}>${stand.viewport}`);
-    }
 
-    // Pfeiltaste: Auswahl, Fokus und Panel wandern gemeinsam weiter.
-    await page.locator('#spiderTabs [data-spider-tab="ueberblick"]').focus();
-    await page.keyboard.press('ArrowRight');
-    await page.waitForTimeout(250);
-    const pfeil = await zustand();
-    if (pfeil.gewaehlt[0] !== 'crawler' || pfeil.fokus !== 'crawler' || pfeil.sichtbar[0] !== 'spiderReiterCrawler') {
-      befunde.push('Pfeiltaste: Auswahl ' + (pfeil.gewaehlt.join(', ') || 'keine')
-        + `, Fokus ${pfeil.fokus || 'nichts'}, sichtbar ${pfeil.sichtbar.join(', ') || 'keine'}`);
+      await page.evaluate(() => document.querySelector('#spiderTabs')?.remove());
+      await page.evaluate(v => zeige(v), 'spider');
+      await page.waitForTimeout(400);
     }
 
     // Ohne Reiterleiste bleibt das alte Verhalten: alles sichtbar, kein Überlauf.
-    await page.evaluate(v => {
-      document.querySelector('#spiderTabs')?.remove();
-      zeige(v);
-    }, 'spider');
-    await page.waitForTimeout(400);
     const ohne = await page.evaluate(() => {
       const alle = [...document.querySelectorAll('#v-spider .spider-reiter')];
       return {

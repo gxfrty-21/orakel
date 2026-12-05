@@ -8,38 +8,35 @@ let nachtDaten = null, nachtFehler = null;
 let graphWindow = '7d', graphDaten = null, kalibrierungDaten = null;
 
 /* ---------- Unteransichten ---------- */
-/* Vier Reiter in derselben Ansicht; kein neuer Menüpunkt. Die Kennzahlen und
-   das Quellen-Netz stehen im Überblick, der Crawler mit Freigaben und Textlauf
-   getrennt, Analyse und Aufträge je für sich. */
-const SPIDER_REITER = ['ueberblick', 'crawler', 'analyse', 'auftraege'];
+/* Vier Reiter in derselben Ansicht; kein neuer Menüpunkt. Kennzahlen und
+   Quellen-Netz stehen im Überblick, der Crawler mit Freigaben und Textlauf
+   getrennt, Analyse und Aufträge je für sich. Reihenfolge und Ziel stehen im
+   Markup (data-spider-tab, aria-controls) – keine zweite Liste zu pflegen. */
 let aktiverReiter = 'ueberblick';
 
-const reiterKnopf = name => document.querySelector(`#spiderTabs [data-spider-tab="${name}"]`);
+const reiterKnoepfe = () => [...document.querySelectorAll('#spiderTabs [data-spider-tab]')];
 
-/* Canvas-Inhalte entstehen erst, wenn ihr Reiter sichtbar ist; vorher hätte der
-   Zeichenbereich die Breite 0. */
-function zeichneReiter(name){
-  if(name === 'crawler'){
+function zeigeSpiderReiter(name){
+  const knoepfe = reiterKnoepfe();
+  const knopf = knoepfe.find(k => k.dataset.spiderTab === name) || knoepfe[0];
+  if(!knopf) return;
+  aktiverReiter = knopf.dataset.spiderTab;
+  for(const k of knoepfe){
+    const aktiv = k === knopf;
+    k.classList.toggle('on', aktiv);
+    k.setAttribute('aria-selected', String(aktiv));
+    k.tabIndex = aktiv ? 0 : -1;
+  }
+  const panel = document.getElementById(knopf.getAttribute('aria-controls'));
+  for(const reiter of document.querySelectorAll('#v-spider .spider-reiter')) reiter.hidden = reiter !== panel;
+  // Canvas-Inhalte entstehen erst im sichtbaren Reiter; vorher hätte der
+  // Zeichenbereich die Breite 0.
+  if(aktiverReiter === 'crawler'){
     renderCrawlerNetz();
     renderTextlauf();
-  } else if(name === 'ueberblick'){
+  } else if(aktiverReiter === 'ueberblick'){
     zeichneNetzCanvas();
   }
-}
-
-function zeigeSpiderReiter(name, {zeichnen = true} = {}){
-  const ziel = SPIDER_REITER.includes(name) ? name : 'ueberblick';
-  aktiverReiter = ziel;
-  for(const knopf of document.querySelectorAll('#spiderTabs [data-spider-tab]')){
-    const aktiv = knopf.dataset.spiderTab === ziel;
-    knopf.classList.toggle('on', aktiv);
-    knopf.setAttribute('aria-selected', String(aktiv));
-    knopf.tabIndex = aktiv ? 0 : -1;
-  }
-  for(const reiter of document.querySelectorAll('#v-spider .spider-reiter')){
-    reiter.hidden = reiter.id !== `spiderReiter${ziel[0].toUpperCase()}${ziel.slice(1)}`;
-  }
-  if(zeichnen) zeichneReiter(ziel);
 }
 
 function verdrahteReiter(){
@@ -52,18 +49,18 @@ function verdrahteReiter(){
   });
   // Pfeiltasten wie bei einer Reiterleiste üblich; der Fokus bleibt sichtbar.
   leiste.addEventListener('keydown', e => {
-    const knopf = e.target.closest('[data-spider-tab]');
-    if(!knopf) return;
-    const stelle = SPIDER_REITER.indexOf(knopf.dataset.spiderTab);
-    let ziel = null;
-    if(e.key === 'ArrowRight') ziel = SPIDER_REITER[(stelle + 1) % SPIDER_REITER.length];
-    else if(e.key === 'ArrowLeft') ziel = SPIDER_REITER[(stelle - 1 + SPIDER_REITER.length) % SPIDER_REITER.length];
-    else if(e.key === 'Home') ziel = SPIDER_REITER[0];
-    else if(e.key === 'End') ziel = SPIDER_REITER[SPIDER_REITER.length - 1];
+    const knoepfe = reiterKnoepfe();
+    const stelle = knoepfe.indexOf(e.target.closest('[data-spider-tab]'));
+    if(stelle < 0) return;
+    const schritt = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+    const ziel = schritt ? knoepfe[(stelle + schritt + knoepfe.length) % knoepfe.length]
+      : e.key === 'Home' ? knoepfe[0]
+      : e.key === 'End' ? knoepfe[knoepfe.length - 1]
+      : null;
     if(!ziel) return;
     e.preventDefault();
-    zeigeSpiderReiter(ziel);
-    reiterKnopf(ziel)?.focus();
+    zeigeSpiderReiter(ziel.dataset.spiderTab);
+    ziel.focus();
   });
 }
 
@@ -422,22 +419,16 @@ window.addEventListener('resize', () => {
 });
 
 function renderSpider(){
-  // Ohne Reiterleiste (etwa altes Markup oder ein entfernter Balken) bleibt es
-  // beim alten Verhalten: alle Unteransichten stehen untereinander sichtbar.
-  // Kein Inhalt darf hinter einer fehlenden Bedienung verschwinden.
-  if(!$('#spiderTabs')){
-    for(const reiter of document.querySelectorAll('#v-spider .spider-reiter')) reiter.hidden = false;
-    renderCrawlerNetz();
-    renderTextlauf();
-  }
+  // Ohne Reiterleiste bleibt es beim alten Verhalten: alle Unteransichten
+  // sichtbar, kein Inhalt hinter einer fehlenden Bedienung.
+  const hatLeiste = !!$('#spiderTabs');
+  if(!hatLeiste) for(const reiter of document.querySelectorAll('#v-spider .spider-reiter')) reiter.hidden = false;
   verdrahteReiter();
   ladeNacht();
   // Die Kennzahlen beider Netze stehen im Streifen über den Reitern; das
-  // Crawler-Netz lädt deshalb immer, gezeichnet wird sein Canvas aber erst im
-  // offenen Reiter (vorher hätte es die Breite 0). Der Textlauf wartet auf
-  // seinen Reiter; der aktive Reiter bleibt über Aktualisierungen erhalten.
+  // Crawler-Netz lädt deshalb immer. Der Textlauf folgt seinem Reiter.
   renderCrawlerNetz();
-  if(aktiverReiter === 'crawler'){
+  if(!hatLeiste || aktiverReiter === 'crawler'){
     renderTextlauf();
   }
   const sp = R.spider || {};
