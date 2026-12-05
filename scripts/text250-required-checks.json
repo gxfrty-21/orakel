@@ -23,7 +23,8 @@
         "labGuard": 1,
         "labPause": 1,
         "listenUmsortierung": 1,
-        "takt": 1
+        "takt": 1,
+        "textlauf": 1
       },
       "checks": [
         {
@@ -65,6 +66,10 @@
         {
           "id": "text250.240.spider",
           "description": "Spider bei 240 px in normaler Schrift ohne horizontalen Überlauf."
+        },
+        {
+          "id": "text250.240.spider-textlauf",
+          "description": "Textlauf-Panel bei 240 px: Canvas und Bedienleiste ohne horizontalen Überlauf."
         },
         {
           "id": "text250.240.kb",

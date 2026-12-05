@@ -375,6 +375,68 @@ async function pruefe240Ansichten(browser, url, ansichten) {
   }
 }
 
+/**
+ * Prüft das Textlauf-Panel bei 240 px. Der Canvas darf die Seite nicht
+ * überlaufen, und die Bedienleiste (Seite, Pause, Tempo, Voreinstellungen)
+ * muss umbrechen statt seitlich herauszuragen. Der Fall prüft nur Layout;
+ * ob Text vorliegt, hängt von den Crawler-Daten ab.
+ */
+async function pruefeTextlaufPanel(browser, url) {
+  const page = await browser.newPage({ viewport: { width: 240, height: 900 }, deviceScaleFactor: 1 });
+  const befunde = [];
+  try {
+    await page.goto(`${url}/`, { waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(
+      () => (document.querySelector('#cMode')?.textContent || '').trim().length > 2,
+      null, { timeout: 15000 },
+    );
+    const nav = page.locator('.nav[data-v="spider"]');
+    if (await nav.count()) await nav.click();
+    else await page.evaluate(v => zeige(v), 'spider');
+    await page.waitForTimeout(WARTEZEIT.spider);
+    const panel = page.locator('#textlaufPanel');
+    if (!(await panel.count())) return ['Textlauf-Panel fehlt in #/spider'];
+    await panel.scrollIntoViewIfNeeded();
+    await page.waitForTimeout(200);
+    const stand = await page.evaluate(() => {
+      const rahmen = document.querySelector('#textlaufPanel');
+      const canvas = document.querySelector('#textlaufCanvas');
+      const leiste = document.querySelector('#textlaufOptionen');
+      const wrap = canvas?.closest('.netzWrap');
+      const kasten = rahmen?.getBoundingClientRect();
+      return {
+        canvas: !!canvas,
+        viewport: innerWidth,
+        doc: document.documentElement.scrollWidth,
+        panelScroll: rahmen?.scrollWidth || 0,
+        panelClient: rahmen?.clientWidth || 0,
+        leisteScroll: leiste?.scrollWidth || 0,
+        leisteClient: leiste?.clientWidth || 0,
+        canvasBreite: canvas?.getBoundingClientRect().width || 0,
+        wrapBreite: wrap?.getBoundingClientRect().width || 0,
+        panelRechts: kasten ? kasten.right : 0,
+      };
+    });
+    if (!stand.canvas) return ['Textlauf-Canvas fehlt'];
+    if (stand.doc > stand.viewport + 1) befunde.push(`Seite ${stand.doc}>${stand.viewport}`);
+    if (stand.panelScroll > stand.panelClient + 1) {
+      befunde.push(`Panel ${stand.panelScroll}>${stand.panelClient}`);
+    }
+    if (stand.leisteScroll > stand.leisteClient + 1) {
+      befunde.push(`Bedienleiste ${stand.leisteScroll}>${stand.leisteClient}`);
+    }
+    if (stand.canvasBreite > stand.wrapBreite + 1) {
+      befunde.push(`Canvas ${Math.round(stand.canvasBreite)}>${Math.round(stand.wrapBreite)}`);
+    }
+    if (stand.panelRechts > stand.viewport + 1) {
+      befunde.push(`Panel ragt bis ${Math.round(stand.panelRechts)} bei ${stand.viewport}px`);
+    }
+  } finally {
+    await page.close();
+  }
+  return befunde;
+}
+
 /** Prüft Widerspruchsgrund und -sicherheit in der gerenderten Claim-Karte. */
 async function pruefeClaimWiderspruchsdetails(page) {
   return page.evaluate(() => {
@@ -3515,7 +3577,7 @@ async function main() {
   const browser = await chromium.launch({ headless: true });
   const fehler = [];
   const hinweise = new Set();
-  let tabellenGesamt = 0, zellenGesamt = 0, bilderGesamt = 0, tooltipGesamt = 0, tastaturGesamt = 0, refreshGesamt = 0, refreshNegativGesamt = 0, labFokusGesamt = 0, inhaltGesamt = 0, agentenPruefungen = 0, legendeGesamt = 0, legendeDesktopGeprueft = 0, kopfGeprueft = 0, schmaleAnsichten = 0, schreibwegeGesamt = 0, claimPruefungen = 0, geometrieGesamt = 0, labGuardGesamt = 0, labPauseGesamt = 0, listenUmsortierungGesamt = 0, taktGesamt = 0;
+  let tabellenGesamt = 0, zellenGesamt = 0, bilderGesamt = 0, tooltipGesamt = 0, tastaturGesamt = 0, refreshGesamt = 0, refreshNegativGesamt = 0, labFokusGesamt = 0, inhaltGesamt = 0, agentenPruefungen = 0, legendeGesamt = 0, legendeDesktopGeprueft = 0, kopfGeprueft = 0, schmaleAnsichten = 0, schreibwegeGesamt = 0, claimPruefungen = 0, geometrieGesamt = 0, labGuardGesamt = 0, labPauseGesamt = 0, listenUmsortierungGesamt = 0, taktGesamt = 0, textlaufGeprueft = 0;
   const geometrieNachBreite = new Map([[240, []], [280, []], [360, []]]);
 
   try {
@@ -3670,6 +3732,10 @@ async function main() {
         claimPruefungen++;
         for (const text of claimBefunde) fehler.push(`${breite}px/spider: ${text}`);
       }
+      const textlaufBefunde = await pruefeTextlaufPanel(browser, opt.url);
+      meldeFall('text250.240.spider-textlauf', textlaufBefunde.length === 0, textlaufBefunde.join('; '));
+      textlaufGeprueft++;
+      for (const text of textlaufBefunde) fehler.push(`240px/spider-textlauf: ${text}`);
     }
 
     const schreibPage = await browser.newPage({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 1 });
@@ -3705,6 +3771,7 @@ async function main() {
     labPause: labPauseGesamt,
     listenUmsortierung: listenUmsortierungGesamt,
     takt: taktGesamt,
+    textlauf: textlaufGeprueft,
   });
   if (fehler.length) {
     console.error(`\nBefunde: ${fehler.length}`);
