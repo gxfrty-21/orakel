@@ -67,7 +67,7 @@ belegte Kandidatenliste, keine feststehende Wahrheit. Prüfe sie gegen den Code.
 > `orakel/web/static/js/ansichten/crawler-netz.js`) mit Live-Nachladen,
 > Abspielen und 5 weiteren Tests. Lokal unter Windows gemessen: 996 Tests,
 > 17.210 Statements, 78,82 % Coverage, 51.999 Python-Zeilen, 352 versionierte
-> Dateien. Der Linux-Wert wird im Coverage-Job dieses Pull Requests geprüft.
+> Dateien. Im Linux-CI dieses Pull Requests gemessen: 78,79 % Coverage.
 
 ## 0. Auftrag an die reviewende KI
 
@@ -162,7 +162,7 @@ Coverage-Job zu diesem Branch. Coverage zählt Statements, nicht Verhalten.
 | Tests | **996 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
 | Testdateien | 85 |
 | Statements gesamt (`orakel/` + `scripts/`) | 17.210 |
-| Coverage gesamt (Linux/CI) | **78,72 %** |
+| Coverage gesamt (Linux/CI) | **78,79 %** |
 | Coverage gesamt (Windows/lokal) | **78,82 %** |
 | Coverage der vier Kernmodule zusammen | **93,71 %** |
 | CI-Untergrenze Kern | 85 % |
