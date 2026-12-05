@@ -103,8 +103,8 @@ belegte Kandidatenliste, keine feststehende Wahrheit. Prüfe sie gegen den Code.
 > `textlauf` in `orakel/crawler/netz.py`, Chips nur bei Zeichenstelle aus
 > `crawler_zitate`). 4 neue Tests. Lokal unter Windows gemessen: 1.023 Tests,
 > 17.551 Statements, 79,08 % Coverage, 53.193 Python-Zeilen, 365 versionierte
-> Dateien, 26 JavaScript-Dateien, 15 ES-Module. Der Linux-Wert steht im
-> Coverage-Job dieses Pull Requests.
+> Dateien, 26 JavaScript-Dateien, 15 ES-Module. Im Linux-CI dieses Pull
+> Requests gemessen: 79,05 % Coverage.
 
 ## 0. Auftrag an die reviewende KI
 
@@ -199,7 +199,7 @@ Coverage-Job zu diesem Branch. Coverage zählt Statements, nicht Verhalten.
 | Tests | **1.023 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
 | Testdateien | 88 |
 | Statements gesamt (`orakel/` + `scripts/`) | 17.551 |
-| Coverage gesamt (Linux/CI) | **79,01 %** |
+| Coverage gesamt (Linux/CI) | **79,05 %** |
 | Coverage gesamt (Windows/lokal) | **79,08 %** |
 | Coverage der vier Kernmodule zusammen | **93,71 %** |
 | CI-Untergrenze Kern | 85 % |
