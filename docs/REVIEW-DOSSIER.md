@@ -91,6 +91,11 @@ belegte Kandidatenliste, keine feststehende Wahrheit. Prüfe sie gegen den Code.
 > gemessen: 1.019 Tests, 17.504 Statements, 79,04 % Coverage, 53.056
 > Python-Zeilen, 362 versionierte Dateien. Im Linux-CI dieses Pull Requests
 > gemessen: 79,01 % Coverage.
+>
+> **Nachtrag 05.12.2026 (Crawler-Netz, Beschriftungen):** Beschriftungen im
+> Netz überlappen sich nicht mehr (`crawler-beschriftung.js`, Führungslinien,
+> Node-Prüfung `scripts/pruefe-crawler-beschriftung.mjs` im CI). Python-Zahlen
+> unverändert; 364 versionierte Dateien, 25 JavaScript-Dateien, 15 ES-Module.
 
 ## 0. Auftrag an die reviewende KI
 
@@ -252,11 +257,11 @@ Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
 
 | Kennzahl | Wert |
 |---|---|
-| Versionierte Dateien (Mess-Commit) | 362 |
+| Versionierte Dateien (Mess-Commit) | 364 |
 | Python-Dateien | 182 |
 | Python-Zeilen | 53.056 |
 | Testdateien | 88 |
-| JavaScript-Dateien (`.js`) / ES-Module (`.mjs`) | 24 / 14 |
+| JavaScript-Dateien (`.js`) / ES-Module (`.mjs`) | 25 / 15 |
 | CSS / HTML | 10 / 1 |
 | SQL-Migrationen | 16 (8 hoch, 8 zurück) |
 | Markdown-Dateien (Mess-Commit) | 44 |

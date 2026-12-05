@@ -4,6 +4,7 @@
    «Abspielen» spinnt einen gespeicherten Lauf in Abrufreihenfolge nach.
    Bei prefers-reduced-motion gibt es keine Animation. */
 import { $, esc, kurzZeit, num } from '../kern/helfer.js';
+import { kuerzen, platziereBeschriftungen } from './crawler-beschriftung.js?v=1';
 
 const FPS = 30, SPINNDAUER = 220, ABSTAND_ABSPIELEN = 260, NACHLADEN_MS = 2500;
 const FARBE = {
@@ -310,7 +311,7 @@ function zeichneRahmen(zeit = performance.now()){
     }
   }
 
-  const letzte = new Set(daten.knoten.filter(k => k.nr != null).sort((a, b) => b.nr - a.nr).slice(0, 30).map(k => k.id));
+  const punkte = [];
   for(const k of daten.knoten){
     if(!zustand.sichtbar.has(k.id)) continue;
     if(!opt.frontier && k.status === 'wartend') continue;
@@ -327,14 +328,48 @@ function zeichneRahmen(zeit = performance.now()){
       ctx.strokeStyle = '#5fe0c8'; ctx.lineWidth = 1.6;
       ctx.beginPath(); ctx.arc(p.x, p.y, r + 4, 0, Math.PI * 2); ctx.stroke();
     }
-    if(zustand.zoom > 0.8 && letzte.has(k.id) && breite > 420){
-      ctx.fillStyle = 'rgba(230,237,243,.72)'; ctx.font = '10px Geist, sans-serif';
-      ctx.fillText(kurzerName(k).slice(0, 28), p.x + r + 3, p.y + 3);
-    }
+    punkte.push({id: k.id, x: p.x, y: p.y, r, k});
   }
+  if(breite > 420) zeichneBeschriftungen(ctx, punkte, breite, hoehe);
   if(opt.spinne && (s.ziel || s.spur.length || zustand.sichtbar.size)){
     const p = bild(s);
     zeichneSpinne(ctx, p.x, p.y, s.phase, t.s);
+  }
+}
+
+/* Wichtigste zuerst: Auswahl, Startseite, weitergeleitet, dann zuletzt
+   abgerufen. Wartende Frontier-Seiten bekommen keinen Text (ausser Auswahl). */
+function wichtigkeit(k){
+  if(zustand.auswahl === k.id) return 0;
+  if(k.tiefe === 0) return 1;
+  if(k.weitergeleitet) return 2;
+  return 3;
+}
+
+function zeichneBeschriftungen(ctx, punkte, breite, hoehe){
+  const kandidaten = punkte
+    .filter(p => zustand.auswahl === p.id || (p.k.status !== 'wartend' && p.k.status !== 'in_arbeit'))
+    .sort((a, b) => wichtigkeit(a.k) - wichtigkeit(b.k) || (b.k.nr ?? -1) - (a.k.nr ?? -1))
+    .map(p => ({id: p.id, x: p.x, y: p.y, r: p.r, text: kuerzen(kurzerName(p.k))}));
+  ctx.font = '10px Geist, sans-serif';
+  // Hindernisse sind nur abgerufene Seiten; die kleinen Frontier-Punkte darf Text überdecken.
+  const hindernisse = punkte.filter(p => p.k.status !== 'wartend' && p.k.status !== 'in_arbeit');
+  const kaesten = platziereBeschriftungen(kandidaten, hindernisse, t => ctx.measureText(t).width,
+                                          breite, hoehe, Math.round(10 * Math.max(1, zustand.zoom)));
+  for(const k of kaesten){
+    const ausgewaehlt = k.id === zustand.auswahl;
+    if(k.linie){
+      ctx.strokeStyle = ausgewaehlt ? 'rgba(95,224,200,.6)' : 'rgba(230,237,243,.35)'; ctx.lineWidth = 0.8;
+      ctx.beginPath(); ctx.moveTo(k.von.x, k.von.y); ctx.lineTo(k.linie.x, k.linie.y); ctx.stroke();
+    }
+    ctx.fillStyle = 'rgba(16,10,30,.82)';
+    ctx.beginPath();
+    if(ctx.roundRect) ctx.roundRect(k.x, k.y, k.b, k.h, 4); else ctx.rect(k.x, k.y, k.b, k.h);
+    ctx.fill();
+    ctx.strokeStyle = ausgewaehlt ? 'rgba(95,224,200,.7)' : 'rgba(143,184,255,.22)'; ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.fillStyle = ausgewaehlt ? '#5fe0c8' : 'rgba(230,237,243,.86)';
+    ctx.fillText(k.text, k.x + 4, k.y + k.h - 4);
   }
 }
 
