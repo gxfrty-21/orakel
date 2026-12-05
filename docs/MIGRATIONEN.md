@@ -20,6 +20,7 @@ ausschliesslich beim Start; die Historie steht in der Tabelle
 | `0009_crawler.sql` | Spider-Crawler: Läufe, Seiten (Warteschlange), Kanten, Abrufprotokoll, robots.txt je Host |
 | `0010_crawler_inhalt.sql` | Spider-Crawler: Haupttext je Seite, Zitate und Belege, Duplikat-Verweis (`duplikat_von`) |
 | `0011_crawler_routing.sql` | Spider-Crawler: Entscheidungen mit Protokoll, offene Freigaben, Priorität der Warteschlange |
+| `0012_crawler_weiterleitung.sql` | Spider-Crawler: welche Seite mit welcher Weiterleitung an eine Abteilung ging (jede Seite höchstens einmal) |
 | `NNNN_name.down.sql` | Rückweg einer Migration (Pflicht für jeden Downgrade) |
 
 Eine Migration läuft genau einmal. Die Nummer muss vierstellig und eindeutig

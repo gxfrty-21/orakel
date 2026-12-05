@@ -43,9 +43,11 @@ def netz_snapshot(db: Facts, lauf_id: int | None = None, *,
         # Geholte Seiten in Abrufreihenfolge, danach die Frontier nach Priorität.
         zeilen = list(c.execute(
             "SELECT s.id, s.url, s.host, s.tiefe, s.status, s.grund, s.titel, s.sprache,"
-            " s.zeichenzahl, s.prioritaet, s.duplikat_von, s.geholt_am, e.ergebnis AS daten"
+            " s.zeichenzahl, s.prioritaet, s.duplikat_von, s.geholt_am, e.ergebnis AS daten,"
+            " w.kennung AS weitergeleitet, w.abteilung"
             " FROM crawler_seiten s LEFT JOIN crawler_entscheidungen e"
             " ON e.lauf_id = s.lauf_id AND e.gegenstand = ? AND e.bezug = s.url_normal"
+            " LEFT JOIN crawler_weiterleitungen w ON w.seite_id = s.id"
             " WHERE s.lauf_id = ?"
             " ORDER BY s.geholt_am IS NULL, s.geholt_am, s.prioritaet DESC, s.id",
             (DATEN_UEBERNEHMEN, lid)))
@@ -61,6 +63,7 @@ def netz_snapshot(db: Facts, lauf_id: int | None = None, *,
                 "zeichenzahl": r["zeichenzahl"], "sprache": r["sprache"],
                 "duplikat_von": f"s:{r['duplikat_von']}" if r["duplikat_von"] else None,
                 "daten": r["daten"], "nr": nr if geholt else None, "geholt_am": r["geholt_am"],
+                "weitergeleitet": r["weitergeleitet"], "abteilung": r["abteilung"],
             })
         vorhanden = {k["id"] for k in knoten}
         kanten: list[dict[str, Any]] = []

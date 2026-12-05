@@ -1330,7 +1330,7 @@ python -m orakel spider          # RSS-Quellen abrufen und prüfen
 - Dubletten über URL **und** Titel-Hash; jeder Artikel behält Quelle und Link.
 - Ohne Netzwerkzugang bricht nichts: Der Lauf meldet Fehler und arbeitet weiter.
 
-### Spider-Crawler (Schritt 1–4: Abruf, Extraktion, Routing, Netzansicht)
+### Spider-Crawler (Schritt 1–5: Abruf, Extraktion, Routing, Netzansicht, Weiterleitung)
 
 ```bash
 python -m orakel crawler start          # neuer Lauf ab [crawler] start_urls
@@ -1339,6 +1339,7 @@ python -m orakel crawler fortsetzen     # letzten offenen Lauf weiterführen
 python -m orakel crawler stand          # Zähler des letzten Laufs
 python -m orakel crawler freigaben      # offene Fälle für Menschen
 python -m orakel crawler freigabe --id 3 --antwort ja --von NAME
+python -m orakel crawler weiterleiten   # Entschiedenes an die Abteilungen
 ```
 
 Der Crawler ergänzt den RSS-Spider: Er folgt von den Start-URLs aus Links bis
@@ -1418,9 +1419,23 @@ importieren (`.importlinter`).
   es keine Animation. Offene Freigaben stehen nur lesend darunter; beantwortet
   werden sie mit `crawler freigabe`. Höchstens 600 Knoten je Ansicht.
 
-Grenzen bis hier: Die Weiterleitung an die Abteilungen folgt im nächsten
-Schritt. Der Crawler läuft nur auf Befehl,
-nicht im Dauerbetrieb.
+- **Weiterleitung** (Schritt 5, `orakel/crawler/weiterleitung.py`,
+  Migration 0012): Nach jedem `crawler start`/`fortsetzen` und nach jedem
+  `crawler freigabe` gehen die neu entschiedenen Seiten an die Abteilungen –
+  nur Seiten mit `daten_uebernehmen` = `uebernehmen` oder mit einer Freigabe
+  «ja»; offene, verworfene, abgelehnte Fälle und Inhalts-Duplikate nicht. Der
+  Weg ist derselbe wie beim RSS-Spider: je Lauf und Thema ein Eintrag in
+  `intel_weiterleitungen` (Kennung `WL-…`, Absender `B:Spider-Crawler`, Status
+  `neu`) mit URLs, Titeln, Hosts und Entscheidungs-IDs; er erscheint in
+  `#/spider` unter den Weiterleitungen. Das Thema zählt die Stichworte aus
+  `orakel/intel.py` (Titel dreifach) und bestimmt die Abteilung (Makro, Markt,
+  Unternehmen → Trading Floor; Risiko → Risikomanagement; Strategie → Labor;
+  Studien → Forschungsabteilung; sonst Wissenszentrum). `crawler_weiterleitungen`
+  hält fest, welche Seite mit welcher Kennung hinausging: jede Seite höchstens
+  einmal. Das Netz-Detail zeigt, wohin eine Seite weitergeleitet wurde.
+
+Grenzen bis hier: Der Crawler läuft auf Befehl gegen die Start-URLs aus
+`[crawler]`; echte Quellen und stündlicher Betrieb folgen im nächsten Schritt.
 
 ### Paper-Trading im Dauerbetrieb (Phase 7)
 

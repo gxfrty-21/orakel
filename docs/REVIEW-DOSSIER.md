@@ -68,6 +68,13 @@ belegte Kandidatenliste, keine feststehende Wahrheit. Prüfe sie gegen den Code.
 > Abspielen und 5 weiteren Tests. Lokal unter Windows gemessen: 996 Tests,
 > 17.210 Statements, 78,82 % Coverage, 51.999 Python-Zeilen, 352 versionierte
 > Dateien. Im Linux-CI dieses Pull Requests gemessen: 78,79 % Coverage.
+>
+> **Nachtrag 05.12.2026 (Spider-Crawler, Schritt 5):** Weiterleitung
+> übernommener und freigegebener Crawler-Seiten an die Abteilungen über
+> `intel_weiterleitungen` (`orakel/crawler/weiterleitung.py`, Migration 0012)
+> und 7 weitere Tests. Lokal unter Windows gemessen: 1.003 Tests, 17.274
+> Statements, 78,90 % Coverage, 52.294 Python-Zeilen, 356 versionierte Dateien.
+> Der Linux-Wert wird im Coverage-Job dieses Pull Requests geprüft.
 
 ## 0. Auftrag an die reviewende KI
 
@@ -159,11 +166,11 @@ Coverage-Job zu diesem Branch. Coverage zählt Statements, nicht Verhalten.
 
 | Kennzahl | Wert |
 |---|---|
-| Tests | **996 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
-| Testdateien | 85 |
-| Statements gesamt (`orakel/` + `scripts/`) | 17.210 |
+| Tests | **1.003 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
+| Testdateien | 86 |
+| Statements gesamt (`orakel/` + `scripts/`) | 17.274 |
 | Coverage gesamt (Linux/CI) | **78,79 %** |
-| Coverage gesamt (Windows/lokal) | **78,82 %** |
+| Coverage gesamt (Windows/lokal) | **78,90 %** |
 | Coverage der vier Kernmodule zusammen | **93,71 %** |
 | CI-Untergrenze Kern | 85 % |
 | Skip-/Xfail-Marker in Tests | 0 |
@@ -229,10 +236,10 @@ Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
 
 | Kennzahl | Wert |
 |---|---|
-| Versionierte Dateien (Mess-Commit) | 352 |
-| Python-Dateien | 176 |
-| Python-Zeilen | 51.999 |
-| Testdateien | 85 |
+| Versionierte Dateien (Mess-Commit) | 356 |
+| Python-Dateien | 178 |
+| Python-Zeilen | 52.294 |
+| Testdateien | 86 |
 | JavaScript-Dateien (`.js`) / ES-Module (`.mjs`) | 24 / 14 |
 | CSS / HTML | 10 / 1 |
 | SQL-Migrationen | 16 (8 hoch, 8 zurück) |
@@ -251,7 +258,7 @@ Größte Python-Dateien:
 | `scripts/transport_client.py` | 1.349 |
 | `scripts/baue_review_paket.py` | 1.312 |
 | `tests/test_data.py` | 1.218 |
-| `orakel/__main__.py` | 1.020 |
+| `orakel/__main__.py` | 1.041 |
 | `orakel/web.py` | 976 |
 | `orakel/company/learning.py` | 907 |
 | `tests/test_company.py` | 811 |

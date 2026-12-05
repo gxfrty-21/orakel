@@ -592,10 +592,12 @@ def cmd_spider(args: argparse.Namespace) -> int:
 
 
 def cmd_crawler(args: argparse.Namespace) -> int:
-    """Spider-Crawler: starten, fortsetzen, Stand zeigen, Freigaben beantworten."""
+    """Spider-Crawler: starten, fortsetzen, Stand zeigen, Freigaben beantworten,
+    Entschiedenes an die Abteilungen weiterleiten."""
     from .crawler.einstellungen import aus_config
     from .crawler.lauf import Crawler
     from .crawler.speicher import Speicher
+    from .crawler.weiterleitung import weiterleiten
 
     cfg = _cfg(args.config)
     db = Facts(cfg.db_pfad)
@@ -613,6 +615,14 @@ def cmd_crawler(args: argparse.Namespace) -> int:
         regeln = Crawler.einstellungen_des_laufs(db, lauf_id).regeln
         print(f"  Routing: regel_version {regeln.regel_version} · kalibriert: "
               f"{'ja' if regeln.kalibriert else 'nein'}")
+
+    def weiterleiten_und_melden(lauf_id: int) -> None:
+        ergebnis = weiterleiten(db, lauf_id)
+        if ergebnis["kennungen"]:
+            print(f"Weitergeleitet: {ergebnis['seiten']} Seite(n) in "
+                  f"{', '.join(ergebnis['kennungen'])}")
+        else:
+            print("Weitergeleitet: nichts Neues (nur übernommene oder freigegebene Seiten).")
 
     def melden(ereignis: dict) -> None:
         if args.ausfuehrlich and ereignis.get("art") == "seite":
@@ -641,6 +651,14 @@ def cmd_crawler(args: argparse.Namespace) -> int:
             print(f"orakel: {fehler}", file=sys.stderr)
             return 2
         print(f"Freigabe #{zeile['id']}: {zeile['status']} (von {zeile['entschieden_von']})")
+        weiterleiten_und_melden(int(zeile["lauf_id"]))
+        return 0
+    if args.aktion == "weiterleiten":
+        zeile = speicher.lauf(args.lauf) if args.lauf else speicher.letzter_lauf()
+        if zeile is None:
+            print("Noch kein Crawler-Lauf vorhanden.")
+            return 1
+        weiterleiten_und_melden(int(zeile["id"]))
         return 0
     if args.aktion == "stand":
         zeile = speicher.lauf(args.lauf) if args.lauf else speicher.letzter_lauf()
@@ -672,6 +690,7 @@ def cmd_crawler(args: argparse.Namespace) -> int:
         print("Abgebrochen. Weiter mit: python -m orakel crawler fortsetzen")
         return 130
     zeige(ergebnis.lauf_id)
+    weiterleiten_und_melden(ergebnis.lauf_id)
     return 0
 
 
@@ -947,10 +966,12 @@ def main(argv: list[str] | None = None) -> int:
     sp.set_defaults(func=cmd_spider)
 
     cr = sub.add_parser("crawler", help="Spider-Crawler: Seiten der Whitelist abrufen")
-    cr.add_argument("aktion", choices=("start", "fortsetzen", "stand", "freigaben", "freigabe"),
+    cr.add_argument("aktion", choices=("start", "fortsetzen", "stand", "freigaben", "freigabe",
+                                         "weiterleiten"),
                     help="start: neuer Lauf · fortsetzen: offenen Lauf weiterführen"
                          " · stand: Zähler eines Laufs · freigaben: offene Fälle für"
-                         " Menschen · freigabe: einen Fall mit ja/nein beantworten")
+                         " Menschen · freigabe: einen Fall mit ja/nein beantworten"
+                         " · weiterleiten: Entschiedenes an die Abteilungen")
     cr.add_argument("--lauf", type=int, help="Lauf-ID (Standard: letzter bzw. letzter offener)")
     cr.add_argument("--start-url", action="append",
                     help="Start-URL statt [crawler] start_urls (mehrfach möglich)")

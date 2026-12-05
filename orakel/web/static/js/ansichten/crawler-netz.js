@@ -390,7 +390,8 @@ function zeichneDetail(){
     <small class="crawlerUrl"><a href="${esc(k.url)}" target="_blank" rel="noopener noreferrer">${esc(k.url)}</a></small>
     <small>Status ${esc(k.status)}${k.grund ? ' · ' + esc(k.grund) : ''} · Tiefe ${k.tiefe} · Priorität ${num(k.prioritaet, 3)}</small>
     <small>${k.zeichenzahl != null ? num(k.zeichenzahl, 0) + ' Zeichen · ' : ''}${esc(k.sprache || 'Sprache –')} · Daten: ${esc(k.daten || '–')}
-    · ${kanten.filter(x => x.von === k.id).length} ausgehend · ${kanten.filter(x => x.nach === k.id).length} eingehend</small></span></div>`;
+    · ${kanten.filter(x => x.von === k.id).length} ausgehend · ${kanten.filter(x => x.nach === k.id).length} eingehend</small>
+    <small>${k.weitergeleitet ? `Weitergeleitet an ${esc(k.abteilung)} (${esc(k.weitergeleitet)})` : 'Nicht weitergeleitet'}</small></span></div>`;
 }
 
 /* ---------- Bedienung ---------- */

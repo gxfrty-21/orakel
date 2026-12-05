@@ -347,6 +347,10 @@
       "ziel": "dateien/orakel/crawler/url.py"
     },
     {
+      "quelle": "orakel/crawler/weiterleitung.py",
+      "ziel": "dateien/orakel/crawler/weiterleitung.py"
+    },
+    {
       "quelle": "orakel/globe.py",
       "ziel": "dateien/orakel/globe.py"
     },
@@ -509,6 +513,14 @@
     {
       "quelle": "orakel/migrations/0011_crawler_routing.sql",
       "ziel": "dateien/orakel/migrations/0011_crawler_routing.sql"
+    },
+    {
+      "quelle": "orakel/migrations/0012_crawler_weiterleitung.down.sql",
+      "ziel": "dateien/orakel/migrations/0012_crawler_weiterleitung.down.sql"
+    },
+    {
+      "quelle": "orakel/migrations/0012_crawler_weiterleitung.sql",
+      "ziel": "dateien/orakel/migrations/0012_crawler_weiterleitung.sql"
     },
     {
       "quelle": "orakel/nexus/__init__.py",
@@ -1109,6 +1121,10 @@
     {
       "quelle": "tests/test_crawler_routing.py",
       "ziel": "dateien/tests/test_crawler_routing.py"
+    },
+    {
+      "quelle": "tests/test_crawler_weiterleitung.py",
+      "ziel": "dateien/tests/test_crawler_weiterleitung.py"
     },
     {
       "quelle": "tests/test_data.py",
