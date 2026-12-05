@@ -17,6 +17,7 @@ from .speicher import FREIGABE_OFFEN, Speicher
 
 MAX_KNOTEN = 600
 MAX_FREIGABEN = 20
+MAX_TEXTZEICHEN = 12000
 
 
 def _lauf_zeile(c: Any, lauf_id: int | None) -> Any:
@@ -107,4 +108,75 @@ def netz_snapshot(db: Facts, lauf_id: int | None = None, *,
         "freigaben": freigaben,
         "kalibriert": regel.kalibriert,
         "regel_version": regel.regel_version,
+    }
+
+
+def _kuerze(text: str, grenze: int) -> str:
+    """Schneidet an der letzten Wortgrenze vor ``grenze``; nichts wird ersetzt."""
+    if len(text) <= grenze:
+        return text
+    schnitt = text.rfind(" ", 0, grenze)
+    if schnitt < grenze // 2:
+        schnitt = grenze
+    return text[:schnitt].rstrip()
+
+
+def textlauf(db: Facts, lauf_id: int | None = None, seite_id: int | None = None, *,
+             max_zeichen: int = MAX_TEXTZEICHEN) -> dict[str, Any]:
+    """Haupttext einer gecrawlten Seite samt Zitatstellen (Spez. §7, Textlauf).
+
+    Der Text kommt aus ``crawler_texte``, die Zitate aus ``crawler_zitate``.
+    ``von``/``bis`` sind Zeichenbereiche im zurueckgegebenen Text und nur fuer
+    woertliche Zitate gesetzt; Belege haben keine Stelle im Haupttext. Fehlende
+    Daten bleiben leer, es wird nichts ergaenzt.
+    """
+    with db.conn() as c:
+        lauf = _lauf_zeile(c, lauf_id)
+        if lauf is None:
+            return {"lauf": None, "seite": None, "text": "", "zeichen": 0,
+                    "gekuerzt": False, "zitate": [], "seiten": []}
+        lid = int(lauf["id"])
+        zeilen = list(c.execute(
+            "SELECT s.id, s.url, s.titel, s.zeichenzahl, s.status, s.tiefe, s.sprache,"
+            " t.haupttext, t.gekuerzt"
+            " FROM crawler_seiten s JOIN crawler_texte t ON t.seite_id = s.id"
+            " WHERE s.lauf_id = ? ORDER BY s.id", (lid,)))
+        seiten = [{"id": int(r["id"]), "url": r["url"], "titel": r["titel"],
+                   "zeichenzahl": r["zeichenzahl"]} for r in zeilen]
+        zeile = None
+        if seite_id is not None:
+            zeile = next((r for r in zeilen if int(r["id"]) == seite_id), None)
+        elif zeilen:
+            zeile = zeilen[0]
+        if zeile is None:
+            return {"lauf": {"id": lid, "status": lauf["status"]}, "seite": None,
+                    "text": "", "zeichen": 0, "gekuerzt": False, "zitate": [],
+                    "seiten": seiten}
+        text = str(zeile["haupttext"] or "")
+        gekuerzt = bool(zeile["gekuerzt"])
+        if len(text) > max_zeichen:
+            text = _kuerze(text, max_zeichen)
+            gekuerzt = True
+        zitate = []
+        for z in c.execute(
+                "SELECT art, text, position, quelle_url FROM crawler_zitate"
+                " WHERE lauf_id = ? AND seite_id = ? ORDER BY id", (lid, int(zeile["id"]))):
+            art = str(z["art"])
+            zitat = str(z["text"] or "")
+            stelle = int(z["position"] or 0)
+            von = bis = None
+            if art == "woertlich" and zitat and 0 <= stelle < len(text):
+                von, bis = stelle, min(len(text), stelle + len(zitat))
+            zitate.append({"art": art, "text": zitat, "von": von, "bis": bis,
+                           "quelle": z["quelle_url"]})
+    return {
+        "lauf": {"id": lid, "status": lauf["status"]},
+        "seite": {"id": int(zeile["id"]), "url": zeile["url"], "titel": zeile["titel"],
+                  "status": zeile["status"], "tiefe": int(zeile["tiefe"]),
+                  "sprache": zeile["sprache"], "zeichenzahl": zeile["zeichenzahl"]},
+        "text": text,
+        "zeichen": len(text),
+        "gekuerzt": gekuerzt,
+        "zitate": zitate,
+        "seiten": seiten,
     }

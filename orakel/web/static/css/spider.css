@@ -75,3 +75,12 @@
 #crawlerPanel .grid2{min-width:0}
 .netzWrap canvas{display:block;width:100%;height:auto;max-width:100%;
   border:1px solid var(--line);border-radius:6px;background:var(--panel2)}
+
+/* Textlauf: der gespeicherte Haupttext einer gecrawlten Seite, gelesen von der
+   Spinne. Feste Höhe wie das Netz, damit die 250-%-Prüfung nicht überläuft. */
+.textlaufTempo{font-family:var(--mono);font-size:12px;color:var(--accent2);min-width:8ch}
+.textlaufPresets{display:flex;flex-wrap:wrap;gap:4px}
+.textlaufPresets .toggle{padding:3px 7px;font-size:11px}
+#textlaufCanvas{background:#06060a;border-color:var(--line2)}
+#textlaufPanel .crawlerBar input[type="range"]{width:120px;accent-color:var(--accent2)}
+#textlaufPanel .nacht-status{padding:0 14px 12px}

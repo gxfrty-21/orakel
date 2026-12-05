@@ -2,6 +2,7 @@
 import { R, lade } from '../kern/daten.js';
 import { $, esc, kurzZeit, num, pct } from '../kern/helfer.js';
 import { renderCrawlerNetz } from './crawler-netz.js?v=2';
+import { renderTextlauf } from './crawler-textlauf.js?v=3';
 
 let nachtDaten = null, nachtFehler = null;
 let graphWindow = '7d', graphDaten = null, kalibrierungDaten = null;
@@ -363,6 +364,7 @@ window.addEventListener('resize', () => {
 function renderSpider(){
   ladeNacht();
   renderCrawlerNetz();
+  renderTextlauf();
   const sp = R.spider || {};
   const stat = sp.statistik || {};
   const artikel = sp.artikel || [];

@@ -299,6 +299,21 @@ def create_app(cfg_pfad: str = "config.toml", takt: bool = False,
                                 status_code=404)
         return JSONResponse(snapshot, headers={"Cache-Control": "no-store"})
 
+    @app.get("/api/spider/crawler/text")
+    def spider_crawler_text(lauf: int | None = None,
+                            seite: int | None = None) -> JSONResponse:
+        """Haupttext einer gecrawlten Seite mit Zitatstellen für den Textlauf."""
+        from .crawler.netz import textlauf
+
+        daten = textlauf(Facts(konfig.db_pfad), lauf, seite)
+        if lauf is not None and daten["lauf"] is None:
+            return JSONResponse({"fehler": f"Crawler-Lauf {lauf} gibt es nicht"},
+                                status_code=404)
+        if seite is not None and daten["seite"] is None:
+            return JSONResponse({"fehler": f"Seite {seite} hat keinen gespeicherten Text"},
+                                status_code=404)
+        return JSONResponse(daten, headers={"Cache-Control": "no-store"})
+
     @app.get("/api/company/overview")
     def company_overview() -> JSONResponse:
         """Kennzahlen, Agentenstatus und offene Aufgaben der Company-Schicht."""
