@@ -843,6 +843,10 @@
       "ziel": "dateien/scripts/company-api-pruefung.mjs"
     },
     {
+      "quelle": "scripts/crawler_auswertung.py",
+      "ziel": "dateien/scripts/crawler_auswertung.py"
+    },
+    {
       "quelle": "scripts/ermittle-doku-aenderungen.sh",
       "ziel": "dateien/scripts/ermittle-doku-aenderungen.sh"
     },
@@ -1141,6 +1145,10 @@
     {
       "quelle": "tests/test_crawler.py",
       "ziel": "dateien/tests/test_crawler.py"
+    },
+    {
+      "quelle": "tests/test_crawler_auswertung.py",
+      "ziel": "dateien/tests/test_crawler_auswertung.py"
     },
     {
       "quelle": "tests/test_crawler_netz.py",
