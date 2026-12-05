@@ -336,7 +336,7 @@ England, Bank of Japan, BBC, Guardian, WHO, UN):
 Die 0 Widersprüche sind kein Beweis, dass keine existieren: In diesem Lauf
 haben die Feeds keine gegensätzlichen Aussagen zum selben Subjekt und
 derselben Metrik geliefert. Die Erkennung ist mit kontrollierten Gegenbeispielen
-getestet. Die 47 Quellen sind `vorläufig`, weil noch kein Forschungsauftrag
+getestet. Die 46 Quellen sind `vorläufig`, weil noch kein Forschungsauftrag
 abgeschlossen wurde; die Reputation ist derzeit Registerprior plus echte
 Artikelbasis, keine gemessene Trefferquote.
 
