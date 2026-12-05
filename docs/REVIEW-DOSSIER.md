@@ -82,7 +82,7 @@ belegte Kandidatenliste, keine feststehende Wahrheit. Prüfe sie gegen den Code.
 > (`orakel/crawler/stuendlich.py`), Rückfragen und Weiterleitungen über Läufe
 > hinweg nur einmal, 8 weitere Tests. Lokal unter Windows gemessen: 1.011 Tests,
 > 17.323 Statements, 78,94 % Coverage, 52.562 Python-Zeilen, 358 versionierte
-> Dateien. Der Linux-Wert wird im Coverage-Job dieses Pull Requests geprüft.
+> Dateien. Im Linux-CI dieses Pull Requests gemessen: 78,91 % Coverage.
 
 ## 0. Auftrag an die reviewende KI
 
@@ -177,7 +177,7 @@ Coverage-Job zu diesem Branch. Coverage zählt Statements, nicht Verhalten.
 | Tests | **1.011 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
 | Testdateien | 87 |
 | Statements gesamt (`orakel/` + `scripts/`) | 17.323 |
-| Coverage gesamt (Linux/CI) | **78,87 %** |
+| Coverage gesamt (Linux/CI) | **78,91 %** |
 | Coverage gesamt (Windows/lokal) | **78,94 %** |
 | Coverage der vier Kernmodule zusammen | **93,71 %** |
 | CI-Untergrenze Kern | 85 % |
