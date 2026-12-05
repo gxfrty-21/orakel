@@ -727,6 +727,10 @@
       "ziel": "dateien/orakel/web/static/js/ansichten/crawler-netz.js"
     },
     {
+      "quelle": "orakel/web/static/js/ansichten/crawler-textlauf.js",
+      "ziel": "dateien/orakel/web/static/js/ansichten/crawler-textlauf.js"
+    },
+    {
       "quelle": "orakel/web/static/js/ansichten/globe.js",
       "ziel": "dateien/web/static/js/ansichten/globe.js"
     },
