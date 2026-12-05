@@ -9,7 +9,8 @@ Der Weg ist derselbe wie beim RSS-Spider: ein Eintrag in
 ``intel_weiterleitungen`` (Kennung ``WL-JJJJMMTT-NNNN``, Status ``neu``), den
 die Abteilung in ``#/spider`` übernimmt. Je Lauf und Thema entsteht eine
 Weiterleitung; ``crawler_weiterleitungen`` hält fest, welche Seite mit welcher
-Kennung hinausging, sodass jede Seite höchstens einmal weitergeleitet wird.
+Kennung hinausging, sodass jede Seite höchstens einmal weitergeleitet wird –
+auch über Läufe hinweg, solange ihr Text unverändert ist.
 
 Das Thema bestimmt eine offen dokumentierte Stichwortzählung über die Themen
 aus ``orakel.intel`` (Titel zählt dreifach). Kein Sprachmodell, keine
@@ -55,6 +56,12 @@ def _kandidaten(c: Any, lauf_id: int) -> list[Any]:
         " LEFT JOIN crawler_weiterleitungen w ON w.seite_id = s.id"
         " WHERE s.lauf_id = ? AND s.duplikat_von IS NULL AND w.seite_id IS NULL"
         "  AND s.url <> '' AND (e.ergebnis = ? OR f.status = ?)"
+        # Über Läufe hinweg: dieselbe Seite mit unverändertem Text geht nicht
+        # noch einmal hinaus; geänderter Text schon (Aktualität).
+        "  AND NOT EXISTS (SELECT 1 FROM crawler_weiterleitungen w2"
+        "   JOIN crawler_seiten s2 ON s2.id = w2.seite_id"
+        "   JOIN crawler_texte t2 ON t2.seite_id = s2.id"
+        "   WHERE s2.url_normal = s.url_normal AND t2.haupttext = t.haupttext)"
         " ORDER BY s.id",
         (DATEN_UEBERNEHMEN, lauf_id, UEBERNEHMEN, FREIGABE_JA)))
 

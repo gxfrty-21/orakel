@@ -167,3 +167,61 @@ def test_spezialfeeds_sind_konfiguriert_und_geroutet():
         assert quelle["name"] == name
         assert quelle["url"] == url
         assert _kanal(quelle["typ"], quelle["name"]) == kanal
+
+
+def _nur_ezb() -> bytes:
+    """Derselbe Feed, aber nur mit dem ersten (qualitativ stärkeren) Eintrag."""
+    kopf, rest = RSS.split(b"<item>", 1)
+    erster = rest.split(b"</item>", 1)[0]
+    return kopf + b"<item>" + erster + b"</item></channel></rss>"
+
+
+def test_neue_meldung_wird_trotz_bekannter_eintraege_ausgewaehlt(cfg):
+    """Bei häufigen Läufen dürfen bekannte Artikel die Plätze nicht belegen."""
+    db = Facts(cfg.db_pfad)
+    feed = {"inhalt": _nur_ezb()}
+    spider = Spider(cfg, db, Vault(cfg.vault_ordner),
+                    abrufer=lambda url, t, ua: feed["inhalt"], schlaf=lambda s: None)
+    spider.s["quelle"] = [{"name": "EZB", "url": "https://www.ecb.europa.eu/rss/press.html",
+                           "typ": "notenbank", "gewicht": 0.95}]
+    spider.s["max_artikel_pro_lauf"] = 1
+    assert spider.lauf()["neu"] == 1
+    feed["inhalt"] = RSS
+    assert spider.lauf()["neu"] == 1, "die neue Meldung kommt trotz Platz 1 für den alten Eintrag"
+    assert {a["titel"] for a in db.artikel(10)} == {"EZB laesst Leitzins unveraendert",
+                                                   "Gold erreicht neues Hoch"}
+    assert db.artikel_bekannt("https://example.com/gold", "egal")
+    assert not db.artikel_bekannt("https://example.com/neu", "egal")
+
+
+def test_kontakt_kommt_nur_aus_der_umgebung_in_den_user_agent(cfg, monkeypatch):
+    agenten: list[str] = []
+
+    def abrufer(url: str, timeout: int, user_agent: str) -> bytes:
+        agenten.append(user_agent)
+        return RSS
+
+    monkeypatch.delenv("ORAKEL_CRAWLER_KONTAKT", raising=False)
+    Spider(cfg, Facts(cfg.db_pfad), Vault(cfg.vault_ordner), abrufer=abrufer,
+           schlaf=lambda s: None).lauf()
+    assert agenten and all("(+" not in a for a in agenten)
+    agenten.clear()
+    monkeypatch.setenv("ORAKEL_CRAWLER_KONTAKT", "betrieb@example.org")
+    Spider(cfg, Facts(cfg.db_pfad), Vault(cfg.vault_ordner), abrufer=abrufer,
+           schlaf=lambda s: None).lauf()
+    assert agenten and all(a.endswith("(+betrieb@example.org)") for a in agenten)
+
+
+def test_schnelle_quellen_und_intervall_schritt_6():
+    daten = tomllib.loads((WURZEL / "config.toml").read_text(encoding="utf-8"))
+    assert daten["betrieb"]["spider_intervall_minuten"] == 15
+    urls = {q["url"] for q in daten["spider"]["quelle"]}
+    for url in ("https://www.snb.ch/public/rss/de/mopo", "https://www.snb.ch/public/rss/de/adhoc",
+                "https://www.bundesbank.de/service/rss/de/633286/feed.rss",
+                "https://www.bls.gov/feed/bls_latest.rss", "https://apps.bea.gov/rss/rss.xml"):
+        assert url in urls, url
+    assert any(u.startswith("https://www.sec.gov/cgi-bin/browse-edgar?action=getcurrent")
+               for u in urls)
+    register = tomllib.loads((WURZEL / "orakel/nexus/register.toml").read_text(encoding="utf-8"))
+    assert not [q for q in register["quelle"] if q.get("thema") == "krypto"], \
+        "der Bot handelt kein Krypto"

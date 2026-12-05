@@ -252,6 +252,8 @@ class Betrieb:
         spider_aktiv = bool(self.cfg.abschnitt("spider").get("aktiv", True))
         unternehmen_aktiv = bool(
             self.cfg.abschnitt("unternehmen").get("aktiv", False))
+        # Der Crawler läuft im Dauerbetrieb nur, wenn [crawler] aktiv = true.
+        crawler_aktiv = bool(self.cfg.abschnitt("crawler").get("aktiv", False))
 
         def spider_lauf() -> dict[str, Any]:
             ergebnis = Spider(
@@ -274,6 +276,11 @@ class Betrieb:
         def missionen_lauf() -> dict[str, Any]:
             return Missionen(self.db, vault=Vault(self.cfg.vault_ordner)
                              ).weiterarbeiten(max_tasks=missionen_max)
+
+        def crawler_lauf() -> dict[str, Any]:
+            from .crawler.stuendlich import stuendlicher_lauf
+
+            return stuendlicher_lauf(dict(self.cfg.abschnitt("crawler")), self.db)
 
         def unternehmen_lauf() -> dict[str, Any]:
             from .company.runtime import CompanyRuntime
@@ -309,6 +316,14 @@ class Betrieb:
                 "unternehmen", "Company-Schicht",
                 unternehmen_lauf,
                 _int(b.get("unternehmen_intervall_minuten"), 60, 1) * 60,
+                _int(b.get("backoff_max_sekunden"), 3600, 60),
+                ressourcen_intensiv=True,
+            ))
+        if crawler_aktiv:
+            plan.append(Job(
+                "crawler", "Crawler (Tiefe)",
+                crawler_lauf,
+                _int(b.get("crawler_intervall_minuten"), 60, 1) * 60,
                 _int(b.get("backoff_max_sekunden"), 3600, 60),
                 ressourcen_intensiv=True,
             ))

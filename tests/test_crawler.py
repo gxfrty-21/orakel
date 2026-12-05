@@ -6,6 +6,7 @@ Alle Tests laufen ohne Internet: gegen eine lokale Test-Website
 """
 from __future__ import annotations
 
+import re
 import threading
 import time
 from collections import Counter
@@ -482,9 +483,11 @@ def test_einstellungen_aus_config(monkeypatch):
 def test_kommandozeile_start_und_stand(site, tmp_path, capsys):
     konfig = (Path(__file__).parents[1] / "config.toml").read_text(encoding="utf-8")
     db_pfad = (tmp_path / "cli.db").as_posix()
-    assert 'db_pfad = "orakel.db"' in konfig and 'host_whitelist = ["de.wikipedia.org"]' in konfig
+    assert 'db_pfad = "orakel.db"' in konfig
     konfig = konfig.replace('db_pfad = "orakel.db"', f'db_pfad = "{db_pfad}"', 1)
-    konfig = konfig.replace('host_whitelist = ["de.wikipedia.org"]', 'host_whitelist = ["127.0.0.1"]')
+    konfig, ersetzt = re.subn(r"host_whitelist = \[[^\]]*\]", 'host_whitelist = ["127.0.0.1"]',
+                              konfig, count=1)
+    assert ersetzt == 1
     pfad = tmp_path / "config.toml"
     pfad.write_text(konfig, encoding="utf-8")
     befehl = ["--config", str(pfad), "crawler"]

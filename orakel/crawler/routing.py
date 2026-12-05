@@ -49,7 +49,7 @@ OFFEN = "offen"
 # nicht als Verdacht gelten; ein Treffer heisst nur «Mensch entscheidet».
 VERDACHTSMUSTER = re.compile(
     r"anmelden|abmelden|login|log-in|logout|signin|sign-in|signup|sign-up|benutzerkonto"
-    r"|passwort|password|kennwort|warenkorb|checkout|bezahlen|payment|löschen|loeschen"
+    r"|passwort|password|kennwort|warenkorb|checkout|bezahlen|löschen|loeschen"
     r"|delete|abonnieren|subscribe|action=(?:edit|delete|submit)")
 GENERISCHE_ANKER = frozenset({
     "hier", "mehr", "weiter", "link", "klick", "klicken", "details", "lesen",

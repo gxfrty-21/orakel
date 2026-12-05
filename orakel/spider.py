@@ -16,6 +16,7 @@ from __future__ import annotations
 import hashlib
 import html as html_mod
 import json
+import os
 import re
 import time
 import urllib.error
@@ -27,6 +28,7 @@ from typing import Any, Callable
 from urllib.parse import urlparse
 from urllib.robotparser import RobotFileParser
 
+from .crawler.einstellungen import KONTAKT_VARIABLE
 from .kern.db import Facts, jetzt
 from .knowledge import Vault
 
@@ -294,6 +296,11 @@ class Spider:
             ("user_agent", "OrakelResearchBot/0.1"),
         ):
             self.s.setdefault(schluessel, standard)
+        # Kontakt im User-Agent nur aus der Umgebung (wie beim Crawler); die
+        # SEC verlangt ihn für EDGAR. Ohne Variable bleibt der Agent unverändert.
+        kontakt = os.environ.get(KONTAKT_VARIABLE, "").strip()
+        if kontakt and "(+" not in str(self.s["user_agent"]):
+            self.s["user_agent"] = f"{self.s['user_agent']} (+{kontakt})"
         self.abrufer = abrufer or self._abrufen_std
         self.schlaf = schlaf
         self._robots: dict[str, RobotFileParser] = {}
@@ -504,6 +511,10 @@ class Spider:
                 fehler.append(f"{quelle.get('name')}: {exc}")
             quellen_status.append(eintrag)
 
+        # Bekannte Artikel vor der Auswahl aussortieren: Sonst belegen alte
+        # Einträge die Plätze je Quelle, und neue Meldungen fallen bei häufigen
+        # Läufen heraus. Dieselbe Regel wie beim Speichern (URL oder Titel-Hash).
+        gesammelt = [a for a in gesammelt if not self.db.artikel_bekannt(a.url, a.titel_hash)]
         auswahl = self._auswahl(gesammelt, limit)
         neu = 0
         notizen = 0

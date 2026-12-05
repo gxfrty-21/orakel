@@ -452,16 +452,6 @@ gewicht = 0.9
 intervall_minuten = 60
 
 [[quelle]]
-id = "coindesk"
-name = "CoinDesk"
-typ = "rss"
-url = "https://www.coindesk.com/arc/outboundfeeds/rss/"
-land = "US"
-sprache = "en"
-thema = "krypto"
-gewicht = 0.6
-
-[[quelle]]
 id = "scmp"
 name = "South China Morning Post"
 typ = "rss"

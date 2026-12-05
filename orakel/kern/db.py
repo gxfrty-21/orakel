@@ -601,6 +601,12 @@ class Facts:
             return c.execute("SELECT * FROM validierungen WHERE id=?", (vid,)).fetchone()
 
     # ---------- Artikel (Spider Intelligence) ----------
+    def artikel_bekannt(self, url: str, titel_hash: str) -> bool:
+        """True, wenn ein Artikel mit dieser URL oder diesem Titel-Hash existiert."""
+        with self.conn() as c:
+            return c.execute("SELECT 1 FROM artikel WHERE url=? OR titel_hash=? LIMIT 1",
+                             (url, titel_hash)).fetchone() is not None
+
     def artikel_speichern(
         self, quelle: str, typ: str, titel: str, url: str, veroeffentlicht: str | None,
         zusammenfassung: str, qualitaet: float, symbole: list[str], titel_hash: str,

@@ -121,12 +121,15 @@ takt_aktiv = false                 # true = Takt startet mit "orakel serve"
 [betrieb]
 # Phase 8: Dauerbetrieb. Der Takt selbst kommt aus [paper].takt_sekunden.
 # Der Spider läuft nicht mehr nur beim Start, sondern nach diesem Intervall.
-spider_intervall_minuten = 360
+# 15 Minuten: neue Meldungen erreichen die Abteilungen nach höchstens ~15 Min;
+# bereits bekannte Artikel werden vor der Auswahl aussortiert.
+spider_intervall_minuten = 15
 # Vorlauf in Tagen für automatische Termine von Befunden und Beschlüssen.
 sekretariat_termin_tage = 7
 # Ab dieser Stundenzahl ohne Statusänderung wird eine Aufgabe markiert.
 sekretariat_alt_stunden = 1
 unternehmen_intervall_minuten = 60
+crawler_intervall_minuten = 60      # Crawler-Lauf in die Tiefe, wenn [crawler] aktiv = true
 max_missionen_pro_takt = 5
 backoff_basis_sekunden = 60
 backoff_max_sekunden = 3600
@@ -152,14 +155,32 @@ allow_tests = false                 # H3 darf keinen pytest-Subprozess starten
 erinnerungen_intervall_minuten = 5
 
 [crawler]
-# Spider-Crawler (Schritt 1–2): folgt Links ab den Start-URLs, nur auf Hosts der
-# Whitelist. robots.txt, Crawl-delay und min_abstand_sekunden gelten je Host.
-# Kontakt-Adresse für den User-Agent nur über ORAKEL_CRAWLER_KONTAKT (.env).
-start_urls = ["https://de.wikipedia.org/wiki/Leitzins"]
-host_whitelist = ["de.wikipedia.org"]
-max_seiten = 20                     # Seitenbudget je Lauf
+# Spider-Crawler: folgt Links ab den Start-URLs, nur auf Hosts der Whitelist.
+# robots.txt, Crawl-delay und min_abstand_sekunden gelten je Host. Kontakt-
+# Adresse für den User-Agent nur über ORAKEL_CRAWLER_KONTAKT (.env).
+# Schritt 6 (05.12.2026): Im Dauerbetrieb läuft er stündlich ([betrieb]
+# crawler_intervall_minuten) ab diesen Start-URLs und ab den neuen Spider-
+# Artikeln auf Whitelist-Hosts. Alle Start-URLs real geprüft (HTTP 200 bzw.
+# Weiterleitung), robots.txt erlaubt den Abruf.
+aktiv = true
+start_urls = [
+    "https://www.snb.ch/de/news-publications/news",
+    "https://www.snb.ch/de/the-snb/mandates-goals/monetary-policy",
+    "https://www.bundesbank.de/de/presse/pressemitteilungen",
+    "https://www.federalreserve.gov/newsevents/pressreleases.htm",
+    "https://www.ecb.europa.eu/press/pr/html/index.en.html",
+    "https://www.bankofengland.co.uk/news/news",
+    "https://www.bls.gov/bls/newsrels.htm",
+    "https://de.wikipedia.org/wiki/Leitzins",
+    "https://de.wikipedia.org/wiki/Schweizerische_Nationalbank",
+    "https://en.wikipedia.org/wiki/Federal_funds_rate",
+]
+host_whitelist = ["snb.ch", "bundesbank.de", "federalreserve.gov", "ecb.europa.eu",
+                  "bankofengland.co.uk", "bls.gov", "sec.gov", "de.wikipedia.org",
+                  "en.wikipedia.org"]
+max_seiten = 60                     # Seitenbudget je Lauf
 max_tiefe = 1                       # 0 = nur Start-URLs, 1 = deren Links
-zeitlimit_minuten = 20
+zeitlimit_minuten = 3               # kurz halten: der Dauerbetrieb läuft der Reihe nach
 min_abstand_sekunden = 2.0          # Mindestabstand je Host (Crawl-delay sticht, wenn grösser)
 timeout_sekunden = 10
 max_bytes = 2000000                 # Grössenlimit je Antwort
@@ -174,8 +195,13 @@ user_agent = "OrakelCrawler/0.1 (Paper-Trading-Forschung)"
 # Freigabeverdacht (Login, Kaufen, Löschen …) gehen als offene Freigabe an einen
 # Menschen: python -m orakel crawler freigaben. Jede Änderung hier ergibt eine
 # neue regel_version im Protokoll.
+# Schritt 6: auch englische Begriffe, weil Fed, Bank of England, BLS und SEC
+# englisch veröffentlichen. Treffer zählen als Teiltext (Zins ⊂ Leitzins).
 stichworte = ["Leitzins", "Zins", "Notenbank", "Zentralbank", "Geldpolitik", "Inflation",
-              "Konjunktur", "Anleihe", "Rendite", "Aktie", "Wechselkurs", "Rohstoff"]
+              "Teuerung", "Konjunktur", "Arbeitsmarkt", "Anleihe", "Rendite", "Aktie",
+              "Wechselkurs", "Franken", "Rohstoff",
+              "interest rate", "central bank", "monetary policy", "federal funds", "FOMC",
+              "employment", "GDP", "earnings", "bond yield", "Treasury", "exchange rate"]
 gewicht_relevanz = 0.7
 gewicht_belegtheit = 0.3
 gewicht_mehrdeutigkeit = 0.3
@@ -209,6 +235,58 @@ name = "EZB Press"
 url = "https://www.ecb.europa.eu/rss/press.html"
 typ = "notenbank"
 gewicht = 0.95
+
+# Schritt 6 (05.12.2026): Zentralbanken, Firmenmeldungen und offizielle
+# Wirtschaftsdaten. Alle Feeds real abgerufen (HTTP 200, gültiges RSS/Atom),
+# robots.txt erlaubt den Abruf. EDGAR verlangt einen Kontakt im User-Agent:
+# ORAKEL_CRAWLER_KONTAKT in der .env (nie im Repository).
+[[spider.quelle]]
+name = "SNB Geldpolitik"
+url = "https://www.snb.ch/public/rss/de/mopo"
+typ = "notenbank"
+gewicht = 0.95
+
+[[spider.quelle]]
+name = "SNB Ad-hoc-Mitteilungen"
+url = "https://www.snb.ch/public/rss/de/adhoc"
+typ = "notenbank"
+gewicht = 0.95
+
+[[spider.quelle]]
+name = "SNB Medienmitteilungen"
+url = "https://www.snb.ch/public/rss/de/pressrel"
+typ = "notenbank"
+gewicht = 0.9
+
+[[spider.quelle]]
+name = "Bundesbank Pressemitteilungen"
+url = "https://www.bundesbank.de/service/rss/de/633286/feed.rss"
+typ = "notenbank"
+gewicht = 0.9
+
+[[spider.quelle]]
+name = "SEC EDGAR 8-K"
+url = "https://www.sec.gov/cgi-bin/browse-edgar?action=getcurrent&type=8-K&count=40&output=atom"
+typ = "unternehmensbericht"
+gewicht = 0.85
+
+[[spider.quelle]]
+name = "BLS Wirtschaftsdaten"
+url = "https://www.bls.gov/feed/bls_latest.rss"
+typ = "wirtschaftsdaten"
+gewicht = 0.95
+
+[[spider.quelle]]
+name = "BEA Wirtschaftsdaten"
+url = "https://apps.bea.gov/rss/rss.xml"
+typ = "wirtschaftsdaten"
+gewicht = 0.9
+
+[[spider.quelle]]
+name = "Destatis Aktuell"
+url = "https://www.destatis.de/SiteGlobals/Functions/RSSFeed/DE/RSSNewsfeed/Aktuell.xml"
+typ = "wirtschaftsdaten"
+gewicht = 0.9
 
 [[spider.quelle]]
 name = "BBC Business"

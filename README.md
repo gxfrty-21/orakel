@@ -1330,7 +1330,7 @@ python -m orakel spider          # RSS-Quellen abrufen und prüfen
 - Dubletten über URL **und** Titel-Hash; jeder Artikel behält Quelle und Link.
 - Ohne Netzwerkzugang bricht nichts: Der Lauf meldet Fehler und arbeitet weiter.
 
-### Spider-Crawler (Schritt 1–5: Abruf, Extraktion, Routing, Netzansicht, Weiterleitung)
+### Spider-Crawler (Schritt 1–6: Abruf, Extraktion, Routing, Netzansicht, Weiterleitung, Betrieb)
 
 ```bash
 python -m orakel crawler start          # neuer Lauf ab [crawler] start_urls
@@ -1434,8 +1434,31 @@ importieren (`.importlinter`).
   hält fest, welche Seite mit welcher Kennung hinausging: jede Seite höchstens
   einmal. Das Netz-Detail zeigt, wohin eine Seite weitergeleitet wurde.
 
-Grenzen bis hier: Der Crawler läuft auf Befehl gegen die Start-URLs aus
-`[crawler]`; echte Quellen und stündlicher Betrieb folgen im nächsten Schritt.
+- **Echte Quellen und Dauerbetrieb** (Schritt 6), in zwei Stufen:
+  - *Schnell:* Der RSS-Spider läuft alle 15 Minuten statt alle 6 Stunden
+    (`[betrieb] spider_intervall_minuten`) und liest zusätzlich SNB
+    (Geldpolitik, Ad-hoc, Medienmitteilungen), Bundesbank, SEC EDGAR (neueste
+    8-K), BLS, BEA und Destatis. Bereits gespeicherte Artikel werden **vor** der
+    Auswahl aussortiert, damit neue Meldungen bei häufigen Läufen nicht hinter
+    alten Einträgen verschwinden. Den Kontakt im User-Agent (von der SEC
+    verlangt) setzt nur `ORAKEL_CRAWLER_KONTAKT` in der `.env`.
+  - *Tief:* Mit `[crawler] aktiv = true` läuft der Crawler im Dauerbetrieb
+    stündlich (`[betrieb] crawler_intervall_minuten`, `orakel/crawler/stuendlich.py`)
+    ab den Start-URLs (Pressebereiche von SNB, Bundesbank, Fed, EZB, Bank of
+    England, BLS; Wikipedia) und ab den neuen Spider-Artikeln auf
+    Whitelist-Hosts; danach leitet er Entschiedenes weiter. `zeitlimit_minuten = 3`
+    hält den Takt kurz.
+  - Ein Mensch wird je Bezug nur einmal gefragt, auch über Läufe hinweg; eine
+    Seite geht erst mit geändertem Text erneut an die Abteilungen.
+  - Gemessen am 05.12.2026 (Windows, Probelauf mit 15 Seiten gegen die echten
+    Start-URLs): 33 s, 0 Fehler, 2 Seiten weitergeleitet; 23 offene Freigaben
+    im ersten, 0 im zweiten Lauf.
+  - Krypto-Quelle CoinDesk aus dem Nexus-Register entfernt (der Bot handelt
+    kein Krypto).
+
+Grenzen bis hier: Die Veröffentlichungskalender der Statistikämter (Abfrage
+genau zum Termin) folgen in einem eigenen Schritt. Unter Windows läuft der
+Dauerbetrieb nur, solange `python -m orakel daemon` bzw. `serve --takt` läuft.
 
 ### Paper-Trading im Dauerbetrieb (Phase 7)
 

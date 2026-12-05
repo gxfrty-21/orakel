@@ -91,7 +91,7 @@ def test_uebernommene_seiten_gehen_je_thema_an_die_abteilung(db):
     assert knoten["kurz"]["weitergeleitet"] is None
 
 
-def test_freigabe_entscheidet_ueber_die_weiterleitung(db):
+def test_freigabe_entscheidet_ueber_die_weiterleitung(db, tmp_path):
     s = Speicher(db)
     abgelehnt = Crawler(einst(START, regeln=REGELN, max_tiefe=0), db, _ersatz()).starten().lauf_id
     (frage,) = [f for f in s.freigaben(abgelehnt) if f["gegenstand"] == "daten_uebernehmen"]
@@ -99,6 +99,9 @@ def test_freigabe_entscheidet_ueber_die_weiterleitung(db):
     s.freigabe_entscheiden(frage["id"], False, "Gianluca")
     assert weiterleiten(db, abgelehnt)["seiten"] == 0, "Nein wird nicht weitergeleitet"
 
+    # Eigene Datenbank: In derselben würde dieselbe Frage nicht erneut gestellt.
+    db = Facts(tmp_path / "zweite.db")
+    s = Speicher(db)
     lauf_id = Crawler(einst(START, regeln=REGELN, max_tiefe=0), db, _ersatz()).starten().lauf_id
     (frage,) = [f for f in s.freigaben(lauf_id) if f["gegenstand"] == "daten_uebernehmen"]
     s.freigabe_entscheiden(frage["id"], True, "Gianluca")
@@ -159,3 +162,34 @@ def test_migration_0012_rueckweg(tmp_path):
     assert "crawler_weiterleitungen" not in tabellen
     assert {"crawler_entscheidungen", "crawler_freigaben", "intel_weiterleitungen"} <= tabellen
     migrationen.anwenden(pfad)
+
+
+def test_folgelauf_leitet_nur_geaenderten_text_erneut_weiter(db):
+    erster = _lauf(db)
+    assert weiterleiten(db, erster)["seiten"] == 2
+    zweiter = _lauf(db)
+    assert weiterleiten(db, zweiter)["seiten"] == 0, "unveränderte Seiten nicht noch einmal"
+
+    geaendert = MAKRO.replace("weil die Inflation steigt", "obwohl die Inflation sinkt")
+    seiten = {f"{H}/zins": geaendert, f"{H}/risiko": RISIKO, f"{H}/kopie": MAKRO,
+              f"{H}/kurz": "<p>Leitzins</p>"}
+    holer = Ersatz({url: [_seite(url, html)] for url, html in seiten.items()})
+    dritter = Crawler(einst(f"{H}/zins", regeln=REGELN, max_tiefe=1), db, holer).starten().lauf_id
+    ergebnis = weiterleiten(db, dritter)
+    assert ergebnis["seiten"] == 2, "geänderte Startseite und ihre jetzt eigenständige Kopie"
+    with db.conn() as c:
+        urls = sorted(r[0] for r in c.execute(
+            "SELECT s.url FROM crawler_weiterleitungen w JOIN crawler_seiten s ON s.id = w.seite_id"
+            " WHERE w.lauf_id = ?", (dritter,)))
+    assert urls == [f"{H}/kopie", f"{H}/zins"]
+
+
+def test_ein_mensch_wird_je_bezug_nur_einmal_gefragt(db):
+    s = Speicher(db)
+    erster = Crawler(einst(START, regeln=REGELN, max_tiefe=0), db, _ersatz()).starten().lauf_id
+    offen = s.freigaben(erster)
+    assert offen
+    zweiter = Crawler(einst(START, regeln=REGELN, max_tiefe=0), db, _ersatz()).starten().lauf_id
+    assert s.freigaben(zweiter) == [], "dieselben Fragen nicht noch einmal"
+    gruende = [e["begruendung"] for e in s.entscheidungen(zweiter) if e["route"] == "human"]
+    assert gruende and all("bereits gefragt: Freigabe #" in g for g in gruende)
