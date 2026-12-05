@@ -49,10 +49,49 @@ Bewertung von Personen; kein LLM-Zugriff ohne Budget und Protokoll.
 
 ## 4. Einbau in `#/spider`
 
-Zielbild: oben Lauf und Zähler (Status, geholt/ok/Fehler, Routenverteilung,
-offene Freigaben, „kalibriert"), darunter das Netz als Canvas, darunter die
-Reiter „Quellen", „Erkenntnisse", „Entscheidungen", „Freigaben". Bestehende
-Inhalte bleiben vollständig erhalten; die Blöcke kommen additiv dazu.
+Zielbild: oben die Unteransichten als Reiter, darunter je Reiter die Panels.
+Bestehende Inhalte bleiben vollständig erhalten; die Blöcke kommen additiv dazu
+und werden nur gruppiert.
+
+| Reiter | Inhalt |
+|---|---|
+| Überblick | Kennzahlen, Quellen-Netz, Nachtbetrieb, Zuletzt gelesen, Quellenqualität |
+| Crawler | Crawler-Netz (Lauf, Filter, Knoten-Details, offene Freigaben), Textlauf |
+| Analyse | Kernaussagen mit Widersprüchen, Wissensgraph, Prognosekontrolle |
+| Aufträge | Missionen, Forschungsaufträge, Weiterleitungen |
+
+Die Reiter nutzen das vorhandene Muster des Wissensgraphs (`.tabs`/`.tab`,
+`role="tablist"/"tab"/"tabpanel"`, Pfeiltasten, `aria-selected`, `tabindex`).
+Ein verborgener Reiter nimmt keinen Platz ein; sein Canvas wird erst beim
+Öffnen gezeichnet, weil es vorher die Breite 0 hätte. Das Netz zeichnet beim
+Wechsel neu, der Textlauf behält Lesefortschritt und Zähler. `text250` misst
+jeden Reiter einzeln bei 240 px und 250 % Schrift: `Textlauf` öffnet den Reiter
+«Crawler», Claim- und Langhost-Prüfungen den Reiter «Analyse»; ohne
+Reiterleiste bleibt das alte Verhalten.
+
+**Eine Steuerzeile, ein Kennzahlen-Streifen.** Crawler-Netz und Textlauf teilen
+sich eine Bedienleiste im Reiter «Crawler»: `Lauf` und `Seite` als Auswahl,
+`Abspielen`, `Pause`, `Neu`, `Tempo` (1–350 Wörter je Sekunde mit Wertanzeige)
+und `Presets` als Auswahl (Langsam/Normal/Schnell/Ultra/Overdrive) statt fünf
+einzelner Knöpfe; die Filter `Spinne`, `Zitate`, `Frontier` bleiben Knöpfe.
+`Neu` lädt beide Panels (`GET /api/spider/crawler` und
+`GET /api/spider/crawler/text`), weil jede Funktion genau einen Auslöser hat.
+Die Kennzahlen beider Canvas-Panels stehen in einem Streifen
+(`#spiderNetzKpis`) über der Reiterleiste, je Gruppe mit eigenem Kopf; der
+Textlauf führt keine Kennzahlen. Bei 240 px bricht die Zeile um, statt seitlich
+herauszuragen; `text250` prüft genau das im Fall «spider-textlauf» mitsamt der
+acht Bedienelemente und der sechs Preset-Einträge.
+
+**Reiter-Prüfung.** Der Fall `text250.spider-reiter` belegt, dass jeder Reiter
+wirklich umschaltet: je Reiter genau ein sichtbares Panel, `aria-selected` und
+`tabindex` stimmen, der Fokus bleibt nach Klick und Pfeiltaste auf dem
+gewählten Reiter. Danach entfernt der Fall die Reiterleiste im Browser und
+prüft, dass alle vier Unteransichten sichtbar bleiben (altes Verhalten, ohne
+Überlauf). Dafür hat `renderSpider()` einen Rückfallpfad: fehlt `#spiderTabs`,
+hebt es `hidden` von allen Unteransichten auf und zeichnet Crawler-Netz und
+Textlauf. Weil jeder der vier Reiter einzeln gemessen wird, zählt der
+Voll-Lauf 45 Geometrieprüfungen statt 36; die erwarteten Zähler stehen im
+Profil `voll` von `scripts/text250-required-checks.json`.
 
 `GET /api/report` → `spider` behält alle Felder und bekommt zusätzlich `lauf`
 (Status, Zähler), `netz` (Knoten/Kanten-Snapshot mit `gekuerzt`), `routen`,
@@ -61,14 +100,14 @@ Basic-Login: `POST /api/spider/lauf`, `POST /api/spider/lauf/stopp`,
 `GET /api/spider/stand`, `GET /api/spider/entscheidungen`,
 `GET /api/spider/freigaben`, `POST /api/spider/freigaben/{id}`.
 
-**Textlauf (umgesetzt):** Das Panel «Textlauf» zeigt den gespeicherten
+**Textlauf (umgesetzt, Reiter «Crawler»):** Das Panel «Textlauf» zeigt den gespeicherten
 Haupttext einer Seite (`crawler_texte`) und markiert ausschliesslich
 wörtliche Zitate mit Zeichenstelle (`crawler_zitate`, `art = 'woertlich'`);
 Belege ohne Textstelle werden nur gezählt. Quelle ist
 `GET /api/spider/crawler/text` (`textlauf` in `orakel/crawler/netz.py`),
 höchstens 12.000 Zeichen je Seite, an der Wortgrenze gekürzt. Die Spinne ist
-reine Darstellung: Lesetempo 1–350 Wörter je Sekunde, Pause, Seitenwechsel,
-bei `prefers-reduced-motion` ohne Bewegung. Keine Zufallszahlen, keine
+reine Darstellung: Lesetempo 1–350 Wörter je Sekunde (Schieber und Presets),
+Pause, Seitenwechsel, bei `prefers-reduced-motion` ohne Bewegung. Keine Zufallszahlen, keine
 geschätzten Kennzahlen.
 
 **Sicherheit:** Starlettes HTTP-Basic-Middleware greift beim WebSocket nicht –

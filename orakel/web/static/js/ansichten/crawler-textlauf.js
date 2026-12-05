@@ -442,7 +442,11 @@ function schleife(zeit) {
   if (!zustand.ctx) return;
   const dt = Math.min(0.05, Math.max(0, (zeit - zustand.letzterFrame) / 1000));
   zustand.letzterFrame = zeit;
-  if ($('#v-spider')?.hidden) { zustand.raf = null; return; }
+  // Ansicht oder Reiter zu: Schleife anhalten; das Einblenden startet sie neu.
+  if ($('#v-spider')?.hidden || $('#textlaufPanel')?.closest('[hidden]')) {
+    zustand.raf = null;
+    return;
+  }
   zustand.spinne.x = zustand.breite / 2 + Math.sin(zeit * 0.0015) * 16;
   zustand.spinne.y = zustand.hoehe * 0.32 + Math.cos(zeit * 0.0022) * 3;
   if (zustand.ruecklauf) {
@@ -500,9 +504,11 @@ function synchronisiereTempo() {
   if (schieber) schieber.value = String(zustand.tempo);
   const wert = $('#textlaufTempoWert');
   if (wert) wert.textContent = `${zustand.tempo} w/s`;
-  document.querySelectorAll('#textlaufPresets [data-tempo]').forEach(k => {
-    k.classList.toggle('on', Number(k.dataset.tempo) === zustand.tempo);
-  });
+  const presets = $('#textlaufPresets');
+  if (presets) {
+    const werte = [...presets.options].map(o => o.value);
+    presets.value = werte.includes(String(zustand.tempo)) ? String(zustand.tempo) : '';
+  }
 }
 
 function setzeTempo(wert) {
@@ -516,15 +522,24 @@ function verdrahten() {
     schieber.dataset.gebunden = '1';
     schieber.addEventListener('input', e => setzeTempo(e.target.value));
   }
+  /* Presets als Auswahl statt fünf Knöpfen: die Zeile bleibt auch bei 240 px
+     einzeilig, das Tempo steht weiterhin am Schieber und in «15 w/s». */
   const presets = $('#textlaufPresets');
-  if (presets) presets.innerHTML = PRESETS
-    .map(([w, name]) => `<button type="button" class="toggle" data-tempo="${w}">${name}</button>`).join('');
+  if (presets && !presets.dataset.gefüllt) {
+    presets.dataset.gefüllt = '1';
+    presets.innerHTML = '<option value="">Preset</option>' + PRESETS
+      .map(([w, name]) => `<option value="${w}">${name} · ${w} w/s</option>`).join('');
+  }
   if (presets && !presets.dataset.gebunden) {
     presets.dataset.gebunden = '1';
-    presets.addEventListener('click', e => {
-      const k = e.target.closest('[data-tempo]');
-      if (k) setzeTempo(k.dataset.tempo);
+    presets.addEventListener('change', e => {
+      if (e.target.value) setzeTempo(e.target.value);
     });
+  }
+  const neu = $('#spiderNeu');
+  if (neu && !neu.dataset.gebundenTextlauf) {
+    neu.dataset.gebundenTextlauf = '1';
+    neu.addEventListener('click', () => ladeTextlauf(zustand.seiteId));
   }
   const pause = $('#textlaufPause');
   if (pause && !pause.dataset.gebunden) {
@@ -537,11 +552,6 @@ function verdrahten() {
       if (!zustand.laeuft) zeichneRahmen(performance.now());
       else starte();
     });
-  }
-  const neu = $('#textlaufNeu');
-  if (neu && !neu.dataset.gebunden) {
-    neu.dataset.gebunden = '1';
-    neu.addEventListener('click', () => ladeTextlauf(zustand.seiteId));
   }
   const wahl = $('#textlaufSeite');
   if (wahl && !wahl.dataset.gebunden) {
