@@ -70,7 +70,7 @@
         },
         {
           "id": "text250.240.spider-textlauf",
-          "description": "Textlauf bei 240 px: Canvas, gemeinsame Steuerleiste (Lauf, Seite, Abspielen, Pause, Tempo, Presets als Auswahl) und Kennzahlen-Streifen ohne horizontalen Überlauf."
+          "description": "Textlauf bei 240 px: Canvas, gemeinsame Steuerleiste (Lauf, Seite, Abspielen, Pause, Tempo, Presets als Auswahl) und Kennzahlen-Streifen vorhanden, Leiste bricht um statt seitlich herauszuragen."
         },
         {
           "id": "text250.spider-reiter",
