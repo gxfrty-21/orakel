@@ -1330,7 +1330,7 @@ python -m orakel spider          # RSS-Quellen abrufen und prüfen
 - Dubletten über URL **und** Titel-Hash; jeder Artikel behält Quelle und Link.
 - Ohne Netzwerkzugang bricht nichts: Der Lauf meldet Fehler und arbeitet weiter.
 
-### Spider-Crawler (Schritt 1–6: Abruf, Extraktion, Routing, Netzansicht, Weiterleitung, Betrieb)
+### Spider-Crawler (Schritt 1–7: Abruf, Extraktion, Routing, Netzansicht, Weiterleitung, Betrieb, Termine)
 
 ```bash
 python -m orakel crawler start          # neuer Lauf ab [crawler] start_urls
@@ -1456,9 +1456,26 @@ importieren (`.importlinter`).
   - Krypto-Quelle CoinDesk aus dem Nexus-Register entfernt (der Bot handelt
     kein Krypto).
 
-Grenzen bis hier: Die Veröffentlichungskalender der Statistikämter (Abfrage
-genau zum Termin) folgen in einem eigenen Schritt. Unter Windows läuft der
-Dauerbetrieb nur, solange `python -m orakel daemon` bzw. `serve --takt` läuft.
+- **Veröffentlichungstermine** (Schritt 7, «Pünktlich», `orakel/termine.py`,
+  Migration 0013): Mit `[termine] aktiv = true` lädt der Dauerbetrieb einmal
+  täglich die offiziellen iCal-Kalender aus `[[termine.kalender]]` (SNB 2026
+  und 2027, BLS, BEA) und speichert die Termine von gestern bis 60 Tage voraus
+  in `veroeffentlichungstermine` (Zeitzonen nach UTC umgerechnet, ganztägige
+  Einträge und Zeiten ohne Zone weggelassen, robots.txt geprüft). Ab Termin +
+  `verzoegerung_sekunden` fragt der Job `termine` in jedem Takt nur die Feeds
+  dieser Quelle ab, frühestens alle `abstand_sekunden`, bis eine neue Meldung
+  da ist oder `fenster_minuten` vorbei sind. Neue Meldungen gehen im selben
+  Takt an die Abteilungen. Der Teillauf überschreibt die Quellenübersicht des
+  vollen Spider-Laufs nicht (`spider_termin_lauf`).
+  - Gemessen am 05.12.2026 (Windows, echte Kalender): 27 Termine im Fenster
+    geladen, Uhrzeiten korrekt (SNB 10.12. 08:30 UTC, US-CPI 13:30 UTC).
+  - Eurostat, Destatis und BFS bieten keinen iCal-Kalender an; ihre Feeds
+    laufen weiter im 15-Minuten-Takt des Spiders.
+
+Grenzen bis hier: Unter Windows läuft der Dauerbetrieb nur, solange
+`python -m orakel daemon` bzw. `serve --takt` läuft. Ein Termin, den der
+Betrieb verpasst, wird als «verpasst» abgeschlossen und nicht nachgeholt; der
+nächste volle Spider-Lauf liest die Meldung trotzdem.
 
 ### Paper-Trading im Dauerbetrieb (Phase 7)
 

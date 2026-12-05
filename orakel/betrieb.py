@@ -254,6 +254,8 @@ class Betrieb:
             self.cfg.abschnitt("unternehmen").get("aktiv", False))
         # Der Crawler läuft im Dauerbetrieb nur, wenn [crawler] aktiv = true.
         crawler_aktiv = bool(self.cfg.abschnitt("crawler").get("aktiv", False))
+        termine_cfg = self.cfg.abschnitt("termine")
+        termine_aktiv = bool(termine_cfg.get("aktiv", False))
 
         def spider_lauf() -> dict[str, Any]:
             ergebnis = Spider(
@@ -266,6 +268,29 @@ class Betrieb:
                     and ergebnis.get("fehler")):
                 raise RuntimeError(
                     f"Spider: {len(ergebnis['fehler'])} Quelle(n) fehlgeschlagen")
+            return ergebnis
+
+        def termine_laden() -> dict[str, Any]:
+            from .termine import kalender_aus_config, laden
+
+            return laden(self.db, kalender_aus_config(termine_cfg))
+
+        def termine_lauf() -> dict[str, Any]:
+            from .termine import abarbeiten, kalender_aus_config
+
+            def gezielt(feeds: list[str]) -> dict[str, Any]:
+                return Spider(self.cfg, self.db, Vault(self.cfg.vault_ordner)).lauf(nur_urls=feeds)
+
+            ergebnis = abarbeiten(
+                self.db, kalender_aus_config(termine_cfg), gezielt,
+                verzoegerung_sekunden=_int(termine_cfg.get("verzoegerung_sekunden"), 60, 0),
+                fenster_minuten=_int(termine_cfg.get("fenster_minuten"), 30, 1),
+                abstand_sekunden=_int(termine_cfg.get("abstand_sekunden"), 120, 30))
+            # Neue Meldungen zum Termin gehen im selben Takt an die Abteilungen.
+            if ergebnis["neue_ids"]:
+                bisher = (self._spider_ergebnis or {}).get("neue_ids") or []
+                self._spider_ergebnis = {**(self._spider_ergebnis or {}),
+                                         "neue_ids": [*bisher, *ergebnis["neue_ids"]]}
             return ergebnis
 
         def intel_lauf() -> dict[str, Any]:
@@ -305,6 +330,14 @@ class Betrieb:
                 _int(b.get("spider_backoff_max_sekunden"), 21600, 60),
                 ressourcen_intensiv=True,
             ))
+        if termine_aktiv:
+            plan.extend([
+                Job("termine_laden", "Veröffentlichungstermine laden", termine_laden,
+                    _int(termine_cfg.get("laden_stunden"), 24, 1) * 3600,
+                    _int(b.get("backoff_max_sekunden"), 3600, 60)),
+                Job("termine", "Feeds zum Termin", termine_lauf,
+                    0, _int(b.get("backoff_max_sekunden"), 3600, 60)),
+            ])
         plan.extend([
             Job("intel", "Intelligence-Netz",
                 intel_lauf, 0, _int(b.get("backoff_max_sekunden"), 3600, 60)),
