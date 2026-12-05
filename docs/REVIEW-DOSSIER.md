@@ -96,6 +96,15 @@ belegte Kandidatenliste, keine feststehende Wahrheit. Prüfe sie gegen den Code.
 > Netz überlappen sich nicht mehr (`crawler-beschriftung.js`, Führungslinien,
 > Node-Prüfung `scripts/pruefe-crawler-beschriftung.mjs` im CI). Python-Zahlen
 > unverändert; 364 versionierte Dateien, 25 JavaScript-Dateien, 15 ES-Module.
+>
+> **Nachtrag 05.12.2026 (Textlauf):** Das Panel «Textlauf» in `#/spider` zeigt
+> den gespeicherten Haupttext einer gecrawlten Seite und markiert
+> ausschliesslich echte wörtliche Zitate (`GET /api/spider/crawler/text`,
+> `textlauf` in `orakel/crawler/netz.py`, Chips nur bei Zeichenstelle aus
+> `crawler_zitate`). 4 neue Tests. Lokal unter Windows gemessen: 1.023 Tests,
+> 17.551 Statements, 79,08 % Coverage, 53.193 Python-Zeilen, 365 versionierte
+> Dateien, 26 JavaScript-Dateien, 15 ES-Module. Im Linux-CI dieses Pull
+> Requests gemessen: 79,05 % Coverage.
 
 ## 0. Auftrag an die reviewende KI
 
@@ -187,11 +196,11 @@ Coverage-Job zu diesem Branch. Coverage zählt Statements, nicht Verhalten.
 
 | Kennzahl | Wert |
 |---|---|
-| Tests | **1.019 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
+| Tests | **1.023 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
 | Testdateien | 88 |
-| Statements gesamt (`orakel/` + `scripts/`) | 17.504 |
-| Coverage gesamt (Linux/CI) | **79,01 %** |
-| Coverage gesamt (Windows/lokal) | **79,04 %** |
+| Statements gesamt (`orakel/` + `scripts/`) | 17.551 |
+| Coverage gesamt (Linux/CI) | **79,05 %** |
+| Coverage gesamt (Windows/lokal) | **79,08 %** |
 | Coverage der vier Kernmodule zusammen | **93,71 %** |
 | CI-Untergrenze Kern | 85 % |
 | Skip-/Xfail-Marker in Tests | 0 |
@@ -218,7 +227,7 @@ Niedrige Coverage außerhalb des Kerns (nur Dateien ab 40 Statements):
 | `scripts/seed_widerspruch.py` | 0,0 % | 53 | 53 |
 | `orakel/scheduler.py` | 42,9 % | 70 | 40 |
 | `orakel/sekretariat.py` | 48,7 % | 450 | 231 |
-| `orakel/web.py` | 49,9 % | 587 | 294 |
+| `orakel/web.py` | 50,7 % | 596 | 294 |
 | `scripts/messe_synthetisch.py` | 50,0 % | 274 | 137 |
 | `scripts/soak_abnahme.py` | 50,6 % | 261 | 129 |
 | `scripts/pruefe_doku.py` | 54,3 % | 337 | 154 |
@@ -257,11 +266,11 @@ Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
 
 | Kennzahl | Wert |
 |---|---|
-| Versionierte Dateien (Mess-Commit) | 364 |
+| Versionierte Dateien (Mess-Commit) | 365 |
 | Python-Dateien | 182 |
-| Python-Zeilen | 53.056 |
+| Python-Zeilen | 53.193 |
 | Testdateien | 88 |
-| JavaScript-Dateien (`.js`) / ES-Module (`.mjs`) | 25 / 15 |
+| JavaScript-Dateien (`.js`) / ES-Module (`.mjs`) | 26 / 15 |
 | CSS / HTML | 10 / 1 |
 | SQL-Migrationen | 16 (8 hoch, 8 zurück) |
 | Markdown-Dateien (Mess-Commit) | 44 |
@@ -280,7 +289,7 @@ Größte Python-Dateien:
 | `scripts/baue_review_paket.py` | 1.312 |
 | `tests/test_data.py` | 1.218 |
 | `orakel/__main__.py` | 1.041 |
-| `orakel/web.py` | 976 |
+| `orakel/web.py` | 991 |
 | `orakel/company/learning.py` | 907 |
 | `tests/test_company.py` | 811 |
 | `orakel/sekretariat.py` | 783 |
@@ -379,7 +388,7 @@ Blöcken — und damit zu falschen Kennzahlen.
 
 ### 6.2 Web-/UI-Schicht — große Fläche, wenig direkte Tests
 
-**Befund:** `orakel/web.py` hat 952 Zeilen, 578 Statements und nur 48,8 %
+**Befund:** `orakel/web.py` hat 991 Zeilen, 596 Statements und nur 50,7 %
 Coverage. `create_app()` ist mit 757 Zeilen die längste Funktion im Projekt.
 Die UI-Tests laufen mit Chromium/CDP; echte Safari-/iPad-Hardware ist laut
 [IPHONE-SAFARI-CHECKLISTE.md](raumschiff/IPHONE-SAFARI-CHECKLISTE.md) weiterhin
@@ -450,7 +459,7 @@ dort später und teurer gefunden.
 ### 6.5 Hotspots und Kopplung
 
 **Befund:** `orakel/kern/db.py` hat 1.544 Zeilen, `transport_client.py` 1.349,
-`web.py` 952. Die längsten Funktionen liegen bei 757, 383 und 273 Zeilen.
+`web.py` 991. Die längsten Funktionen liegen bei 757, 383 und 273 Zeilen.
 Große Dateien sind nicht automatisch schlecht, erschweren aber Review,
 Testisolation und sichere Änderungen.
 

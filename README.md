@@ -1424,6 +1424,19 @@ importieren (`.importlinter`).
   weiter weg; was keinen freien Platz findet, entfällt (Klick zeigt den Namen).
   Geprüft mit `node scripts/pruefe-crawler-beschriftung.mjs`.
 
+- **Textlauf** (Schritt 5): Das Panel «Textlauf» in `#/spider` lässt eine
+  Metallspinne über den gespeicherten Haupttext einer gecrawlten Seite laufen.
+  Der Text kommt aus `crawler_texte`, markiert werden ausschliesslich
+  wörtliche Zitate mit Zeichenstelle aus `crawler_zitate`; Belege ohne
+  Textstelle werden nur gezählt. Daten liefert
+  `GET /api/spider/crawler/text` (`textlauf` in `orakel/crawler/netz.py`), also
+  nur SQLite: keine Zufallszahlen, keine geschätzten Grössen, höchstens 12.000
+  Zeichen je Seite (an der Wortgrenze gekürzt und als gekürzt gekennzeichnet).
+  Tempo 1–350 Wörter je Sekunde mit Voreinstellungen, «Pause» und «Neu», die
+  Seite ist wählbar. Bei «Bewegung reduzieren» steht das Bild still; am
+  Seitenende kehrt der Text an den Anfang zurück, damit die ganze Seite mit
+  ihren Markierungen lesbar bleibt.
+
 - **Weiterleitung** (Schritt 5, `orakel/crawler/weiterleitung.py`,
   Migration 0012): Nach jedem `crawler start`/`fortsetzen` und nach jedem
   `crawler freigabe` gehen die neu entschiedenen Seiten an die Abteilungen –

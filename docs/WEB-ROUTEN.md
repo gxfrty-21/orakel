@@ -60,6 +60,7 @@ bezeichnet.
 | `GET` | `/` | Betreiber | Basic | – | Dashboard-HTML |
 | `GET` | `/api/report` | Betreiber | Basic | – | Gesamtbericht für das Dashboard |
 | `GET` | `/api/spider/crawler` | Betreiber | Basic | – | Netz-Snapshot eines Crawler-Laufs (Seiten, Kanten, Zähler, offene Freigaben) |
+| `GET` | `/api/spider/crawler/text` | Betreiber | Basic | – | Haupttext einer gecrawlten Seite mit Zitatstellen für den Textlauf |
 | `GET` | `/api/company/overview` | Betreiber | Basic | – | Company-Kennzahlen, Agentenstatus, offene Aufgaben |
 | `GET` | `/api/company/learning` | Betreiber | Basic | – | Strategiegewichte und Lernstufen |
 | `GET` | `/api/company/paper-guard` | Betreiber | Basic | – | Paper-only-Status aus der Konfiguration |

@@ -1,0 +1,609 @@
+/* Textlauf in #/spider: eine Metallspinne läuft über den gespeicherten
+   Haupttext einer gecrawlten Seite. Chips sitzen ausschliesslich auf echten
+   Zitaten (Zeichenstelle aus ``crawler_zitate``), alle Zähler kommen aus GET
+   /api/spider/crawler/text. Keine Zufallszahlen und keine erfundenen Größen;
+   bei prefers-reduced-motion steht das Bild still. */
+import { $, num } from '../kern/helfer.js';
+
+const SCHRIFT = '15px Georgia, "Palatino Linotype", serif';
+const ZEILE = 24;
+const RAND = 26;
+const HOEHE = 440;
+const PX_PRO_WORT = 6.2;
+const CHIP = '#25e6e6';
+const FARBE_UNGELESEN = '#a8a4c0';
+const FARBE_GELESEN = '#e4e2f0';
+const CYAN = '#00ffcc';
+const HUD = '#1a2cff';
+const PRESETS = [[5, 'LANGSAM'], [15, 'NORMAL'], [45, 'SCHNELL'], [140, 'ULTRA'], [350, 'OVERDRIVE']];
+
+/* Acht Beine als Zwei-Knochen-Kette: Hüfte am Körper, Ruheposition am Text. */
+const BEINE = [
+  { hx: -22, hy: -11, rx: -62, ry: -46, l1: 38, l2: 44, beuge: 1, gruppe: 0 },
+  { hx: -24, hy: -4, rx: -78, ry: -14, l1: 40, l2: 46, beuge: 1, gruppe: 1 },
+  { hx: -24, hy: 4, rx: -76, ry: 20, l1: 40, l2: 46, beuge: -1, gruppe: 0 },
+  { hx: -22, hy: 11, rx: -58, ry: 50, l1: 38, l2: 48, beuge: -1, gruppe: 1 },
+  { hx: 22, hy: -11, rx: 62, ry: -46, l1: 38, l2: 44, beuge: -1, gruppe: 1 },
+  { hx: 24, hy: -4, rx: 78, ry: -14, l1: 40, l2: 46, beuge: -1, gruppe: 0 },
+  { hx: 24, hy: 4, rx: 76, ry: 20, l1: 40, l2: 46, beuge: 1, gruppe: 1 },
+  { hx: 22, hy: 11, rx: 58, ry: 50, l1: 38, l2: 48, beuge: -1, gruppe: 0 },
+];
+
+const zustand = {
+  daten: null, fehler: null, ctx: null, breite: 0, hoehe: HOEHE,
+  woerter: [], startY: 0, scroll: 0, naechstes: 0, gelesen: 0, chips: 0,
+  tempo: 15, laeuft: true, fertig: false, ruecklauf: false, seiteId: null,
+  spinne: { x: 0, y: 0 }, fuesse: [],
+  raf: null, letzterFrame: 0, hinweisTakt: 0,
+};
+
+const ruhig = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+function groesse() {
+  const canvas = $('#textlaufCanvas');
+  if (!canvas) return null;
+  const breite = Math.max(240, canvas.clientWidth || 320);
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  if (canvas.width !== Math.round(breite * dpr) || canvas.height !== Math.round(HOEHE * dpr)) {
+    canvas.width = Math.round(breite * dpr);
+    canvas.height = Math.round(HOEHE * dpr);
+  }
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  zustand.ctx = ctx;
+  zustand.breite = breite;
+  zustand.hoehe = HOEHE;
+  return ctx;
+}
+
+/* ---------- Laden ---------- */
+let laedt = false;
+async function ladeTextlauf(seite) {
+  if (laedt || !$('#textlaufCanvas')) return;
+  laedt = true;
+  try {
+    const q = new URLSearchParams();
+    if (seite) q.set('seite', seite);
+    const ziel = '/api/spider/crawler/text' + (q.toString() ? '?' + q : '');
+    const antwort = await fetch(ziel, { credentials: 'same-origin', cache: 'no-store' });
+    if (!antwort.ok) throw new Error(`HTTP ${antwort.status}`);
+    uebernehmen(await antwort.json());
+    zustand.fehler = null;
+  } catch (err) {
+    zustand.fehler = String(err?.message || err);
+    zustand.daten = null;
+    zustand.woerter = [];
+  } finally {
+    laedt = false;
+  }
+  zeichneTexte();
+  starte();
+}
+
+function uebernehmen(daten) {
+  zustand.daten = daten;
+  zustand.seiteId = daten?.seite?.id ?? null;
+  zustand.fertig = false;
+  zustand.ruecklauf = false;
+  zustand.gelesen = 0;
+  zustand.chips = 0;
+  zustand.naechstes = 0;
+  zustand.scroll = 0;
+  zustand.laeuft = true;
+  baueSzene();
+}
+
+/* ---------- Szene aus echtem Text ---------- */
+function baueWortliste(text, breite) {
+  const ctx = zustand.ctx;
+  ctx.font = SCHRIFT;
+  const rand = breite > 520 ? RAND + 34 : RAND;
+  const spalte = Math.max(180, Math.min(720, breite - rand * 2));
+  const links = Math.round((breite - spalte) / 2);
+  const leer = ctx.measureText(' ').width;
+  const woerter = [];
+  let x = links;
+  let y = ZEILE;
+  for (const treffer of text.matchAll(/\S+/g)) {
+    const wort = treffer[0];
+    let b = ctx.measureText(wort).width;
+    if (x + b > links + spalte && x > links) { x = links; y += ZEILE; }
+    if (b > spalte) b = spalte;
+    woerter.push({
+      t: wort, x, y, b, anfang: treffer.index, ende: treffer.index + wort.length,
+      zitat: null, zitatStart: false, gelesen: false,
+    });
+    x += b + leer;
+  }
+  for (const z of zustand.daten?.zitate || []) {
+    if (z.von == null || z.bis == null) continue;
+    let erster = null;
+    for (const w of woerter) {
+      if (w.ende <= z.von || w.anfang >= z.bis) continue;
+      if (!w.zitat) w.zitat = z.art;
+      if (!erster) erster = w;
+    }
+    // Ein Zitat zählt einmal, nicht je markiertem Wort.
+    if (erster) erster.zitatStart = true;
+  }
+  return woerter;
+}
+
+/* Erste Zeile startet knapp unter der Leselinie, damit nichts vorab als
+   gelesen gilt; passt die ganze Seite darunter, wird sie dort zentriert. */
+function startYFuer(woerter) {
+  const ersterY = woerter[0]?.y ?? ZEILE;
+  const letzterY = woerter[woerter.length - 1]?.y ?? ersterY;
+  const oben = zustand.spinne.y + 26;
+  const zone = zustand.hoehe - oben - 16;
+  const textHoehe = letzterY - ersterY + ZEILE;
+  return textHoehe < zone
+    ? oben + (zone - textHoehe) / 2 - ersterY
+    : zustand.spinne.y + 18 - ersterY + 8;
+}
+
+function baueSzene() {
+  if (!groesse()) return;
+  zustand.woerter = zustand.daten?.text ? baueWortliste(zustand.daten.text, zustand.breite) : [];
+  zustand.naechstes = 0;
+  zustand.gelesen = 0;
+  zustand.chips = 0;
+  zustand.scroll = 0;
+  zustand.fertig = false;
+  zustand.ruecklauf = false;
+  zustand.spinne = { x: zustand.breite / 2, y: zustand.hoehe * 0.32 };
+  zustand.startY = startYFuer(zustand.woerter);
+  zustand.fuesse = BEINE.map((b, i) => ({
+    x: zustand.spinne.x + b.rx,
+    y: zustand.spinne.y + b.ry + ((i % 3) - 1) * 3,
+    sx: 0, sy: 0, zx: 0, zy: 0, schritt: false, t: 0,
+  }));
+  const wahl = $('#textlaufSeite');
+  if (wahl) {
+    const seiten = zustand.daten?.seiten || [];
+    wahl.innerHTML = seiten.length
+      ? seiten.map((s, i) => `<option value="${s.id}"${s.id === zustand.seiteId ? ' selected' : ''}>${i + 1}. ${kurzTitel(s)}</option>`).join('')
+      : '<option value="">keine Seite mit Text</option>';
+    wahl.disabled = !seiten.length;
+  }
+  synchronisiereTempo();
+}
+
+function kurzTitel(s) {
+  const roh = s.titel || (() => { try { return new URL(s.url).pathname || s.url; } catch { return s.url; } })();
+  const text = String(roh).replace(/[\s<>]/g, ' ').trim();
+  return text.length > 44 ? text.slice(0, 43) + '…' : text;
+}
+
+/* ---------- Zeichnen ---------- */
+function metall(ctx, x0, y0, x1, y1, stellen) {
+  const g = ctx.createLinearGradient(x0, y0, x1, y1);
+  for (const [ort, farbe] of stellen) g.addColorStop(ort, farbe);
+  return g;
+}
+
+function rundRechteck(ctx, x, y, b, h, r) {
+  ctx.beginPath();
+  if (ctx.roundRect) ctx.roundRect(x, y, b, h, r);
+  else ctx.rect(x, y, b, h);
+}
+
+/* Zwei-Knochen-IK: Knie liegt auf dem Kreis um die Hüfte, Fuss wird auf
+   Reichweite geklemmt. Deterministisch, ohne Zufall. */
+function zweiKnochen(hx, hy, fx, fy, l1, l2, beuge) {
+  const dx = fx - hx;
+  const dy = fy - hy;
+  const max = (l1 + l2) * 0.98;
+  const min = Math.abs(l1 - l2) + 2;
+  const d = Math.max(min, Math.min(max, Math.hypot(dx, dy)));
+  const basis = Math.atan2(dy, dx);
+  const cos = (l1 * l1 + d * d - l2 * l2) / (2 * l1 * d);
+  const winkel = Math.acos(Math.max(-1, Math.min(1, cos)));
+  const kx = hx + Math.cos(basis + beuge * winkel) * l1;
+  const ky = hy + Math.sin(basis + beuge * winkel) * l1;
+  return { kx, ky, fx: hx + Math.cos(basis) * d, fy: hy + Math.sin(basis) * d };
+}
+
+function zeichneBeine(ctx, s) {
+  const bx = zustand.spinne.x;
+  const by = zustand.spinne.y;
+  const laufend = !zustand.fertig && zustand.laeuft && !ruhig();
+  const steigend = [false, false];
+  for (const f of zustand.fuesse) if (f.schritt) steigend[BEINE[zustand.fuesse.indexOf(f)].gruppe] = true;
+  zustand.fuesse.forEach((fuss, i) => {
+    const bein = BEINE[i];
+    const hx = bx + bein.hx * s;
+    const hy = by + bein.hy * s;
+    const rx = bx + bein.rx * s;
+    const ry = by + bein.ry * s + 24;
+    if (laufend) {
+      if (fuss.schritt) {
+        const rate = Math.max(4.5, Math.min(15, 4 + zustand.tempo * 0.14));
+        fuss.t += Math.min(0.05, 1 / 30) * rate;
+        if (fuss.t >= 1) {
+          fuss.schritt = false;
+          fuss.x = fuss.zx;
+          fuss.y = fuss.zy;
+        } else {
+          const t = fuss.t;
+          const leicht = t * t * (3 - 2 * t);
+          fuss.x = fuss.sx + (fuss.zx - fuss.sx) * leicht;
+          fuss.y = fuss.sy + (fuss.zy - fuss.sy) * leicht - Math.sin(t * Math.PI) * 14 * s;
+        }
+      } else if (Math.hypot(fuss.x - rx, fuss.y - ry) > 30 * s && !steigend[1 - bein.gruppe]) {
+        fuss.schritt = true;
+        fuss.t = 0;
+        fuss.sx = fuss.x;
+        fuss.sy = fuss.y;
+        fuss.zx = rx + ((i % 3) - 1) * 5;
+        fuss.zy = ry;
+      }
+    }
+    const ik = zweiKnochen(hx, hy, fuss.x, fuss.y, bein.l1 * s, bein.l2 * s, bein.beuge);
+    ctx.strokeStyle = metall(ctx, hx, hy, fuss.x, fuss.y,
+      [[0, '#f6f6fc'], [0.45, '#9c9cb2'], [1, '#444456']]);
+    ctx.lineWidth = 2.6 * s;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(hx, hy);
+    ctx.lineTo(ik.kx, ik.ky);
+    ctx.lineTo(ik.fx, ik.fy);
+    ctx.stroke();
+    const gelenk = ctx.createRadialGradient(ik.kx, ik.ky, 0.5, ik.kx, ik.ky, 4 * s);
+    gelenk.addColorStop(0, '#ff8888');
+    gelenk.addColorStop(0.6, '#d40024');
+    gelenk.addColorStop(1, '#55000c');
+    ctx.fillStyle = gelenk;
+    ctx.beginPath();
+    ctx.arc(ik.kx, ik.ky, 3.4 * s, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = fuss.schritt ? CYAN : '#0b0b10';
+    ctx.strokeStyle = fuss.schritt ? '#ffffff' : CYAN;
+    ctx.lineWidth = 1.6 * s;
+    ctx.beginPath();
+    ctx.arc(ik.fx, ik.fy, 2.8 * s, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  });
+}
+
+function zeichneKoerper(ctx, x, y, neigung, s) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(neigung);
+  ctx.scale(s, s);
+  ctx.shadowColor = 'rgba(0,0,0,0.85)';
+  ctx.shadowBlur = 14;
+  ctx.shadowOffsetY = 8;
+  rundRechteck(ctx, -32, -24, 64, 44, 5);
+  ctx.fillStyle = metall(ctx, -32, -24, 32, 20,
+    [[0, '#8a8aa2'], [0.28, '#3c3c50'], [0.62, '#1c1c28'], [1, '#4a4a60']]);
+  ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.shadowOffsetY = 0;
+  ctx.lineWidth = 2.2;
+  ctx.strokeStyle = metall(ctx, -32, 0, 32, 0,
+    [[0, '#ffffff'], [0.5, '#b9b9cc'], [1, '#565668']]);
+  ctx.stroke();
+  // Lichtkante oben: lässt den Block metallisch wirken.
+  ctx.strokeStyle = 'rgba(255,255,255,0.55)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(-27, -20);
+  ctx.lineTo(24, -20);
+  ctx.stroke();
+  rundRechteck(ctx, -22, 18, 44, 18, 4);
+  ctx.fillStyle = metall(ctx, 0, 18, 0, 36, [[0, '#222230'], [1, '#08080c']]);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(0,255,204,0.28)';
+  ctx.lineWidth = 1.2;
+  ctx.stroke();
+  ctx.strokeStyle = '#333344';
+  ctx.lineWidth = 2;
+  for (const ly of [-12, -5]) {
+    ctx.beginPath();
+    ctx.moveTo(-18, ly);
+    ctx.lineTo(18, ly);
+    ctx.stroke();
+  }
+  ctx.fillStyle = CYAN;
+  ctx.shadowColor = CYAN;
+  ctx.shadowBlur = 8;
+  ctx.beginPath();
+  ctx.arc(0, 7, 4.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.restore();
+  // Label ausserhalb der Drehung, damit es waagrecht und lesbar bleibt.
+  const rechts = x + 40 * s + 86 * s < zustand.breite - 8;
+  const lx = rechts ? x + 40 * s : x - 40 * s - 86 * s;
+  const ly = y - 20 * s;
+  ctx.fillStyle = HUD;
+  ctx.fillRect(lx, ly, 86 * s, 30 * s);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = `bold ${Math.max(9, Math.round(10 * s))}px ui-monospace, monospace`;
+  ctx.fillText('CRAWLER/01', lx + 5 * s, ly + 13 * s);
+  ctx.fillStyle = CYAN;
+  ctx.fillText(`${zustand.tempo} w/s`, lx + 5 * s, ly + 25 * s);
+}
+
+function zeichneWorte(ctx, zeit) {
+  const { breite, hoehe, startY, woerter, scroll } = zustand;
+  const scanY = zustand.spinne.y + 18;
+  const oben = scanY - ZEILE;
+  const unten = hoehe + ZEILE;
+  ctx.font = SCHRIFT;
+  ctx.textBaseline = 'alphabetic';
+  const chips = [];
+  for (let i = 0; i < woerter.length; i++) {
+    const w = woerter[i];
+    const y = startY + w.y - scroll;
+    if (y < oben - ZEILE) continue;
+    if (y > unten) break;
+    if (w.zitat && w.gelesen) chips.push({ x: w.x + w.b / 2, y, w });
+  }
+  if (chips.length > 1) {
+    ctx.strokeStyle = 'rgba(138,122,245,0.45)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let i = 0; i < chips.length; i++) {
+      const a = chips[i];
+      const b = chips[(i + 1) % chips.length];
+      if (i + 1 >= chips.length) break;
+      ctx.moveTo(a.x, a.y - 4);
+      ctx.quadraticCurveTo((a.x + b.x) / 2, (a.y + b.y) / 2 - 26, b.x, b.y - 4);
+    }
+    ctx.stroke();
+  }
+  for (let i = 0; i < woerter.length; i++) {
+    const w = woerter[i];
+    const y = startY + w.y - scroll;
+    if (y < oben - ZEILE) continue;
+    if (y > unten) break;
+    if (w.zitat && w.gelesen) {
+      ctx.fillStyle = CHIP;
+      ctx.shadowColor = CHIP;
+      ctx.shadowBlur = 8;
+      rundRechteck(ctx, w.x - 3, y - 13, w.b + 6, 17, 2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = '#050508';
+      ctx.fillText(w.t, w.x, y);
+    } else {
+      ctx.fillStyle = w.gelesen ? FARBE_GELESEN : FARBE_UNGELESEN;
+      ctx.fillText(w.t, w.x, y);
+    }
+  }
+  return zeit;
+}
+
+function zeichneRahmen(zeit) {
+  const ctx = zustand.ctx;
+  if (!ctx) return;
+  const { breite, hoehe, spinne } = zustand;
+  ctx.clearRect(0, 0, breite, hoehe);
+  const scanY = spinne.y + 18;
+  const band = ctx.createLinearGradient(0, scanY - 10, 0, scanY + 10);
+  band.addColorStop(0, 'rgba(0,255,204,0)');
+  band.addColorStop(0.5, 'rgba(0,255,204,0.10)');
+  band.addColorStop(1, 'rgba(0,255,204,0)');
+  ctx.fillStyle = band;
+  ctx.fillRect(0, scanY - 10, breite, 20);
+  if (zustand.woerter.length) zeichneWorte(ctx, zeit);
+  const s = Math.max(0.72, Math.min(1.12, breite / 720));
+  zeichneBeine(ctx, s);
+  zeichneKoerper(ctx, spinne.x, spinne.y, Math.cos(zeit * 0.0015) * 2.5, s);
+  zeichneHud(ctx);
+}
+
+function zeichneHud(ctx) {
+  const seite = zustand.daten?.seite;
+  const seiten = zustand.daten?.seiten?.length || 0;
+  const nr = (zustand.daten?.seiten || []).findIndex(s => s.id === seite?.id) + 1;
+  const zeilen = [
+    seite ? `SEITE ${nr} / ${seiten}` : 'KEINE SEITE',
+    `GELESEN ${num(zustand.gelesen, 0)} WÖRTER${zustand.fertig ? ' · FERTIG' : ''}`,
+    `ZITATE ${num(zustand.chips, 0)}${zustand.daten?.gekuerzt ? ' · TEXT GEKÜRZT' : ''}`,
+  ];
+  ctx.font = 'bold 10px ui-monospace, monospace';
+  const breite = Math.max(...zeilen.map(z => ctx.measureText(z).width)) + 18;
+  ctx.fillStyle = HUD;
+  ctx.fillRect(14, zustand.hoehe - 14 - zeilen.length * 14, breite, zeilen.length * 14 + 8);
+  ctx.fillStyle = '#ffffff';
+  zeilen.forEach((z, i) => ctx.fillText(z, 22, zustand.hoehe - 20 - (zeilen.length - 1 - i) * 14));
+}
+
+/* ---------- Ablauf ---------- */
+function leseFort(dt) {
+  if (zustand.fertig || !zustand.laeuft) return;
+  const px = zustand.tempo * PX_PRO_WORT * dt;
+  zustand.scroll += px;
+  const scanY = zustand.spinne.y + 18;
+  zustand.fuesse.forEach(f => { if (!f.schritt) f.y -= px; });
+  while (zustand.naechstes < zustand.woerter.length) {
+    const w = zustand.woerter[zustand.naechstes];
+    const y = zustand.startY + w.y - zustand.scroll;
+    if (y > scanY) break;
+    w.gelesen = true;
+    zustand.gelesen += 1;
+    if (w.zitatStart) zustand.chips += 1;
+    zustand.naechstes += 1;
+  }
+  if (zustand.naechstes >= zustand.woerter.length && zustand.woerter.length) {
+    // Am Ende zurück an den Seitenanfang: der ganze Text bleibt lesbar.
+    zustand.fertig = true;
+    zustand.ruecklauf = true;
+    zeichneTexte();
+  }
+}
+
+function schleife(zeit) {
+  if (!zustand.ctx) return;
+  const dt = Math.min(0.05, Math.max(0, (zeit - zustand.letzterFrame) / 1000));
+  zustand.letzterFrame = zeit;
+  if ($('#v-spider')?.hidden) { zustand.raf = null; return; }
+  zustand.spinne.x = zustand.breite / 2 + Math.sin(zeit * 0.0015) * 16;
+  zustand.spinne.y = zustand.hoehe * 0.32 + Math.cos(zeit * 0.0022) * 3;
+  if (zustand.ruecklauf) {
+    zustand.scroll *= 0.84;
+    if (zustand.scroll < 1) { zustand.scroll = 0; zustand.ruecklauf = false; }
+  } else {
+    leseFort(dt);
+  }
+  zeichneRahmen(zeit);
+  if (zeit - zustand.hinweisTakt > 250) { zustand.hinweisTakt = zeit; zeichneTexte(); }
+  zustand.raf = requestAnimationFrame(schleife);
+}
+
+function starte() {
+  stoppe();
+  zustand.letzterFrame = performance.now();
+  if (ruhig()) { zeichneRahmen(performance.now()); return; }
+  zustand.raf = requestAnimationFrame(schleife);
+}
+
+function stoppe() {
+  if (zustand.raf != null) cancelAnimationFrame(zustand.raf);
+  zustand.raf = null;
+}
+
+function zeichneTexte() {
+  if (!$('#textlaufTag')) return;
+  const seite = zustand.daten?.seite;
+  const seiten = zustand.daten?.seiten || [];
+  const zitate = (zustand.daten?.zitate || []).filter(z => z.von != null).length;
+  const belege = (zustand.daten?.zitate || []).length - zitate;
+  $('#textlaufTag').textContent = zustand.fehler ? `Fehler: ${zustand.fehler}`
+    : seite ? `${zitate} Zitate · ${belege} Belege` : 'kein Text';
+  const zeichen = zustand.daten?.zeichen ?? 0;
+  const teile = [];
+  if (zustand.fehler) teile.push(`Text nicht geladen: ${zustand.fehler}.`);
+  else if (!zustand.daten?.lauf) teile.push('Noch kein Crawler-Lauf. Der Textlauf zeigt den gespeicherten Haupttext gecrawlter Seiten.');
+  else if (!seite) teile.push('Dieser Lauf hat keinen gespeicherten Seitentext. Er entsteht beim Crawlen freigegebener Seiten.');
+  else {
+    teile.push(`„${kurzTitel(seite)}“ · ${num(zeichen, 0)} Zeichen${zustand.daten.gekuerzt ? ' (gekürzt)' : ''} · Tiefe ${seite.tiefe}.`);
+    teile.push(zitate ? `${zitate} wörtliche Zitate sind im Text markiert.` : 'Keine wörtlichen Zitate auf dieser Seite.');
+    if (belege) teile.push(`${belege} Belege ohne Textstelle.`);
+    if (ruhig()) teile.push('Bewegung ist aus (prefers-reduced-motion).');
+    else if (zustand.fertig) teile.push('Seite vollständig gelesen. «Neu» startet sie noch einmal.');
+  }
+  $('#textlaufHinweis').textContent = teile.join(' ');
+  const wahl = $('#textlaufSeite');
+  if (wahl && wahl.options.length !== seiten.length) {
+    wahl.innerHTML = seiten.map((s, i) => `<option value="${s.id}"${s.id === zustand.seiteId ? ' selected' : ''}>${i + 1}. ${kurzTitel(s)}</option>`).join('');
+  }
+}
+
+function synchronisiereTempo() {
+  const schieber = $('#textlaufTempo');
+  if (schieber) schieber.value = String(zustand.tempo);
+  const wert = $('#textlaufTempoWert');
+  if (wert) wert.textContent = `${zustand.tempo} w/s`;
+  document.querySelectorAll('#textlaufPresets [data-tempo]').forEach(k => {
+    k.classList.toggle('on', Number(k.dataset.tempo) === zustand.tempo);
+  });
+}
+
+function setzeTempo(wert) {
+  zustand.tempo = Math.max(1, Math.min(350, Math.round(Number(wert) || 15)));
+  synchronisiereTempo();
+}
+
+function verdrahten() {
+  const schieber = $('#textlaufTempo');
+  if (schieber && !schieber.dataset.gebunden) {
+    schieber.dataset.gebunden = '1';
+    schieber.addEventListener('input', e => setzeTempo(e.target.value));
+  }
+  const presets = $('#textlaufPresets');
+  if (presets) presets.innerHTML = PRESETS
+    .map(([w, name]) => `<button type="button" class="toggle" data-tempo="${w}">${name}</button>`).join('');
+  if (presets && !presets.dataset.gebunden) {
+    presets.dataset.gebunden = '1';
+    presets.addEventListener('click', e => {
+      const k = e.target.closest('[data-tempo]');
+      if (k) setzeTempo(k.dataset.tempo);
+    });
+  }
+  const pause = $('#textlaufPause');
+  if (pause && !pause.dataset.gebunden) {
+    pause.dataset.gebunden = '1';
+    pause.addEventListener('click', () => {
+      zustand.laeuft = !zustand.laeuft;
+      pause.textContent = zustand.laeuft ? 'Pause' : 'Fortsetzen';
+      pause.setAttribute('aria-pressed', zustand.laeuft ? 'true' : 'false');
+      pause.classList.toggle('on', zustand.laeuft);
+      if (!zustand.laeuft) zeichneRahmen(performance.now());
+      else starte();
+    });
+  }
+  const neu = $('#textlaufNeu');
+  if (neu && !neu.dataset.gebunden) {
+    neu.dataset.gebunden = '1';
+    neu.addEventListener('click', () => ladeTextlauf(zustand.seiteId));
+  }
+  const wahl = $('#textlaufSeite');
+  if (wahl && !wahl.dataset.gebunden) {
+    wahl.dataset.gebunden = '1';
+    wahl.addEventListener('change', e => ladeTextlauf(Number(e.target.value) || null));
+  }
+  if (!verdrahten.breite) {
+    verdrahten.breite = true;
+    let timer = null;
+    window.addEventListener('resize', () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        if (!$('#textlaufCanvas')) return;
+        if (zustand.daten?.text) neuLayouten();
+        else starte();
+      }, 160);
+    });
+  }
+  synchronisiereTempo();
+}
+
+/* Neues Fenstermass: Text neu umbrechen, aber Lesefortschritt und Zähler
+   behalten. Der Lauf beginnt dabei nicht von vorn. */
+function neuLayouten() {
+  const ctx = groesse();
+  if (!ctx) return;
+  const gelesen = zustand.naechstes;
+  const zitate = zustand.chips;
+  const fertig = zustand.fertig;
+  zustand.woerter = baueWortliste(zustand.daten.text, zustand.breite);
+  zustand.startY = startYFuer(zustand.woerter);
+  for (let i = 0; i < Math.min(gelesen, zustand.woerter.length); i += 1) {
+    zustand.woerter[i].gelesen = true;
+  }
+  zustand.naechstes = Math.min(gelesen, zustand.woerter.length);
+  zustand.gelesen = gelesen;
+  zustand.chips = zitate;
+  zustand.fertig = fertig;
+  zustand.ruecklauf = false;
+  const naechstes = zustand.woerter[zustand.naechstes];
+  zustand.scroll = fertig || !naechstes
+    ? 0
+    : zustand.startY + naechstes.y - (zustand.spinne.y + 18) - 2;
+  zustand.fuesse = BEINE.map((b, i) => ({
+    x: zustand.spinne.x + b.rx,
+    y: zustand.spinne.y + b.ry + ((i % 3) - 1) * 3,
+    sx: 0, sy: 0, zx: 0, zy: 0, schritt: false, t: 0,
+  }));
+  zeichneTexte();
+  zeichneRahmen(performance.now());
+  if (zustand.raf == null && !ruhig()) starte();
+}
+
+function renderTextlauf() {
+  if (!$('#textlaufCanvas')) return;
+  verdrahten();
+  // Die Spider-Ansicht wird bei jeder Datenaktualisierung neu gezeichnet. Ein
+  // fertiger oder laufender Textlauf darf dabei nicht von vorn beginnen.
+  const passt = zustand.daten?.seite?.id != null && zustand.daten.seite.id === zustand.seiteId;
+  if (!passt) { ladeTextlauf(zustand.seiteId); return; }
+  zeichneTexte();
+  if (zustand.raf == null) starte();
+}
+
+export { renderTextlauf };

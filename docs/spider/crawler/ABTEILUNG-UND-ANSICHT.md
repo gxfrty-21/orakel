@@ -61,6 +61,16 @@ Basic-Login: `POST /api/spider/lauf`, `POST /api/spider/lauf/stopp`,
 `GET /api/spider/stand`, `GET /api/spider/entscheidungen`,
 `GET /api/spider/freigaben`, `POST /api/spider/freigaben/{id}`.
 
+**Textlauf (umgesetzt):** Das Panel «Textlauf» zeigt den gespeicherten
+Haupttext einer Seite (`crawler_texte`) und markiert ausschliesslich
+wörtliche Zitate mit Zeichenstelle (`crawler_zitate`, `art = 'woertlich'`);
+Belege ohne Textstelle werden nur gezählt. Quelle ist
+`GET /api/spider/crawler/text` (`textlauf` in `orakel/crawler/netz.py`),
+höchstens 12.000 Zeichen je Seite, an der Wortgrenze gekürzt. Die Spinne ist
+reine Darstellung: Lesetempo 1–350 Wörter je Sekunde, Pause, Seitenwechsel,
+bei `prefers-reduced-motion` ohne Bewegung. Keine Zufallszahlen, keine
+geschätzten Kennzahlen.
+
 **Sicherheit:** Starlettes HTTP-Basic-Middleware greift beim WebSocket nicht –
 der Live-Kanal muss die Anmeldung selbst prüfen, sonst wäre das Netz ohne Login
 lesbar. Kein Ereignis enthält Kopfzeilen, Cookies oder personenbezogene Daten.

@@ -400,6 +400,19 @@
           <div class="list scroll" id="crawlerFreigaben"><div class="empty">Keine offenen Freigaben.</div></div>
         </div>
       </div>
+      <div class="panel" id="textlaufPanel">
+        <div class="ph">Textlauf<span class="sp"></span><span class="tag" id="textlaufTag">–</span></div>
+        <div class="crawlerBar" id="textlaufOptionen">
+          <label>Seite <select id="textlaufSeite" aria-label="Gecrawlte Seite mit Text wählen"></select></label>
+          <button type="button" class="toggle on" id="textlaufPause" aria-pressed="true">Pause</button>
+          <button type="button" class="toggle" id="textlaufNeu">Neu</button>
+          <label>Tempo <input type="range" id="textlaufTempo" min="1" max="350" value="15" aria-label="Lesetempo in Wörtern pro Sekunde"></label>
+          <span class="textlaufTempo" id="textlaufTempoWert">15 w/s</span>
+          <div class="textlaufPresets" id="textlaufPresets"></div>
+        </div>
+        <div class="netzWrap"><canvas id="textlaufCanvas" height="440" role="img" aria-label="Spinne läuft über den gespeicherten Haupttext einer gecrawlten Seite und markiert Zitate"></canvas></div>
+        <div class="nacht-status" id="textlaufHinweis"></div>
+      </div>
       <div class="panel" id="nachtPanel">
         <div class="ph">Nachtbetrieb<span class="sp"></span><span class="tag" id="nachtTag">–</span></div>
         <div class="kpis nacht-kpis" id="nachtKpis"></div>
