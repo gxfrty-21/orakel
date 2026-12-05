@@ -599,7 +599,7 @@ async function pruefePositionen(browser) {
     const erwarteteAssets = [
       [/\/static\/style\.css\?v=115(?![0-9])/, 'style.css?v=115'],
       [/\/static\/css\/raumschiff\.css\?v=112(?![0-9])/, 'raumschiff.css?v=112'],
-      [/\/static\/js\/main\.js\?v=21(?![0-9])/, 'main.js?v=21'],
+      [/\/static\/js\/main\.js\?v=22(?![0-9])/, 'main.js?v=22'],
       [/\/static\/js\/ansichten\/strategien\.js\?v=5(?![0-9])/, 'strategien.js?v=5'],
       [/\/static\/js\/ansichten\/lernen\.js\?v=4(?![0-9])/, 'lernen.js?v=4'],
       [/\/static\/js\/ansichten\/research\.js\?v=5(?![0-9])/, 'research.js?v=5'],
