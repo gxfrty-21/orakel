@@ -74,7 +74,7 @@ belegte Kandidatenliste, keine feststehende Wahrheit. Prüfe sie gegen den Code.
 > `intel_weiterleitungen` (`orakel/crawler/weiterleitung.py`, Migration 0012)
 > und 7 weitere Tests. Lokal unter Windows gemessen: 1.003 Tests, 17.274
 > Statements, 78,90 % Coverage, 52.294 Python-Zeilen, 356 versionierte Dateien.
-> Der Linux-Wert wird im Coverage-Job dieses Pull Requests geprüft.
+> Im Linux-CI dieses Pull Requests gemessen: 78,87 % Coverage.
 
 ## 0. Auftrag an die reviewende KI
 
@@ -169,7 +169,7 @@ Coverage-Job zu diesem Branch. Coverage zählt Statements, nicht Verhalten.
 | Tests | **1.003 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
 | Testdateien | 86 |
 | Statements gesamt (`orakel/` + `scripts/`) | 17.274 |
-| Coverage gesamt (Linux/CI) | **78,79 %** |
+| Coverage gesamt (Linux/CI) | **78,87 %** |
 | Coverage gesamt (Windows/lokal) | **78,90 %** |
 | Coverage der vier Kernmodule zusammen | **93,71 %** |
 | CI-Untergrenze Kern | 85 % |
