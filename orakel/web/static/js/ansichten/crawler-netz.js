@@ -85,7 +85,8 @@ function aktiverKnoten(daten){
 function planeNachladen(){
   clearTimeout(zustand.timer);
   const laeuft = zustand.daten?.lauf?.status === 'laeuft';
-  const offen = !$('#v-spider')?.hidden;
+  // Nur nachladen, solange die Ansicht und der Crawler-Reiter offen sind.
+  const offen = !$('#v-spider')?.hidden && !$('#crawlerPanel')?.closest('[hidden]');
   if(laeuft && offen) zustand.timer = setTimeout(ladeCrawlerNetz, NACHLADEN_MS);
 }
 
@@ -471,9 +472,10 @@ function verbinde(){
     if(z && !z.bewegt){ zustand.auswahl = knotenBei(canvasPunkt(e)); zeichneRahmen(); }
   });
   $('#crawlerAbspielen')?.addEventListener('click', abspielen);
-  $('#crawlerNeu')?.addEventListener('click', ladeCrawlerNetz);
+  // «Neu» teilt sich Crawler-Netz und Textlauf; beide Module binden den Knopf.
+  $('#spiderNeu')?.addEventListener('click', ladeCrawlerNetz);
   $('#crawlerLauf')?.addEventListener('change', e => { zustand.laufId = Number(e.target.value) || null; ladeCrawlerNetz(); });
-  document.querySelectorAll('#crawlerOptionen [data-opt]').forEach(knopf => {
+  document.querySelectorAll('#spiderSteuerung [data-opt]').forEach(knopf => {
     knopf.addEventListener('click', () => {
       const name = knopf.dataset.opt;
       zustand.optionen[name] = !zustand.optionen[name];

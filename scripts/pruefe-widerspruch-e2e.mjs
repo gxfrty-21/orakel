@@ -202,6 +202,15 @@ async function main() {
     const status = await antwort.json();
     const { widerspruch, claim } = apiBefund(status);
 
+    // Die Kernaussagen stehen im Reiter «Analyse» der Spider-Ansicht; ohne den
+    // Wechsel bliebe die Karte verborgen und der Test würde das Layout messen
+    // statt den Inhalt.
+    const analyse = page.locator('#spiderTabs [data-spider-tab="analyse"]');
+    if (await analyse.count()) {
+      await analyse.click();
+      await page.waitForTimeout(150);
+    }
+
     await page.waitForFunction(
       grund => [...document.querySelectorAll('#bewertungClaims .li .claimWiderspruch')]
         .some(detail => (detail.textContent || '').includes(grund)),

@@ -7,7 +7,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2307090c'/%3E%3Ccircle cx='16' cy='16' r='8' fill='none' stroke='%235fe0c8' stroke-width='2'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap">
-<link rel="stylesheet" href="/static/style.css?v=115">
+<link rel="stylesheet" href="/static/style.css?v=118">
 </head>
 <body>
 <a class="skip-link" href="#inhalt">Zum Inhalt</a>
@@ -375,118 +375,136 @@
     <section class="view" id="v-spider" hidden>
       <div class="head"><div><h1>Spider Intelligence</h1><p class="sub">RSS-Quellen, robots.txt geprüft, Abruflimits eingehalten. Volltext nur bei freigegebenen Seiten. Jede Erkenntnis behält Quelle und Qualitätsheuristik.</p></div>
         <button class="toggle main" id="spiderBtn">Recherche starten</button></div>
-      <div class="kpis" id="spiderKpis"></div>
-      <div class="panel" id="netzPanel">
-        <div class="ph">Netz<span class="sp"></span><span class="tag" id="netzTag">–</span></div>
-        <div class="kpis nacht-kpis" id="netzKpis"></div>
-        <div class="netzWrap"><canvas id="netzCanvas" height="360" role="img" aria-label="Netz aus Quellen, Artikeln und Symbolen"></canvas></div>
-        <div class="nacht-status" id="netzHinweis"></div>
+      <div class="tabs spider-tabs" id="spiderTabs" role="tablist" aria-label="Spider-Unteransichten">
+        <button type="button" class="tab on" role="tab" id="spiderTabUeberblick" data-spider-tab="ueberblick" aria-selected="true" aria-controls="spiderReiterUeberblick">Überblick</button>
+        <button type="button" class="tab" role="tab" id="spiderTabCrawler" data-spider-tab="crawler" aria-selected="false" aria-controls="spiderReiterCrawler" tabindex="-1">Crawler</button>
+        <button type="button" class="tab" role="tab" id="spiderTabAnalyse" data-spider-tab="analyse" aria-selected="false" aria-controls="spiderReiterAnalyse" tabindex="-1">Analyse</button>
+        <button type="button" class="tab" role="tab" id="spiderTabAuftraege" data-spider-tab="auftraege" aria-selected="false" aria-controls="spiderReiterAuftraege" tabindex="-1">Aufträge</button>
       </div>
-      <div class="panel" id="crawlerPanel">
-        <div class="ph">Crawler-Netz<span class="sp"></span><span class="tag" id="crawlerTag">–</span></div>
-        <div class="crawlerBar" id="crawlerOptionen">
+      <div class="spider-netzkpis" id="spiderNetzKpis">
+        <div class="spider-kpigruppe">
+          <div class="spider-kpikopf">Netz<span class="tag">Quellen · Artikel · Symbole</span></div>
+          <div class="kpis nacht-kpis" id="netzKpis"></div>
+        </div>
+        <div class="spider-kpigruppe">
+          <div class="spider-kpikopf">Crawler-Netz<span class="tag">Knoten · Kanten</span></div>
+          <div class="kpis nacht-kpis" id="crawlerKpis"></div>
+        </div>
+      </div>
+      <div class="spider-reiter" id="spiderReiterUeberblick" role="tabpanel" aria-labelledby="spiderTabUeberblick">
+        <div class="kpis" id="spiderKpis"></div>
+        <div class="panel" id="netzPanel">
+          <div class="ph">Netz<span class="sp"></span><span class="tag" id="netzTag">–</span></div>
+          <div class="netzWrap"><canvas id="netzCanvas" height="360" role="img" aria-label="Netz aus Quellen, Artikeln und Symbolen"></canvas></div>
+          <div class="nacht-status" id="netzHinweis"></div>
+        </div>
+        <div class="panel" id="nachtPanel">
+          <div class="ph">Nachtbetrieb<span class="sp"></span><span class="tag" id="nachtTag">–</span></div>
+          <div class="kpis nacht-kpis" id="nachtKpis"></div>
+          <div class="card" id="nachtDetail"><div class="empty">Noch kein Nachtlauf geladen.</div></div>
+        </div>
+        <div class="grid2">
+          <div class="panel"><div class="ph">Zuletzt gelesen<span class="sp"></span><span class="tag" id="spiderTag"></span></div><div class="list scroll" id="spiderList"></div></div>
+          <div class="panel"><div class="ph">Quellenqualität<span class="sp"></span><span class="tag">aus echten Läufen</span></div><div class="tw" id="spiderQuellen"></div></div>
+        </div>
+      </div>
+      <div class="spider-reiter" id="spiderReiterCrawler" role="tabpanel" aria-labelledby="spiderTabCrawler" hidden>
+        <div class="crawlerBar spider-steuerung" id="spiderSteuerung" role="group" aria-label="Steuerung für Crawler-Netz und Textlauf">
           <label>Lauf <select id="crawlerLauf" aria-label="Crawler-Lauf wählen"></select></label>
-          <button type="button" class="toggle" id="crawlerNeu">Neu laden</button>
+          <label>Seite <select id="textlaufSeite" aria-label="Gecrawlte Seite mit Text wählen"></select></label>
           <button type="button" class="toggle main" id="crawlerAbspielen">Abspielen</button>
+          <button type="button" class="toggle on" id="textlaufPause" aria-pressed="true">Pause</button>
+          <button type="button" class="toggle" id="spiderNeu" title="Crawler-Netz und Textlauf neu laden">Neu</button>
+          <label>Tempo <input type="range" id="textlaufTempo" min="1" max="350" value="15" aria-label="Lesetempo in Wörtern pro Sekunde"><span class="textlaufTempo" id="textlaufTempoWert">15 w/s</span></label>
+          <label>Presets <select id="textlaufPresets" aria-label="Lesetempo-Voreinstellung"></select></label>
           <button type="button" class="toggle on" data-opt="spinne" aria-pressed="true">Spinne</button>
           <button type="button" class="toggle on" data-opt="zitate" aria-pressed="true">Zitate</button>
           <button type="button" class="toggle on" data-opt="frontier" aria-pressed="true">Frontier</button>
         </div>
-        <div class="kpis nacht-kpis" id="crawlerKpis"></div>
-        <div class="netzWrap"><canvas id="crawlerCanvas" width="640" height="420" role="img" aria-label="Crawler-Netz"></canvas></div>
-        <div class="nacht-status" id="crawlerHinweis"></div>
-        <div class="grid2">
-          <div class="list" id="crawlerDetail"><div class="empty">Knoten anklicken für Details.</div></div>
-          <div class="list scroll" id="crawlerFreigaben"><div class="empty">Keine offenen Freigaben.</div></div>
-        </div>
-      </div>
-      <div class="panel" id="textlaufPanel">
-        <div class="ph">Textlauf<span class="sp"></span><span class="tag" id="textlaufTag">–</span></div>
-        <div class="crawlerBar" id="textlaufOptionen">
-          <label>Seite <select id="textlaufSeite" aria-label="Gecrawlte Seite mit Text wählen"></select></label>
-          <button type="button" class="toggle on" id="textlaufPause" aria-pressed="true">Pause</button>
-          <button type="button" class="toggle" id="textlaufNeu">Neu</button>
-          <label>Tempo <input type="range" id="textlaufTempo" min="1" max="350" value="15" aria-label="Lesetempo in Wörtern pro Sekunde"></label>
-          <span class="textlaufTempo" id="textlaufTempoWert">15 w/s</span>
-          <div class="textlaufPresets" id="textlaufPresets"></div>
-        </div>
-        <div class="netzWrap"><canvas id="textlaufCanvas" height="440" role="img" aria-label="Spinne läuft über den gespeicherten Haupttext einer gecrawlten Seite und markiert Zitate"></canvas></div>
-        <div class="nacht-status" id="textlaufHinweis"></div>
-      </div>
-      <div class="panel" id="nachtPanel">
-        <div class="ph">Nachtbetrieb<span class="sp"></span><span class="tag" id="nachtTag">–</span></div>
-        <div class="kpis nacht-kpis" id="nachtKpis"></div>
-        <div class="card" id="nachtDetail"><div class="empty">Noch kein Nachtlauf geladen.</div></div>
-      </div>
-      <div class="panel" id="bewertungPanel">
-        <div class="ph">Kernaussagen<span class="sp"></span><span class="tag" id="bewertungTag">–</span></div>
-        <div class="kpis nacht-kpis" id="bewertungKpis"></div>
-        <div class="grid2">
-          <div class="list scroll" id="bewertungClaims"><div class="empty">Noch keine Kernaussagen.</div></div>
-          <div class="tw" id="bewertungQuellen"><div class="empty">Noch keine Quellenreputation.</div></div>
-        </div>
-      </div>
-      <div class="panel" id="missionPanel">
-        <div class="ph">Missionen<span class="sp"></span><span class="tag" id="missionTag">–</span></div>
-        <div class="kpis nacht-kpis" id="missionKpis"></div>
-        <div class="mission-form">
-          <label>Titel<input id="missionTitel" maxlength="200" placeholder="z. B. EZB Leitzins"></label>
-          <label>Auftrag<textarea id="missionAuftrag" rows="2" maxlength="4000" placeholder="Welche Frage soll aus den gespeicherten Kernaussagen beantwortet werden?"></textarea></label>
-          <div class="mission-row">
-            <label>Priorität<select id="missionPrio"><option value="niedrig">niedrig</option><option value="mittel" selected>mittel</option><option value="hoch">hoch</option><option value="kritisch">kritisch</option></select></label>
-            <button type="button" class="toggle main" id="missionBtn">Mission anlegen &amp; starten</button>
+        <div class="panel" id="crawlerPanel">
+          <div class="ph">Crawler-Netz<span class="sp"></span><span class="tag" id="crawlerTag">–</span></div>
+          <div class="netzWrap"><canvas id="crawlerCanvas" width="640" height="420" role="img" aria-label="Crawler-Netz"></canvas></div>
+          <div class="nacht-status" id="crawlerHinweis"></div>
+          <div class="grid2">
+            <div class="list" id="crawlerDetail"><div class="empty">Knoten anklicken für Details.</div></div>
+            <div class="list scroll" id="crawlerFreigaben"><div class="empty">Keine offenen Freigaben.</div></div>
           </div>
         </div>
-        <div class="list scroll" id="missionList"><div class="empty">Noch keine Missionen.</div></div>
+        <div class="panel" id="textlaufPanel">
+          <div class="ph">Textlauf<span class="sp"></span><span class="tag" id="textlaufTag">–</span></div>
+          <div class="netzWrap"><canvas id="textlaufCanvas" height="440" role="img" aria-label="Spinne läuft über den gespeicherten Haupttext einer gecrawlten Seite und markiert Zitate"></canvas></div>
+          <div class="nacht-status" id="textlaufHinweis"></div>
+        </div>
       </div>
-      <div class="panel" id="graphPanel">
-        <div class="ph">Wissensgraph<span class="sp"></span><span class="tag" id="graphTag">–</span>
-          <div class="tabs" id="graphWindow" role="group" aria-label="Zeitraum für den Wissensgraph">
-            <button type="button" class="tab" data-w="24h">24 h</button>
-            <button type="button" class="tab on" data-w="7d">7 Tage</button>
-            <button type="button" class="tab" data-w="30d">30 Tage</button>
-            <button type="button" class="tab" data-w="alle">Alle</button>
+      <div class="spider-reiter" id="spiderReiterAnalyse" role="tabpanel" aria-labelledby="spiderTabAnalyse" hidden>
+        <div class="panel" id="bewertungPanel">
+          <div class="ph">Kernaussagen<span class="sp"></span><span class="tag" id="bewertungTag">–</span></div>
+          <div class="kpis nacht-kpis" id="bewertungKpis"></div>
+          <div class="grid2">
+            <div class="list scroll" id="bewertungClaims"><div class="empty">Noch keine Kernaussagen.</div></div>
+            <div class="tw" id="bewertungQuellen"><div class="empty">Noch keine Quellenreputation.</div></div>
           </div>
         </div>
-        <div class="kpis nacht-kpis" id="graphKpis"></div>
-        <div class="grid2">
-          <div class="list scroll" id="graphNodes"><div class="empty">Noch kein Graph geladen.</div></div>
-          <div class="tw" id="graphEdges"><div class="empty">Noch keine Kanten.</div></div>
-        </div>
-      </div>
-      <div class="panel" id="kalibrierungPanel">
-        <div class="ph">Prognosekontrolle<span class="sp"></span><span class="tag" id="kalibrierungTag">–</span></div>
-        <div class="kpis nacht-kpis" id="kalibrierungKpis"></div>
-        <div class="grid2">
-          <div class="list scroll" id="kalibrierungList"><div class="empty">Noch keine Prognosen.</div></div>
-          <div class="tw" id="kalibrierungKlassen"><div class="empty">Noch keine Kalibrierung.</div></div>
-        </div>
-        <div class="nacht-status pad" id="kalibrierungHinweis"></div>
-        <div class="mission-form forecast-form">
-          <label>Neue Marktprognose<input id="forecastAussage" maxlength="500" placeholder="z. B. EURUSD steigt in 24 Stunden"></label>
-          <div class="mission-row">
-            <label>Symbol<input id="forecastSymbol" maxlength="20" placeholder="EURUSD"></label>
-            <label>Erwartung<select id="forecastErwartung"><option value="steigt">steigt</option><option value="sinkt">sinkt</option><option value="unveraendert">unverändert</option></select></label>
-            <label>Horizont<input id="forecastHorizont" maxlength="12" value="24h"></label>
-            <label>Konfidenz<input id="forecastKonfidenz" type="number" min="0" max="1" step="0.05" value="0.5"></label>
-            <button type="button" class="toggle main" id="forecastBtn">Prognose anlegen</button>
+        <div class="panel" id="graphPanel">
+          <div class="ph">Wissensgraph<span class="sp"></span><span class="tag" id="graphTag">–</span>
+            <div class="tabs" id="graphWindow" role="group" aria-label="Zeitraum für den Wissensgraph">
+              <button type="button" class="tab" data-w="24h">24 h</button>
+              <button type="button" class="tab on" data-w="7d">7 Tage</button>
+              <button type="button" class="tab" data-w="30d">30 Tage</button>
+              <button type="button" class="tab" data-w="alle">Alle</button>
+            </div>
           </div>
-          <small>Nur prüfbare M15-Prognosen. Die Kontrolle nutzt gespeicherte Kerzen; ohne Kurs nach Fälligkeit bleibt die Prognose offen. Paper-Trading bleibt unverändert.</small>
+          <div class="kpis nacht-kpis" id="graphKpis"></div>
+          <div class="grid2">
+            <div class="list scroll" id="graphNodes"><div class="empty">Noch kein Graph geladen.</div></div>
+            <div class="tw" id="graphEdges"><div class="empty">Noch keine Kanten.</div></div>
+          </div>
+        </div>
+        <div class="panel" id="kalibrierungPanel">
+          <div class="ph">Prognosekontrolle<span class="sp"></span><span class="tag" id="kalibrierungTag">–</span></div>
+          <div class="kpis nacht-kpis" id="kalibrierungKpis"></div>
+          <div class="grid2">
+            <div class="list scroll" id="kalibrierungList"><div class="empty">Noch keine Prognosen.</div></div>
+            <div class="tw" id="kalibrierungKlassen"><div class="empty">Noch keine Kalibrierung.</div></div>
+          </div>
+          <div class="nacht-status pad" id="kalibrierungHinweis"></div>
+          <div class="mission-form forecast-form">
+            <label>Neue Marktprognose<input id="forecastAussage" maxlength="500" placeholder="z. B. EURUSD steigt in 24 Stunden"></label>
+            <div class="mission-row">
+              <label>Symbol<input id="forecastSymbol" maxlength="20" placeholder="EURUSD"></label>
+              <label>Erwartung<select id="forecastErwartung"><option value="steigt">steigt</option><option value="sinkt">sinkt</option><option value="unveraendert">unverändert</option></select></label>
+              <label>Horizont<input id="forecastHorizont" maxlength="12" value="24h"></label>
+              <label>Konfidenz<input id="forecastKonfidenz" type="number" min="0" max="1" step="0.05" value="0.5"></label>
+              <button type="button" class="toggle main" id="forecastBtn">Prognose anlegen</button>
+            </div>
+            <small>Nur prüfbare M15-Prognosen. Die Kontrolle nutzt gespeicherte Kerzen; ohne Kurs nach Fälligkeit bleibt die Prognose offen. Paper-Trading bleibt unverändert.</small>
+          </div>
         </div>
       </div>
-      <div class="grid2">
-        <div class="panel"><div class="ph">Zuletzt gelesen<span class="sp"></span><span class="tag" id="spiderTag"></span></div><div class="list scroll" id="spiderList"></div></div>
-        <div class="panel"><div class="ph">Quellenqualität<span class="sp"></span><span class="tag">aus echten Läufen</span></div><div class="tw" id="spiderQuellen"></div></div>
-      </div>
-      <div class="grid2">
-        <div class="panel"><div class="ph">Forschungsaufträge<span class="sp"></span><span class="tag" id="intelTag"></span></div><div class="list scroll" id="intelAuftraege"></div></div>
-        <div class="panel"><div class="ph">Weiterleitungen</div><div class="list scroll" id="intelWeiter"></div></div>
+      <div class="spider-reiter" id="spiderReiterAuftraege" role="tabpanel" aria-labelledby="spiderTabAuftraege" hidden>
+        <div class="panel" id="missionPanel">
+          <div class="ph">Missionen<span class="sp"></span><span class="tag" id="missionTag">–</span></div>
+          <div class="kpis nacht-kpis" id="missionKpis"></div>
+          <div class="mission-form">
+            <label>Titel<input id="missionTitel" maxlength="200" placeholder="z. B. EZB Leitzins"></label>
+            <label>Auftrag<textarea id="missionAuftrag" rows="2" maxlength="4000" placeholder="Welche Frage soll aus den gespeicherten Kernaussagen beantwortet werden?"></textarea></label>
+            <div class="mission-row">
+              <label>Priorität<select id="missionPrio"><option value="niedrig">niedrig</option><option value="mittel" selected>mittel</option><option value="hoch">hoch</option><option value="kritisch">kritisch</option></select></label>
+              <button type="button" class="toggle main" id="missionBtn">Mission anlegen &amp; starten</button>
+            </div>
+          </div>
+          <div class="list scroll" id="missionList"><div class="empty">Noch keine Missionen.</div></div>
+        </div>
+        <div class="grid2">
+          <div class="panel"><div class="ph">Forschungsaufträge<span class="sp"></span><span class="tag" id="intelTag"></span></div><div class="list scroll" id="intelAuftraege"></div></div>
+          <div class="panel"><div class="ph">Weiterleitungen</div><div class="list scroll" id="intelWeiter"></div></div>
+        </div>
       </div>
     </section>
   </main>
 </div>
 <script src="/static/ship-gross.js?v=2"></script>
-<script type="module" src="/static/js/main.js?v=23"></script>
+<script type="module" src="/static/js/main.js?v=26"></script>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 </body>
 </html>

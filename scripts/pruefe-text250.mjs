@@ -49,6 +49,19 @@ import { chromium } from 'playwright';
 const LANGS = 'Donaudampfschifffahrtsgesellschaftskapitänsmützenhalterungsverordnung';
 const LANGES_LABEL = 'Bevölkerungsentwicklungsprognoseberechnungsgrundlagenverordnung';
 const STANDARD_ANSICHTEN = ['overview', 'risk', 'lab', 'strat', 'research', 'globe', 'betrieb', 'ship', 'spider', 'kb', 'agents', 'konf'];
+
+/* #/spider zeigt vier Unteransichten als Reiter. Gemessen wird jeder Reiter
+   einzeln, weil ein verborgener Reiter keine Geometrie hat. Fehlt die
+   Reiterleiste, bleibt es beim alten Verhalten (nur die sichtbare Ansicht). */
+const SPIDER_REITER = ['ueberblick', 'crawler', 'analyse', 'auftraege'];
+
+async function oeffneSpiderReiter(page, reiter) {
+  const knopf = page.locator(`#spiderTabs [data-spider-tab="${reiter}"]`);
+  if (!(await knopf.count())) return false;
+  await knopf.click();
+  await page.waitForTimeout(120);
+  return true;
+}
 // Der Lab-Refresh-Test läuft als eigener 360px/lab-Lauf, unabhängig von
 // Reihenfolge oder Inhalt von --breiten.
 const LAB_FOKUS_BREITE = 360;
@@ -203,6 +216,8 @@ async function pruefeClaimMetadaten(browser, url, breite) {
     );
     await page.locator('.nav[data-v="spider"]').click();
     await page.waitForTimeout(WARTEZEIT.spider);
+    // Die Kernaussagen stehen im Reiter «Analyse»; nur dort gibt es Geometrie.
+    await oeffneSpiderReiter(page, 'analyse');
     return [...seitenfehler, ...await pruefeClaimMetadatenAufSeite(page, breite)];
   } finally {
     await page.close();
@@ -320,45 +335,53 @@ async function pruefe240Ansichten(browser, url, ansichten) {
           return /live|API-FEHLER|keine Daten/.test(text);
         }, null, { timeout: 5000 });
       }
-      const stand = await page.evaluate(() => {
-        const top = document.querySelector('.top');
-        const side = document.querySelector('.side');
-        const sideKasten = side?.getBoundingClientRect();
-        const navs = side ? [...side.querySelectorAll('.nav')] : [];
-        return {
-          viewport: innerWidth,
-          doc: document.documentElement.scrollWidth,
-          top: top?.scrollWidth || 0,
-          topClient: top?.clientWidth || 0,
-          side: side?.scrollWidth || 0,
-          sideClient: side?.clientWidth || 0,
-          navAnzahl: navs.length,
-          navAussen: sideKasten ? navs.filter(n => {
-            const kasten = n.getBoundingClientRect();
-            return kasten.left < sideKasten.left - 1 || kasten.right > sideKasten.right + 1;
-          }).length : 0,
-        };
-      });
+      const reiterFolge = ansicht === 'spider' ? SPIDER_REITER : [null];
       const ansichtBefund = [];
-      if (stand.doc > stand.viewport + 1) {
-        ansichtBefund.push(`Seite ${stand.doc}>${stand.viewport}`);
+      let stand = null;
+      for (const reiter of reiterFolge) {
+        if (reiter) await oeffneSpiderReiter(page, reiter);
+        const vorne = reiter ? `${reiter}: ` : '';
+        stand = await page.evaluate(() => {
+          const top = document.querySelector('.top');
+          const side = document.querySelector('.side');
+          const sideKasten = side?.getBoundingClientRect();
+          const navs = side ? [...side.querySelectorAll('.nav')] : [];
+          return {
+            viewport: innerWidth,
+            doc: document.documentElement.scrollWidth,
+            top: top?.scrollWidth || 0,
+            topClient: top?.clientWidth || 0,
+            side: side?.scrollWidth || 0,
+            sideClient: side?.clientWidth || 0,
+            navAnzahl: navs.length,
+            navAussen: sideKasten ? navs.filter(n => {
+              const kasten = n.getBoundingClientRect();
+              return kasten.left < sideKasten.left - 1 || kasten.right > sideKasten.right + 1;
+            }).length : 0,
+          };
+        });
+        if (stand.doc > stand.viewport + 1) {
+          ansichtBefund.push(`${vorne}Seite ${stand.doc}>${stand.viewport}`);
+        }
+        if (stand.top > stand.topClient + 1) {
+          ansichtBefund.push(`${vorne}Kopf ${stand.top}>${stand.topClient}`);
+        }
+        if (stand.side > stand.sideClient + 1) {
+          ansichtBefund.push(`${vorne}Navigation ${stand.side}>${stand.sideClient}`);
+        }
+        if (stand.navAnzahl !== 10) {
+          ansichtBefund.push(`${vorne}Navigationspunkte ${stand.navAnzahl} statt 10`);
+        }
+        if (stand.navAussen) {
+          ansichtBefund.push(`${vorne}Navigationspunkte ausserhalb ${stand.navAussen}`);
+        }
+        const geometrie = await pruefeGeometrie(page, ansicht);
+        geometrieAnzahl++;
+        ansichtBefund.push(...geometrie.map(text => `${vorne}${text}`));
+        if (geometrie.length) {
+          geometrieBefunde.push(...geometrie.map(text => `240px/${ansicht}: ${vorne}${text}`));
+        }
       }
-      if (stand.top > stand.topClient + 1) {
-        ansichtBefund.push(`Kopf ${stand.top}>${stand.topClient}`);
-      }
-      if (stand.side > stand.sideClient + 1) {
-        ansichtBefund.push(`Navigation ${stand.side}>${stand.sideClient}`);
-      }
-      if (stand.navAnzahl !== 10) {
-        ansichtBefund.push(`Navigationspunkte ${stand.navAnzahl} statt 10`);
-      }
-      if (stand.navAussen) {
-        ansichtBefund.push(`Navigationspunkte ausserhalb ${stand.navAussen}`);
-      }
-      const geometrie = await pruefeGeometrie(page, ansicht);
-      geometrieAnzahl++;
-      ansichtBefund.push(...geometrie);
-      if (geometrie.length) geometrieBefunde.push(...geometrie.map(text => `240px/${ansicht}: ${text}`));
       ergebnisse.push({ ansicht, ...stand, ok: ansichtBefund.length === 0 });
       if (ansichtBefund.length) {
         befund.push(`240px/${ansicht}: ${ansichtBefund.join(', ')}`);
@@ -376,10 +399,12 @@ async function pruefe240Ansichten(browser, url, ansichten) {
 }
 
 /**
- * Prüft das Textlauf-Panel bei 240 px. Der Canvas darf die Seite nicht
- * überlaufen, und die Bedienleiste (Seite, Pause, Tempo, Voreinstellungen)
- * muss umbrechen statt seitlich herauszuragen. Der Fall prüft nur Layout;
- * ob Text vorliegt, hängt von den Crawler-Daten ab.
+ * Prüft den Textlauf im Reiter «Crawler» bei 240 px. Der Canvas darf die Seite
+ * nicht überlaufen, die eine gemeinsame Steuerleiste (Lauf, Seite, Abspielen,
+ * Pause, Tempo, Presets als Auswahl) muss umbrechen statt seitlich
+ * herauszuragen, und die Kennzahlen der beiden Canvas-Panels müssen in einem
+ * Streifen über den Reitern liegen. Der Fall prüft nur Layout und
+ * Steuerelemente; ob Text vorliegt, hängt von den Crawler-Daten ab.
  */
 async function pruefeTextlaufPanel(browser, url) {
   const page = await browser.newPage({ viewport: { width: 240, height: 900 }, deviceScaleFactor: 1 });
@@ -394,18 +419,31 @@ async function pruefeTextlaufPanel(browser, url) {
     if (await nav.count()) await nav.click();
     else await page.evaluate(v => zeige(v), 'spider');
     await page.waitForTimeout(WARTEZEIT.spider);
+    await oeffneSpiderReiter(page, 'crawler');
     const panel = page.locator('#textlaufPanel');
     if (!(await panel.count())) return ['Textlauf-Panel fehlt in #/spider'];
-    await panel.scrollIntoViewIfNeeded();
+    await page.evaluate(() => document.querySelector('#spiderSteuerung')?.scrollIntoView({ block: 'center' }));
     await page.waitForTimeout(200);
     const stand = await page.evaluate(() => {
       const rahmen = document.querySelector('#textlaufPanel');
       const canvas = document.querySelector('#textlaufCanvas');
-      const leiste = document.querySelector('#textlaufOptionen');
+      const leiste = document.querySelector('#spiderSteuerung');
+      const streifen = document.querySelector('#spiderNetzKpis');
+      const presets = document.querySelector('#textlaufPresets');
       const wrap = canvas?.closest('.netzWrap');
       const kasten = rahmen?.getBoundingClientRect();
+      const teile = ['crawlerLauf', 'textlaufSeite', 'crawlerAbspielen', 'textlaufPause',
+        'spiderNeu', 'textlaufTempo', 'textlaufTempoWert', 'textlaufPresets'];
       return {
         canvas: !!canvas,
+        steuerung: !!leiste,
+        teileFehlen: leiste ? teile.filter(id => !document.getElementById(id)) : teile,
+        presetsAuswahl: presets?.tagName === 'SELECT',
+        presetsAnzahl: presets?.options.length || 0,
+        streifen: !!streifen,
+        streifenTeile: streifen
+          ? ['netzKpis', 'crawlerKpis'].filter(id => !streifen.querySelector('#' + id))
+          : ['netzKpis', 'crawlerKpis'],
         viewport: innerWidth,
         doc: document.documentElement.scrollWidth,
         panelScroll: rahmen?.scrollWidth || 0,
@@ -418,6 +456,16 @@ async function pruefeTextlaufPanel(browser, url) {
       };
     });
     if (!stand.canvas) return ['Textlauf-Canvas fehlt'];
+    if (!stand.steuerung) befunde.push('gemeinsame Steuerleiste fehlt');
+    if (stand.teileFehlen.length) {
+      befunde.push(`Steuerleiste ohne ${stand.teileFehlen.join(', ')}`);
+    }
+    if (!stand.presetsAuswahl) befunde.push('Presets sind keine Auswahl');
+    if (stand.presetsAnzahl < 6) befunde.push(`Presets nur ${stand.presetsAnzahl} Einträge`);
+    if (!stand.streifen) befunde.push('Kennzahlen-Streifen über den Reitern fehlt');
+    if (stand.streifenTeile.length) {
+      befunde.push(`Streifen ohne ${stand.streifenTeile.join(', ')}`);
+    }
     if (stand.doc > stand.viewport + 1) befunde.push(`Seite ${stand.doc}>${stand.viewport}`);
     if (stand.panelScroll > stand.panelClient + 1) {
       befunde.push(`Panel ${stand.panelScroll}>${stand.panelClient}`);
@@ -431,6 +479,118 @@ async function pruefeTextlaufPanel(browser, url) {
     if (stand.panelRechts > stand.viewport + 1) {
       befunde.push(`Panel ragt bis ${Math.round(stand.panelRechts)} bei ${stand.viewport}px`);
     }
+  } finally {
+    await page.close();
+  }
+  return befunde;
+}
+
+/**
+ * Belegt, dass die vier Spider-Reiter wirklich umschalten: je Reiter genau ein
+ * sichtbares Panel, stimmige `aria-selected`-/`tabindex`-Werte und Fokus auf dem
+ * gewählten Reiter – per Klick und per Pfeiltaste. Danach wird die Reiterleiste
+ * entfernt: ohne sie muss wie früher alles untereinander sichtbar bleiben,
+ * ohne horizontalen Überlauf. Der Fall prüft Verhalten, keine Zahlen.
+ */
+async function pruefeSpiderReiter(browser, url) {
+  const page = await browser.newPage({ viewport: { width: 360, height: 900 }, deviceScaleFactor: 1 });
+  const befunde = [];
+  const reiter = {
+    ueberblick: 'spiderReiterUeberblick',
+    crawler: 'spiderReiterCrawler',
+    analyse: 'spiderReiterAnalyse',
+    auftraege: 'spiderReiterAuftraege',
+  };
+  const zustand = () => page.evaluate(() => {
+    const alle = [...document.querySelectorAll('#v-spider .spider-reiter')];
+    const sichtbar = alle.filter(r => !r.hidden && r.getClientRects().length > 0);
+    const knoepfe = [...document.querySelectorAll('#spiderTabs [data-spider-tab]')];
+    return {
+      sichtbar: sichtbar.map(r => r.id),
+      versteckt: alle.filter(r => r.hidden || r.getClientRects().length === 0).length,
+      gewaehlt: knoepfe.filter(k => k.getAttribute('aria-selected') === 'true').map(k => k.dataset.spiderTab),
+      tabindex: Object.fromEntries(knoepfe.map(k => [k.dataset.spiderTab, k.tabIndex])),
+      fokus: document.activeElement?.dataset?.spiderTab || document.activeElement?.id || '',
+      doc: document.documentElement.scrollWidth,
+      viewport: innerWidth,
+    };
+  });
+  try {
+    await page.goto(`${url}/`, { waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(
+      () => (document.querySelector('#cMode')?.textContent || '').trim().length > 2,
+      null, { timeout: 15000 },
+    );
+    const nav = page.locator('.nav[data-v="spider"]');
+    if (await nav.count()) await nav.click();
+    else await page.evaluate(v => zeige(v), 'spider');
+    await page.waitForTimeout(WARTEZEIT.spider);
+
+    if (!(await page.locator('#spiderTabs').count())) {
+      // Kein Reiterbalken im Markup: das alte Verhalten muss bleiben.
+      const stand = await page.evaluate(() => {
+        const alle = [...document.querySelectorAll('#v-spider .spider-reiter')];
+        return { anzahl: alle.length, offen: alle.filter(r => !r.hidden && r.getClientRects().length > 0).length };
+      });
+      if (stand.anzahl !== 4) befunde.push(`${stand.anzahl} Reiter statt 4`);
+      if (stand.offen !== stand.anzahl) befunde.push(`ohne Reiterleiste nur ${stand.offen}/${stand.anzahl} sichtbar`);
+      return befunde;
+    }
+
+    for (const name of Object.keys(reiter)) {
+      const knopf = page.locator(`#spiderTabs [data-spider-tab="${name}"]`);
+      if (!(await knopf.count())) {
+        befunde.push(`Reiter ${name}: Knopf fehlt`);
+        continue;
+      }
+      await knopf.click();
+      await page.waitForTimeout(200);
+      const stand = await zustand();
+      if (stand.sichtbar.length !== 1) {
+        befunde.push(`Reiter ${name}: ${stand.sichtbar.length} Panels sichtbar (${stand.sichtbar.join(', ') || 'keine'})`);
+      } else if (stand.sichtbar[0] !== reiter[name]) {
+        befunde.push(`Reiter ${name}: sichtbar ist ${stand.sichtbar[0]} statt ${reiter[name]}`);
+      }
+      if (stand.versteckt !== 3) befunde.push(`Reiter ${name}: ${stand.versteckt} Panels versteckt statt 3`);
+      if (stand.gewaehlt.length !== 1 || stand.gewaehlt[0] !== name) {
+        befunde.push(`Reiter ${name}: aria-selected auf ${stand.gewaehlt.join(', ') || 'keinem Knopf'}`);
+      }
+      for (const [anderer, wert] of Object.entries(stand.tabindex)) {
+        const soll = anderer === name ? 0 : -1;
+        if (wert !== soll) befunde.push(`Reiter ${name}: tabindex ${anderer} ist ${wert}, erwartet ${soll}`);
+      }
+      if (stand.fokus !== name) befunde.push(`Reiter ${name}: Fokus auf ${stand.fokus || 'nichts'}`);
+      if (stand.doc > stand.viewport + 1) befunde.push(`Reiter ${name}: Seite ${stand.doc}>${stand.viewport}`);
+    }
+
+    // Pfeiltaste: Auswahl, Fokus und Panel wandern gemeinsam weiter.
+    await page.locator('#spiderTabs [data-spider-tab="ueberblick"]').focus();
+    await page.keyboard.press('ArrowRight');
+    await page.waitForTimeout(250);
+    const pfeil = await zustand();
+    if (pfeil.gewaehlt[0] !== 'crawler' || pfeil.fokus !== 'crawler' || pfeil.sichtbar[0] !== 'spiderReiterCrawler') {
+      befunde.push('Pfeiltaste: Auswahl ' + (pfeil.gewaehlt.join(', ') || 'keine')
+        + `, Fokus ${pfeil.fokus || 'nichts'}, sichtbar ${pfeil.sichtbar.join(', ') || 'keine'}`);
+    }
+
+    // Ohne Reiterleiste bleibt das alte Verhalten: alles sichtbar, kein Überlauf.
+    await page.evaluate(v => {
+      document.querySelector('#spiderTabs')?.remove();
+      zeige(v);
+    }, 'spider');
+    await page.waitForTimeout(400);
+    const ohne = await page.evaluate(() => {
+      const alle = [...document.querySelectorAll('#v-spider .spider-reiter')];
+      return {
+        anzahl: alle.length,
+        versteckt: alle.filter(r => r.hidden || r.getClientRects().length === 0).length,
+        doc: document.documentElement.scrollWidth,
+        viewport: innerWidth,
+      };
+    });
+    if (ohne.anzahl !== 4) befunde.push(`ohne Reiterleiste: ${ohne.anzahl} Reiter statt 4`);
+    if (ohne.versteckt) befunde.push(`ohne Reiterleiste: ${ohne.versteckt} Panels versteckt`);
+    if (ohne.doc > ohne.viewport + 1) befunde.push(`ohne Reiterleiste: Seite ${ohne.doc}>${ohne.viewport}`);
   } finally {
     await page.close();
   }
@@ -3577,7 +3737,7 @@ async function main() {
   const browser = await chromium.launch({ headless: true });
   const fehler = [];
   const hinweise = new Set();
-  let tabellenGesamt = 0, zellenGesamt = 0, bilderGesamt = 0, tooltipGesamt = 0, tastaturGesamt = 0, refreshGesamt = 0, refreshNegativGesamt = 0, labFokusGesamt = 0, inhaltGesamt = 0, agentenPruefungen = 0, legendeGesamt = 0, legendeDesktopGeprueft = 0, kopfGeprueft = 0, schmaleAnsichten = 0, schreibwegeGesamt = 0, claimPruefungen = 0, geometrieGesamt = 0, labGuardGesamt = 0, labPauseGesamt = 0, listenUmsortierungGesamt = 0, taktGesamt = 0, textlaufGeprueft = 0;
+  let tabellenGesamt = 0, zellenGesamt = 0, bilderGesamt = 0, tooltipGesamt = 0, tastaturGesamt = 0, refreshGesamt = 0, refreshNegativGesamt = 0, labFokusGesamt = 0, inhaltGesamt = 0, agentenPruefungen = 0, legendeGesamt = 0, legendeDesktopGeprueft = 0, kopfGeprueft = 0, schmaleAnsichten = 0, schreibwegeGesamt = 0, claimPruefungen = 0, geometrieGesamt = 0, labGuardGesamt = 0, labPauseGesamt = 0, listenUmsortierungGesamt = 0, taktGesamt = 0, textlaufGeprueft = 0, reiterGeprueft = 0;
   const geometrieNachBreite = new Map([[240, []], [280, []], [360, []]]);
 
   try {
@@ -3666,48 +3826,55 @@ async function main() {
         await skaliere(page, 2.5);
         await page.waitForTimeout(150);
 
-        const ansichtBefund = await messeAnsicht(page, ansicht, breite);
-        if (!ansichtBefund.gerendert) ansichtBefund.befunde.push('Ansicht wurde nicht gerendert');
-        for (const text of ansichtBefund.befunde) fehler.push(`${breite}px/${ansicht}: ${text}`);
+        const reiterFolge = ansicht === 'spider' ? SPIDER_REITER : [null];
+        for (const reiter of reiterFolge) {
+          if (reiter) await oeffneSpiderReiter(page, reiter);
+          const vorne = reiter ? `${reiter}: ` : '';
+          const ansichtBefund = await messeAnsicht(page, ansicht, breite);
+          if (!ansichtBefund.gerendert) ansichtBefund.befunde.push('Ansicht wurde nicht gerendert');
+          for (const text of ansichtBefund.befunde) fehler.push(`${breite}px/${ansicht}: ${vorne}${text}`);
 
-        const inhaltsBefunde = await pruefeInhalte(page, ansicht);
-        if (inhaltsBefunde) {
-          inhaltGesamt++;
-          for (const text of inhaltsBefunde) fehler.push(`${breite}px/${ansicht}: ${text}`);
-        }
-        if (ansicht === 'ship') {
-          agentenPruefungen++;
-          legendeGesamt++;
-          for (const text of await pruefeOpsLegende(page)) fehler.push(`${breite}px/${ansicht}: ${text}`);
-        }
+          if (!reiter) {
+            const inhaltsBefunde = await pruefeInhalte(page, ansicht);
+            if (inhaltsBefunde) {
+              inhaltGesamt++;
+              for (const text of inhaltsBefunde) fehler.push(`${breite}px/${ansicht}: ${text}`);
+            }
+            if (ansicht === 'ship') {
+              agentenPruefungen++;
+              legendeGesamt++;
+              for (const text of await pruefeOpsLegende(page)) fehler.push(`${breite}px/${ansicht}: ${text}`);
+            }
 
-        if (ansicht === 'lab') {
-          if (kurveGefunden) {
-            const kurvenBefunde = await pruefeKurvenTooltip(page, ansicht, breite);
-            if (kurvenBefunde) tooltipGesamt++;
-            for (const text of kurvenBefunde || []) fehler.push(`${breite}px/${ansicht}: ${text}`);
-            const tastaturBefunde = await pruefeKurvenTastatur(page, ansicht);
-            if (tastaturBefunde) tastaturGesamt++;
-            for (const text of tastaturBefunde || []) fehler.push(`${breite}px/${ansicht}: ${text}`);
-          } else {
-            hinweise.add('Keine Kapitalkurve im Lab gefunden – Tooltip und Tastatur nicht geprüft.');
+            if (ansicht === 'lab') {
+              if (kurveGefunden) {
+                const kurvenBefunde = await pruefeKurvenTooltip(page, ansicht, breite);
+                if (kurvenBefunde) tooltipGesamt++;
+                for (const text of kurvenBefunde || []) fehler.push(`${breite}px/${ansicht}: ${text}`);
+                const tastaturBefunde = await pruefeKurvenTastatur(page, ansicht);
+                if (tastaturBefunde) tastaturGesamt++;
+                for (const text of tastaturBefunde || []) fehler.push(`${breite}px/${ansicht}: ${text}`);
+              } else {
+                hinweise.add('Keine Kapitalkurve im Lab gefunden – Tooltip und Tastatur nicht geprüft.');
+              }
+            }
           }
-        }
 
-        if (opt.tabellen) {
-          const tabellenBefund = await stresseTabellen(page, ansicht, breite);
-          tabellenGesamt += tabellenBefund.tabellen;
-          zellenGesamt += tabellenBefund.zellen;
-          for (const text of tabellenBefund.befunde) fehler.push(`${breite}px/${ansicht}: ${text}`);
-        }
-        for (const text of await pruefeZoom(page, ansicht)) fehler.push(`${breite}px/${ansicht}: ${text}`);
+          if (opt.tabellen) {
+            const tabellenBefund = await stresseTabellen(page, ansicht, breite);
+            tabellenGesamt += tabellenBefund.tabellen;
+            zellenGesamt += tabellenBefund.zellen;
+            for (const text of tabellenBefund.befunde) fehler.push(`${breite}px/${ansicht}: ${vorne}${text}`);
+          }
+          for (const text of await pruefeZoom(page, ansicht)) fehler.push(`${breite}px/${ansicht}: ${vorne}${text}`);
 
-        if (breite === 280 || breite === 360) {
-          const geometrie = await pruefeGeometrie(page, ansicht);
-          geometrieGesamt++;
-          if (geometrie.length) {
-            geometrieNachBreite.get(breite).push(...geometrie.map(text => `${breite}px/${ansicht}: ${text}`));
-            for (const text of geometrie) fehler.push(`${breite}px/${ansicht}: ${text}`);
+          if (breite === 280 || breite === 360) {
+            const geometrie = await pruefeGeometrie(page, ansicht);
+            geometrieGesamt++;
+            if (geometrie.length) {
+              geometrieNachBreite.get(breite).push(...geometrie.map(text => `${breite}px/${ansicht}: ${vorne}${text}`));
+              for (const text of geometrie) fehler.push(`${breite}px/${ansicht}: ${vorne}${text}`);
+            }
           }
         }
 
@@ -3736,6 +3903,10 @@ async function main() {
       meldeFall('text250.240.spider-textlauf', textlaufBefunde.length === 0, textlaufBefunde.join('; '));
       textlaufGeprueft++;
       for (const text of textlaufBefunde) fehler.push(`240px/spider-textlauf: ${text}`);
+      const reiterBefunde = await pruefeSpiderReiter(browser, opt.url);
+      meldeFall('text250.spider-reiter', reiterBefunde.length === 0, reiterBefunde.join('; '));
+      reiterGeprueft++;
+      for (const text of reiterBefunde) fehler.push(`360px/spider-reiter: ${text}`);
     }
 
     const schreibPage = await browser.newPage({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 1 });
@@ -3772,6 +3943,7 @@ async function main() {
     listenUmsortierung: listenUmsortierungGesamt,
     takt: taktGesamt,
     textlauf: textlaufGeprueft,
+    spiderReiter: reiterGeprueft,
   });
   if (fehler.length) {
     console.error(`\nBefunde: ${fehler.length}`);
@@ -3804,6 +3976,7 @@ async function main() {
   zaehle(labPauseGesamt, 'Lab-Pause');
   zaehle(listenUmsortierungGesamt, 'Listen-Umsortierung');
   zaehle(taktGesamt, 'Refresh-Takt');
+  zaehle(reiterGeprueft, 'Spider-Reiter');
   zaehle(schreibwegeGesamt, 'Schreibwege');
   zaehle(geometrieGesamt, 'Geometrie');
   if (bilderGesamt) teile.push(`${bilderGesamt} Screenshots`);

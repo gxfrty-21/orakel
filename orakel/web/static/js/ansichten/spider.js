@@ -1,11 +1,71 @@
 /* Spider: Quellen, Claims, Nachtbetrieb, Graph und Kalibrierung. */
 import { R, lade } from '../kern/daten.js';
 import { $, esc, kurzZeit, num, pct } from '../kern/helfer.js';
-import { renderCrawlerNetz } from './crawler-netz.js?v=2';
-import { renderTextlauf } from './crawler-textlauf.js?v=3';
+import { renderCrawlerNetz } from './crawler-netz.js?v=4';
+import { renderTextlauf } from './crawler-textlauf.js?v=5';
 
 let nachtDaten = null, nachtFehler = null;
 let graphWindow = '7d', graphDaten = null, kalibrierungDaten = null;
+
+/* ---------- Unteransichten ---------- */
+/* Vier Reiter in derselben Ansicht; kein neuer Menüpunkt. Die Kennzahlen und
+   das Quellen-Netz stehen im Überblick, der Crawler mit Freigaben und Textlauf
+   getrennt, Analyse und Aufträge je für sich. */
+const SPIDER_REITER = ['ueberblick', 'crawler', 'analyse', 'auftraege'];
+let aktiverReiter = 'ueberblick';
+
+const reiterKnopf = name => document.querySelector(`#spiderTabs [data-spider-tab="${name}"]`);
+
+/* Canvas-Inhalte entstehen erst, wenn ihr Reiter sichtbar ist; vorher hätte der
+   Zeichenbereich die Breite 0. */
+function zeichneReiter(name){
+  if(name === 'crawler'){
+    renderCrawlerNetz();
+    renderTextlauf();
+  } else if(name === 'ueberblick'){
+    zeichneNetzCanvas();
+  }
+}
+
+function zeigeSpiderReiter(name, {zeichnen = true} = {}){
+  const ziel = SPIDER_REITER.includes(name) ? name : 'ueberblick';
+  aktiverReiter = ziel;
+  for(const knopf of document.querySelectorAll('#spiderTabs [data-spider-tab]')){
+    const aktiv = knopf.dataset.spiderTab === ziel;
+    knopf.classList.toggle('on', aktiv);
+    knopf.setAttribute('aria-selected', String(aktiv));
+    knopf.tabIndex = aktiv ? 0 : -1;
+  }
+  for(const reiter of document.querySelectorAll('#v-spider .spider-reiter')){
+    reiter.hidden = reiter.id !== `spiderReiter${ziel[0].toUpperCase()}${ziel.slice(1)}`;
+  }
+  if(zeichnen) zeichneReiter(ziel);
+}
+
+function verdrahteReiter(){
+  const leiste = $('#spiderTabs');
+  if(!leiste || leiste.dataset.gebunden) return;
+  leiste.dataset.gebunden = '1';
+  leiste.addEventListener('click', e => {
+    const knopf = e.target.closest('[data-spider-tab]');
+    if(knopf) zeigeSpiderReiter(knopf.dataset.spiderTab);
+  });
+  // Pfeiltasten wie bei einer Reiterleiste üblich; der Fokus bleibt sichtbar.
+  leiste.addEventListener('keydown', e => {
+    const knopf = e.target.closest('[data-spider-tab]');
+    if(!knopf) return;
+    const stelle = SPIDER_REITER.indexOf(knopf.dataset.spiderTab);
+    let ziel = null;
+    if(e.key === 'ArrowRight') ziel = SPIDER_REITER[(stelle + 1) % SPIDER_REITER.length];
+    else if(e.key === 'ArrowLeft') ziel = SPIDER_REITER[(stelle - 1 + SPIDER_REITER.length) % SPIDER_REITER.length];
+    else if(e.key === 'Home') ziel = SPIDER_REITER[0];
+    else if(e.key === 'End') ziel = SPIDER_REITER[SPIDER_REITER.length - 1];
+    if(!ziel) return;
+    e.preventDefault();
+    zeigeSpiderReiter(ziel);
+    reiterKnopf(ziel)?.focus();
+  });
+}
 
 async function ladeNacht(){
   if(!$('#nachtKpis')) return;
@@ -362,9 +422,24 @@ window.addEventListener('resize', () => {
 });
 
 function renderSpider(){
+  // Ohne Reiterleiste (etwa altes Markup oder ein entfernter Balken) bleibt es
+  // beim alten Verhalten: alle Unteransichten stehen untereinander sichtbar.
+  // Kein Inhalt darf hinter einer fehlenden Bedienung verschwinden.
+  if(!$('#spiderTabs')){
+    for(const reiter of document.querySelectorAll('#v-spider .spider-reiter')) reiter.hidden = false;
+    renderCrawlerNetz();
+    renderTextlauf();
+  }
+  verdrahteReiter();
   ladeNacht();
+  // Die Kennzahlen beider Netze stehen im Streifen über den Reitern; das
+  // Crawler-Netz lädt deshalb immer, gezeichnet wird sein Canvas aber erst im
+  // offenen Reiter (vorher hätte es die Breite 0). Der Textlauf wartet auf
+  // seinen Reiter; der aktive Reiter bleibt über Aktualisierungen erhalten.
   renderCrawlerNetz();
-  renderTextlauf();
+  if(aktiverReiter === 'crawler'){
+    renderTextlauf();
+  }
   const sp = R.spider || {};
   const stat = sp.statistik || {};
   const artikel = sp.artikel || [];
