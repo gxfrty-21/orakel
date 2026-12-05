@@ -597,9 +597,9 @@ async function pruefePositionen(browser) {
     // Bei einer Erhöhung der Cache-Buster diese Erwartungen mitziehen: Der Test
     // prüft die gelieferte Kette exakt, nicht nur irgendeine Versionszahl.
     const erwarteteAssets = [
-      [/\/static\/style\.css\?v=115(?![0-9])/, 'style.css?v=115'],
+      [/\/static\/style\.css\?v=118(?![0-9])/, 'style.css?v=118'],
       [/\/static\/css\/raumschiff\.css\?v=112(?![0-9])/, 'raumschiff.css?v=112'],
-      [/\/static\/js\/main\.js\?v=23(?![0-9])/, 'main.js?v=23'],
+      [/\/static\/js\/main\.js\?v=26(?![0-9])/, 'main.js?v=26'],
       [/\/static\/js\/ansichten\/strategien\.js\?v=5(?![0-9])/, 'strategien.js?v=5'],
       [/\/static\/js\/ansichten\/lernen\.js\?v=4(?![0-9])/, 'lernen.js?v=4'],
       [/\/static\/js\/ansichten\/research\.js\?v=5(?![0-9])/, 'research.js?v=5'],
