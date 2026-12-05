@@ -4,9 +4,13 @@
 **Grundlage:** `orakel/nexus/register.toml`
 **Umfang:** 32 Quellen mit `sprache = "en"` (31 RSS/Atom, 1 JSON-API)
 
+**Hinweis (Stand heute):** Das Register enthält inzwischen 46 Quellen, davon
+31 englische; `coindesk` wurde nach dieser Messung entfernt. Die Matrix unten
+bleibt der Snapshot vom 17. November 2026.
+
 Diese Matrix prüft die tatsächlich im Nexus-Register konfigurierten englischen
-Quellen. Der Spider mit seinen elf Feeds aus `config.toml` ist nicht Teil
-dieser Messung; seine vier zusätzlichen Spezialfeeds sind unten im Abschnitt
+Quellen. Der Spider mit seinen 19 Feeds aus `config.toml` ist nicht Teil
+dieser Messung; seine vier Kanal-Feeds sind unten im Abschnitt
 [Spider-Feeds](#spider-feeds-in-configtoml) dokumentiert. Die fünf
 pp-Google-News-Suchen aus dem pp-Probe-Korpus sind ebenfalls keine
 registrierten Feeds.
@@ -129,7 +133,7 @@ chronologische Sortierung.
 ## Spider-Feeds in `config.toml`
 
 **Stand:** 29. November 2026
-**Grundlage:** `config.toml`, `orakel/spider.py`, `orakel/globe.py`
+**Grundlage:** `config.toml` (19 `[[spider.quelle]]`-Einträge), `orakel/spider.py`, `orakel/globe.py`
 **User-Agent:** `OrakelResearchBot/0.1 (Paper-Trading-Forschung; kontaktloser Einzelbetrieb)`
 
 Geprüft wurden nur Quellen, die frei zugänglich sind und deren `robots.txt`

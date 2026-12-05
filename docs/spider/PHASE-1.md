@@ -11,7 +11,7 @@
 | Modul | Aufgabe |
 |---|---|
 | `orakel/nexus/quellen.py` | Register laden und fachlich prüfen (IDs, Typen, URLs, Land, Sprache, Gewicht, Intervall) |
-| `orakel/nexus/register.toml` | 47 Quellen: 46 RSS/Atom plus Hacker News als `json_api` |
+| `orakel/nexus/register.toml` | 46 Quellen: 45 RSS/Atom plus Hacker News als `json_api` |
 | `orakel/nexus/abruf.py` | bedingte HTTP-Anfragen mit ETag/Last-Modified, Rate-Limit pro Host, Fehlerbudget, Größenlimit, HTML-Abwehr |
 | `orakel/nexus/feeds.py` | Parser für RSS 2.0, RSS 1.0 (RDF) und Atom, inklusive relativer Links |
 | `orakel/nexus/hackernews.py` | offizielle Firebase-API: `topstories` und `item`, filtert tote Beiträge und Kommentare |
@@ -21,12 +21,12 @@
 
 ## 2. Register (gemessen, nicht behauptet)
 
-Jede der 47 Quellen wurde vor der Aufnahme **real abgerufen**. Aus 51
-Kandidaten wurden 46 Feeds mit gültigem XML und mindestens einem Eintrag:
+Jede der 46 Quellen wurde vor der Aufnahme **real abgerufen**. Aus 51
+Kandidaten wurden 45 Feeds mit gültigem XML und mindestens einem Eintrag:
 
 | Sprache | Quellen |
 |---|---|
-| en | 32 |
+| en | 31 |
 | de | 11 |
 | it | 2 |
 | es | 1 |

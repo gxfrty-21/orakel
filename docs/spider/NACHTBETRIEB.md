@@ -271,7 +271,7 @@ curl -s 'http://127.0.0.1:8000/api/nexus/claims?limit=20' | python -m json.tool
 | Domain-Prüfung | läuft nur, wenn `ORAKEL_DOMAIN` gesetzt ist. Auf Railway gibt es kein Zertifikat im Container; dort ist der Check sinnlos. |
 | Kosten | 0 €. Healthchecks ist kostenlos; SMS/Telefon-Alarme können kostenpflichtig sein. |
 | Fehlermeldungen | landen im Bericht, in `ereignisse` und im Journal. Die Fail-Unit meldet Unit-Fehler, der Python-Lauf seine eigenen Fehler. |
-| Erster Lauf | Der Installer startet einen vollen Lauf; bei 47 Quellen kann das einige Minuten dauern. |
+| Erster Lauf | Der Installer startet einen vollen Lauf; bei 46 Quellen kann das einige Minuten dauern. |
 | Kein SSH | Die Einrichtung auf der VM muss von dir ausgeführt werden; dieser Chat hat keinen Zugang. |
 
 ---
