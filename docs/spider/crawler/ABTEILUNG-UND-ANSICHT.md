@@ -12,7 +12,7 @@ Teil der bestehenden Dashboard-Ansicht `#/spider` („Quellen und Erkenntnisse")
 | Baustein | Fundstelle | Verhalten heute |
 |---|---|---|
 | Spider-Lauf | `orakel/spider.py` | RSS/Atom, `robots.txt` je Host, 1,5 s Mindestabstand, 2 MB Limit, Dubletten über URL + Titel-Hash, Quellenbewertung, Symbolzuordnung |
-| Nexus | `orakel/nexus/` | 47 Quellen mit ETag-Cache, Fehlerbudget |
+| Nexus | `orakel/nexus/` | 46 Quellen mit ETag-Cache, Fehlerbudget |
 | Ansicht | `orakel/web/static/js/main.js` → `renderSpider` in `…/ansichten/spider.js` | Quellen, Artikel, Kernaussagen, Missionen, Kalibrierung |
 | Daten | `GET /api/report`, Block `spider` | Artikel, `quellen_status`, `statistik`, `intervall_minuten` |
 | Lauf starten | `POST /api/spider` | `Spider(...).lauf()`, Ergebnis in `spider_letzter_lauf` |
