@@ -527,6 +527,14 @@
       "ziel": "dateien/orakel/migrations/0012_crawler_weiterleitung.sql"
     },
     {
+      "quelle": "orakel/migrations/0013_veroeffentlichungstermine.down.sql",
+      "ziel": "dateien/orakel/migrations/0013_veroeffentlichungstermine.down.sql"
+    },
+    {
+      "quelle": "orakel/migrations/0013_veroeffentlichungstermine.sql",
+      "ziel": "dateien/orakel/migrations/0013_veroeffentlichungstermine.sql"
+    },
+    {
       "quelle": "orakel/nexus/__init__.py",
       "ziel": "dateien/code/nexus/__init__.py"
     },
@@ -629,6 +637,10 @@
     {
       "quelle": "orakel/strategiebericht.py",
       "ziel": "dateien/orakel/strategiebericht.py"
+    },
+    {
+      "quelle": "orakel/termine.py",
+      "ziel": "dateien/orakel/termine.py"
     },
     {
       "quelle": "orakel/transport.py",
@@ -1373,6 +1385,10 @@
     {
       "quelle": "tests/test_symbol_mapping.py",
       "ziel": "dateien/tests/test_symbol_mapping.py"
+    },
+    {
+      "quelle": "tests/test_termine.py",
+      "ziel": "dateien/tests/test_termine.py"
     },
     {
       "quelle": "tests/test_transport.py",

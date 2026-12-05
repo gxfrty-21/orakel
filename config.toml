@@ -154,6 +154,40 @@ allow_tests = false                 # H3 darf keinen pytest-Subprozess starten
 # Fristen und Broadcast-Limits liegen als company_policies in SQLite.
 erinnerungen_intervall_minuten = 5
 
+[termine]
+# Schritt 7 (05.12.2026): Veröffentlichungstermine aus offiziellen Kalendern
+# (iCal). Ab Termin + verzoegerung_sekunden fragt der Spider gezielt die Feeds
+# der Quelle ab, alle abstand_sekunden erneut, bis eine neue Meldung da ist oder
+# fenster_minuten vorbei sind. Alle Kalender real geladen; robots.txt erlaubt es.
+# Der SNB-Kalender gilt je Jahr: für 2028 die neue Adresse von snb.ch eintragen.
+aktiv = true
+laden_stunden = 24
+verzoegerung_sekunden = 60
+fenster_minuten = 30
+abstand_sekunden = 120
+
+[[termine.kalender]]
+quelle = "snb"
+url = "https://www.snb.ch/public/ical/calendar/de/872f3023-70ea-42a9-8c27-524da3533fb7.ics"   # 2026
+feeds = ["https://www.snb.ch/public/rss/de/mopo", "https://www.snb.ch/public/rss/de/adhoc",
+         "https://www.snb.ch/public/rss/de/pressrel"]
+
+[[termine.kalender]]
+quelle = "snb"
+url = "https://www.snb.ch/public/ical/calendar/de/ac3d067c-1b93-475e-9d22-56045798603d.ics"   # 2027
+feeds = ["https://www.snb.ch/public/rss/de/mopo", "https://www.snb.ch/public/rss/de/adhoc",
+         "https://www.snb.ch/public/rss/de/pressrel"]
+
+[[termine.kalender]]
+quelle = "bls"
+url = "https://www.bls.gov/schedule/news_release/bls.ics"
+feeds = ["https://www.bls.gov/feed/bls_latest.rss"]
+
+[[termine.kalender]]
+quelle = "bea"
+url = "https://www.bea.gov/news/schedule/ics/online-calendar-subscription.ics"
+feeds = ["https://apps.bea.gov/rss/rss.xml"]
+
 [crawler]
 # Spider-Crawler: folgt Links ab den Start-URLs, nur auf Hosts der Whitelist.
 # robots.txt, Crawl-delay und min_abstand_sekunden gelten je Host. Kontakt-

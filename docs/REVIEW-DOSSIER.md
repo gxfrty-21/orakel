@@ -83,6 +83,14 @@ belegte Kandidatenliste, keine feststehende Wahrheit. Prüfe sie gegen den Code.
 > hinweg nur einmal, 8 weitere Tests. Lokal unter Windows gemessen: 1.011 Tests,
 > 17.323 Statements, 78,94 % Coverage, 52.562 Python-Zeilen, 358 versionierte
 > Dateien. Im Linux-CI dieses Pull Requests gemessen: 78,91 % Coverage.
+>
+> **Nachtrag 05.12.2026 (Spider-Crawler, Schritt 7):** Veröffentlichungstermine:
+> offizielle iCal-Kalender (SNB, BLS, BEA) täglich laden, Feeds genau zum Termin
+> gezielt abfragen (`orakel/termine.py`, Migration 0013), Spider-Teillauf ohne
+> Überschreiben der Quellenübersicht, 8 weitere Tests. Lokal unter Windows
+> gemessen: 1.019 Tests, 17.504 Statements, 79,04 % Coverage, 53.056
+> Python-Zeilen, 362 versionierte Dateien. Im Linux-CI dieses Pull Requests
+> gemessen: 79,01 % Coverage.
 
 ## 0. Auftrag an die reviewende KI
 
@@ -174,11 +182,11 @@ Coverage-Job zu diesem Branch. Coverage zählt Statements, nicht Verhalten.
 
 | Kennzahl | Wert |
 |---|---|
-| Tests | **1.011 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
-| Testdateien | 87 |
-| Statements gesamt (`orakel/` + `scripts/`) | 17.323 |
-| Coverage gesamt (Linux/CI) | **78,91 %** |
-| Coverage gesamt (Windows/lokal) | **78,94 %** |
+| Tests | **1.019 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
+| Testdateien | 88 |
+| Statements gesamt (`orakel/` + `scripts/`) | 17.504 |
+| Coverage gesamt (Linux/CI) | **79,01 %** |
+| Coverage gesamt (Windows/lokal) | **79,04 %** |
 | Coverage der vier Kernmodule zusammen | **93,71 %** |
 | CI-Untergrenze Kern | 85 % |
 | Skip-/Xfail-Marker in Tests | 0 |
@@ -244,10 +252,10 @@ Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
 
 | Kennzahl | Wert |
 |---|---|
-| Versionierte Dateien (Mess-Commit) | 358 |
-| Python-Dateien | 180 |
-| Python-Zeilen | 52.562 |
-| Testdateien | 87 |
+| Versionierte Dateien (Mess-Commit) | 362 |
+| Python-Dateien | 182 |
+| Python-Zeilen | 53.056 |
+| Testdateien | 88 |
 | JavaScript-Dateien (`.js`) / ES-Module (`.mjs`) | 24 / 14 |
 | CSS / HTML | 10 / 1 |
 | SQL-Migrationen | 16 (8 hoch, 8 zurück) |

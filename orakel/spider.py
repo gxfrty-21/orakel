@@ -468,9 +468,16 @@ class Spider:
         return gesetzt
 
     # ---------- Lauf ----------
-    def lauf(self) -> dict[str, Any]:
+    def lauf(self, nur_urls: Iterable[str] | None = None) -> dict[str, Any]:
+        """Ein Lauf über alle Quellen; ``nur_urls`` beschränkt ihn auf diese Feeds
+        (Abruf zum Veröffentlichungstermin). Ein solcher Teillauf überschreibt die
+        Übersicht des vollen Laufs im Dashboard nicht."""
         self._prioritaeten_nachziehen()
         quellen = list(self.s.get("quelle") or [])
+        teillauf = nur_urls is not None
+        if teillauf:
+            auswahl_urls = set(nur_urls or ())
+            quellen = [q for q in quellen if str(q.get("url") or "") in auswahl_urls]
         limit = int(self.s["max_artikel_pro_lauf"])
         min_q = float(self.s["min_qualitaet"])
         max_notizen = int(self.s["max_notizen_pro_lauf"])
@@ -581,9 +588,10 @@ class Spider:
         except (TypeError, ValueError):
             intervall = 360
         stand = jetzt()
-        self.db.zustand_setzen("spider_quellen_status", {
-            "stand": stand, "intervall_minuten": intervall, "quellen": quellen_status,
-        })
+        if not teillauf:
+            self.db.zustand_setzen("spider_quellen_status", {
+                "stand": stand, "intervall_minuten": intervall, "quellen": quellen_status,
+            })
         self.db.ereignis(
             "info" if neu else "warnung", "Spider",
             f"{len(quellen)} Quellen, {len(gesammelt)} Artikel gelesen, {neu} neu gespeichert"
@@ -605,5 +613,6 @@ class Spider:
             "statistik": self.db.artikel_statistik(),
         }
         # Auch ein Einzellauf (CLI/Recherche-Knopf) muss im Dashboard sichtbar sein.
-        self.db.zustand_setzen("spider_letzter_lauf", ergebnis)
+        self.db.zustand_setzen("spider_termin_lauf" if teillauf else "spider_letzter_lauf",
+                               ergebnis)
         return ergebnis
