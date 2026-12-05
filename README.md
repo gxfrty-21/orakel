@@ -1418,6 +1418,11 @@ importieren (`.importlinter`).
   zeigt die Seite im Detail. Bei «Bewegung reduzieren» im Betriebssystem gibt
   es keine Animation. Offene Freigaben stehen nur lesend darunter; beantwortet
   werden sie mit `crawler freigabe`. Höchstens 600 Knoten je Ansicht.
+  Beschriftungen überlappen sich nie (`crawler-beschriftung.js`): Auswahl,
+  Startseite, weitergeleitete und zuletzt abgerufene Seiten zuerst, je in
+  einem dunklen Kasten direkt am Knoten oder mit feiner Führungslinie etwas
+  weiter weg; was keinen freien Platz findet, entfällt (Klick zeigt den Namen).
+  Geprüft mit `node scripts/pruefe-crawler-beschriftung.mjs`.
 
 - **Weiterleitung** (Schritt 5, `orakel/crawler/weiterleitung.py`,
   Migration 0012): Nach jedem `crawler start`/`fortsetzen` und nach jedem

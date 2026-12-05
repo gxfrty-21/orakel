@@ -719,6 +719,10 @@
       "ziel": "dateien/web/static/js/ansichten/cockpit.js"
     },
     {
+      "quelle": "orakel/web/static/js/ansichten/crawler-beschriftung.js",
+      "ziel": "dateien/orakel/web/static/js/ansichten/crawler-beschriftung.js"
+    },
+    {
       "quelle": "orakel/web/static/js/ansichten/crawler-netz.js",
       "ziel": "dateien/orakel/web/static/js/ansichten/crawler-netz.js"
     },
@@ -889,6 +893,10 @@
     {
       "quelle": "scripts/pruefe-cluster-screenshotnamen.sh",
       "ziel": "dateien/scripts/pruefe-cluster-screenshotnamen.sh"
+    },
+    {
+      "quelle": "scripts/pruefe-crawler-beschriftung.mjs",
+      "ziel": "dateien/scripts/pruefe-crawler-beschriftung.mjs"
     },
     {
       "quelle": "scripts/pruefe-globe-robustheit.mjs",

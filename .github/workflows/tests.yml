@@ -76,6 +76,11 @@ jobs:
       - name: Betriebs-Vorwarnung prüfen
         run: node scripts/pruefe-betrieb-vorwarnung.mjs
 
+      # Reine Logik der Crawler-Netz-Beschriftungen: keine Überlappung, nichts
+      # verdeckt, im Bild, Führungslinien. Ohne Browser und ohne Server.
+      - name: Crawler-Beschriftung prüfen
+        run: node scripts/pruefe-crawler-beschriftung.mjs
+
       # Als Modul aufrufen, damit das Repo-Root für "import orakel" im Pfad liegt.
       # Protokoll und JUnit-XML werden als Artefakt an den Review-Job gegeben,
       # damit die Suite nur einmal läuft.
