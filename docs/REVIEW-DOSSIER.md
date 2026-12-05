@@ -61,6 +61,13 @@ belegte Kandidatenliste, keine feststehende Wahrheit. Prüfe sie gegen den Code.
 > Windows gemessen: 991 Tests, 17.156 Statements, 78,75 % Coverage, 51.791
 > Python-Zeilen, 349 versionierte Dateien. Im Linux-CI dieses Pull Requests
 > gemessen: 78,72 % Coverage.
+>
+> **Nachtrag 04.12.2026 (Spider-Crawler, Schritt 4):** Netzansicht des
+> Crawlers in `#/spider` (`orakel/crawler/netz.py`, `GET /api/spider/crawler`,
+> `orakel/web/static/js/ansichten/crawler-netz.js`) mit Live-Nachladen,
+> Abspielen und 5 weiteren Tests. Lokal unter Windows gemessen: 996 Tests,
+> 17.210 Statements, 78,82 % Coverage, 51.999 Python-Zeilen, 352 versionierte
+> Dateien. Im Linux-CI dieses Pull Requests gemessen: 78,79 % Coverage.
 
 ## 0. Auftrag an die reviewende KI
 
@@ -152,11 +159,11 @@ Coverage-Job zu diesem Branch. Coverage zählt Statements, nicht Verhalten.
 
 | Kennzahl | Wert |
 |---|---|
-| Tests | **991 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
-| Testdateien | 84 |
-| Statements gesamt (`orakel/` + `scripts/`) | 17.156 |
-| Coverage gesamt (Linux/CI) | **78,72 %** |
-| Coverage gesamt (Windows/lokal) | **78,75 %** |
+| Tests | **996 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
+| Testdateien | 85 |
+| Statements gesamt (`orakel/` + `scripts/`) | 17.210 |
+| Coverage gesamt (Linux/CI) | **78,79 %** |
+| Coverage gesamt (Windows/lokal) | **78,82 %** |
 | Coverage der vier Kernmodule zusammen | **93,71 %** |
 | CI-Untergrenze Kern | 85 % |
 | Skip-/Xfail-Marker in Tests | 0 |
@@ -183,7 +190,7 @@ Niedrige Coverage außerhalb des Kerns (nur Dateien ab 40 Statements):
 | `scripts/seed_widerspruch.py` | 0,0 % | 53 | 53 |
 | `orakel/scheduler.py` | 42,9 % | 70 | 40 |
 | `orakel/sekretariat.py` | 48,7 % | 450 | 231 |
-| `orakel/web.py` | 49,3 % | 580 | 294 |
+| `orakel/web.py` | 49,9 % | 587 | 294 |
 | `scripts/messe_synthetisch.py` | 50,0 % | 274 | 137 |
 | `scripts/soak_abnahme.py` | 50,6 % | 261 | 129 |
 | `scripts/pruefe_doku.py` | 54,3 % | 337 | 154 |
@@ -222,11 +229,11 @@ Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
 
 | Kennzahl | Wert |
 |---|---|
-| Versionierte Dateien (Mess-Commit) | 349 |
-| Python-Dateien | 174 |
-| Python-Zeilen | 51.791 |
-| Testdateien | 84 |
-| JavaScript-Dateien (`.js`) / ES-Module (`.mjs`) | 23 / 14 |
+| Versionierte Dateien (Mess-Commit) | 352 |
+| Python-Dateien | 176 |
+| Python-Zeilen | 51.999 |
+| Testdateien | 85 |
+| JavaScript-Dateien (`.js`) / ES-Module (`.mjs`) | 24 / 14 |
 | CSS / HTML | 10 / 1 |
 | SQL-Migrationen | 16 (8 hoch, 8 zurück) |
 | Markdown-Dateien (Mess-Commit) | 44 |
@@ -245,7 +252,7 @@ Größte Python-Dateien:
 | `scripts/baue_review_paket.py` | 1.312 |
 | `tests/test_data.py` | 1.218 |
 | `orakel/__main__.py` | 1.020 |
-| `orakel/web.py` | 965 |
+| `orakel/web.py` | 976 |
 | `orakel/company/learning.py` | 907 |
 | `tests/test_company.py` | 811 |
 | `orakel/sekretariat.py` | 783 |
@@ -258,7 +265,7 @@ Längste Funktionen (nur `orakel/`):
 
 | Funktion | Zeilen | Ort |
 |---|---:|---|
-| `create_app()` | 757 | `orakel/web.py:180` |
+| `create_app()` | 782 | `orakel/web.py:195` |
 | `baue_globe()` | 383 | `orakel/globe.py:259` |
 | `lauf()` | 273 | `orakel/pipeline.py:237` |
 | `tick()` | 265 | `orakel/kern/paper.py:249` |
