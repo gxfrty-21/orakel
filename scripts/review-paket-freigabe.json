@@ -343,6 +343,10 @@
       "ziel": "dateien/orakel/crawler/speicher.py"
     },
     {
+      "quelle": "orakel/crawler/stuendlich.py",
+      "ziel": "dateien/orakel/crawler/stuendlich.py"
+    },
+    {
       "quelle": "orakel/crawler/url.py",
       "ziel": "dateien/orakel/crawler/url.py"
     },
@@ -1121,6 +1125,10 @@
     {
       "quelle": "tests/test_crawler_routing.py",
       "ziel": "dateien/tests/test_crawler_routing.py"
+    },
+    {
+      "quelle": "tests/test_crawler_stuendlich.py",
+      "ziel": "dateien/tests/test_crawler_stuendlich.py"
     },
     {
       "quelle": "tests/test_crawler_weiterleitung.py",

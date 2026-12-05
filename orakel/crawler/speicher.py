@@ -229,6 +229,19 @@ class Speicher:
             return None
         eid = int(cur.lastrowid or 0)
         if e.route == MENSCH:
+            # Ein Mensch wird je Gegenstand und Bezug nur einmal gefragt, auch
+            # über Läufe hinweg: Der stündliche Lauf trifft dieselben Login- und
+            # Abo-Links immer wieder. Die Entscheidung bleibt offen protokolliert.
+            frueher = c.execute(
+                "SELECT f.id, f.status FROM crawler_freigaben f JOIN crawler_entscheidungen x"
+                " ON x.id = f.entscheidung_id WHERE x.gegenstand = ? AND x.bezug = ?"
+                " AND f.lauf_id <> ? ORDER BY f.id DESC LIMIT 1",
+                (e.gegenstand, e.bezug, lauf_id)).fetchone()
+            if frueher is not None:
+                c.execute("UPDATE crawler_entscheidungen SET begruendung = ? WHERE id = ?",
+                          (f"{e.begruendung} · bereits gefragt: Freigabe #{frueher['id']}"
+                           f" ({frueher['status']})", eid))
+                return eid
             frage = ("Diesem Verweis folgen?" if e.gegenstand == LINK_FOLGEN
                      else "Inhalt dieser Seite an die Abteilungen geben?")
             c.execute("INSERT INTO crawler_freigaben(lauf_id, entscheidung_id, frage, kontext)"
