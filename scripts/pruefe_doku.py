@@ -345,10 +345,17 @@ def _backtick_pfad(roh: str, eintraege: set[str]) -> str | None:
     # Abfrage-Anhänge wie ``docs/x.md?raw=1`` gehören nicht zum Pfad; erst
     # danach entscheidet der Platzhaltertest, damit ``docs/?`` still bleibt.
     roh = roh.split("?", 1)[0].strip()
+    # Satzzeichen am Ende eines Code-Spans gehören zum Satz, nicht zum Pfad
+    # (``docs/x.md;``); erst danach entscheidet der Platzhaltertest, damit
+    # ``docs/a.md; docs/b.md`` weiterhin still bleibt.
+    roh = roh.rstrip(".,;:")
     if any(zeichen in roh for zeichen in BACKTICK_PLATZHALTER):
         return None
     pfad = BACKTICK_ZEILENANGABE.sub("", roh.split("#", 1)[0])
-    pfad = pfad.rstrip(".,;:")
+    # Mehrfache Schrägstriche (``docs//x.md``) normalisieren: Der Pfad löst
+    # zwar auch so auf, aber Meldung und Dedupe sollen dieselbe Schreibweise
+    # sehen wie ``docs/x.md``.
+    pfad = re.sub(r"/{2,}", "/", pfad)
     # Pytest-Knoten-IDs (``datei.py::test``) und Windows-Laufwerke sind keine
     # Repo-Pfade, auch wenn sie einen Kochschrägstrich enthalten.
     if ":" in pfad:
@@ -546,14 +553,19 @@ def pruefe(root: Path) -> tuple[list[Path], int, int, int, list[str]]:
             ):
                 anker_anzahl += 1
 
+        gemeldete_pfade: set[str] = set()
         for zeile, pfad, vorhanden in _backtick_pfade(text, root, eintraege):
             if rel in DATIERTE_DOKUMENTE or pfad in BACKTICK_AUSNAHMEN.get(rel, ()):
                 continue
             pfad_anzahl += 1
-            if not vorhanden:
-                befunde.append(
-                    f"{rel}:{zeile}: Backtick-Pfad «{pfad}» zeigt auf eine "
-                    "fehlende Datei oder ein fehlendes Verzeichnis")
+            if vorhanden or pfad in gemeldete_pfade:
+                continue
+            # Derselbe fehlende Pfad wird je Dokument nur einmal gemeldet,
+            # auch wenn er mehrfach zitiert oder verschieden geschrieben wird.
+            gemeldete_pfade.add(pfad)
+            befunde.append(
+                f"{rel}:{zeile}: Backtick-Pfad «{pfad}» zeigt auf eine "
+                "fehlende Datei oder ein fehlendes Verzeichnis")
 
         for nummer, zeile in enumerate(text.splitlines(), 1):
             for muster, name in VERALTETE_BEGRIFFE:
@@ -607,8 +619,10 @@ def negativtest() -> int:
         (root / "docs" / "pfade.md").write_text(
             "# Pfade\n"
             "\n"
-            "Gültig: `docs/ok.md`, `docs/pr-schutz.md`, `docs/`, `docs/ok.md:3`.\n"
-            "Fehlt: `docs/fehlt.md`, `tests/fixtures/site/`, `docs/fehlt.md?raw=1`.\n"
+            "Gültig: `docs/ok.md`, `docs/pr-schutz.md`, `docs/`, `docs/ok.md:3`,\n"
+            "`docs//ok.md`, `docs/ok.md;`.\n"
+            "Fehlt: `docs/fehlt.md`, `tests/fixtures/site/`, `docs/fehlt.md?raw=1`,\n"
+            "`docs//fehlt.md`, `docs/fehlt-semi.md;`.\n"
             "Still: `README.md`, `docs/*.md`, `https://example.invalid/x`,\n"
             "`/api/spider/stand`, `spider/config.toml`, `.venv/bin/python`,\n"
             "`tests/test_x.py::test_y`, `scripts/pruefe_doku.py --negativtest`.\n"
@@ -710,6 +724,10 @@ def negativtest() -> int:
         altnamen_fehler = [befund for befund in befunde if "englischer Altname der Agentenabteilung" in befund]
         db_fehler = [befund for befund in befunde if "fester Datenbankpfad" in befund]
         pfad_fehler = [befund for befund in befunde if "Backtick-Pfad" in befund]
+        doppelte_meldung = [
+            befund for befund in pfad_fehler if "«docs/fehlt.md»" in befund
+        ]
+        slash_meldung = [befund for befund in pfad_fehler if "//" in befund]
         if (
             not link_fehler
             or pflicht_bei_vorhandenem_link
@@ -719,12 +737,15 @@ def negativtest() -> int:
             or len(altnamen_fehler) != 9
             or len(db_fehler) != 3
             or len(pfad_fehler) != 3
-            or pfad_anzahl != 7
+            or len(doppelte_meldung) != 1
+            or slash_meldung
+            or pfad_anzahl != 11
             or anker_anzahl < 1
         ):
             print(
                 "Dokutest FEHLGESCHLAGEN: erwartet wurden ein fehlender Link, "
-                "ein fehlender Pflichtverweis, drei fehlende Backtick-Pfade, "
+                "ein fehlender Pflichtverweis, drei fehlende Pfade in fünf "
+                "Verweisen (docs/fehlt.md nur einmal), "
                 "vier falsche Anker, sieben "
                 "veraltete Begriffe, neun englische Altnamen, drei feste "
                 "--db-Pfade und mindestens ein gültiger Ankerlink, gefunden: "
@@ -736,7 +757,7 @@ def negativtest() -> int:
             f"Dokutest OK: {len(dateien)} Dateien, {link_anzahl} relative Links, "
             f"{anker_anzahl} gültige Ankerlinks, {pfad_anzahl} Backtick-Pfade, "
             "fehlender Link, fehlender "
-            "Pflichtverweis, drei fehlende Backtick-Pfade, vier falsche Anker, "
+            "Pflichtverweis, drei fehlende Pfade in fünf Verweisen, vier falsche Anker, "
             "sieben veraltete Raumschiff- und Navigationsbegriffe, neun "
             "englische Altnamen sowie drei feste --db-Pfade erkannt"
         )
