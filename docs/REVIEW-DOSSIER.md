@@ -128,6 +128,15 @@ belegte Kandidatenliste, keine feststehende Wahrheit. Prüfe sie gegen den Code.
 > 53.659 Python-Zeilen, 367 versionierte Dateien, 184 Python-Dateien,
 > 89 Testdateien. Im Linux-CI dieses Pull Requests gemessen: 79,04 %
 > Coverage.
+>
+> **Nachtrag 06.12.2026 (Kanten im Doku-Gate):** Drei Randfälle sind
+> geschlossen: Satzzeichen am Ende eines Code-Spans, doppelte
+> Schrägstriche und doppelte Meldungen für denselben Pfad je Dokument.
+> `--negativtest` zählt dafür 10 Backtick-Pfade und erwartet drei
+> Meldungen. Lokal unter Windows gemessen: 1.029 Tests, 17.712 Statements,
+> 79,05 % Coverage, 53.677 Python-Zeilen, 367 versionierte Dateien,
+> 184 Python-Dateien, 89 Testdateien. Im Linux-CI dieses Pull Requests
+> gemessen: 79,03 % Coverage.
 
 ## 0. Auftrag an die reviewende KI
 
@@ -202,7 +211,7 @@ Details: [ARCHITEKTUR-KERN.md](ARCHITEKTUR-KERN.md).
 | Python | 3.12.10 im lokalen `.venv` |
 | CPUs | 14 |
 | Messzeitpunkt | 06.12.2026, Windows lokal und Linux-CI auf dem Branch dieses Pull Requests |
-| Suite | 1.029 Tests, 229,51 s Wanduhrzeit (Lauf mit Coverage) |
+| Suite | 1.029 Tests, 184,76 s Wanduhrzeit (Lauf mit Coverage) |
 | Datenbank | SQLite, WAL, ein schreibender Prozess |
 
 Die Laufzeit ist maschinen- und cacheabhängig. Sie ist keine Zusage für CI
@@ -221,15 +230,15 @@ Coverage-Job zu diesem Branch. Coverage zählt Statements, nicht Verhalten.
 |---|---|
 | Tests | **1.029 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
 | Testdateien | 89 |
-| Statements gesamt (`orakel/` + `scripts/`) | 17.707 |
-| Coverage gesamt (Linux/CI) | **79,04 %** |
-| Coverage gesamt (Windows/lokal) | **79,06 %** |
+| Statements gesamt (`orakel/` + `scripts/`) | 17.712 |
+| Coverage gesamt (Linux/CI) | **79,03 %** |
+| Coverage gesamt (Windows/lokal) | **79,05 %** |
 | Coverage der vier Kernmodule zusammen | **93,71 %** |
 | CI-Untergrenze Kern | 85 % |
 | Skip-/Xfail-Marker in Tests | 0 |
 
-Die Linux-Coverage ist im CI zu diesem Branch gemessen (79,04 %), der
-Windows-Wert lokal auf demselben Stand (79,06 %). Die Differenz von 0,02
+Die Linux-Coverage ist im CI zu diesem Branch gemessen (79,03 %), der
+Windows-Wert lokal auf demselben Stand (79,05 %). Die Differenz von 0,02
 Prozentpunkten ist plattformbedingt und selbst ein Prüfpunkt; geprüft wird der
 zur Laufzeit passende Wert.
 
@@ -254,7 +263,7 @@ Niedrige Coverage außerhalb des Kerns (nur Dateien ab 40 Statements):
 | `orakel/web.py` | 50,7 % | 596 | 294 |
 | `scripts/messe_synthetisch.py` | 50,0 % | 274 | 137 |
 | `scripts/soak_abnahme.py` | 50,6 % | 261 | 129 |
-| `scripts/pruefe_doku.py` | 51,0 % | 384 | 188 |
+| `scripts/pruefe_doku.py` | 50,6 % | 389 | 192 |
 | `orakel/watchdog.py` | 54,8 % | 93 | 42 |
 | `orakel/agents.py` | 61,6 % | 268 | 103 |
 | `scripts/soak_startklar.py` | 64,3 % | 115 | 41 |
@@ -292,7 +301,7 @@ Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
 |---|---|
 | Versionierte Dateien (Mess-Commit) | 367 |
 | Python-Dateien | 184 |
-| Python-Zeilen | 53.659 |
+| Python-Zeilen | 53.677 |
 | Testdateien | 89 |
 | JavaScript-Dateien (`.js`) / ES-Module (`.mjs`) | 26 / 15 |
 | CSS / HTML | 10 / 11 (von den 11 HTML-Dateien sind 10 Test-Fixtures unter `tests/fixtures/crawler_site/`; Anwendungscode ist nur `orakel/web/static/index.html`) |
