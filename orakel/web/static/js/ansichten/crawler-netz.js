@@ -54,9 +54,18 @@ async function ladeCrawlerNetz(){
   planeNachladen();
 }
 
+/* Ohne geladenen Lauf bleibt die gemeinsame Kennzahlen-Gruppe verborgen:
+   kein leerer Kopf, den das Grid auf die Höhe der Netz-Gruppe zieht. Die
+   Spalten ordnet der Streifen selbst (auto-fit), hier nur die Sichtbarkeit. */
+function setzeKpiGruppe(){
+  const gruppe = $('#crawlerKpiGruppe');
+  if(gruppe) gruppe.hidden = !zustand.daten?.lauf;
+}
+
 function uebernehmen(daten){
   const neuerLauf = !zustand.daten || zustand.daten.lauf?.id !== daten.lauf?.id;
   zustand.daten = daten;
+  setzeKpiGruppe();
   if(neuerLauf){
     zustand.pos.clear(); zustand.sichtbar.clear(); zustand.warteschlange = [];
     zustand.auswahl = null; zustand.zoom = 1; zustand.verschiebung = {x: 0, y: 0};
@@ -385,12 +394,6 @@ function zeichneTexte(){
   const daten = zustand.daten;
   const lauf = daten?.lauf;
   const z = lauf?.zaehler || {};
-  // Ohne Lauf bleibt die ganze Gruppe verborgen: kein leerer Kopf, den das
-  // Grid auf die Höhe der Netz-Gruppe zieht, und der Streifen wird einspaltig.
-  const gruppe = $('#crawlerKpiGruppe');
-  if(gruppe) gruppe.hidden = !lauf;
-  const streifen = $('#spiderNetzKpis');
-  if(streifen) streifen.classList.toggle('eine-gruppe', !lauf);
   $('#crawlerTag').textContent = zustand.fehler ? `Fehler: ${zustand.fehler}`
     : lauf ? `Lauf ${lauf.id} · ${lauf.status}` : 'kein Lauf';
   const auswahl = $('#crawlerLauf');
