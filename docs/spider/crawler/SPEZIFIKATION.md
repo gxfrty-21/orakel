@@ -94,7 +94,7 @@ spider/
   spider/{config,frontier,scheduler,fetcher,parser,extract,robots,
           routing,claude,approvals,store,events,api,cli}.py
   ui/            # Canvas-Visualisierung
-  tests/fixtures/site/
+  tests/fixtures/crawler_site/
 ```
 
 ```toml

@@ -66,7 +66,7 @@ Vergleichspfad), Meilenstein überspringen.
 
 ## 3. Testplan
 
-Fixtures (`tests/fixtures/site/`): `index.html` (5 Links, 2 Zitate, canonical),
+Fixtures (`tests/fixtures/crawler_site/`): `index.html` (5 Links, 2 Zitate, canonical),
 `seite-a.html` (3 Rücklinks, PDF-Link), `seite-b/c.html` (Duplikat),
 `zyklus-1/2.html`, `dokument.pdf`, `robots.txt` (`Disallow: /privat`,
 `Crawl-delay: 0.5`), `privat/geheim.html`.
