@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Prüft relative Markdown-Links, Pflichtverweise, Markdown- und HTML-Anker, alte Schiffsbegriffe, englische Altnamen der Agentenabteilungen und feste --db-Pfade in Befehlsblöcken.
+"""Prüft relative Markdown-Links, Pflichtverweise, Pfade in Backticks, Markdown- und HTML-Anker, alte Schiffsbegriffe, englische Altnamen der Agentenabteilungen und feste --db-Pfade in Befehlsblöcken.
 
 Der Lauf ist bewusst ohne Zusatzpakete nutzbar, damit er in der CI schnell
 bleibt. Relative Pfade werden vom jeweiligen Dokument aus aufgelöst. Bei
@@ -65,6 +65,28 @@ HISTORISCHE_DOKUMENTE = {
     Path("docs/raumschiff/RAUMBUCH.md"),
 }
 
+# Datiert (Kopfzeile «Stand: …») und damit Zeitdokument: Backtick-Pfade darin
+# beschreiben den damaligen Aufbau, nicht den heutigen. Die aktuellen
+# Dokumente, auch Pläne wie der Crawler-Bauplan, bleiben in der Prüfung.
+DATIERTE_DOKUMENTE = HISTORISCHE_DOKUMENTE | {
+    Path("docs/spider/NEXUS-PLAN.md"),
+    Path("docs/spider/PHASE-0-PLAN.md"),
+    Path("docs/spider/PHASE-1.md"),
+    Path("docs/spider/PHASE-2.md"),
+    Path("docs/spider/PHASE-3.md"),
+    Path("docs/spider/PHASE-4.md"),
+    Path("docs/spider/PHASE-5.md"),
+    Path("docs/spider/PHASE-6.md"),
+    Path("docs/spider/PHASE-7.md"),
+    Path("docs/spider/PHASE-8.md"),
+}
+
+# Pfade, die ein Dokument absichtlich als fehlend nennt. ``RAILWAY.md``
+# beschreibt, dass es den alten Deploy-Workflow nicht mehr gibt.
+BACKTICK_AUSNAHMEN = {
+    Path("RAILWAY.md"): {".github/workflows/deploy.yml"},
+}
+
 # Diese Dokumente müssen aus einem sichtbaren Einstieg verlinkt bleiben.
 PFLICHT_VERWEISE = (
     (Path("README.md"), Path("docs/pr-schutz.md")),
@@ -90,6 +112,13 @@ HTML_LINK = re.compile(
 # das literale Argument «orakel.db» zählt: absolute Betriebspfade wie
 # /data/orakel.db und Dateinamen wie orakel.db.vor-umbau bleiben erlaubt.
 FESTER_DB_PFAD = re.compile(r"--db(?:=|[ \t]+)orakel\.db(?![.\w-])")
+# Pfade in Inline-Code werden gegen das Repository geprüft, damit ein veralteter
+# Verweis wie `tests/fixtures/site/` auffällt. Geprüft wird nur, was wie ein
+# Repo-Pfad aussieht; reine Dateinamen bleiben aussen vor, weil sie je nach
+# Dokument relativ zu verschiedenen Ordnern gemeint sein können.
+BACKTICK = re.compile(r"`([^`\n]+)`")
+BACKTICK_PLATZHALTER = set(" *?<>{}[]()$|!\"'\t&;")
+BACKTICK_ZEILENANGABE = re.compile(r":\d+(?:[-–]\d+)?$")
 FENCE = re.compile(r"^[ \t]{0,3}(`{3,}|~{3,})")
 ATX_HEADING = re.compile(r"^[ \t]{0,3}(#{1,6})[ \t]+(.*?)(?:[ \t]+#+[ \t]*)?$")
 SETEXT_HEADING = re.compile(r"^[ \t]{0,3}(=+|-+)[ \t]*$")
@@ -303,6 +332,47 @@ def _relative_ziele(
             yield zeile, ziel
 
 
+def _backtick_pfad(roh: str, eintraege: set[str]) -> str | None:
+    """Liefert den zu prüfenden Repo-Pfad aus einem Backtick-Inhalt.
+
+    ``None`` heisst: kein Repo-Pfad, sondern Code, URL, Platzhalter oder ein
+    Name, der relativ zum jeweiligen Dokument gemeint sein kann. Geprüft wird
+    nur ein Pfad mit «/», dessen erstes Segment im Wurzelverzeichnis existiert
+    und kein Build- oder Umgebungsordner ist.
+    """
+    if not roh or "://" in roh or roh.startswith("/") or "\\" in roh:
+        return None
+    if any(zeichen in roh for zeichen in BACKTICK_PLATZHALTER):
+        return None
+    pfad = BACKTICK_ZEILENANGABE.sub("", roh.split("#", 1)[0])
+    pfad = pfad.rstrip(".,;:")
+    # Pytest-Knoten-IDs (``datei.py::test``) und Windows-Laufwerke sind keine
+    # Repo-Pfade, auch wenn sie einen Kochschrägstrich enthalten.
+    if ":" in pfad:
+        return None
+    segment, trenner, _ = pfad.partition("/")
+    if not trenner or ".." in pfad.split("/"):
+        return None
+    if segment in SKIP_DIRS or segment not in eintraege:
+        return None
+    return pfad.rstrip("/") or None
+
+
+def _backtick_pfade(text: str, root: Path, eintraege: set[str]):
+    """Liefert (Zeilennummer, Pfad, vorhanden) für Pfade in Inline-Code.
+
+    Fenced Code und HTML-Kommentare zählen nicht mit; eine Zeilenangabe wie
+    ``datei.py:12`` wird vor der Prüfung abgetrennt.
+    """
+    sichtbar = _sichtbar_im_markdown(text)
+    for treffer in BACKTICK.finditer(sichtbar):
+        pfad = _backtick_pfad(treffer.group(1).strip(), eintraege)
+        if pfad is None:
+            continue
+        zeile = sichtbar.count("\n", 0, treffer.start()) + 1
+        yield zeile, pfad, (root / pfad).exists()
+
+
 def _pruefe_link(
     root: Path,
     datei: Path,
@@ -443,11 +513,13 @@ def _doku_dateien(root: Path) -> list[Path]:
     )
 
 
-def pruefe(root: Path) -> tuple[list[Path], int, int, list[str]]:
+def pruefe(root: Path) -> tuple[list[Path], int, int, int, list[str]]:
     dateien = _doku_dateien(root)
     befunde: list[str] = []
     link_anzahl = 0
     anker_anzahl = 0
+    pfad_anzahl = 0
+    eintraege = {eintrag.name for eintrag in root.iterdir()} if root.is_dir() else set()
     anker_cache: dict[Path, set[str] | None] = {}
     for datei in dateien:
         rel = datei.relative_to(root)
@@ -471,6 +543,15 @@ def pruefe(root: Path) -> tuple[list[Path], int, int, list[str]]:
             ):
                 anker_anzahl += 1
 
+        for zeile, pfad, vorhanden in _backtick_pfade(text, root, eintraege):
+            if rel in DATIERTE_DOKUMENTE or pfad in BACKTICK_AUSNAHMEN.get(rel, ()):
+                continue
+            pfad_anzahl += 1
+            if not vorhanden:
+                befunde.append(
+                    f"{rel}:{zeile}: Backtick-Pfad «{pfad}» zeigt auf eine "
+                    "fehlende Datei oder ein fehlendes Verzeichnis")
+
         for nummer, zeile in enumerate(text.splitlines(), 1):
             for muster, name in VERALTETE_BEGRIFFE:
                 if muster.search(zeile):
@@ -485,11 +566,11 @@ def pruefe(root: Path) -> tuple[list[Path], int, int, list[str]]:
                 befunde.append(
                     f"{rel}:{nummer}: fester Datenbankpfad «orakel.db» als --db-Argument")
     befunde.extend(_pruefe_pflicht_verweise(root))
-    return dateien, link_anzahl, anker_anzahl, befunde
+    return dateien, link_anzahl, anker_anzahl, pfad_anzahl, befunde
 
 
 def negativtest() -> int:
-    """Prüft, dass kaputte Links, falsche Anker und alte Decks-Begriffe auffallen."""
+    """Prüft, dass kaputte Links, Backtick-Pfade, falsche Anker und alte Decks-Begriffe auffallen."""
     with tempfile.TemporaryDirectory(prefix="orakel-doku-") as tmp:
         root = Path(tmp)
         (root / "docs").mkdir()
@@ -510,6 +591,25 @@ def negativtest() -> int:
         )
         (root / "docs" / "pr-schutz.md").write_text(
             "# Schutz von `main`\n",
+            encoding="utf-8",
+        )
+        (root / "tests" / "fixtures").mkdir(parents=True)
+        (root / ".venv" / "bin").mkdir(parents=True)
+        # Pfade in Backticks: vorhandene Repo-Pfade zählen, fehlende werden
+        # gemeldet; Code, URLs, Platzhalter, absolute Pfade, reine Dateinamen
+        # und Pfade in Fenced Code bleiben still.
+        (root / "docs" / "pfade.md").write_text(
+            "# Pfade\n"
+            "\n"
+            "Gültig: `docs/ok.md`, `docs/pr-schutz.md`, `docs/`, `docs/ok.md:3`.\n"
+            "Fehlt: `docs/fehlt.md`, `tests/fixtures/site/`.\n"
+            "Still: `README.md`, `docs/*.md`, `https://example.invalid/x`,\n"
+            "`/api/spider/stand`, `spider/config.toml`, `.venv/bin/python`,\n"
+            "`tests/test_x.py::test_y`, `scripts/pruefe_doku.py --negativtest`.\n"
+            "\n"
+            "```\n"
+            "`docs/fehlt-im-code.md`\n"
+            "```\n",
             encoding="utf-8",
         )
         # Treffer und Nichttreffer der --db-Regel: nur das literale Argument
@@ -573,7 +673,7 @@ def negativtest() -> int:
             "Die Abteilung Executive Secretariat wurde umbenannt.\n",
             encoding="utf-8",
         )
-        dateien, link_anzahl, anker_anzahl, befunde = pruefe(root)
+        dateien, link_anzahl, anker_anzahl, pfad_anzahl, befunde = pruefe(root)
         pflicht_bei_vorhandenem_link = [
             befund for befund in befunde if "Pflichtverweis" in befund
         ]
@@ -584,7 +684,7 @@ def negativtest() -> int:
             ),
             encoding="utf-8",
         )
-        _, _, _, befunde_ohne_link = pruefe(root)
+        _, _, _, _, befunde_ohne_link = pruefe(root)
         pflicht_fehler = [
             befund for befund in befunde_ohne_link if "Pflichtverweis" in befund
         ]
@@ -593,6 +693,7 @@ def negativtest() -> int:
         begriff_fehler = [befund for befund in befunde if "veralteter Raumschiff- oder Navigationsbegriff" in befund]
         altnamen_fehler = [befund for befund in befunde if "englischer Altname der Agentenabteilung" in befund]
         db_fehler = [befund for befund in befunde if "fester Datenbankpfad" in befund]
+        pfad_fehler = [befund for befund in befunde if "Backtick-Pfad" in befund]
         if (
             not link_fehler
             or pflicht_bei_vorhandenem_link
@@ -601,11 +702,14 @@ def negativtest() -> int:
             or len(begriff_fehler) != 7
             or len(altnamen_fehler) != 9
             or len(db_fehler) != 3
+            or len(pfad_fehler) != 2
+            or pfad_anzahl != 6
             or anker_anzahl < 1
         ):
             print(
                 "Dokutest FEHLGESCHLAGEN: erwartet wurden ein fehlender Link, "
-                "ein fehlender Pflichtverweis, vier falsche Anker, sieben "
+                "ein fehlender Pflichtverweis, zwei fehlende Backtick-Pfade, "
+                "vier falsche Anker, sieben "
                 "veraltete Begriffe, neun englische Altnamen, drei feste "
                 "--db-Pfade und mindestens ein gültiger Ankerlink, gefunden: "
                 f"{befunde_ohne_link or 'keine Befunde'} (gültige Ankerlinks: {anker_anzahl})",
@@ -614,23 +718,24 @@ def negativtest() -> int:
             return 1
         print(
             f"Dokutest OK: {len(dateien)} Dateien, {link_anzahl} relative Links, "
-            f"{anker_anzahl} gültige Ankerlinks, fehlender Link, fehlender "
-            "Pflichtverweis, vier falsche Anker, sieben veraltete Raumschiff- "
-            "und Navigationsbegriffe, neun englische Altnamen sowie drei feste "
-            "--db-Pfade erkannt"
+            f"{anker_anzahl} gültige Ankerlinks, {pfad_anzahl} Backtick-Pfade, "
+            "fehlender Link, fehlender "
+            "Pflichtverweis, zwei fehlende Backtick-Pfade, vier falsche Anker, "
+            "sieben veraltete Raumschiff- und Navigationsbegriffe, neun "
+            "englische Altnamen sowie drei feste --db-Pfade erkannt"
         )
     return 0
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Prüft relative Doku-Links, Pflichtverweise, Markdown- und HTML-Anker, veraltete Raumschiff- und Navigationsbegriffe, englische Altnamen der Agentenabteilungen sowie feste --db-Pfade in Befehlsblöcken.")
+    parser = argparse.ArgumentParser(description="Prüft relative Doku-Links, Pflichtverweise, Pfade in Backticks, Markdown- und HTML-Anker, veraltete Raumschiff- und Navigationsbegriffe, englische Altnamen der Agentenabteilungen sowie feste --db-Pfade in Befehlsblöcken.")
     parser.add_argument("--root", type=Path, default=ROOT, help="Repository-Wurzel (Standard: Projektordner)")
     parser.add_argument("--negativtest", action="store_true", help="Prüft die Prüfung mit absichtlich falschen Doku-Daten")
     args = parser.parse_args()
     if args.negativtest:
         return negativtest()
 
-    dateien, link_anzahl, anker_anzahl, befunde = pruefe(args.root.resolve())
+    dateien, link_anzahl, anker_anzahl, pfad_anzahl, befunde = pruefe(args.root.resolve())
     for befund in befunde:
         print(befund, file=sys.stderr)
     if befunde:
@@ -645,8 +750,9 @@ def main() -> int:
     anker_wort = "gültiger Ankerlink" if anker_anzahl == 1 else "gültige Ankerlinks"
     print(
         f"Doku OK: {len(dateien)} Dateien, {link_anzahl} relative Links, "
-        f"{anker_anzahl} {anker_wort}, 0 veraltete Raumschiff- und "
-        "Navigationsbegriffe, 0 englische Altnamen sowie 0 feste --db-Pfade geprüft"
+        f"{anker_anzahl} {anker_wort}, {pfad_anzahl} Backtick-Pfade, "
+        "0 veraltete Raumschiff- und Navigationsbegriffe, 0 englische "
+        "Altnamen sowie 0 feste --db-Pfade geprüft"
     )
     return 0
 

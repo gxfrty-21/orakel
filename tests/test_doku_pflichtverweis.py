@@ -27,7 +27,7 @@ def _pflicht_fehler(tmp_path: Path, markup: str) -> list[str]:
     (tmp_path / "docs" / "anderes.md").write_text("# Anderes\n", encoding="utf-8")
     (tmp_path / "README.md").write_text(f"# Haupt\n{markup}\n", encoding="utf-8")
 
-    _, _, _, befunde = pruefer.pruefe(tmp_path)
+    *_, befunde = pruefer.pruefe(tmp_path)
 
     return [befund for befund in befunde if "Pflichtverweis" in befund]
 
