@@ -184,7 +184,7 @@ belegte Kandidatenliste, keine feststehende Wahrheit. Prüfe sie gegen den Code.
 > ergibt 1.074 bestandene Tests, 18.421 Statements, 79,13 % Coverage unter
 > Windows, 93,45 % in den vier Kernmodulen, 56.017 Python-Zeilen und 374
 > versionierte Dateien (188 Python-, 91 Testdateien, 26 JavaScript-Dateien,
-> 16 ES-Module). Der Linux-CI-Wert wird im Coverage-Job dieses Branches
+> 16 ES-Module). Der Linux-CI-Wert wurde im Coverage-Job dieses Branches
 > gemessen. Die sechs neuen Pfade stehen in `scripts/review-paket-freigabe.json`,
 > damit das Review-Paket sie nicht still verliert.
 
@@ -282,15 +282,14 @@ Statements, nicht Verhalten.
 | Tests | **1.074 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
 | Testdateien | 91 |
 | Statements gesamt (`orakel/` + `scripts/`) | 18.421 |
-| Coverage gesamt (Linux/CI) | **79,10 %** |
+| Coverage gesamt (Linux/CI) | **79,11 %** |
 | Coverage gesamt (Windows/lokal) | **79,13 %** |
 | Coverage der vier Kernmodule zusammen | **93,45 %** |
 | CI-Untergrenze Kern | 85 % |
 | Skip-/Xfail-Marker in Tests | 0 |
 
-Die Linux-Coverage ist der letzte vorhandene CI-Stand (79,10 %), der
-Windows-Wert lokal auf dem aktuellen Arbeitsstand (79,13 %). Der Linux-Wert
-wird im Coverage-Job dieses Branches nachgemessen; die kleine Differenz ist
+Die Linux-Coverage ist der gemessene CI-Stand (79,11 %), der Windows-Wert
+lokal auf dem aktuellen Arbeitsstand (79,13 %). Die kleine Differenz ist
 plattformbedingt und selbst ein Prüfpunkt; geprüft wird der zur Laufzeit
 passende Wert.
 
