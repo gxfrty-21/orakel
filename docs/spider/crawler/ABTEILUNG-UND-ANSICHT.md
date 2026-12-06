@@ -78,7 +78,10 @@ einzelner Knöpfe; die Filter `Spinne`, `Zitate`, `Frontier` bleiben Knöpfe.
 `GET /api/spider/crawler/text`), weil jede Funktion genau einen Auslöser hat.
 Die Kennzahlen beider Canvas-Panels stehen in einem Streifen
 (`#spiderNetzKpis`) über der Reiterleiste, je Gruppe mit eigenem Kopf; der
-Textlauf führt keine Kennzahlen. Bei 240 px bricht die Zeile um, statt seitlich
+Textlauf führt keine Kennzahlen. Ohne Crawler-Lauf ist die Crawler-Gruppe
+ganz ausgeblendet — kein leerer Kopf, den das Grid auf die Höhe der
+Netz-Gruppe zieht — und der Streifen bleibt einspaltig. Ihr Kopf heisst
+«Crawler-Kennzahlen», damit er nicht den Panel-Titel «Crawler-Netz» doppelt. Bei 240 px bricht die Zeile um, statt seitlich
 herauszuragen; `text250` prüft genau das im Fall «spider-textlauf» mitsamt der
 acht Bedienelemente und der sechs Preset-Einträge.
 
