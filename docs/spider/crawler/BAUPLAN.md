@@ -66,12 +66,13 @@ Vergleichspfad), Meilenstein überspringen.
 
 ## 3. Testplan
 
-Fixtures (`tests/fixtures/crawler_site/`): `index.html` (11 `<a>`-Elemente:
-Seiten, Anker, `mailto:`, fremder Host, PDF; canonical), `artikel.html`
-(4 Zitate: 2 wörtliche aus `<q>` und `<blockquote>`, 2 Belege aus den
-Einzelnachweisen), `seite-a.html` (von `index.html` zweimal verlinkt),
-`seite-b/c.html` (Duplikat), `zyklus-1/2.html`, `dokument.pdf`,
-`robots.txt` (`Disallow: /privat`, `Crawl-delay: 0.2`), `privat/geheim.html`.
+Fixtures (`tests/fixtures/crawler_site/`): `index.html` (11 `<a>`-Elemente,
+darunter Anker, `mailto:`, fremder Host, PDF und die Weiterleitung
+`/umleitung`; canonical), `artikel.html` (4 Zitate: 2 wörtliche aus `<q>`
+und `<blockquote>`, 2 Belege aus den Einzelnachweisen), `seite-a.html` (von
+`index.html` zweimal verlinkt), `seite-b/c.html` (Duplikat),
+`zyklus-1/2.html`, `dokument.pdf`, `robots.txt` (`Disallow: /privat`,
+`Crawl-delay: 0.2`), `privat/geheim.html`.
 
 Unit-Tests: URL-Normalisierung und Zyklus-Dedupe (FR-3); `robots`-Disallow und
 `Crawl-delay` (FR-4); Extraktions-Soll und Duplikat-Hash (FR-7); Binärdatei
