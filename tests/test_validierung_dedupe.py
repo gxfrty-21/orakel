@@ -37,6 +37,25 @@ def test_identischer_lauf_erzeugt_keine_zweite_validierung(cfg):
         assert c.execute("SELECT lauf FROM validierungen").fetchone()[0] == "L2"
 
 
+def test_alte_zeile_ohne_zeitrahmen_wird_nicht_als_m15_ueberschrieben(cfg):
+    db = Facts(cfg.db_pfad)
+    erste = _speichern(db, "L1")
+    # Bestandszeile aus der Zeit vor dem Zeitrahmen-Marker. Sie darf nicht
+    # allein wegen des Standardwerts M15 mit einem neuen M15-Lauf verschmelzen.
+    with db.conn() as c:
+        c.execute("UPDATE validierungen SET bericht='{}' WHERE id=?", (erste,))
+
+    zweite = _speichern(db, "L2")
+
+    assert zweite != erste
+    with db.conn() as c:
+        assert c.execute("SELECT COUNT(*) FROM validierungen").fetchone()[0] == 2
+        alt = c.execute("SELECT bericht FROM validierungen WHERE id=?", (erste,)).fetchone()
+        neu = c.execute("SELECT bericht FROM validierungen WHERE id=?", (zweite,)).fetchone()
+    assert "zeitrahmen" not in alt["bericht"]
+    assert '"zeitrahmen": "M15"' in neu["bericht"]
+
+
 def test_erstellt_und_lauf_wandern_gemeinsam(cfg, monkeypatch):
     db = Facts(cfg.db_pfad)
     erste = _speichern(db, "L1")

@@ -460,8 +460,11 @@ class Facts:
         for zeile in kandidaten:
             if zeile["urteil"] != urteil:
                 continue
-            vorhandener_tf = str(zeile["zeitrahmen"] or "M15").upper()
-            if vorhandener_tf != zeitrahmen:
+            # Alte Zeilen ohne Marker sind kein M15-Beleg. Sie werden bewusst
+            # nicht für die Deduplizierung verwendet, sonst könnte eine alte
+            # H1-Bewertung als M15 umgeschrieben werden.
+            vorhandener_tf = str(zeile["zeitrahmen"] or "").strip().upper()
+            if not vorhandener_tf or vorhandener_tf != zeitrahmen:
                 continue
             vid = int(zeile["id"])
             if not neu:
