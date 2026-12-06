@@ -195,7 +195,13 @@ def test_paper_tick_schreibt_entscheidung_und_order(cfg):
     assert order[0]["details"]["aktion"] == "kaufen"
     assert entscheidung[0]["spur"] == order[0]["spur"]
     assert order[0]["dauer_ms"] >= 0
-    assert order[0]["beginn"] >= entscheidung[0]["ende"]
+    # Beide Stufen stempeln mit der Systemuhr. Ein NTP-Sprung kann den
+    # Order-Start um wenige Millisekunden vor das Entscheidungsende legen,
+    # obwohl der Aufruf sequenziell ist; die fachliche Reihenfolge prüft die
+    # gemeinsame Spur. Die Toleranz deckt nur diese Uhrkorrektur ab.
+    order_beginn = datetime.fromisoformat(order[0]["beginn"])
+    entscheidung_ende = datetime.fromisoformat(entscheidung[0]["ende"])
+    assert order_beginn >= entscheidung_ende - timedelta(milliseconds=100)
     assert order[0]["ende"] >= order[0]["beginn"]
 
     ketten = {k["name"]: k for k in uebersicht(db)["ketten"]}
