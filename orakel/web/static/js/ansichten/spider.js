@@ -464,9 +464,9 @@ function renderSpider(){
     const zeiten = [`erkannt ${kurzZeit(a.erkannt||a.geholt) || '–'}`];
     if(a.veroeffentlicht) zeiten.push(`veröffentlicht ${kurzZeit(a.veroeffentlicht)}`);
     return `<div class="li"${a.prioritaet_grund?` title="${esc(a.prioritaet_grund)}"`:''}>
-    <span><b style="font-weight:400">${esc(a.titel)}</b>
+    <span class="spiderMeta"><b style="font-weight:400" title="${esc(a.titel)}">${esc(a.titel)}</b>
     <small>${esc(a.quelle)} · ${esc(a.typ)}${a.symbole?` · ${esc(a.symbole)}`:''} · ${zeiten.join(' · ')}</small></span>
-    <span style="display:inline-flex;gap:6px"><span class="pill ${stufePill}">${esc(stufe||'unbekannt')}</span>
+    <span class="spiderStatus"><span class="pill ${stufePill}">${esc(stufe||'unbekannt')}</span>
     <span class="pill ${a.qualitaet>=0.7?'':'w'}">${num(a.qualitaet,2)}</span></span></div>`;
   }).join('')
     : '<div class="empty">Noch keine Artikel. Auf «Recherche starten» klicken.</div>';

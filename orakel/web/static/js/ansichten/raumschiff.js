@@ -2,7 +2,7 @@
 import { ladeSitzung } from './sitzung.js';
 import { R } from '../kern/daten.js';
 import { $, DEP, auswahl, dauerText, esc, kurzZeit, num, toast } from '../kern/helfer.js';
-import { getLernDaten, ladeLernen, lernZahl } from './lernen.js?v=4';
+import { getLernDaten, ladeLernen, lernZahl } from './lernen.js?v=6';
 
 let companyDaten = null, companyFehler = null, companyTimer = null, companyLaden = false;
 const SHIP_GROSS_MQ = window.matchMedia('(min-width: 1100px)');
@@ -340,21 +340,12 @@ function renderShipHud(){
   const s = o.agenten_status || {};
   const auf = o.aufgaben || {};
   const l = getLernDaten() || {};
-  const hud = l.hud || {};
-  const pnl = Number(hud.netto_summe);
-  const hudAbgeschlossen = hud.status === 'abgeschlossen';
-  const pnlText = hudAbgeschlossen && Number.isFinite(pnl)
-    ? (pnl >= 0 ? '+' : '') + num(pnl, 2) : '–';
-  const hudTrades = hudAbgeschlossen ? `${lernZahl(hud.trades)} BACKTEST-TRADES`
-    : hud.status === 'unvollstaendig' ? 'UNVOLLSTÄNDIGER LAUF'
-    : 'KEIN ABGESCHLOSSENER LAUF';
   const strategien = Array.isArray(l.strategien) ? l.strategien.length : null;
   box.innerHTML = `
     <div class="hud-cell hud-brand"><small>ORAKEL // DECK 07</small><b>SHIP COMMAND</b><span><i></i>${lernZahl(a.gesamt)} CREW · ${shipDeptList().length || 11} SEKTOREN</span></div>
     <div class="hud-cell"><small>AKTIV</small><b>${lernZahl(s.aktiv)}</b><span>von ${lernZahl(a.gesamt)}</span></div>
     <div class="hud-cell"><small>OFFEN</small><b>${lernZahl(auf.offen)}</b><span>${lernZahl(s.wartend)} wartend</span></div>
-    <div class="hud-cell"><small>LOOP</small><b>${strategien === null ? '–' : strategien}</b><span>${l.data_state === 'live' ? 'GEWICHTET' : l.data_state === 'partial' ? 'TEILSTAND' : 'WARTET'}</span></div>
-    <div class="hud-cell hud-pnl ${hudAbgeschlossen && Number.isFinite(pnl) && pnl < 0 ? 'is-neg' : ''}"><small>BACKTEST-P&amp;L (USD)</small><b>${pnlText}</b><span>${hudTrades}</span></div>`;
+    <div class="hud-cell"><small>LOOP</small><b>${strategien === null ? '–' : strategien}</b><span>${l.data_state === 'live' ? 'GEWICHTET' : l.data_state === 'partial' ? 'TEILSTAND' : 'WARTET'}</span></div>`;
 }
 
 function commsDatenStatus(lern){

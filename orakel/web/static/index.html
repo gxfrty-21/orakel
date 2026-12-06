@@ -7,7 +7,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2307090c'/%3E%3Ccircle cx='16' cy='16' r='8' fill='none' stroke='%235fe0c8' stroke-width='2'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap">
-<link rel="stylesheet" href="/static/style.css?v=118">
+<link rel="stylesheet" href="/static/style.css?v=137">
 </head>
 <body>
 <a class="skip-link" href="#inhalt">Zum Inhalt</a>
@@ -86,7 +86,7 @@
         <div class="panel"><div class="ph">Bestanden<span class="sp"></span><span class="tag">★ = ausgewählt</span></div><div class="list" id="stratList"></div></div>
         <div class="panel" id="stratDetail"></div>
       </div>
-      <section class="strat-trades" aria-label="Trade-Marker: Backtest-Trades aus Validierungen und offene Paper-Positionen">
+      <section class="strat-trades" aria-label="Trade-Marker: Paper-Konto und offene Paper-Positionen">
         <article class="si-panel trade-panel">
           <header><span>TRADE-MARKER</span><b id="stratTradesTag">–</b></header>
           <div class="si-body trade-body" id="stratTradesInhalt"><div class="si-empty">Wird geladen …</div></div>
@@ -108,6 +108,30 @@
             <span class="si-state" id="siState">–</span>
             <button type="button" class="si-refresh" id="lernRefresh">Neu berechnen</button>
           </div>
+        </div>
+        <div class="si-pnl" id="siPnl" role="group" aria-label="Backtest-P&L">
+          <div class="si-pnl-haupt">
+            <span class="si-pnl-kicker">BACKTEST-P&amp;L (USD)</span>
+            <span class="si-pnl-basis" id="siPnlBasis">Lernstand wird geladen</span>
+            <strong class="si-pnl-wert" id="siPnlWert">–</strong>
+            <span class="si-pnl-meta" id="siPnlMeta">Wird geladen …</span>
+          </div>
+          <div class="si-pnl-neben">
+            <span class="si-pnl-label">ALLE BACKTEST-TRADES</span>
+            <b class="si-pnl-gesamt" id="siPnlGesamt">–</b>
+            <small id="siPnlSplit">Wird geladen …</small>
+          </div>
+          <figure class="si-pnl-grafik">
+            <svg id="siPnlKurve" viewBox="0 0 320 64" preserveAspectRatio="none" role="img" aria-label="Kumulierter Netto-Verlauf der Backtest-Trades" hidden>
+              <defs><linearGradient id="siPnlFade" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="currentColor" stop-opacity=".32"></stop>
+                <stop offset="1" stop-color="currentColor" stop-opacity="0"></stop>
+              </linearGradient></defs>
+              <path id="siPnlFlaeche" fill="url(#siPnlFade)"></path>
+              <path id="siPnlLinie" fill="none" stroke="currentColor" stroke-width="1.6" vector-effect="non-scaling-stroke"></path>
+            </svg>
+            <figcaption id="siPnlKurveText">Wird geladen …</figcaption>
+          </figure>
         </div>
         <div class="si-grid">
           <article class="si-panel si-brain">
@@ -504,7 +528,7 @@
   </main>
 </div>
 <script src="/static/ship-gross.js?v=2"></script>
-<script type="module" src="/static/js/main.js?v=27"></script>
+<script type="module" src="/static/js/main.js?v=33"></script>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 </body>
 </html>

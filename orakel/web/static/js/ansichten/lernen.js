@@ -1,6 +1,6 @@
 /* Research: Selbstlernschleife, Strategie-Brain, Gewichte, Heatmap und Stufen.
    Die Daten sind rein lesend; geschrieben wird nur über den Neuberechnen-Knopf. */
-import { $, esc, num, toast } from '../kern/helfer.js';
+import { $, esc, kurzZeit, num, toast } from '../kern/helfer.js';
 
 let lernDaten = null, lernFehler = null, ladeVersprechen = null;
 let brainAnsicht = null, brainVersprechen = null;
@@ -60,6 +60,96 @@ export async function aktualisiereLernen(){
   }
 }
 
+/* Backtest-P&L in Research: der letzte abgeschlossene Lauf als Hauptzahl,
+   daneben die Gesamtsumme aller Trades und ihr kumulierter Verlauf. Alle
+   Werte kommen aus /api/company/learning; ohne Lauf bleibt die Hauptzahl leer. */
+function renderPnlKurve(verlauf, gesamtTrades, zustand = ''){
+  const svg = $('#siPnlKurve');
+  if(!svg) return;
+  const text = $('#siPnlKurveText');
+  const werte = verlauf.map(t => Number(t.kumuliert)).filter(Number.isFinite);
+  if(werte.length < 2){
+    svg.setAttribute('hidden', '');
+    svg.classList.remove('is-pos', 'is-neg');
+    if(text) text.textContent = zustand === 'laedt' ? 'Wird geladen …'
+      : zustand === 'fehler' ? 'Keine Daten' : 'Noch kein Verlauf';
+    return;
+  }
+  const breite = 320, hoehe = 64, rand = 3;
+  const min = Math.min(...werte), max = Math.max(...werte);
+  const spanne = max - min || 1;
+  const x = i => rand + (i / (werte.length - 1)) * (breite - rand * 2);
+  const y = wert => hoehe - rand - ((wert - min) / spanne) * (hoehe - rand * 2);
+  const linie = werte.map((wert, i) =>
+    `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(wert).toFixed(1)}`).join(' ');
+  const flaeche = `${linie} L${x(werte.length - 1).toFixed(1)},${hoehe - rand} L${x(0).toFixed(1)},${hoehe - rand} Z`;
+  $('#siPnlLinie')?.setAttribute('d', linie);
+  $('#siPnlFlaeche')?.setAttribute('d', flaeche);
+  svg.removeAttribute('hidden');
+  // Die Kurve gehört zur Gesamtsumme, nicht zum letzten Lauf: ihre Farbe folgt
+  // dem letzten kumulierten Wert.
+  const letzter = werte[werte.length - 1];
+  svg.classList.toggle('is-pos', letzter > 0);
+  svg.classList.toggle('is-neg', letzter < 0);
+  // Die Werte sind kumuliert, auch wenn die API nur die letzten 200 Punkte
+  // liefert; die Beschriftung nennt deshalb ausdrücklich alle Trades.
+  if(text) text.textContent = gesamtTrades > werte.length
+    ? `Alle Trades · kumuliert · letzte ${lernZahl(werte.length)} Punkte`
+    : `Alle ${lernZahl(werte.length)} Trades · kumuliert`;
+}
+
+function renderPnl(){
+  const box = $('#siPnl');
+  if(!box) return;
+  const l = lernDaten || {};
+  const hud = l.hud || {};
+  const q = l.quellen || {};
+  const laedt = !lernDaten && !lernFehler;
+  const ohneDaten = Boolean(lernFehler) && !lernDaten;
+  const veraltet = Boolean(lernFehler) && Boolean(lernDaten);
+  const fertig = !ohneDaten && hud.status === 'abgeschlossen'
+    && Number.isFinite(Number(hud.netto_summe));
+  const pnl = Number(hud.netto_summe);
+  box.classList.toggle('is-leer', !fertig);
+  box.classList.toggle('is-fehler', Boolean(lernFehler));
+  box.classList.toggle('is-pos', fertig && pnl > 0);
+  box.classList.toggle('is-neg', fertig && pnl < 0);
+  const wert = $('#siPnlWert');
+  if(wert) wert.textContent = fertig ? (pnl > 0 ? '+' : '') + num(pnl, 2) : '–';
+  const basis = $('#siPnlBasis');
+  if(basis) basis.textContent = ohneDaten ? 'Lern-API nicht erreichbar'
+    : laedt ? 'Lernstand wird geladen'
+    : veraltet ? 'Letzter geladener Stand · Aktualisierung fehlgeschlagen'
+    : fertig ? 'Letzter abgeschlossener Lauf'
+    : hud.status === 'unvollstaendig' || hud.status === 'abgeschlossen'
+      ? 'Unvollständiger Lauf' : 'Kein abgeschlossener Lauf';
+  const meta = $('#siPnlMeta');
+  const lauf = hud.lauf && /^\d{4}-\d{2}-\d{2}T/.test(String(hud.lauf))
+    ? kurzZeit(hud.lauf) : hud.lauf;
+  if(meta) meta.textContent = ohneDaten
+    ? 'Die Lern-API antwortet nicht; es gibt keine Zahlen zum Anzeigen.'
+    : laedt ? 'Die Karte füllt sich, sobald der Lernstand antwortet.'
+    : fertig ? `${lernZahl(hud.trades)} Backtest-Trades${lauf ? ` · Lauf ${esc(lauf)}` : ''}`
+    : hud.status === 'unvollstaendig' || hud.status === 'abgeschlossen'
+      ? 'Der markierte Lauf hat keine passenden Validierungen; die P&L bleibt leer.'
+      : 'Sobald ein Lauf abgeschlossen ist, steht hier sein Netto.';
+  const gesamtWert = Number(q.netto_summe);
+  const hatGesamt = !ohneDaten && !laedt && Number.isFinite(gesamtWert) && Number(q.trades) > 0;
+  const gesamt = $('#siPnlGesamt');
+  if(gesamt){
+    gesamt.textContent = hatGesamt ? (gesamtWert > 0 ? '+' : '') + num(gesamtWert, 2) : '–';
+    gesamt.classList.toggle('is-pos', hatGesamt && gesamtWert > 0);
+    gesamt.classList.toggle('is-neg', hatGesamt && gesamtWert < 0);
+  }
+  const split = $('#siPnlSplit');
+  if(split) split.textContent = ohneDaten ? 'Keine Daten'
+    : laedt ? 'Wird geladen …'
+    : hatGesamt ? `${lernZahl(q.trades)} Trades · ${lernZahl(q.gewinn_trades)} Gewinn · ${lernZahl(q.verlust_trades)} Verlust`
+    : 'Noch keine geschlossenen Trades';
+  renderPnlKurve(ohneDaten || laedt ? [] : (Array.isArray(l.verlauf) ? l.verlauf : []),
+    Number(q.trades) || 0, laedt ? 'laedt' : ohneDaten ? 'fehler' : '');
+}
+
 export function renderLernPanel(){
   const box = $('#lernPanel');
   if(!box) return;
@@ -82,6 +172,7 @@ export function renderLernPanel(){
   if(hint) hint.textContent = lernFehler ? `Lern-API nicht erreichbar: ${lernFehler}` : (l.hinweis || 'Die Schleife liest ausschliesslich Backtest-Trades aus Validierungen und Richter-Ergebnisse.');
   const knopf = $('#lernRefresh');
   if(knopf) knopf.onclick = aktualisiereLernen;
+  renderPnl();
   renderWeights();
   renderHeatmap();
   starteBrain();

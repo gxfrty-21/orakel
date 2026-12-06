@@ -308,6 +308,52 @@ async function pruefeGeometrie(page, ansicht) {
   }, { ansicht, steuerSelector: STEUER_SELECTOR, bausteinSelector: BAUSTEIN_SELECTOR });
 }
 
+async function leseLabListe(page) {
+  return page.evaluate(() => {
+    const liste = document.querySelector('#labList');
+    const zeilen = [...(liste?.querySelectorAll('.li') || [])];
+    const daten = zeilen.map(li => {
+      const links = li.firstElementChild?.getBoundingClientRect();
+      const rechts = li.lastElementChild?.getBoundingClientRect();
+      const rahmen = li.getBoundingClientRect();
+      const rand = parseFloat(getComputedStyle(li).paddingRight) || 0;
+      const pill = li.querySelector('.pill');
+      const score = li.querySelector('span.r:not(.pill)');
+      const titel = (li.querySelector('b')?.textContent || '').trim();
+      let pillRisse = 0;
+      if (pill && pill.firstChild) {
+        const range = document.createRange();
+        range.selectNodeContents(pill);
+        pillRisse = range.getClientRects().length > 1 ? 1 : 0;
+      }
+      const statusSichtbar = pill && score
+        && pill.textContent.trim() && score.textContent.trim()
+        && pill.getClientRects().length && score.getClientRects().length;
+      return {
+        abstand: rechts ? Math.round(rahmen.right - rand - rechts.right) : null,
+        flex: getComputedStyle(li).flexWrap,
+        pillRisse,
+        // Ein leerer Parameterblock ist bei Strategien ohne Parameter gültig.
+        inhaltFehlt: links && links.width > 1 && titel ? 0 : 1,
+        statusFehlt: statusSichtbar ? 0 : 1,
+        statusUnten: links && rechts && rechts.top > links.top + 2 ? 1 : 0,
+      };
+    });
+    const erwartet = Number((document.querySelector('#labKpis .kpi .v')?.textContent || '').trim()) || 0;
+    return {
+      anzahl: daten.length,
+      erwartet,
+      anzahlAbweichend: erwartet && daten.length !== erwartet ? 1 : 0,
+      nichtRechts: daten.filter(d => d.abstand == null || Math.abs(d.abstand) > 2).length,
+      umbruch: daten.filter(d => d.flex !== 'nowrap').length,
+      pillRisse: daten.filter(d => d.pillRisse).length,
+      inhaltFehlt: daten.filter(d => d.inhaltFehlt).length,
+      statusFehlt: daten.filter(d => d.statusFehlt).length,
+      statusUnten: daten.filter(d => d.statusUnten).length,
+    };
+  });
+}
+
 /** Prüft bei 240 px alle gewählten Ansichten in normaler Schrift. */
 async function pruefe240Ansichten(browser, url, ansichten) {
   const page = await browser.newPage({ viewport: { width: 240, height: 900 }, deviceScaleFactor: 1 });
@@ -381,6 +427,33 @@ async function pruefe240Ansichten(browser, url, ansichten) {
         if (geometrie.length) {
           geometrieBefunde.push(...geometrie.map(text => `240px/${ansicht}: ${vorne}${text}`));
         }
+        if (ansicht === 'lab') {
+          // Jede Kandidatenzeile hält Urteil und Profit Factor rechts. Die
+          // linke Spalte darf schrumpfen, aber die Statusspalte nicht unter
+          // den Titel rutschen; sonst sehen die Zeilen unterschiedlich aus.
+          const labListe = await leseLabListe(page);
+          if (labListe.anzahl && labListe.nichtRechts) {
+            ansichtBefund.push(`Lab: ${labListe.nichtRechts} von ${labListe.anzahl} Statusspalten nicht rechts`);
+          }
+          if (labListe.anzahl && labListe.pillRisse) {
+            ansichtBefund.push(`Lab: ${labListe.pillRisse} Status-Badges brechen im Wort`);
+          }
+          if (labListe.anzahl && labListe.statusFehlt) {
+            ansichtBefund.push(`Lab: ${labListe.statusFehlt} Zeilen ohne Urteil oder Profit Factor`);
+          }
+          if (labListe.anzahl && labListe.statusUnten) {
+            ansichtBefund.push(`Lab: ${labListe.statusUnten} Statusspalten sitzen unter dem Titel`);
+          }
+          if (!labListe.anzahl) {
+            ansichtBefund.push('Lab: keine Kandidaten in #labList');
+          }
+          if (labListe.anzahlAbweichend) {
+            ansichtBefund.push(`Lab: ${labListe.anzahl} von ${labListe.erwartet} Kandidaten gelistet`);
+          }
+          if (labListe.inhaltFehlt) {
+            ansichtBefund.push(`Lab: ${labListe.inhaltFehlt} Zeilen ohne sichtbaren Titel oder Parameter`);
+          }
+        }
       }
       ergebnisse.push({ ansicht, ...stand, ok: ansichtBefund.length === 0 });
       if (ansichtBefund.length) {
@@ -393,6 +466,86 @@ async function pruefe240Ansichten(browser, url, ansichten) {
     const ok = ergebnisse.filter(e => e.ok).length;
     console.log(`240px: ${ok}/${ergebnisse.length} Ansichten ohne horizontalen Überlauf`);
     return { befund, ergebnisse, geometrie: { anzahl: geometrieAnzahl, befunde: geometrieBefunde } };
+  } finally {
+    await page.close();
+  }
+}
+
+/**
+ * Prüft die Lab-Kandidatenzeilen bei der Breite aus dem Screenshot (352 px)
+ * in normaler Schrift. Die Statusspalte muss rechts bleiben und das Badge
+ * einzeilig lesbar sein; sonst sehen die Zeilen wieder unterschiedlich aus.
+ */
+async function pruefeLabListeNormal(browser, url) {
+  const page = await browser.newPage({ viewport: { width: 352, height: 900 } });
+  const fehler = [];
+  page.on('pageerror', f => fehler.push(String(f)));
+  try {
+    await page.goto(`${url}/`, { waitUntil: 'domcontentloaded' });
+    const nav = page.locator('.nav[data-v="lab"]');
+    if (await nav.count()) await nav.click();
+    else await page.evaluate(() => zeige('lab'));
+    await page.waitForFunction(() => {
+      const liste = document.querySelector('#labList');
+      return liste && (liste.querySelectorAll('.li').length > 0 || liste.querySelector('.empty'));
+    }, null, { timeout: 15000 });
+    const labListe = await leseLabListe(page);
+    const befund = [];
+    if (labListe.anzahl && labListe.nichtRechts) {
+      befund.push(`${labListe.nichtRechts} von ${labListe.anzahl} Statusspalten nicht rechts`);
+    }
+    if (labListe.anzahl && labListe.umbruch) {
+      befund.push(`${labListe.umbruch} Kandidatenzeilen brechen um`);
+    }
+    if (labListe.anzahl && labListe.pillRisse) {
+      befund.push(`${labListe.pillRisse} Status-Badges brechen im Wort`);
+    }
+    if (labListe.anzahl && labListe.statusFehlt) {
+      befund.push(`${labListe.statusFehlt} Zeilen ohne Urteil oder Profit Factor`);
+    }
+    if (labListe.anzahl && labListe.statusUnten) {
+      befund.push(`${labListe.statusUnten} Statusspalten sitzen unter dem Titel`);
+    }
+    if (!labListe.anzahl) befund.push('keine Kandidaten in #labList');
+    if (labListe.anzahlAbweichend) befund.push(`${labListe.anzahl} von ${labListe.erwartet} Kandidaten gelistet`);
+    if (labListe.inhaltFehlt) befund.push(`${labListe.inhaltFehlt} Zeilen ohne sichtbaren Titel oder Parameter`);
+    return { breite: 352, anzahl: labListe.anzahl, befund };
+  } finally {
+    await page.close();
+  }
+}
+
+/**
+ * Prüft die Lab-Zeilen am schmalsten Rand: 240 px und 250 % Text. Dort darf
+ * die Statusspalte kontrolliert unter den Text rücken, aber nicht seitlich
+ * aus der Liste laufen oder ihr Urteil verlieren.
+ */
+async function pruefeLabListeSchmal(browser, url) {
+  const page = await browser.newPage({ viewport: { width: 240, height: 900 } });
+  const fehler = [];
+  page.on('pageerror', f => fehler.push(String(f)));
+  try {
+    await page.goto(`${url}/`, { waitUntil: 'domcontentloaded' });
+    const nav = page.locator('.nav[data-v="lab"]');
+    if (await nav.count()) await nav.click();
+    else await page.evaluate(() => zeige('lab'));
+    await page.waitForFunction(() => {
+      const liste = document.querySelector('#labList');
+      return liste && liste.querySelectorAll('.li').length > 0;
+    }, null, { timeout: 15000 });
+    await skaliere(page, 2.5);
+    await page.waitForTimeout(150);
+    const labListe = await leseLabListe(page);
+    const befund = [];
+    if (!labListe.anzahl) befund.push('keine Kandidaten in #labList');
+    if (labListe.nichtRechts) befund.push(`${labListe.nichtRechts} Statusspalten nicht rechts`);
+    if (labListe.statusFehlt) befund.push(`${labListe.statusFehlt} Zeilen ohne Urteil oder Profit Factor`);
+    if (labListe.anzahlAbweichend) befund.push(`${labListe.anzahl} von ${labListe.erwartet} Kandidaten gelistet`);
+    if (labListe.inhaltFehlt) befund.push(`${labListe.inhaltFehlt} Zeilen ohne sichtbaren Titel oder Parameter`);
+    const ueberlauf = await page.evaluate(() =>
+      Math.max(0, document.documentElement.scrollWidth - document.documentElement.clientWidth));
+    if (ueberlauf > 1) befund.push(`Seite ${ueberlauf}px breiter als der Viewport`);
+    return { breite: 240, skalierung: 250, anzahl: labListe.anzahl, befund };
   } finally {
     await page.close();
   }
@@ -1007,6 +1160,13 @@ async function messeAnsicht(page, ansicht, breite) {
       const cs = getComputedStyle(el);
       if (['auto', 'scroll'].includes(cs.overflowX)) continue;
       if (cs.textOverflow === 'ellipsis') continue;     // Absichtlich gekürzt.
+      const thead = el.closest('thead');
+      if (thead) {
+        const ts = getComputedStyle(thead);
+        // Der mobile Positionskopf ist absichtlich nur für Screenreader da.
+        if (ts.position === 'absolute' && parseFloat(ts.width) <= 1.5
+          && parseFloat(ts.height) <= 1.5) continue;
+      }
 
       const kasten = el.getBoundingClientRect();
       if (kasten.right > innerWidth + 1) {
@@ -3757,6 +3917,12 @@ async function main() {
       meldeFall('text250.refresh-takt', taktBefunde.length === 0, taktBefunde.join('; '));
       taktGesamt++;
       for (const text of taktBefunde) fehler.push(`${opt.breiten[0]}px: ${text}`);
+      const labNormal = await pruefeLabListeNormal(browser, opt.url);
+      meldeFall('text250.lab-liste.352', labNormal.befund.length === 0, labNormal.befund.join('; '));
+      for (const text of labNormal.befund) fehler.push(`352px/lab: ${text}`);
+      const labSchmal = await pruefeLabListeSchmal(browser, opt.url);
+      meldeFall('text250.lab-liste.240-250', labSchmal.befund.length === 0, labSchmal.befund.join('; '));
+      for (const text of labSchmal.befund) fehler.push(`240px/lab (250 %): ${text}`);
     }
 
     for (const breite of opt.breiten) {
@@ -3796,6 +3962,27 @@ async function main() {
           const ansichtBefund = await messeAnsicht(page, ansicht, breite);
           if (!ansichtBefund.gerendert) ansichtBefund.befunde.push('Ansicht wurde nicht gerendert');
           for (const text of ansichtBefund.befunde) fehler.push(`${breite}px/${ansicht}: ${vorne}${text}`);
+          if (ansicht === 'lab' && !reiter) {
+            const labSkaliert = await leseLabListe(page);
+            if (labSkaliert.anzahl && labSkaliert.nichtRechts) {
+              fehler.push(`${breite}px/lab: ${labSkaliert.nichtRechts} von ${labSkaliert.anzahl} Statusspalten bei 250 % nicht rechts`);
+            }
+            if (labSkaliert.anzahl && labSkaliert.statusFehlt) {
+              fehler.push(`${breite}px/lab: ${labSkaliert.statusFehlt} Zeilen ohne Urteil oder Profit Factor bei 250 %`);
+            }
+            // Bei 280 px und 250 % ist das kontrollierte Untereinanderer
+            // (rechtsbündig) gewollt; ab 320 px muss die Statusspalte oben
+            // neben dem Text bleiben.
+            if (breite > 280 && labSkaliert.anzahl && labSkaliert.statusUnten) {
+              fehler.push(`${breite}px/lab: ${labSkaliert.statusUnten} Statusspalten sitzen bei 250 % unter dem Titel`);
+            }
+            if (labSkaliert.anzahlAbweichend) {
+              fehler.push(`${breite}px/lab: ${labSkaliert.anzahl} von ${labSkaliert.erwartet} Kandidaten bei 250 % gelistet`);
+            }
+            if (labSkaliert.inhaltFehlt) {
+              fehler.push(`${breite}px/lab: ${labSkaliert.inhaltFehlt} Zeilen ohne sichtbaren Titel oder Parameter bei 250 %`);
+            }
+          }
 
           if (!reiter) {
             const inhaltsBefunde = await pruefeInhalte(page, ansicht);
@@ -3885,6 +4072,7 @@ async function main() {
 
   for (const text of hinweise) console.warn(`Hinweis: ${text}`);
 
+  if (fehler.length) meldeFall('text250.ueberlauf', false, fehler.slice(0, 5).join('; '));
   schreibeErgebnis(opt, {
     kopf: kopfGeprueft,
     schmaleAnsichten,

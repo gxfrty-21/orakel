@@ -1,5 +1,22 @@
 /* Spider: Quellen, Claims, Nachtbetrieb, Graph, Kalibrierung.
    Aus style.css ausgelagert; Kaskadenreihenfolge steht in style.css. */
+
+/* «Zuletzt gelesen»: Titel und Metadaten bleiben links und werden bei Platz-
+   mangel mit Ellipse gekürzt. Wichtig/normal und Punktzahl stehen immer rechts.
+   Bei sehr wenig Platz rückt die Statusspalte unter den Text, bleibt aber
+   rechtsbündig und läuft nie seitlich aus der Liste. */
+#spiderList .li{flex-wrap:nowrap;align-items:center}
+#spiderList .li>.spiderMeta{flex:1 1 auto;min-width:0;overflow:hidden}
+#spiderList .li>.spiderMeta b,
+#spiderList .li>.spiderMeta small{display:block;min-width:0;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#spiderList .li>.spiderStatus{display:flex;flex:0 0 auto;flex-wrap:wrap;justify-content:flex-end;max-width:100%;gap:6px;align-self:center}
+#spiderList .li>.spiderStatus .pill{white-space:nowrap;max-width:100%}
+@media (max-width:320px){
+  #spiderList .li{flex-wrap:wrap}
+  #spiderList .li>.spiderMeta{flex:1 1 40px;min-width:40px}
+  #spiderList .li>.spiderStatus{margin-left:auto}
+}
+
 .li .claimMeta{display:flex;flex-wrap:wrap;gap:2px 12px;margin-top:3px;color:var(--muted)}
 
 #bewertungPanel .ph{overflow-wrap:normal;hyphens:none}

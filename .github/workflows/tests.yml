@@ -393,6 +393,17 @@ jobs:
           fi
           cat artifacts/text250/globe-robustheit.log
 
+          # Der Spider-Route-Mock prüft die Liste «Zuletzt gelesen» mit langen
+          # Titeln: Status rechts, Ellipse im Text, kein Querüberlauf.
+          if ! node scripts/pruefe-spider-liste.mjs --url http://127.0.0.1:3000 \
+               > artifacts/text250/spider-liste.log 2>&1; then
+            echo "--- Spider-Zuletzt-gelesen-Test fehlgeschlagen ---"
+            cat artifacts/text250/spider-liste.log
+            tail -50 artifacts/text250/server.log
+            exit 1
+          fi
+          cat artifacts/text250/spider-liste.log
+
           if ! node scripts/pruefe-text250.mjs --bilder artifacts/text250 \
                --ergebnis artifacts/text250/ergebnis.json | tee artifacts/text250/lauf.log; then
             echo "--- Serverprotokoll ---"
@@ -835,14 +846,13 @@ jobs:
           retention-days: 7
 
   # Prüft das Trade-Marker-Panel gegen drei echte Seed-Kopien: leer, mit genau
-  # einem Backtest-Trade (Chart-Leerfall) und mit zwei offenen Paper-Positionen.
-  # Die belegte Kopie enthält 134 geschlossene Backtest-Trades aus Validierungen,
-  # drei ältere Testinstrumente (GER40/AAPL/XAUUSD) und einen Trade ohne
-  # Zeitstempel. Der Test vergleicht die Tabelle mit /api/report ->
-  # cockpit.positionen und sichert den ehrlichen Leerzustand, den Chart-Leerfall
-  # mit weniger als zwei Verlaufspunkten, das 120er-Fenster, die Zeitachse «ohne
-  # Zeit», die Kennzeichnung «BACKTEST / VALIDIERUNG» sowie die
-  # Trefferquoten-Heatmap ab.
+  # einem Backtest-Trade (darf im Panel nicht erscheinen) und mit zwei offenen
+  # Paper-Positionen. Die belegte Kopie enthält zusätzlich 134 Backtest-Trades
+  # aus Validierungen; das Panel darf daraus keine Zeile, Kennzahl oder Kurve
+  # rendern. Der Test vergleicht die Tabelle mit /api/report ->
+  # cockpit.positionen und sichert den ehrlichen Leerzustand, das Paper-Konto
+  # mit frischem, veraltetem und fehlendem Takt, die 240-px-Kartenansicht ohne
+  # Beschnitt, die lesbaren Schriftgrössen sowie die Trefferquoten-Heatmap ab.
   trade_panel:
     name: Trade- und Lern-Panel-Test
     runs-on: ubuntu-24.04
@@ -959,19 +969,34 @@ jobs:
             exit 1
           fi
           node scripts/pruefe-json-erwartung.mjs artifacts/trade-panel/ergebnis.json \
-            ok=true herkunft=backtest-validierung leer.offen=0 leer.zeilen=0 \
-            leer.herkunft=true chartLeer.trades=1 chartLeer.offen=0 \
-            chartLeer.herkunft=true chartLeer.leer=true chartLeer.kpis=0 \
-            chartLeer.chart=false positionen.offen=2 positionen.zeilen=2 \
-            positionen.herkunft=true positionen.cacheKopf=true \
-            positionen.assets=true heatmap.prozent=true heatmap.hinweis=true \
-            heatmap.titel=true \
+            ok=true herkunft=paper-konto leer.offen=0 leer.zeilen=0 \
+            leer.paperOnly=true nurBacktest.trades=1 nurBacktest.offen=0 \
+            nurBacktest.paperOnly=true nurBacktest.leer=true nurBacktest.kpis=4 \
+            nurBacktest.chart=false positionen.offen=2 positionen.zeilen=2 \
+            positionen.paperOnly=true positionen.cacheKopf=true \
+            positionen.assets=true paperKonto.frisch=true \
+            paperKonto.alt23=true paperKonto.zukunft=true \
+            paperKonto.veraltet=true paperKonto.gestoppt=true \
+            paperKonto.laeuftOhneTakt=true paperKonto.unbekannt=true \
+            paperKonto.ohneTakt=true paperKonto.kpis=4 \
+            heatmap.prozent=true heatmap.hinweis=true \
+            heatmap.titel=true positionen.researchPnl=true \
+            positionen.researchPnlKurve=true \
+            positionen.researchPnlOhneUeberlauf=true \
+            pnlZustaende.laden=true pnlZustaende.fehler=true \
+            pnlZustaende.veraltet=true \
+            breite240.breite=240 breite240.papierOnly=true \
+            breite240.karten=true breite240.beschnitten=0 breite240.ueberlauf=0 \
+            breite240.langeWerte.lang=true breite240.langeWerte.zeilen=1 \
+            breite240.langeWerte.beschnitten=0 \
+            breite240.kopf250.wortRisse=0 breite240.kopf250.ueberlauf=0 \
+            breite240.kopf250.beschnitten=0 \
             breite1099.breite=1099 breite1099.panelsSichtbar=false \
             breite1099.tabelleSichtbar=true breite1099.spalten=6 \
             breite1100.breite=1100 \
             breite1100.panelsSichtbar=true breite1100.spalten=6 \
             breite1100.sichtbar=true breite1100.beschriftungen=true \
-            breite1100.hudPnlPasst=true breite1100.hudTradePasst=true \
+            breite1100.hudZellen=4 breite1100.hudOhnePnl=true \
             breite1100.ueberlauf=0
 
       - name: Trade-Panel-Artefakte bei Fehlschlag hochladen

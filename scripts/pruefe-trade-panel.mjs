@@ -5,26 +5,25 @@
  * Der Lauf prüft drei echte Datenstände gegen drei laufende Dashboards:
  *   - leer: Seed-Kopie ohne Positionen; die Tabelle darf keine Zeile zeigen
  *     und muss den ehrlichen Leerzustand nennen.
- *   - chartLeer: Seed-Kopie mit genau einem geschlossenen Backtest-Trade und
- *     ohne Positionen; der Chart-Zweig «Noch kein Backtest-Verlauf» muss
- *     erscheinen, ohne SVG, KPI-Zeile oder Trade-Liste.
- *   - belegt: Seed-Kopie mit zwei Paper-Positionen, 134 geschlossenen
- *     Backtest-Trades aus Validierungen, drei älteren Testtrades für
- *     GER40/AAPL/XAUUSD und einem jüngsten Trade ohne Einstieg/Ausstieg aus
- *     ``scripts/seed_trade_panel.py``; die Zeilen werden mit ``/api/report``
- *     -> ``cockpit.positionen`` verglichen, das Chart zeigt nur die letzten
- *     120 Trades und die Zeitachse muss «ohne Zeit» zeigen.
+ *   - nur Backtest: Seed-Kopie mit genau einem geschlossenen Backtest-Trade
+ *     und ohne Positionen; der Trade-Marker darf daraus weder Zahl noch
+ *     Chart, Kürzel oder Liste rendern.
+ *   - belegt: Seed-Kopie mit zwei Paper-Positionen und 134 Backtest-Trades
+ *     aus ``scripts/seed_trade_panel.py``; die Tabelle wird mit
+ *     ``/api/report`` -> ``cockpit.positionen`` verglichen, der Marker zeigt
+ *     aber nur das Paper-Konto.
  *
- * Zusätzlich sichert der Test die Datenherkunft ab: Die geschlossene Kurve
- * ist als Backtest/Validierung gekennzeichnet, nicht als Paper-Konto; offene
- * Positionen bleiben getrennt als Paper-Positionen benannt.
+ * Zusätzlich prüft der Test das Paper-Konto mit gestubtem Kontostand und
+ * letztem Takt sowie, dass keine Backtest-Zahlen mehr im Panel stehen.
  *
  * Die Trade-Marker liegen in der Strategien-Ansicht (``#/strat``), die
- * Trefferquoten-Heatmap in Research (``#/research``). Der Grenzlauf prüft bei
- * 1099 px, dass HUD und Comms im Raumschiff ausgeblendet sind, während die
- * Trade-Tabelle in Strategien sichtbar bleibt. Bei 1100 px müssen HUD und Comms
- * sichtbar sein und die sechs Tabellenspalten ohne Überlappung und horizontalen
- * Überlauf passen.
+ * Trefferquoten-Heatmap und die Backtest-P&L in Research (``#/research``).
+ * Der Grenzlauf prüft bei 1099 px, dass HUD und Comms im Raumschiff
+ * ausgeblendet sind, während die Trade-Tabelle in Strategien sichtbar bleibt.
+ * Bei 1100 px müssen HUD und Comms sichtbar sein und die sechs
+ * Tabellenspalten ohne Überlappung und horizontalen Überlauf passen. Das HUD
+ * trägt Crew-, Aufgaben- und Loop-Zahlen, keine P&L; die P&L-Karte steht in
+ * Research mit letztem Lauf, Gesamtsumme und kumuliertem Verlauf.
  *
  * Aufruf:
  *   node scripts/pruefe-trade-panel.mjs \
@@ -110,16 +109,18 @@ async function warteAufHud(page) {
   );
 }
 
-async function ladeStrategien(page, url, erwarteteZeilen) {
-  await page.goto(`${url}/?pruefung=trade-panel#/strat`, {
+async function ladeStrategien(page, url, erwarteteZeilen, marke = '') {
+  const zusatz = marke ? `&fall=${encodeURIComponent(marke)}` : '';
+  await page.goto(`${url}/?pruefung=trade-panel${zusatz}#/strat`, {
     waitUntil: 'domcontentloaded',
   });
   await warteAufAnsicht(page, '#v-strat');
   await page.waitForFunction(() => {
     const tag = document.querySelector('#stratTradesTag')?.textContent || '';
-    return /\d+ BACKTEST-TRADES/.test(tag)
-      && Boolean(document.querySelector('.trade-origin'))
-      && Boolean(document.querySelector('.trade-open'));
+    return /^PAPER-KONTO · (\d+|–) OFFEN$/.test(tag)
+      && Boolean(document.querySelector('.trade-paper'))
+      && Boolean(document.querySelector('.trade-open'))
+      && document.querySelectorAll('.trade-paper-kpi').length === 4;
   }, null, { timeout: 15000 });
   await page.waitForFunction(
     (anzahl) => {
@@ -129,27 +130,6 @@ async function ladeStrategien(page, url, erwarteteZeilen) {
     erwarteteZeilen,
     { timeout: 15000 },
   );
-  await page.waitForFunction(
-    () => Boolean(document.querySelector('.trade-chart'))
-      && document.querySelectorAll('.trade-kpi').length === 4,
-    null,
-    { timeout: 15000 },
-  );
-}
-
-async function ladeLeerenChart(page, url) {
-  await page.goto(`${url}/?pruefung=trade-panel#/strat`, {
-    waitUntil: 'domcontentloaded',
-  });
-  await warteAufAnsicht(page, '#v-strat');
-  await page.waitForFunction(() => {
-    const tag = document.querySelector('#stratTradesTag')?.textContent || '';
-    const leer = document.querySelector('#stratTradesInhalt > .si-empty')?.innerText || '';
-    return /\b1 BACKTEST-TRADES\b/.test(tag)
-      && /\b0 OFFEN\b/.test(tag)
-      && Boolean(document.querySelector('.trade-origin'))
-      && leer.includes('Noch kein Backtest-Verlauf.');
-  }, null, { timeout: 15000 });
 }
 
 async function ladeResearch(page, url) {
@@ -173,21 +153,13 @@ async function leseShipPanels(page) {
       return style.display !== 'none' && style.visibility !== 'hidden'
         && Number(style.opacity) > 0 && rect.width > 0 && rect.height > 0;
     };
-    const pnlLabel = document.querySelector('.hud-pnl small');
-    const tradeLabel = document.querySelector('.hud-pnl span');
+    const hudZellen = [...document.querySelectorAll('#shipHud .hud-cell')];
     return {
       hud: sichtbar('.ship-hud'),
       comms: sichtbar('.ship-comms'),
-      hudPnlLabel: (pnlLabel?.textContent || '').trim(),
-      hudTradeLabel: (tradeLabel?.textContent || '').trim(),
-      hudPnlLabelBreite: pnlLabel ? {
-        clientWidth: pnlLabel.clientWidth,
-        scrollWidth: pnlLabel.scrollWidth,
-      } : null,
-      hudTradeLabelBreite: tradeLabel ? {
-        clientWidth: tradeLabel.clientWidth,
-        scrollWidth: tradeLabel.scrollWidth,
-      } : null,
+      hudZellen: hudZellen.length,
+      hudLabels: hudZellen.map(zelle => (zelle.querySelector('small')?.textContent || '').trim()),
+      hatHudPnl: Boolean(document.querySelector('#shipHud .hud-pnl')),
       commsStatus: (document.querySelector('.comms-head small')?.textContent || '').trim(),
       commsTradeLabels: [...document.querySelectorAll('.comms-art.is-trade')].map(el => ({
         text: (el.textContent || '').trim(),
@@ -198,14 +170,150 @@ async function leseShipPanels(page) {
   });
 }
 
+async function leseResearchPnl(page) {
+  return page.evaluate(() => {
+    const box = document.querySelector('#siPnl');
+    const style = box ? getComputedStyle(box) : null;
+    const rect = box?.getBoundingClientRect();
+    const breite = element => element ? {
+      clientWidth: element.clientWidth,
+      scrollWidth: element.scrollWidth,
+    } : null;
+    const linie = document.querySelector('#siPnlLinie')?.getAttribute('d') || '';
+    const kurve = document.querySelector('#siPnlKurve');
+    return {
+      sichtbar: Boolean(box) && style.display !== 'none' && style.visibility !== 'hidden'
+        && Number(style.opacity) > 0 && rect.width > 0 && rect.height > 0,
+      label: (document.querySelector('.si-pnl-kicker')?.textContent || '').trim(),
+      basis: (document.querySelector('#siPnlBasis')?.textContent || '').trim(),
+      wert: (document.querySelector('#siPnlWert')?.textContent || '').trim(),
+      meta: (document.querySelector('#siPnlMeta')?.textContent || '').trim(),
+      gesamt: (document.querySelector('#siPnlGesamt')?.textContent || '').trim(),
+      split: (document.querySelector('#siPnlSplit')?.textContent || '').trim(),
+      kurveSichtbar: Boolean(kurve) && !kurve.hasAttribute('hidden'),
+      kurvePunkte: linie ? (linie.match(/L/g) || []).length + 1 : 0,
+      kurveText: (document.querySelector('#siPnlKurveText')?.textContent || '').trim(),
+      breiten: {
+        label: breite(document.querySelector('.si-pnl-kicker')),
+        basis: breite(document.querySelector('#siPnlBasis')),
+        wert: breite(document.querySelector('#siPnlWert')),
+        meta: breite(document.querySelector('#siPnlMeta')),
+        gesamt: breite(document.querySelector('#siPnlGesamt')),
+        split: breite(document.querySelector('#siPnlSplit')),
+        kurveText: breite(document.querySelector('#siPnlKurveText')),
+      },
+      ueberlauf: Math.max(0, document.documentElement.scrollWidth - document.documentElement.clientWidth),
+    };
+  });
+}
+
+async function pruefePnlZustaende(browser, url) {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+  const seitenfehler = [];
+  page.on('pageerror', fehler => seitenfehler.push(String(fehler)));
+  try {
+    const lern = await holeLernstand(url);
+    let freigeben;
+    const tor = new Promise(resolve => { freigeben = resolve; });
+    await page.route('**/api/company/learning', async route => {
+      await tor;
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(lern) });
+    });
+    await page.goto(`${url}/?pruefung=pnl-laden#/research`, { waitUntil: 'domcontentloaded' });
+    await warteAufAnsicht(page, '#v-research');
+    await page.waitForFunction(
+      () => document.querySelector('#siPnlBasis')?.textContent.trim() === 'Lernstand wird geladen',
+      null, { timeout: 5000 });
+    const laden = await leseResearchPnl(page);
+    pruefe(laden.basis === 'Lernstand wird geladen',
+      `P&L-Ladezustand heisst «${laden.basis}» statt «Lernstand wird geladen»`);
+    pruefe(laden.wert === '–', `P&L zeigt beim Laden «${laden.wert}» statt «–»`);
+    pruefe(!laden.kurveSichtbar, 'P&L zeigt beim Laden bereits eine Kurve');
+    pruefe(laden.kurveText === 'Wird geladen …',
+      `P&L-Kurve behauptet beim Laden «${laden.kurveText}» statt «Wird geladen …»`);
+    freigeben();
+    await page.waitForFunction(
+      () => (document.querySelector('#siPnlWert')?.textContent || '').trim() !== '–',
+      null, { timeout: 15000 });
+
+    const geladen = await leseResearchPnl(page);
+    await page.route('**/api/company/learning/refresh', route => route.fulfill({
+      status: 500, contentType: 'application/json', body: '{"ok":false}',
+    }));
+    await page.click('#lernRefresh');
+    await page.waitForFunction(
+      () => (document.querySelector('#siPnlBasis')?.textContent || '').startsWith('Letzter geladener Stand'),
+      null, { timeout: 15000 });
+    const veraltet = await leseResearchPnl(page);
+    pruefe(veraltet.basis.startsWith('Letzter geladener Stand'),
+      `P&L-Veraltet-Zustand heisst «${veraltet.basis}»`);
+    pruefe(veraltet.wert === geladen.wert,
+      `P&L behält im Veraltet-Zustand «${veraltet.wert}» statt «${geladen.wert}»`);
+    pruefe(veraltet.kurveSichtbar, 'P&L verliert im Veraltet-Zustand die Kurve');
+    const badge = await page.textContent('#siState');
+    pruefe(/API-FEHLER/.test(badge || ''),
+      `P&L-Veraltet-Zustand meldet im Badge «${badge}» statt API-FEHLER`);
+
+    await page.unroute('**/api/company/learning');
+    await page.unroute('**/api/company/learning/refresh');
+    await page.route('**/api/company/learning', route => route.fulfill({
+      status: 500, contentType: 'application/json', body: '{"ok":false}',
+    }));
+    await page.goto(`${url}/?pruefung=pnl-fehler#/research`, { waitUntil: 'domcontentloaded' });
+    await warteAufAnsicht(page, '#v-research');
+    await page.waitForFunction(
+      () => /API-FEHLER/.test(document.querySelector('#siState')?.textContent || ''),
+      null, { timeout: 15000 });
+    const fehler = await leseResearchPnl(page);
+    pruefe(fehler.basis === 'Lern-API nicht erreichbar',
+      `P&L-Fehlerzustand heisst «${fehler.basis}» statt «Lern-API nicht erreichbar»`);
+    pruefe(fehler.meta.includes('keine Zahlen'),
+      `P&L-Fehlerzustand erklärt fehlende Zahlen nicht: «${fehler.meta}»`);
+    pruefe(fehler.wert === '–', `P&L zeigt bei API-Fehler «${fehler.wert}» statt «–»`);
+    pruefe(fehler.split === 'Keine Daten', `P&L-Aufteilung bei API-Fehler: «${fehler.split}»`);
+    pruefe(fehler.kurveText === 'Keine Daten',
+      `P&L-Kurve bei API-Fehler: «${fehler.kurveText}» statt «Keine Daten»`);
+    pruefe(seitenfehler.length === 0, `Seitenfehler in P&L-Zuständen: ${seitenfehler.join('; ')}`);
+    return { laden: true, fehler: true, veraltet: true };
+  } finally {
+    await page.close();
+  }
+}
+
 async function leseTradePanel(page) {
   return page.evaluate(() => {
-    const chart = document.querySelector('.trade-chart');
+    const box = document.querySelector('#stratTradesInhalt');
+    const text = selektor => (document.querySelector(selektor)?.textContent || '').trim();
+    const masse = element => element ? {
+      clientWidth: element.clientWidth,
+      scrollWidth: element.scrollWidth,
+    } : null;
+    const sichtbar = [...document.querySelectorAll('#stratTradesInhalt *, .trade-panel > header *')]
+      .filter(element => (element.textContent || '').trim() && element.getClientRects().length);
     return {
-      tag: (document.querySelector('#stratTradesTag')?.textContent || '').trim(),
-      herkunft: (document.querySelector('.trade-origin')?.innerText || '')
-        .replace(/\s+/g, ' ').trim(),
+      tag: text('#stratTradesTag'),
+      openHeadText: text('.trade-open-head span'),
+      kopfWortRisse: (() => {
+        const span = document.querySelector('.trade-open-head span');
+        if (!span || !span.firstChild) return 0;
+        const wort = span.textContent || '';
+        let risse = 0;
+        for (const treffer of wort.matchAll(/\S+/g)) {
+          const range = document.createRange();
+          range.setStart(span.firstChild, treffer.index);
+          range.setEnd(span.firstChild, treffer.index + treffer[0].length);
+          if (range.getClientRects().length > 1) risse++;
+        }
+        return risse;
+      })(),
       sectionAria: document.querySelector('.strat-trades')?.getAttribute('aria-label') || '',
+      paperAria: document.querySelector('.trade-paper')?.getAttribute('aria-label') || '',
+      status: text('.trade-paper-head b'),
+      note: text('.trade-paper-note'),
+      kpis: [...document.querySelectorAll('.trade-paper-kpi')].map(eintrag => ({
+        label: (eintrag.querySelector('small')?.textContent || '').trim(),
+        wert: (eintrag.querySelector('b')?.textContent || '').trim(),
+      })),
       leerText: (document.querySelector('.trade-open.is-empty')?.innerText || '')
         .replace(/\s+/g, ' ').trim(),
       zeilen: [...document.querySelectorAll('.trade-open-tbl tbody tr')].map(tr => {
@@ -221,34 +329,63 @@ async function leseTradePanel(page) {
           pctKlasse: zellen[4]?.className || '',
         };
       }),
-      kpis: [...document.querySelectorAll('.trade-kpi')].map(eintrag => ({
-        label: (eintrag.querySelector('small')?.textContent || '').trim(),
-        wert: (eintrag.querySelector('b')?.textContent || '').trim(),
-      })),
-      hatChart: Boolean(chart),
-      chartHoehe: chart ? chart.getBoundingClientRect().height : 0,
-      chartAria: chart?.getAttribute('aria-label') || '',
-      chartLeerText: (document.querySelector('#stratTradesInhalt > .si-empty')?.innerText || '')
-        .replace(/\s+/g, ' ').trim(),
-      yAchse: [...document.querySelectorAll('.trade-y-axis span')]
-        .map(eintrag => (eintrag.textContent || '').trim()),
-      xAchse: [...document.querySelectorAll('.trade-x-axis span')]
-        .map(eintrag => (eintrag.textContent || '').trim()),
-      chartGrid: document.querySelectorAll('.trade-grid').length,
-      chartPunkte: document.querySelectorAll('.trade-chart .trade-marker').length,
-      chartHinweis: (document.querySelector('.trade-chart-note')?.textContent || '').trim(),
-      symbole: [...document.querySelectorAll('.trade-symbols.is-fenster b')].map(eintrag => ({
-        kuerzel: (eintrag.childNodes[0]?.textContent || '').trim(),
-        anzahl: (eintrag.querySelector('i')?.textContent || '').trim(),
-      })),
-      bestandSymbole: [...document.querySelectorAll('.trade-symbols.is-bestand b')].map(eintrag => ({
-        kuerzel: (eintrag.childNodes[0]?.textContent || '').trim(),
-        anzahl: (eintrag.querySelector('i')?.textContent || '').trim(),
-      })),
-      tooltipSichtbar: Boolean(document.querySelector('.trade-tooltip.is-visible')),
-      tooltipText: (document.querySelector('.trade-tooltip')?.innerText || '').trim(),
+      hatChart: Boolean(document.querySelector('.trade-chart')),
+      hatBacktest: Boolean(document.querySelector('.trade-origin, .trade-kpis, .trade-symbols, .trade-list, .trade-tooltip')),
+      bodyText: (box?.innerText || '').replace(/\s+/g, ' ').trim(),
+      beschnitten: sichtbar
+        .filter(element => !element.closest('thead')
+          && element.scrollWidth > element.clientWidth + 1
+          && getComputedStyle(element).overflowX !== 'auto')
+        .map(element => `${element.tagName} «${(element.textContent || '').trim().slice(0, 40)}» `
+          + `${element.scrollWidth}>${element.clientWidth}`),
+      schrift: sichtbar.map(element => parseFloat(getComputedStyle(element).fontSize)).filter(Number.isFinite),
+      breiten: {
+        status: masse(document.querySelector('.trade-paper-head b')),
+        note: masse(document.querySelector('.trade-paper-note')),
+        openHead: masse(document.querySelector('.trade-open-head span')),
+        empty: masse(document.querySelector('.trade-open-empty b')),
+      },
+      ueberlauf: Math.max(0, document.documentElement.scrollWidth - document.documentElement.clientWidth),
     };
   });
+}
+
+function pruefePaperOnly(panel) {
+  pruefe(/^PAPER-KONTO · (\d+|–) OFFEN$/.test(panel.tag),
+    `Trade-Marker-Tag «${panel.tag}» nennt nicht das Paper-Konto und die offenen Positionen`);
+  pruefe(!/BACKTEST/i.test(panel.tag),
+    `Trade-Marker-Tag «${panel.tag}» nennt weiterhin Backtest-Zahlen`);
+  pruefe(panel.sectionAria.includes('Paper') && !/Backtest/i.test(panel.sectionAria),
+    `Trade-Marker-Aria nennt nicht nur das Paper-Konto: «${panel.sectionAria}»`);
+  pruefe(panel.paperAria.includes('Paper-Konto'),
+    `Paper-Konto ist nicht als solches ausgezeichnet: «${panel.paperAria}»`);
+  pruefe(!panel.hatChart, 'Trade-Marker rendert weiterhin einen Backtest-Chart');
+  pruefe(!panel.hatBacktest,
+    'Trade-Marker enthält weiterhin Backtest-Elemente (Herkunft, KPI-Zeile, Kürzel oder Trade-Liste)');
+  pruefe(!/BACKTEST|VALIDIERUNG/i.test(panel.bodyText),
+    `Trade-Marker nennt weiterhin Backtest- oder Validierungszahlen: «${panel.bodyText}»`);
+  pruefe(panel.note.includes('Paper-Positionen') && panel.note.includes('nicht mehr angezeigt'),
+    `Paper-Hinweis erklärt die Abgrenzung nicht: «${panel.note}»`);
+  pruefe(panel.kpis.length === 4,
+    `Paper-Konto zeigt ${panel.kpis.length} statt 4 Kennzahlen`);
+  for (const [name, kasten] of Object.entries(panel.breiten)) {
+    if (kasten) {
+      pruefe(kasten.scrollWidth <= kasten.clientWidth + 1,
+        `Trade-Marker-${name} ist beschnitten (${kasten.scrollWidth} px Inhalt bei ${kasten.clientWidth} px Breite)`);
+    }
+  }
+  pruefe(panel.beschnitten.length === 0,
+    `Trade-Marker beschneidet sichtbaren Text: ${panel.beschnitten.join('; ')}`);
+  pruefe(panel.kopfWortRisse === 0,
+    `Trade-Marker bricht den Positionskopf mitten im Wort (${panel.kopfWortRisse} Stellen)`);
+  pruefe(panel.schrift.length > 0 && Math.min(...panel.schrift) >= 9.4,
+    `Trade-Marker enthält noch zu kleine Schrift (${Math.min(...panel.schrift)} px)`);
+  pruefe(panel.ueberlauf === 0,
+    `Trade-Marker lässt die Seite ${panel.ueberlauf} px horizontal überlaufen`);
+}
+
+function paperKpis(panel) {
+  return Object.fromEntries(panel.kpis.map(eintrag => [eintrag.label, eintrag.wert]));
 }
 
 async function leseHeatmap(page) {
@@ -273,15 +410,18 @@ async function leseHeatmap(page) {
   });
 }
 
-async function holeBericht(url) {
+async function holeReport(url) {
   const antwort = await fetch(`${url}/api/report`, { cache: 'no-store' });
   if (!antwort.ok) throw new Error(`${url}/api/report antwortet mit HTTP ${antwort.status}`);
   const bericht = await antwort.json();
-  const positionen = bericht?.cockpit?.positionen;
-  if (!Array.isArray(positionen)) {
+  if (!Array.isArray(bericht?.cockpit?.positionen)) {
     throw new Error(`${url}: cockpit.positionen fehlt im Bericht`);
   }
-  return positionen;
+  return bericht;
+}
+
+async function holeBericht(url) {
+  return (await holeReport(url)).cockpit.positionen;
 }
 
 async function holeLernstand(url) {
@@ -294,179 +434,18 @@ async function holeLernstand(url) {
   return lern;
 }
 
+async function holeStyle(url) {
+  const antwort = await fetch(`${url}/static/style.css`, { cache: 'no-store' });
+  if (!antwort.ok) throw new Error(`${url}/static/style.css antwortet mit HTTP ${antwort.status}`);
+  return antwort.text();
+}
+
 async function holeIndex(url) {
   const antwort = await fetch(`${url}/`, { cache: 'no-store' });
   if (!antwort.ok) throw new Error(`${url}/ antwortet mit HTTP ${antwort.status}`);
   return {
     cacheControl: (antwort.headers.get('cache-control') || '').toLowerCase(),
   };
-}
-
-function erwarteteChartwerte(lern) {
-  const verlauf = (lern.verlauf || []).slice(-120);
-  if (verlauf.length < 2) return null;
-  const werte = verlauf.map(eintrag => Number(eintrag.kumuliert) || 0);
-  const gesamt = werte[werte.length - 1];
-  const fensterNetto = verlauf.reduce((summe, eintrag) => summe + (Number(eintrag.netto) || 0), 0);
-  const treffer = Math.round(
-    verlauf.filter(eintrag => Number(eintrag.netto) > 0).length / verlauf.length * 1000,
-  ) / 10;
-  let spitze = werte[0], drawdown = 0;
-  for (const wert of werte) {
-    spitze = Math.max(spitze, wert);
-    drawdown = Math.min(drawdown, wert - spitze);
-  }
-  const mitVorzeichen = wert => `${Number(wert) > 0 ? '+' : ''}${formatiere(wert, 0)} USD`;
-  const rohMin = Math.min(...werte), rohMax = Math.max(...werte);
-  const spanne = rohMax - rohMin;
-  const rand = spanne > 0 ? spanne * 0.08 : Math.max(Math.abs(rohMax) * 0.01, 1);
-  const min = rohMin - rand, max = rohMax + rand;
-  const mitte = min + (max - min) / 2;
-  return {
-    kpis: [
-      { label: 'BACKTEST KUMULIERT', wert: mitVorzeichen(gesamt) },
-      { label: `FENSTER · ${verlauf.length} BACKTEST`, wert: mitVorzeichen(fensterNetto) },
-      { label: 'TREFFERQUOTE FENSTER', wert: `${formatiere(treffer, 1)} %` },
-      { label: 'MAX. DRAWDOWN FENSTER', wert: `${formatiere(Math.abs(drawdown), 0)} USD` },
-    ],
-    yAchse: [
-      `${formatiere(max, 0)} USD`,
-      `${formatiere(mitte, 0)} USD`,
-      `${formatiere(min, 0)} USD`,
-    ],
-    xAchse: [
-      verlauf[0],
-      verlauf[Math.floor((verlauf.length - 1) / 2)],
-      verlauf[verlauf.length - 1],
-    ].map(eintrag => kurzZeit(eintrag.zeit) || 'ohne Zeit'),
-  };
-}
-
-function pruefeHerkunft(panel) {
-  const herkunft = panel.herkunft || '';
-  pruefe(herkunft.includes('BACKTEST / VALIDIERUNG'),
-    `Trade-Panel nennt die Datenherkunft nicht: «${herkunft}»`);
-  pruefe(herkunft.includes('nicht aus dem Paper-Konto'),
-    `Trade-Panel grenzt den Backtest nicht vom Paper-Konto ab: «${herkunft}»`);
-  pruefe(herkunft.includes('Paper-Buchungen'),
-    `Trade-Panel erklärt die offenen Paper-Positionen nicht: «${herkunft}»`);
-  pruefe(panel.sectionAria.includes('Backtest-Trades')
-    && panel.sectionAria.includes('Paper-Positionen'),
-  `Trade-Marker-Aria nennt Backtest oder Paper-Positionen nicht: «${panel.sectionAria}»`);
-  pruefe(panel.tag.includes('BACKTEST-TRADES'),
-    `Trade-Marker-Tag nennt keine Backtest-Trades: «${panel.tag}»`);
-  pruefe(!panel.tag.includes('GESCHLOSSEN'),
-    `Trade-Marker-Tag verwendet weiterhin «GESCHLOSSEN»: «${panel.tag}»`);
-}
-
-function pruefeChart(panel, lern) {
-  pruefeHerkunft(panel);
-  const erwartet = erwarteteChartwerte(lern);
-  pruefe(Boolean(erwartet), 'Chart: weniger als zwei Verlaufspunkte im Lernstand');
-  pruefe(panel.kpis.length === 4, `Chart: ${panel.kpis.length} statt 4 KPI-Zellen`);
-  erwartet.kpis.forEach((soll, index) => {
-    const ist = panel.kpis[index] || {};
-    pruefe(ist.label === soll.label,
-      `KPI ${index + 1} heisst «${ist.label}» statt «${soll.label}»`);
-    pruefe(ist.wert === soll.wert,
-      `KPI «${soll.label}» zeigt «${ist.wert}» statt «${soll.wert}»`);
-  });
-  pruefe(panel.chartHoehe >= 170 && panel.chartHoehe <= 200.5,
-    `Chart-Höhe ${panel.chartHoehe.toFixed(1)} px liegt nicht zwischen 170 und 200 px`);
-  pruefe(panel.yAchse.length === 3, `Y-Achse hat ${panel.yAchse.length} statt 3 Werte`);
-  pruefe(JSON.stringify(panel.yAchse) === JSON.stringify(erwartet.yAchse),
-    `Y-Achse zeigt «${panel.yAchse.join(' · ')}» statt «${erwartet.yAchse.join(' · ')}»`);
-  pruefe(panel.xAchse.length === 3, `Zeitachse hat ${panel.xAchse.length} statt 3 Werte`);
-  pruefe(JSON.stringify(panel.xAchse) === JSON.stringify(erwartet.xAchse),
-    `Zeitachse zeigt «${panel.xAchse.join(' · ')}» statt «${erwartet.xAchse.join(' · ')}»`);
-  pruefe(panel.chartGrid === 3, `Chart zeichnet ${panel.chartGrid} statt 3 Gitterlinien`);
-  const fenster = Math.min((lern.verlauf || []).length, 120);
-  pruefe(panel.chartPunkte === fenster,
-    `Chart zeichnet ${panel.chartPunkte} statt ${fenster} Fensterpunkte`);
-  pruefe(panel.chartAria.includes(`letzten ${fenster} geschlossenen Validierungs-Trades`),
-    `Chart-Aria nennt nicht die letzten ${fenster} geschlossenen Validierungs-Trades: «${panel.chartAria}»`);
-  pruefe(/USD/.test(panel.chartAria),
-    `Chart-Aria nennt USD nicht: «${panel.chartAria}»`);
-  pruefe(panel.chartAria.includes('Backtest') && panel.chartAria.includes('Paper-Konto'),
-    `Chart-Aria trennt Backtest und Paper-Konto nicht: «${panel.chartAria}»`);
-  pruefe(panel.chartHinweis.includes('Jeder Punkt ist ein geschlossener Backtest-Trade'),
-    `Chart-Hinweis erklärt die Punkte nicht als Backtest-Trades: «${panel.chartHinweis}»`);
-  pruefe(panel.chartHinweis.includes('kein Trade des Paper-Kontos'),
-    `Chart-Hinweis grenzt den Backtest nicht vom Paper-Konto ab: «${panel.chartHinweis}»`);
-  pruefe(!panel.chartHinweis.includes('geschlossener Paper-Trade'),
-    `Chart-Hinweis nennt Backtest-Trades weiterhin Paper-Trades: «${panel.chartHinweis}»`);
-  const verlauf = (lern.verlauf || []).slice(-120);
-  const erwarteteSymbole = new Map();
-  for (const eintrag of verlauf) {
-    const symbol = String(eintrag.symbol || '').trim();
-    if (symbol) erwarteteSymbole.set(symbol, (erwarteteSymbole.get(symbol) || 0) + 1);
-  }
-  pruefe(panel.symbole.length === erwarteteSymbole.size,
-    `Kürzelleiste zeigt ${panel.symbole.length} statt ${erwarteteSymbole.size} Instrumente`);
-  for (const [symbol, anzahl] of erwarteteSymbole) {
-    const chip = panel.symbole.find(eintrag => eintrag.kuerzel === symbol);
-    pruefe(Boolean(chip), `Kürzelleiste enthält «${symbol}» nicht`);
-    pruefe(chip.anzahl === String(anzahl),
-      `Kürzel «${symbol}» zählt ${chip.anzahl} statt ${anzahl} Trades`);
-  }
-  const bestand = new Map();
-  for (const eintrag of (lern.heatmap && lern.heatmap.werte) || []) {
-    const symbol = String(eintrag.symbol || '').trim();
-    if (symbol) bestand.set(symbol, (bestand.get(symbol) || 0) + (Number(eintrag.trades) || 0));
-  }
-  for (const symbol of (lern.heatmap && lern.heatmap.symbole) || []) {
-    const kuerzel = String(symbol || '').trim();
-    if (kuerzel && !bestand.has(kuerzel)) bestand.set(kuerzel, 0);
-  }
-  const weitere = [...bestand].filter(([symbol]) => !erwarteteSymbole.has(symbol));
-  pruefe(panel.bestandSymbole.length === weitere.length,
-    `Bestandsleiste zeigt ${panel.bestandSymbole.length} statt ${weitere.length} weitere Kürzel`);
-  for (const [symbol, anzahl] of weitere) {
-    const chip = panel.bestandSymbole.find(eintrag => eintrag.kuerzel === symbol);
-    pruefe(Boolean(chip), `Bestandsleiste enthält «${symbol}» nicht`);
-    pruefe(chip.anzahl === (anzahl ? String(anzahl) : ''),
-      `Bestandskürzel «${symbol}» zählt ${chip.anzahl} statt ${anzahl ? anzahl : 'ohne Zahl'}`);
-  }
-}
-
-async function tooltipAn(page, verlauf, index){
-  await page.locator('.trade-chart').scrollIntoViewIfNeeded();
-  const box = await page.locator('.trade-chart').boundingBox();
-  pruefe(Boolean(box), 'Tooltip: Chart hat keine Bounding-Box');
-  const relX = (6 + index / (verlauf.length - 1) * 608) / 620;
-  await page.mouse.move(box.x + box.width * relX, box.y + box.height / 2);
-  const symbol = verlauf[index].symbol;
-  await page.waitForFunction(erwartet => {
-    const tip = document.querySelector('.trade-tooltip');
-    return Boolean(tip) && tip.classList.contains('is-visible')
-      && (tip.innerText || '').includes(erwartet);
-  }, symbol, { timeout: 5000 });
-  return (await page.locator('.trade-tooltip').innerText()).replace(/\s+/g, ' ').trim();
-}
-
-async function pruefeTooltip(page, lern){
-  const verlauf = (lern.verlauf || []).slice(-120);
-  const kandidaten = ['US500', 'EURUSD']
-    .map(symbol => ({ symbol, index: verlauf.findIndex(eintrag => String(eintrag.symbol).toUpperCase() === symbol) }))
-    .filter(eintrag => eintrag.index >= 0);
-  pruefe(kandidaten.length === 2,
-    `Tooltip: erwartet US500 und EURUSD im Fenster, gefunden ${kandidaten.map(eintrag => eintrag.symbol).join(', ') || 'keine'}`);
-  const texte = {};
-  for (const { symbol, index } of kandidaten) {
-    const text = await tooltipAn(page, verlauf, index);
-    const trade = verlauf[index];
-    const fremd = kandidaten.filter(eintrag => eintrag.symbol !== symbol && text.includes(eintrag.symbol));
-    pruefe(fremd.length === 0,
-      `Tooltip für ${symbol} nennt fremdes Kürzel ${fremd.map(eintrag => eintrag.symbol).join(', ')}: «${text}»`);
-    pruefe(text.includes(trade.symbol), `Tooltip nennt das Kürzel «${trade.symbol}» nicht: «${text}»`);
-    if (symbol === 'US500') pruefe(text.includes('S&P 500'), `Tooltip nennt den Marktnamen nicht: «${text}»`);
-    pruefe(text.includes(trade.strategie), `Tooltip nennt die Strategie nicht: «${text}»`);
-    pruefe(text.includes('USD') && text.includes('Kumuliert'),
-      `Tooltip nennt Betrag oder kumulierten Wert nicht: «${text}»`);
-    texte[symbol] = text;
-  }
-  console.log(`Trade-Tooltips OK: ${Object.values(texte).join(' || ')}`);
-  return texte;
 }
 
 function pruefeHeatmap(panel){
@@ -493,32 +472,250 @@ function pruefeHeatmap(panel){
   }
 }
 
+async function pruefePaperKonto(browser) {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+  const seitenfehler = [];
+  page.on('pageerror', fehler => seitenfehler.push(String(fehler)));
+  try {
+    const bericht = await holeReport(opts.urlPositionen);
+    const konto = { equity: 12_345.67, cash: 10_000.5 };
+    const jetzt = Date.now();
+    const tickFrisch = new Date(jetzt - 5 * 60 * 1000).toISOString();
+    const tick23h = new Date(jetzt - 23 * 60 * 60 * 1000).toISOString();
+    const tickZukunft = new Date(jetzt + 60 * 60 * 1000).toISOString();
+    const tickAlt = '2020-01-01T00:00:00Z';
+    let stubbed = bericht;
+    await page.route('**/api/report', route => route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(stubbed),
+    }));
+    const faelle = [
+      { name: 'frisch', tick: tickFrisch, status: 'TAKT AKTUELL',
+        bot: { zustand: 'laeuft', alter_sekunden: 300 } },
+      { name: '23h', tick: tick23h, status: 'TAKT VERALTET',
+        bot: { zustand: 'steht', alter_sekunden: 23 * 3600 } },
+      { name: 'zukunft', tick: tickZukunft, status: 'TAKT VERALTET',
+        bot: { zustand: 'laeuft', alter_sekunden: -3600 } },
+      { name: 'veraltet', tick: tickAlt, status: 'TAKT VERALTET',
+        bot: { zustand: 'steht', alter_sekunden: 200_000_000 } },
+      { name: 'gestoppt', tick: tickFrisch, status: 'GESTOPPT',
+        bot: { zustand: 'gestoppt', alter_sekunden: 300 } },
+      { name: 'laeuftOhneTakt', tick: null, status: 'KONTO OHNE TAKT',
+        bot: { zustand: 'laeuft', alter_sekunden: null } },
+      { name: 'unbekannt', tick: tickFrisch, status: 'TAKT VORHANDEN',
+        bot: { zustand: 'fremd', alter_sekunden: 300 } },
+      { name: 'ohneTakt', tick: null, status: 'KONTO OHNE TAKT',
+        bot: { zustand: 'nie', alter_sekunden: null } },
+    ];
+    for (const fall of faelle) {
+      const paper = {
+        ...(bericht.paper || {}),
+        konto: { ...(bericht.paper?.konto || {}), cash: konto.cash },
+      };
+      if (fall.tick) paper.letzter_tick = fall.tick;
+      else delete paper.letzter_tick;
+      const bot = {
+        zustand: fall.bot.zustand,
+        text: fall.bot.zustand === 'laeuft' ? 'Paper-Takt aktiv'
+          : fall.bot.zustand === 'steht' ? 'Kein Takt seit mehr als 3 Minuten'
+            : 'Der Paper-Takt ist noch nie gelaufen',
+        letzter_takt: fall.tick,
+        alter_sekunden: fall.bot.alter_sekunden,
+        takt_sekunden: 60,
+      };
+      stubbed = {
+        ...bericht,
+        konto,
+        paper,
+        cockpit: { ...bericht.cockpit, bot },
+      };
+      await ladeStrategien(page, opts.urlPositionen, bericht.cockpit.positionen.length, fall.name);
+      const panel = await leseTradePanel(page);
+      pruefePaperOnly(panel);
+      pruefe(panel.status === fall.status,
+        `Paper-Konto «${fall.name}» meldet «${panel.status}» statt «${fall.status}»`);
+      const kpis = paperKpis(panel);
+      pruefe(kpis['EQUITY (USD)'] === formatiere(konto.equity, 2),
+        `Paper-Equity «${kpis['EQUITY (USD)']}» statt «${formatiere(konto.equity, 2)}»`);
+      pruefe(kpis['CASH (USD)'] === formatiere(konto.cash, 2),
+        `Paper-Cash «${kpis['CASH (USD)']}» statt «${formatiere(konto.cash, 2)}»`);
+      pruefe(kpis['OFFEN'] === String(bericht.cockpit.positionen.length),
+        `Paper-Positionen «${kpis['OFFEN']}» statt ${bericht.cockpit.positionen.length}`);
+      pruefe(kpis['LETZTER TAKT'] === (fall.tick ? kurzZeit(fall.tick) : '–'),
+        `Letzter Paper-Takt «${kpis['LETZTER TAKT']}» statt «${fall.tick ? kurzZeit(fall.tick) : '–'}»`);
+      pruefe(panel.zeilen.length === bericht.cockpit.positionen.length,
+        `Paper-Konto «${fall.name}» rendert ${panel.zeilen.length} statt ${bericht.cockpit.positionen.length} Positionen`);
+    }
+    pruefe(seitenfehler.length === 0,
+      `Seitenfehler im Paper-Konto-Zustand: ${seitenfehler.join('; ')}`);
+    console.log(`Paper-Konto OK: frisch · 23 h · Zukunft · 2020 · gestoppt · laeuft ohne Takt · unbekannt · Konto ohne Takt · ${bericht.cockpit.positionen.length} Positionen`);
+    return { frisch: true, alt23: true, zukunft: true, veraltet: true, gestoppt: true,
+      laeuftOhneTakt: true, unbekannt: true, ohneTakt: true, kpis: 4 };
+  } finally {
+    await page.close();
+  }
+}
+
+async function pruefeKopf250(browser) {
+  const page = await browser.newPage({ viewport: { width: 280, height: 900 } });
+  const seitenfehler = [];
+  page.on('pageerror', fehler => seitenfehler.push(String(fehler)));
+  try {
+    await ladeStrategien(page, opts.urlPositionen, 2);
+    await page.evaluate(() => {
+      const elemente = [...document.querySelectorAll('main, main *')]
+        .filter(el => !['CANVAS', 'SCRIPT', 'STYLE'].includes(el.tagName));
+      for (const el of elemente) {
+        el.style.removeProperty('font-size');
+        el.style.removeProperty('line-height');
+      }
+      const werte = elemente.map(el => {
+        const cs = getComputedStyle(el);
+        return [el, parseFloat(cs.fontSize), parseFloat(cs.lineHeight)];
+      });
+      for (const [el, fs, lh] of werte) {
+        if (fs > 0) el.style.fontSize = `${fs * 2.5}px`;
+        if (lh > 0) el.style.lineHeight = `${lh * 2.5}px`;
+      }
+    });
+    await page.waitForTimeout(120);
+    const panel = await leseTradePanel(page);
+    pruefePaperOnly(panel);
+    pruefe(panel.openHeadText === 'OFFENE POSITIONEN',
+      `280 px/250 %: Kopf «${panel.openHeadText}» statt «OFFENE POSITIONEN»`);
+    pruefe(seitenfehler.length === 0,
+      `Seitenfehler bei 280 px/250 %: ${seitenfehler.join('; ')}`);
+    console.log('280 OK/250 %: Positionskopf und Karten ohne Wortbruch oder Überlauf');
+    return { wortRisse: panel.kopfWortRisse, ueberlauf: panel.ueberlauf,
+      beschnitten: panel.beschnitten.length };
+  } finally {
+    await page.close();
+  }
+}
+
+async function pruefeLangeWerte(browser) {
+  const page = await browser.newPage({ viewport: { width: 240, height: 900 } });
+  const seitenfehler = [];
+  page.on('pageerror', fehler => seitenfehler.push(String(fehler)));
+  try {
+    const bericht = await holeReport(opts.urlPositionen);
+    const position = bericht.cockpit.positionen[0];
+    const stubbed = {
+      ...bericht,
+      cockpit: {
+        ...bericht.cockpit,
+        positionen: [{
+          ...position,
+          symbol: 'X'.repeat(40),
+          strategie: 'lang'.repeat(15),
+        }],
+      },
+    };
+    await page.route('**/api/report', route => route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(stubbed),
+    }));
+    await ladeStrategien(page, opts.urlPositionen, 1, 'lange-werte');
+    const panel = await leseTradePanel(page);
+    pruefePaperOnly(panel);
+    pruefe(panel.tag === 'PAPER-KONTO · 1 OFFEN',
+      `Lange Werte: Tag «${panel.tag}» statt «PAPER-KONTO · 1 OFFEN»`);
+    pruefe(panel.zeilen.length === 1,
+      `Lange Werte: ${panel.zeilen.length} statt 1 Positionszeile`);
+    pruefe(panel.zeilen[0]?.symbol === 'X'.repeat(40),
+      'Lange Werte: das lange Symbol steht nicht vollständig im Panel');
+    pruefe(panel.zeilen[0]?.detail.includes('lang'.repeat(15)),
+      'Lange Werte: die lange Strategie steht nicht vollständig im Panel');
+    pruefe(seitenfehler.length === 0,
+      `Seitenfehler bei langen Werten: ${seitenfehler.join('; ')}`);
+    console.log('240 OK: langes Symbol und lange Strategie ohne Beschnitt');
+    return { lang: true, zeilen: 1, beschnitten: panel.beschnitten.length };
+  } finally {
+    await page.close();
+  }
+}
+
+async function pruefe240(browser) {
+  const page = await browser.newPage({ viewport: { width: 240, height: 900 } });
+  const seitenfehler = [];
+  page.on('pageerror', fehler => seitenfehler.push(String(fehler)));
+  try {
+    await ladeStrategien(page, opts.urlPositionen, 2);
+    const panel = await leseTradePanel(page);
+    pruefePaperOnly(panel);
+    pruefe(panel.tag === 'PAPER-KONTO · 2 OFFEN',
+      `240-px-Lauf: Tag «${panel.tag}» statt «PAPER-KONTO · 2 OFFEN»`);
+    const layout = await page.evaluate(() => {
+      const tabelle = document.querySelector('.trade-open-tbl');
+      const zeile = document.querySelector('.trade-open-tbl tbody tr');
+      const kopf = document.querySelector('.trade-open-tbl thead');
+      const scroll = document.querySelector('.trade-open-scroll');
+      return {
+        tabelle: tabelle ? getComputedStyle(tabelle).display : '',
+        zeile: zeile ? getComputedStyle(zeile).display : '',
+        kopfHoehe: kopf ? kopf.getBoundingClientRect().height : -1,
+        scrollUeberlauf: scroll ? Math.max(0, scroll.scrollWidth - scroll.clientWidth) : -1,
+        labels: document.querySelectorAll('.trade-open-tbl tbody td[data-label]').length,
+      };
+    });
+    pruefe(layout.tabelle === 'block',
+      `240-px-Lauf: Tabelle ist «${layout.tabelle}» statt Kartenblock`);
+    pruefe(layout.zeile === 'block',
+      `240-px-Lauf: Positionszeile ist «${layout.zeile}» statt Kartenblock`);
+    pruefe(layout.kopfHoehe >= 0 && layout.kopfHoehe <= 1.5,
+      `240-px-Lauf: Tabellenkopf ist mit ${layout.kopfHoehe} px sichtbar statt nur für Screenreader`);
+    pruefe(layout.scrollUeberlauf === 0,
+      `240-px-Lauf: Positionsbereich läuft ${layout.scrollUeberlauf} px horizontal über`);
+    pruefe(layout.labels === 10,
+      `240-px-Lauf: ${layout.labels} statt 10 Zellbeschriftungen`);
+    pruefe(panel.ueberlauf === 0,
+      `240-px-Lauf: Seite läuft ${panel.ueberlauf} px horizontal über`);
+    pruefe(seitenfehler.length === 0,
+      `Seitenfehler im 240-px-Lauf: ${seitenfehler.join('; ')}`);
+    console.log(`240 OK: Paper-Karten ohne Beschnitt · 10 Zellbeschriftungen · kein Überlauf`);
+    return { breite: 240, papierOnly: true, karten: true, beschnitten: 0, ueberlauf: 0 };
+  } finally {
+    await page.close();
+  }
+}
+
 async function pruefeLeer(browser) {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
   const seitenfehler = [];
   page.on('pageerror', fehler => seitenfehler.push(String(fehler)));
   try {
-    const [api, lern] = await Promise.all([
+    const [api] = await Promise.all([
       holeBericht(opts.urlLeer),
-      holeLernstand(opts.urlLeer),
     ]);
     pruefe(api.length === 0, `Leerer Lauf liefert ${api.length} statt 0 Positionen`);
     await ladeStrategien(page, opts.urlLeer, 0);
     const panel = await leseTradePanel(page);
-    pruefeChart(panel, lern);
+    pruefePaperOnly(panel);
     pruefe(panel.tag.includes('0 OFFEN'), `Leerer Lauf: Tag «${panel.tag}» nennt nicht 0 OFFEN`);
+    pruefe(panel.status === 'NOCH KEIN TAKT',
+      `Leerer Lauf: Paper-Status «${panel.status}» statt «NOCH KEIN TAKT»`);
     pruefe(panel.leerText.includes('Keine offenen Paper-Positionen.'),
       `Leerer Zustand fehlt: «${panel.leerText}»`);
-    pruefe(panel.leerText.includes('Paper-Takt eröffnet erst'),
-      `Leerer Zustand erklärt die Eröffnungsbedingung nicht: «${panel.leerText}»`);
+    pruefe(panel.leerText.includes('keine Position im Paper-Konto'),
+      `Leerer Zustand erklärt das Paper-Konto nicht: «${panel.leerText}»`);
+    pruefe(panel.note.includes('noch keinen Paper-Trade ausgeführt'),
+      `Leerer Zustand nennt den fehlenden Bot-Trade nicht: «${panel.note}»`);
+    const kpis = paperKpis(panel);
+    pruefe(kpis['EQUITY (USD)'] === '–', `Leerer Lauf zeigt eine erfundene Equity: «${kpis['EQUITY (USD)']}»`);
+    pruefe(kpis['CASH (USD)'] === '–', `Leerer Lauf zeigt einen erfundenen Cash: «${kpis['CASH (USD)']}»`);
+    pruefe(kpis['OFFEN'] === '0',
+      `Leerer Lauf zählt «${kpis['OFFEN']}» statt 0 offene Positionen`);
+    pruefe(kpis['LETZTER TAKT'] === '–', `Leerer Lauf erfindet einen letzten Takt: «${kpis['LETZTER TAKT']}»`);
     pruefe(panel.zeilen.length === 0, `Leerer Lauf rendert ${panel.zeilen.length} Tabellenzeilen`);
     await ladeResearch(page, opts.urlLeer);
     const heat = await leseHeatmap(page);
     pruefeHeatmap(heat);
     pruefe(seitenfehler.length === 0, `Seitenfehler im Leerzustand: ${seitenfehler.join('; ')}`);
-    console.log(`Trade-Panel leer OK: ${panel.tag} · ${panel.herkunft} · ${panel.leerText}`);
+    console.log(`Trade-Panel leer OK: ${panel.tag} · ${panel.note} · ${panel.leerText}`);
     return {
-      offen: 0, zeilen: 0, tag: panel.tag, herkunft: true,
+      offen: 0, zeilen: 0, tag: panel.tag, paperOnly: true,
       heatmap: heat.heatTitle,
     };
   } finally {
@@ -526,7 +723,7 @@ async function pruefeLeer(browser) {
   }
 }
 
-async function pruefeLeerenChart(browser) {
+async function pruefeNurBacktest(browser) {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
   const seitenfehler = [];
   page.on('pageerror', fehler => seitenfehler.push(String(fehler)));
@@ -535,36 +732,29 @@ async function pruefeLeerenChart(browser) {
       holeBericht(opts.urlChart),
       holeLernstand(opts.urlChart),
     ]);
-    pruefe(api.length === 0, `Chart-Leerfall liefert ${api.length} statt 0 Positionen`);
+    pruefe(api.length === 0, `Backtest-Kopie liefert ${api.length} statt 0 Paper-Positionen`);
     pruefe(lern.verlauf.length === 1,
-      `Chart-Leerfall hat ${lern.verlauf.length} statt 1 Verlaufspunkt`);
+      `Backtest-Kopie hat ${lern.verlauf.length} statt 1 Verlaufspunkt`);
     pruefe(Number(lern.quellen?.trades) === 1,
-      `Chart-Leerfall meldet ${lern.quellen?.trades} statt 1 Backtest-Trade`);
-    await ladeLeerenChart(page, opts.urlChart);
+      `Backtest-Kopie meldet ${lern.quellen?.trades} statt 1 Backtest-Trade`);
+    await ladeStrategien(page, opts.urlChart, 0);
     const panel = await leseTradePanel(page);
-    pruefe(panel.tag.includes('1 BACKTEST-TRADES'),
-      `Chart-Leerfall: Tag «${panel.tag}» nennt nicht 1 BACKTEST-TRADES`);
-    pruefe(panel.tag.includes('0 OFFEN'), `Chart-Leerfall: Tag «${panel.tag}» nennt nicht 0 OFFEN`);
-    pruefe(panel.herkunft.includes('BACKTEST / VALIDIERUNG'),
-      `Chart-Leerfall nennt die Datenherkunft nicht: «${panel.herkunft}»`);
-    pruefe(panel.sectionAria.includes('Backtest-Trades')
-      && panel.sectionAria.includes('Paper-Positionen'),
-    `Chart-Leerfall-Aria nennt Backtest oder Paper-Positionen nicht: «${panel.sectionAria}»`);
+    pruefePaperOnly(panel);
+    pruefe(panel.tag.includes('0 OFFEN'),
+      `Backtest-Kopie: Tag «${panel.tag}» nennt nicht 0 OFFEN`);
     pruefe(panel.leerText.includes('Keine offenen Paper-Positionen.'),
-      `Chart-Leerfall zeigt den offenen Leerzustand nicht: «${panel.leerText}»`);
-    pruefe(panel.chartLeerText.includes('Noch kein Backtest-Verlauf.'),
-      `Chart-Leerfall zeigt nicht den Chart-Leertext: «${panel.chartLeerText}»`);
-    pruefe(panel.chartLeerText.includes('geschlossenen Trades der Validierung'),
-      `Chart-Leerfall erklärt die fehlende Linie nicht: «${panel.chartLeerText}»`);
-    pruefe(!panel.hatChart, 'Chart-Leerfall rendert trotzdem ein Chart-SVG');
-    pruefe(panel.kpis.length === 0,
-      `Chart-Leerfall rendert ${panel.kpis.length} statt 0 KPI-Zellen`);
+      `Backtest-Kopie zeigt den offenen Leerzustand nicht: «${panel.leerText}»`);
+    const kpis = paperKpis(panel);
+    pruefe(kpis['OFFEN'] === '0',
+      `Backtest-Kopie zählt «${kpis['OFFEN']}» statt 0 offene Positionen`);
+    pruefe(kpis['EQUITY (USD)'] === '–' && kpis['CASH (USD)'] === '–',
+      'Backtest-Kopie zeigt erfundene Kontozahlen');
     pruefe(panel.zeilen.length === 0,
-      `Chart-Leerfall rendert ${panel.zeilen.length} statt 0 Tabellenzeilen`);
+      `Backtest-Kopie rendert ${panel.zeilen.length} statt 0 Tabellenzeilen`);
     pruefe(seitenfehler.length === 0,
-      `Seitenfehler im Chart-Leerfall: ${seitenfehler.join('; ')}`);
-    console.log(`Chart-Leer OK: ${panel.tag} · ${panel.herkunft} · ${panel.chartLeerText}`);
-    return { trades: 1, offen: 0, herkunft: true, leer: true, kpis: 0, chart: false };
+      `Seitenfehler in der Backtest-Kopie: ${seitenfehler.join('; ')}`);
+    console.log(`Nur-Backtest OK: ${panel.tag} · ${panel.note} · ${panel.leerText}`);
+    return { trades: 1, offen: 0, paperOnly: true, leer: true, kpis: 4, chart: false };
   } finally {
     await page.close();
   }
@@ -580,10 +770,11 @@ async function pruefePositionen(browser) {
     if (url.includes('/static/')) seitenRessourcen.push(url);
   });
   try {
-    const [api, lern, index] = await Promise.all([
+    const [api, lern, index, style] = await Promise.all([
       holeBericht(opts.urlPositionen),
       holeLernstand(opts.urlPositionen),
       holeIndex(opts.urlPositionen),
+      holeStyle(opts.urlPositionen),
     ]);
     pruefe(api.length === 2, `Belegter Lauf liefert ${api.length} statt 2 Positionen`);
     pruefe(lern.verlauf.length > 120,
@@ -592,35 +783,37 @@ async function pruefePositionen(browser) {
       `Belegter Lauf meldet ${lern.quellen?.trades} statt 134 Backtest-Trades`);
     pruefe(index.cacheControl === 'no-cache',
       `HTML-Einstieg ist ohne «Cache-Control: no-cache»: «${index.cacheControl || 'fehlt'}»`);
+    pruefe(style.includes('raumschiff.css?v=116'),
+      'style.css importiert nicht die erwartete raumschiff.css?v=116');
     await ladeStrategien(page, opts.urlPositionen, api.length);
     const ressourcen = seitenRessourcen.join('\n');
     // Bei einer Erhöhung der Cache-Buster diese Erwartungen mitziehen: Der Test
     // prüft die gelieferte Kette exakt, nicht nur irgendeine Versionszahl.
     const erwarteteAssets = [
-      [/\/static\/style\.css\?v=118(?![0-9])/, 'style.css?v=118'],
-      [/\/static\/css\/raumschiff\.css\?v=112(?![0-9])/, 'raumschiff.css?v=112'],
-      [/\/static\/js\/main\.js\?v=27(?![0-9])/, 'main.js?v=27'],
-      [/\/static\/js\/ansichten\/strategien\.js\?v=5(?![0-9])/, 'strategien.js?v=5'],
-      [/\/static\/js\/ansichten\/lernen\.js\?v=4(?![0-9])/, 'lernen.js?v=4'],
-      [/\/static\/js\/ansichten\/research\.js\?v=5(?![0-9])/, 'research.js?v=5'],
-      [/\/static\/js\/ansichten\/raumschiff\.js\?v=17(?![0-9])/, 'raumschiff.js?v=17'],
+      [/\/static\/style\.css\?v=137(?![0-9])/, 'style.css?v=137'],
+      [/\/static\/css\/raumschiff\.css\?v=116(?![0-9])/, 'raumschiff.css?v=116'],
+      [/\/static\/js\/main\.js\?v=33(?![0-9])/, 'main.js?v=33'],
+      [/\/static\/js\/ansichten\/strategien\.js\?v=9(?![0-9])/, 'strategien.js?v=9'],
+      [/\/static\/js\/ansichten\/lernen\.js\?v=6(?![0-9])/, 'lernen.js?v=6'],
+      [/\/static\/js\/ansichten\/research\.js\?v=7(?![0-9])/, 'research.js?v=7'],
+      [/\/static\/js\/ansichten\/raumschiff\.js\?v=19(?![0-9])/, 'raumschiff.js?v=19'],
     ];
     for (const [muster, name] of erwarteteAssets) {
       pruefe(muster.test(ressourcen), `Asset ${name} wurde nicht in der erwarteten Version geladen`);
     }
     const panel = await leseTradePanel(page);
-    pruefeChart(panel, lern);
-    const tooltip = await pruefeTooltip(page, lern);
-    const ohneZeit = lern.verlauf.filter(eintrag => !eintrag.zeit);
-    pruefe(ohneZeit.length === 1,
-      `Belegter Lauf hat ${ohneZeit.length} statt 1 Verlaufspunkt ohne Zeit`);
-    pruefe(lern.verlauf[lern.verlauf.length - 1].zeit === '',
-      'Belegter Lauf führt den zeitlosen Trade nicht am Ende des Verlaufs');
-    pruefe(panel.xAchse[panel.xAchse.length - 1] === 'ohne Zeit',
-      `Zeitachse endet auf «${panel.xAchse[panel.xAchse.length - 1]}» statt «ohne Zeit»`);
-    pruefe(panel.tag.includes('134 BACKTEST-TRADES'),
-      `Belegter Lauf: Tag «${panel.tag}» nennt nicht 134 BACKTEST-TRADES`);
-    pruefe(panel.tag.includes('2 OFFEN'), `Belegter Lauf: Tag «${panel.tag}» nennt nicht 2 OFFEN`);
+    pruefePaperOnly(panel);
+    pruefe(panel.tag === 'PAPER-KONTO · 2 OFFEN',
+      `Belegter Lauf: Tag «${panel.tag}» statt «PAPER-KONTO · 2 OFFEN»`);
+    pruefe(panel.status === 'NOCH KEIN TAKT',
+      `Belegter Lauf: Paper-Status «${panel.status}» statt «NOCH KEIN TAKT»`);
+    const kpis = paperKpis(panel);
+    pruefe(kpis['EQUITY (USD)'] === '–' && kpis['CASH (USD)'] === '–',
+      'Belegter Lauf zeigt Kontozahlen, obwohl der Bericht kein Paper-Konto enthält');
+    pruefe(kpis['OFFEN'] === '2',
+      `Belegter Lauf zählt «${kpis['OFFEN']}» statt 2 offene Positionen`);
+    pruefe(kpis['LETZTER TAKT'] === '–',
+      `Belegter Lauf erfindet einen letzten Takt: «${kpis['LETZTER TAKT']}»`);
     pruefe(panel.zeilen.length === api.length,
       `Belegter Lauf rendert ${panel.zeilen.length} statt ${api.length} Zeilen`);
     pruefe(!panel.leerText, 'Belegter Lauf zeigt zusätzlich den Leerzustand');
@@ -645,11 +838,47 @@ async function pruefePositionen(browser) {
     await ladeResearch(page, opts.urlPositionen);
     const heat = await leseHeatmap(page);
     pruefeHeatmap(heat);
+    const pnl = await leseResearchPnl(page);
+    const erwartetePnl = Number(lern.hud?.netto_summe);
+    pruefe(lern.hud?.status === 'abgeschlossen',
+      `Belegter Lauf: Lernstand meldet P&L-Status «${lern.hud?.status}» statt «abgeschlossen»`);
+    pruefe(pnl.sichtbar, 'Research: die Backtest-P&L-Karte fehlt oder ist unsichtbar');
+    pruefe(pnl.label === 'BACKTEST-P&L (USD)',
+      `Research: P&L-Karte heisst «${pnl.label}» statt «BACKTEST-P&L (USD)»`);
+    pruefe(pnl.basis === 'Letzter abgeschlossener Lauf',
+      `Research: P&L-Basis heisst «${pnl.basis}» statt «Letzter abgeschlossener Lauf»`);
+    pruefe(pnl.wert === `${erwartetePnl > 0 ? '+' : ''}${formatiere(erwartetePnl, 2)}`,
+      `Research: P&L zeigt «${pnl.wert}» statt «${formatiere(erwartetePnl, 2)}»`);
+    const erwarteteHudTrades = Number(lern.hud?.trades);
+    pruefe(pnl.meta.includes(`${formatiere(erwarteteHudTrades)} Backtest-Trades`),
+      `Research: P&L-Meta «${pnl.meta}» nennt nicht ${formatiere(erwarteteHudTrades)} Backtest-Trades`);
+    const lauf = lern.hud?.lauf && /^\d{4}-\d{2}-\d{2}T/.test(String(lern.hud.lauf))
+      ? kurzZeit(lern.hud.lauf) : lern.hud?.lauf;
+    pruefe(!lauf || pnl.meta.includes(`Lauf ${lauf}`),
+      `Research: P&L-Meta «${pnl.meta}» nennt den Lauf «${lauf}» nicht`);
+    const erwarteteGesamt = Number(lern.quellen?.netto_summe);
+    pruefe(pnl.gesamt === `${erwarteteGesamt > 0 ? '+' : ''}${formatiere(erwarteteGesamt, 2)}`,
+      `Research: Gesamtsumme «${pnl.gesamt}» statt «${formatiere(erwarteteGesamt, 2)}»`);
+    const gewinn = Number(lern.quellen?.gewinn_trades);
+    const verlust = Number(lern.quellen?.verlust_trades);
+    pruefe(pnl.split.includes(`${formatiere(gewinn)} Gewinn`) && pnl.split.includes(`${formatiere(verlust)} Verlust`),
+      `Research: P&L-Aufteilung «${pnl.split}» statt ${formatiere(gewinn)} Gewinn / ${formatiere(verlust)} Verlust`);
+    pruefe(pnl.kurveSichtbar && pnl.kurvePunkte >= 2,
+      `Research: P&L-Kurve fehlt (${pnl.kurvePunkte} Punkte)`);
+    pruefe(/^Alle .*kumuliert/.test(pnl.kurveText),
+      `Research: P&L-Kurve nennt nicht alle Trades und kumuliert: «${pnl.kurveText}»`);
+    for (const [name, masse] of Object.entries(pnl.breiten)) {
+      pruefe(Boolean(masse) && masse.scrollWidth <= masse.clientWidth + 1,
+        `Research: P&L-${name} ist beschnitten (${masse?.scrollWidth} px Inhalt bei ${masse?.clientWidth} px Breite)`);
+    }
+    pruefe(pnl.ueberlauf === 0, `Research: Seite läuft ${pnl.ueberlauf} px horizontal über`);
     pruefe(seitenfehler.length === 0, `Seitenfehler im belegten Zustand: ${seitenfehler.join('; ')}`);
-    console.log(`Trade-Panel belegt OK: ${panel.tag} · ${panel.herkunft} · ${panel.zeilen.length} Zeilen · ${api.map(p => p.symbol).join(', ')} · Zeitachse ohne Zeit`);
+    console.log(`Trade-Panel belegt OK: ${panel.tag} · ${panel.zeilen.length} Paper-Zeilen · ${api.map(p => p.symbol).join(', ')} · P&L ${pnl.wert} USD`);
     return {
       offen: api.length, zeilen: panel.zeilen.length, tag: panel.tag,
-      herkunft: true, cacheKopf: true, assets: true, tooltip, heatmap: heat.heatTitle,
+      paperOnly: true, cacheKopf: true, assets: true, heatmap: heat.heatTitle,
+      researchPnl: true, researchPnlKurve: pnl.kurveSichtbar,
+      researchPnlOhneUeberlauf: pnl.ueberlauf === 0,
     };
   } finally {
     await page.close();
@@ -715,14 +944,8 @@ async function pruefe1100(browser) {
   const seitenfehler = [];
   page.on('pageerror', fehler => seitenfehler.push(String(fehler)));
   try {
-    const [api, lern] = await Promise.all([
-      holeBericht(opts.urlPositionen),
-      holeLernstand(opts.urlPositionen),
-    ]);
+    const api = await holeBericht(opts.urlPositionen);
     pruefe(api.length === 2, `1100-px-Lauf liefert ${api.length} statt 2 Positionen`);
-    const erwarteteTrades = Number(lern.quellen?.trades);
-    pruefe(Number.isInteger(erwarteteTrades) && erwarteteTrades > 120,
-      `1100-px-Lauf erwartet mehr als 120 Backtest-Trades, API meldet ${erwarteteTrades}`);
 
     await page.goto(`${opts.urlPositionen}/?pruefung=trade-panel#/ship`, {
       waitUntil: 'domcontentloaded',
@@ -737,20 +960,11 @@ async function pruefe1100(browser) {
     const ship = await leseShipPanels(page);
     pruefe(ship.hud, '1100-px-Lauf: Das HUD ist nicht sichtbar');
     pruefe(ship.comms, '1100-px-Lauf: Comms ist nicht sichtbar');
-    pruefe(ship.hudPnlLabel === 'BACKTEST-P&L (USD)',
-      `HUD-P&L heisst «${ship.hudPnlLabel}» statt «BACKTEST-P&L (USD)»`);
-    pruefe(ship.hudTradeLabel === `${erwarteteTrades} BACKTEST-TRADES`,
-      `HUD-Trade-Zeile heisst «${ship.hudTradeLabel}» statt «${erwarteteTrades} BACKTEST-TRADES»`);
-    pruefe(!ship.hudTradeLabel.includes('GESCHLOSSEN'),
-      `HUD-Trade-Zeile verwendet weiterhin «GESCHLOSSEN»: «${ship.hudTradeLabel}»`);
-    const hudPnlPasst = Boolean(ship.hudPnlLabelBreite)
-      && ship.hudPnlLabelBreite.scrollWidth <= ship.hudPnlLabelBreite.clientWidth + 1;
-    const hudTradePasst = Boolean(ship.hudTradeLabelBreite)
-      && ship.hudTradeLabelBreite.scrollWidth <= ship.hudTradeLabelBreite.clientWidth + 1;
-    pruefe(hudPnlPasst,
-      `HUD-P&L-Label ist beschnitten: ${ship.hudPnlLabelBreite?.scrollWidth} px Inhalt bei ${ship.hudPnlLabelBreite?.clientWidth} px Breite`);
-    pruefe(hudTradePasst,
-      `HUD-Trade-Zeile ist beschnitten: ${ship.hudTradeLabelBreite?.scrollWidth} px Inhalt bei ${ship.hudTradeLabelBreite?.clientWidth} px Breite`);
+    pruefe(ship.hudZellen === 4, `1100-px-Lauf: HUD hat ${ship.hudZellen} statt 4 Zellen`);
+    pruefe(ship.hudLabels.join('|') === 'ORAKEL // DECK 07|AKTIV|OFFEN|LOOP',
+      `1100-px-Lauf: HUD-Labels «${ship.hudLabels.join(' · ')}» statt Crew, Aktiv, Offen, Loop`);
+    pruefe(!ship.hatHudPnl,
+      '1100-px-Lauf: Das HUD zeigt weiterhin eine Backtest-P&L-Zelle');
     pruefe(/^DATEN: (GELADEN|TEILSTAND|KEINE DATEN|NICHT GELADEN)(?: · .+)?$/.test(ship.commsStatus),
       `Comms-Datenstatus «${ship.commsStatus}» ist nicht ehrlich benannt`);
     pruefe(!/\bLIVE\b/.test(ship.commsStatus),
@@ -876,8 +1090,8 @@ async function pruefe1100(browser) {
       spalten: layout.headers.length,
       sichtbar: true,
       beschriftungen: true,
-      hudPnlPasst,
-      hudTradePasst,
+      hudZellen: ship.hudZellen,
+      hudOhnePnl: !ship.hatHudPnl,
       ueberlauf,
       tabellenbreite: Number(layout.tableWidth.toFixed(1)),
       tag: panel.tag,
@@ -891,17 +1105,25 @@ async function main() {
   const browser = await chromium.launch({ headless: true });
   try {
     const leer = await pruefeLeer(browser);
-    const chartLeer = await pruefeLeerenChart(browser);
+    const nurBacktest = await pruefeNurBacktest(browser);
     const positionen = await pruefePositionen(browser);
+    const paperKonto = await pruefePaperKonto(browser);
+    const breite240 = await pruefe240(browser);
+    const langeWerte = await pruefeLangeWerte(browser);
+    const kopf250 = await pruefeKopf250(browser);
     const breite1099 = await pruefe1099(browser);
     const breite1100 = await pruefe1100(browser);
+    const pnlZustaende = await pruefePnlZustaende(browser, opts.urlPositionen);
     const ergebnis = {
       ok: true,
       pruefungen,
-      herkunft: 'backtest-validierung',
+      herkunft: 'paper-konto',
       leer,
-      chartLeer,
+      nurBacktest,
       positionen,
+      paperKonto,
+      pnlZustaende,
+      breite240: { ...breite240, langeWerte, kopf250 },
       breite1099,
       breite1100,
       heatmap: { prozent: true, hinweis: true, titel: true },
@@ -910,7 +1132,7 @@ async function main() {
       mkdirSync(dirname(opts.ergebnis), { recursive: true });
       writeFileSync(opts.ergebnis, JSON.stringify(ergebnis, null, 2) + '\n');
     }
-    console.log(`Trade- und Lern-Panel-Browser-Test OK: ${pruefungen} Prüfungen, Datenherkunft Backtest/Validierung, Chart-Leer 1 Trade, leer + ${positionen.offen} offene Positionen, ohne Zeit in der belegten Kopie, Grenze 1099/1100 px`);
+    console.log(`Trade- und Lern-Panel-Browser-Test OK: ${pruefungen} Prüfungen, nur Paper-Konto, Backtest-Kopie ohne Panel-Inhalt, leer + ${positionen.offen} offene Positionen, Grenze 1099/1100 px`);
   } finally {
     await browser.close();
   }
