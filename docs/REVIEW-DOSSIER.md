@@ -123,10 +123,10 @@ belegte Kandidatenliste, keine feststehende Wahrheit. Prüfe sie gegen den Code.
 > nennt; ein veralteter
 > Verweis in `docs/raumschiff/README.md` (`001_company.sql` →
 > `0002_company.sql`) ist korrigiert, `--negativtest` deckt zwei fehlende
-> Backtick-Pfade ab. Lokal unter Windows gemessen: 1.029 Tests, 17.700
-> Statements, 79,10 % Coverage, 53.638 Python-Zeilen, 367 versionierte
+> Backtick-Pfade ab. Lokal unter Windows gemessen: 1.029 Tests, 17.705
+> Statements, 79,07 % Coverage, 53.653 Python-Zeilen, 367 versionierte
 > Dateien, 184 Python-Dateien, 89 Testdateien. Im Linux-CI dieses Pull
-> Requests gemessen: 79,07 % Coverage.
+> Requests gemessen: 79,04 % Coverage.
 
 ## 0. Auftrag an die reviewende KI
 
@@ -201,7 +201,7 @@ Details: [ARCHITEKTUR-KERN.md](ARCHITEKTUR-KERN.md).
 | Python | 3.12.10 im lokalen `.venv` |
 | CPUs | 14 |
 | Messzeitpunkt | 06.12.2026, Windows lokal und Linux-CI auf dem Branch dieses Pull Requests |
-| Suite | 1.029 Tests, 205,20 s Wanduhrzeit (Lauf mit Coverage) |
+| Suite | 1.029 Tests, 204,44 s Wanduhrzeit (Lauf mit Coverage) |
 | Datenbank | SQLite, WAL, ein schreibender Prozess |
 
 Die Laufzeit ist maschinen- und cacheabhängig. Sie ist keine Zusage für CI
@@ -220,15 +220,15 @@ Coverage-Job zu diesem Branch. Coverage zählt Statements, nicht Verhalten.
 |---|---|
 | Tests | **1.029 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
 | Testdateien | 89 |
-| Statements gesamt (`orakel/` + `scripts/`) | 17.700 |
-| Coverage gesamt (Linux/CI) | **79,07 %** |
-| Coverage gesamt (Windows/lokal) | **79,10 %** |
+| Statements gesamt (`orakel/` + `scripts/`) | 17.705 |
+| Coverage gesamt (Linux/CI) | **79,04 %** |
+| Coverage gesamt (Windows/lokal) | **79,07 %** |
 | Coverage der vier Kernmodule zusammen | **93,71 %** |
 | CI-Untergrenze Kern | 85 % |
 | Skip-/Xfail-Marker in Tests | 0 |
 
-Die Linux-Coverage ist im CI zu diesem Branch gemessen (79,07 %), der
-Windows-Wert lokal auf demselben Stand (79,10 %). Die Differenz von 0,03
+Die Linux-Coverage ist im CI zu diesem Branch gemessen (79,04 %), der
+Windows-Wert lokal auf demselben Stand (79,07 %). Die Differenz von 0,03
 Prozentpunkten ist plattformbedingt und selbst ein Prüfpunkt; geprüft wird der
 zur Laufzeit passende Wert.
 
@@ -253,7 +253,7 @@ Niedrige Coverage außerhalb des Kerns (nur Dateien ab 40 Statements):
 | `orakel/web.py` | 50,7 % | 596 | 294 |
 | `scripts/messe_synthetisch.py` | 50,0 % | 274 | 137 |
 | `scripts/soak_abnahme.py` | 50,6 % | 261 | 129 |
-| `scripts/pruefe_doku.py` | 52,0 % | 377 | 181 |
+| `scripts/pruefe_doku.py` | 51,3 % | 382 | 186 |
 | `orakel/watchdog.py` | 54,8 % | 93 | 42 |
 | `orakel/agents.py` | 61,6 % | 268 | 103 |
 | `scripts/soak_startklar.py` | 64,3 % | 115 | 41 |
@@ -271,7 +271,7 @@ Fünf Dateien mit mindestens 40 Statements liegen unter 50 % Coverage.
 |---|---|
 | `ruff check .` | **All checks passed** (Exit 0) |
 | `mypy` | **Success: no issues found in 4 source files** (Exit 0) |
-| Doku-Prüfung | **OK**: 44 Dateien inkl. diesem Dossier, 127 relative Links, 10 Ankerlinks, 290 Backtick-Pfade, 0 Befunde |
+| Doku-Prüfung | **OK**: 44 Dateien inkl. diesem Dossier, 127 relative Links, 10 Ankerlinks, 290 Backtick-Pfade, 12 datierte Dokumente ohne Pfadprüfung, 0 Befunde |
 | `git diff --check` | Exit 0 |
 
 Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
@@ -291,7 +291,7 @@ Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
 |---|---|
 | Versionierte Dateien (Mess-Commit) | 367 |
 | Python-Dateien | 184 |
-| Python-Zeilen | 53.638 |
+| Python-Zeilen | 53.653 |
 | Testdateien | 89 |
 | JavaScript-Dateien (`.js`) / ES-Module (`.mjs`) | 26 / 15 |
 | CSS / HTML | 10 / 11 (von den 11 HTML-Dateien sind 10 Test-Fixtures unter `tests/fixtures/crawler_site/`; Anwendungscode ist nur `orakel/web/static/index.html`) |
