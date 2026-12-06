@@ -118,8 +118,9 @@ belegte Kandidatenliste, keine feststehende Wahrheit. Prüfe sie gegen den Code.
 >
 > **Nachtrag 06.12.2026 (Doku-Gate für Backtick-Pfade):**
 > `scripts/pruefe_doku.py` prüft jetzt Pfade in Inline-Code gegen das
-> Repository. Ausgenommen sind datierte Dokumente (Kopfzeile «Stand: …»)
-> und Pfade, die ein Dokument ausdrücklich als fehlend nennt; ein veralteter
+> Repository. Ausgenommen sind die datierten Phasen- und Plandokumente
+> (Liste im Skript) und Pfade, die ein Dokument ausdrücklich als fehlend
+> nennt; ein veralteter
 > Verweis in `docs/raumschiff/README.md` (`001_company.sql` →
 > `0002_company.sql`) ist korrigiert, `--negativtest` deckt zwei fehlende
 > Backtick-Pfade ab. Lokal unter Windows gemessen: 1.029 Tests, 17.700

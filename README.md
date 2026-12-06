@@ -747,10 +747,11 @@ Geprüft werden nur Repo-Pfade mit «/», deren erstes Segment im
 Wurzelverzeichnis existiert. Reine Dateinamen, URLs, absolute Pfade,
 Platzhalter, Pytest-Knoten-IDs und Pfade in Codeblöcken bleiben aussen vor,
 weil sie je nach Dokument relativ oder symbolisch gemeint sind. Datiert
-dokumentierte Phasen- und Plandokumente (Kopfzeile «Stand: …», etwa
-`docs/spider/PHASE-3.md`) sind ausgenommen, weil ihre Pfade den damaligen
-Aufbau beschreiben; dasselbe gilt für einen Pfad, den ein Dokument
-ausdrücklich als fehlend nennt (`RAILWAY.md`).
+dokumentierte Phasen- und Plandokumente wie `docs/spider/PHASE-3.md` stehen
+in einer Ausnahmeliste im Skript, weil ihre Pfade den damaligen Aufbau
+beschreiben; neue datierte Dokumente kommen erst hinein, wenn sie alte
+Pfade nennen. Dasselbe gilt für einen Pfad, den ein Dokument ausdrücklich
+als fehlend nennt (`RAILWAY.md`).
 
 Der Normallauf verlangt ausserdem mindestens einen gültigen Ankerlink; sonst
 würde eine stillschweigend entfernte Sprungmarkenprüfung auffallen. Die
