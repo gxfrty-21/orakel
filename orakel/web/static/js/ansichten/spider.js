@@ -2,7 +2,7 @@
 import { R, lade } from '../kern/daten.js';
 import { $, esc, kurzZeit, num, pct } from '../kern/helfer.js';
 import { renderCrawlerNetz } from './crawler-netz.js?v=12';
-import { renderTextlauf } from './crawler-textlauf.js?v=9';
+import { renderTextlauf } from './crawler-textlauf.js?v=10';
 
 let nachtDaten = null, nachtFehler = null;
 let graphWindow = '7d', graphDaten = null, kalibrierungDaten = null;

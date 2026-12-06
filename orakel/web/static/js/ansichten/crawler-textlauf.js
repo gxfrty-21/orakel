@@ -58,7 +58,9 @@ function setzeSteuerung() {
     if (el) el.disabled = !aktiv;
   }
   const seite = $('#textlaufSeite');
-  if (seite) seite.disabled = !aktiv || !(zustand.daten?.seiten || []).length;
+  // Eine Seite ohne Text darf den Wechsel zu einer anderen Textseite nicht
+  // blockieren; die Auswahl selbst hängt nur am Vorhandensein von Seiten.
+  if (seite) seite.disabled = !(zustand.daten?.seiten || []).length;
 }
 
 function groesse() {
