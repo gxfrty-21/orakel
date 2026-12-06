@@ -751,7 +751,9 @@ dokumentierte Phasen- und Plandokumente wie `docs/spider/PHASE-3.md` stehen
 in einer Ausnahmeliste im Skript, weil ihre Pfade den damaligen Aufbau
 beschreiben; neue datierte Dokumente kommen erst hinein, wenn sie alte
 Pfade nennen. Dasselbe gilt für einen Pfad, den ein Dokument ausdrücklich
-als fehlend nennt (`RAILWAY.md`).
+als fehlend nennt (`RAILWAY.md`). Die Erfolgszeile nennt zusätzlich die
+Zahl der datierten Dokumente, die von der Pfadprüfung ausgenommen waren;
+ein grüner Lauf meldet damit nicht mehr geprüft, als er geprüft hat.
 
 Der Normallauf verlangt ausserdem mindestens einen gültigen Ankerlink; sonst
 würde eine stillschweigend entfernte Sprungmarkenprüfung auffallen. Die

@@ -117,7 +117,7 @@ FESTER_DB_PFAD = re.compile(r"--db(?:=|[ \t]+)orakel\.db(?![.\w-])")
 # Repo-Pfad aussieht; reine Dateinamen bleiben aussen vor, weil sie je nach
 # Dokument relativ zu verschiedenen Ordnern gemeint sein können.
 BACKTICK = re.compile(r"`([^`\n]+)`")
-BACKTICK_PLATZHALTER = set(" *?<>{}[]()$|!\"'\t&;")
+BACKTICK_PLATZHALTER = set(" *?<>{}[]()$|!\"'\t&;…")
 BACKTICK_ZEILENANGABE = re.compile(r":\d+(?:[-–]\d+)?$")
 FENCE = re.compile(r"^[ \t]{0,3}(`{3,}|~{3,})")
 ATX_HEADING = re.compile(r"^[ \t]{0,3}(#{1,6})[ \t]+(.*?)(?:[ \t]+#+[ \t]*)?$")
@@ -612,6 +612,16 @@ def negativtest() -> int:
             "```\n",
             encoding="utf-8",
         )
+        # Ausnahmen: Ein datiertes Dokument und ein Pfad, den ein Dokument
+        # ausdrücklich als fehlend nennt, werden still übergangen.
+        (root / "docs" / "spider").mkdir()
+        (root / "docs" / "spider" / "PHASE-3.md").write_text(
+            "# Phase 3\n\nGrundlage: `tests/fixtures/site/`.\n", encoding="utf-8"
+        )
+        (root / "RAILWAY.md").write_text(
+            "# Railway\n\n`.github/workflows/deploy.yml` gibt es nicht mehr.\n",
+            encoding="utf-8",
+        )
         # Treffer und Nichttreffer der --db-Regel: nur das literale Argument
         # «orakel.db» in einem Befehlsblock ist ein Befund. Absolute Pfade,
         # andere Befehle, Inline-Code und das Fehlen von --db bleiben still.
@@ -748,9 +758,14 @@ def main() -> int:
         )
         return 1
     anker_wort = "gültiger Ankerlink" if anker_anzahl == 1 else "gültige Ankerlinks"
+    wurzel = args.root.resolve()
+    ausgenommen = sum(
+        1 for datei in dateien
+        if datei.relative_to(wurzel) in DATIERTE_DOKUMENTE)
     print(
         f"Doku OK: {len(dateien)} Dateien, {link_anzahl} relative Links, "
         f"{anker_anzahl} {anker_wort}, {pfad_anzahl} Backtick-Pfade, "
+        f"{ausgenommen} datierte Dokumente ohne Pfadprüfung, "
         "0 veraltete Raumschiff- und Navigationsbegriffe, 0 englische "
         "Altnamen sowie 0 feste --db-Pfade geprüft"
     )
