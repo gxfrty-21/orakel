@@ -378,6 +378,7 @@ class Facts:
         self, symbol: str, strategie: str, schluessel: str, parameter: dict[str, Any],
         urteil: str, beschreibung: str, bericht: dict[str, Any],
         trades: Sequence[dict[str, Any]] = (), lauf: str = "",
+        zeitrahmen: str = "M15",
     ) -> int:
         """Speichert eine Bewertung; ein unverändertes Ergebnis bleibt eine Zeile.
 
@@ -393,10 +394,20 @@ class Facts:
         Zeile nie einen alten Erstellungszeitpunkt mit einem neuen Lauf trägt.
         Ein anderes Urteil ist eine neue Bewertung und wird eingefügt — die
         frühere Zeile bleibt mit ihrem Urteil und ihrem Lauf erhalten.
+
+        ``zeitrahmen`` wird im Bericht abgelegt. Die Paper-Diagnose liest nur
+        Validierungen desselben Zeitrahmens; ohne diesen Marker würde ein
+        späterer Wechsel von H1 zurück auf M15 alte H1-Trades als M15-Referenz
+        verwenden.
         """
+        bericht = dict(bericht)
+        tf = str(zeitrahmen or "M15").strip().upper() or "M15"
+        # Der explizite Parameter ist autoritativ; ein alter Marker im Bericht
+        # darf den aktuellen Zeitrahmen nicht überschreiben.
+        bericht["zeitrahmen"] = tf
         with self.conn() as c:
             gleich = self._gleiche_validierung(c, symbol, strategie, schluessel,
-                                               urteil, trades)
+                                               urteil, trades, tf)
             if gleich is not None:
                 c.execute(
                     "UPDATE validierungen SET erstellt=?, lauf=?, parameter=?,"
@@ -425,7 +436,7 @@ class Facts:
     @staticmethod
     def _gleiche_validierung(
         c: sqlite3.Connection, symbol: str, strategie: str, schluessel: str,
-        urteil: str, trades: Sequence[dict[str, Any]],
+        urteil: str, trades: Sequence[dict[str, Any]], zeitrahmen: str,
     ) -> int | None:
         """id einer bereits gespeicherten, inhaltsgleichen Bewertung.
 
@@ -436,7 +447,8 @@ class Facts:
         Unterscheidung; feiner ist die Bewertung dann nicht belegt.
         """
         kandidaten = c.execute(
-            "SELECT id, urteil FROM validierungen"
+            "SELECT id, urteil, json_extract(bericht,'$.zeitrahmen') AS zeitrahmen"
+            " FROM validierungen"
             " WHERE symbol=? AND strategie=? AND schluessel=? ORDER BY id",
             (symbol, strategie, schluessel),
         ).fetchall()
@@ -447,6 +459,9 @@ class Facts:
                for t in trades]
         for zeile in kandidaten:
             if zeile["urteil"] != urteil:
+                continue
+            vorhandener_tf = str(zeile["zeitrahmen"] or "M15").upper()
+            if vorhandener_tf != zeitrahmen:
                 continue
             vid = int(zeile["id"])
             if not neu:

@@ -354,6 +354,7 @@ def lauf(
             vid = db.validierung_speichern(
                 symbol, strategie.name, u.schluessel, u.parameter, u.urteil,
                 strategie.beschreibung, d, u.trades, lauf=lauf_id,
+                zeitrahmen=cfg.richter_zeitrahmen,
             )
             d["validierung_id"] = vid
             urteil_liste.append(d)

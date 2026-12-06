@@ -27,6 +27,7 @@ from .kern.datenimport import (
     vorhandener_import,
 )
 from .kern.db import Facts, Kerzenkonflikte
+from .paper_diagnose import FENSTER as DIAGNOSE_FENSTER, MIN_TRADES as DIAGNOSE_MIN_TRADES
 from .kern.robustheit import STANDARD_LAEUFE, STANDARD_SEED
 from .knowledge import Vault
 
@@ -709,6 +710,78 @@ def cmd_paper(args: argparse.Namespace) -> int:
     return 0
 
 
+def _diag_zahl(wert: float | None, stellen: int) -> str:
+    return "-" if wert is None else f"{float(wert):.{stellen}f}"
+
+
+def cmd_paper_diagnose(args: argparse.Namespace) -> int:
+    """Gibt die read-only Paper-Diagnose aus; ändert keine Order oder Grenze."""
+    from .paper_diagnose import diagnose
+
+    cfg = _cfg(args.config)
+    db_pfad = Path(args.db) if args.db else cfg.db_pfad
+    if not db_pfad.is_file():
+        print(f"FEHLER Datenbank nicht gefunden: {db_pfad}", file=sys.stderr)
+        return 2
+    try:
+        ergebnis = diagnose(
+            db_pfad,
+            fenster=int(args.fenster),
+            min_trades=int(args.min_trades),
+            zeitrahmen=cfg.richter_zeitrahmen,
+        )
+    except (OSError, ValueError) as fehler:
+        print(f"FEHLER Paper-Diagnose: {fehler}", file=sys.stderr)
+        return 2
+
+    if args.json:
+        # ASCII-Escapes halten die JSON-Ausgabe auch in einer cp1252-Konsole
+        # unversehrt; der Parser liest daraus wieder normales UTF-8.
+        print(json.dumps(ergebnis, ensure_ascii=True, indent=2))
+        return 0
+
+    # Die Tabellenausgabe enthält deutsche Begriffe aus den Begründungen.
+    # Git Bash ist UTF-8, Pythons Windows-Standardausgabe oft cp1252; ohne
+    # diese Umschaltung würden Umlaute als Ersatzzeichen erscheinen.
+    try:
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    except (AttributeError, ValueError):
+        pass
+    print("Paper-Diagnose (read-only) - keine Orders, Stopps oder Positionen werden geaendert")
+    parameter = ergebnis["parameter"]
+    if parameter["backtest_zeitrahmen"] != parameter["paper_zeitrahmen"]:
+        print(
+            f"Hinweis: Richter-Zeitrahmen {parameter['backtest_zeitrahmen']} weicht "
+            f"vom Paper-Zeitrahmen {parameter['paper_zeitrahmen']} ab; "
+            "keine Backtest-Referenz."
+        )
+    zeilen = ergebnis["strategien"]
+    if not zeilen:
+        print("Keine geschlossenen Paper-Trades und keine Backtest-Referenz vorhanden.")
+        return 0
+    print(f"Fenster {ergebnis['parameter']['fenster']} Trades | "
+          f"Mindeststichprobe {ergebnis['parameter']['min_trades']} | "
+          "Kalibrierung: PSR/Bayes 5 %, CUSUM 95 %")
+    print(f"{'Strategie':<16} {'Trades':>6} {'PSR':>7} {'CUSUM':>8} {'Bayes':>7} "
+          f"{'PSR/CUSUM/Bayes-Schwelle':<30} Status")
+    for zeile in zeilen:
+        schwelle = zeile["schwellen"]
+        schwelle_text = (
+            f"{_diag_zahl(schwelle['psr'], 3)} / "
+            f"{_diag_zahl(schwelle['cusum'], 2)} / "
+            f"{_diag_zahl(schwelle['bayes'], 3)}"
+        )
+        print(f"{zeile['strategie']:<16} {zeile['paper_trades']:>6} "
+              f"{_diag_zahl(zeile['psr'], 3):>7} {_diag_zahl(zeile['cusum'], 2):>8} "
+              f"{_diag_zahl(zeile['bayes'], 3):>7} {schwelle_text:<30} {zeile['status']}")
+        if zeile["grund"]:
+            print(f"  {zeile['grund']}")
+        for hinweis in zeile["hinweise"]:
+            print(f"  {hinweis}")
+    print("Hinweis: Die Diagnose ist beobachtend; sie loest keinen Risikostopp aus.")
+    return 0
+
+
 def cmd_daemon(args: argparse.Namespace) -> int:
     from .betrieb import Betrieb
 
@@ -1018,6 +1091,19 @@ def main(argv: list[str] | None = None) -> int:
 
     pa = sub.add_parser("paper", help="Einen Paper-Takt ausführen")
     pa.set_defaults(func=cmd_paper)
+
+    pd = sub.add_parser(
+        "paper-diagnose",
+        help="Read-only Paper-Diagnose: PSR, CUSUM und Bayes je Strategie",
+    )
+    pd.add_argument("--db", default=None,
+                    help="Datenbank (Standard: config.toml/ORAKEL_DB_PFAD)")
+    pd.add_argument("--fenster", type=int, default=DIAGNOSE_FENSTER,
+                    help=f"Rollierendes PSR-Fenster in Trades (Standard: {DIAGNOSE_FENSTER})")
+    pd.add_argument("--min-trades", type=int, default=DIAGNOSE_MIN_TRADES,
+                    help=f"Mindestzahl Paper-Trades (Standard: {DIAGNOSE_MIN_TRADES})")
+    pd.add_argument("--json", action="store_true", help="vollständige Diagnose als JSON")
+    pd.set_defaults(func=cmd_paper_diagnose)
 
     da = sub.add_parser("daemon", help="Dauerbetrieb: Paper-Takt und Mitternachtskonferenz")
     da.add_argument("--mit-spider", action="store_true")
