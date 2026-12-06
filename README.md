@@ -747,7 +747,9 @@ Geprüft werden nur Repo-Pfade mit «/», deren erstes Segment im
 Wurzelverzeichnis existiert. Reine Dateinamen, URLs, absolute Pfade,
 Platzhalter, Pytest-Knoten-IDs und Pfade in Codeblöcken bleiben aussen vor,
 weil sie je nach Dokument relativ oder symbolisch gemeint sind; einen
-Abfrage-Anhang wie `?raw=1` trennt die Prüfung vorher ab. Datiert
+Abfrage-Anhang wie `?raw=1` trennt die Prüfung vorher ab. Satzzeichen am
+Pfadende und doppelte Schrägstriche normalisiert sie, und denselben
+fehlenden Pfad meldet ein Dokument nur einmal. Datiert
 dokumentierte Phasen- und Plandokumente wie `docs/spider/PHASE-3.md` stehen
 in einer Ausnahmeliste im Skript, weil ihre Pfade den damaligen Aufbau
 beschreiben; neue datierte Dokumente kommen erst hinein, wenn sie alte
