@@ -136,7 +136,7 @@ belegte Kandidatenliste, keine feststehende Wahrheit. Prüfe sie gegen den Code.
 > Meldungen. Lokal unter Windows gemessen: 1.029 Tests, 17.712 Statements,
 > 79,05 % Coverage, 53.677 Python-Zeilen, 367 versionierte Dateien,
 > 184 Python-Dateien, 89 Testdateien. Im Linux-CI dieses Pull Requests
-> gemessen: 79,03 % Coverage.
+> gemessen: 79,02 % Coverage.
 
 ## 0. Auftrag an die reviewende KI
 
@@ -231,14 +231,14 @@ Coverage-Job zu diesem Branch. Coverage zählt Statements, nicht Verhalten.
 | Tests | **1.029 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
 | Testdateien | 89 |
 | Statements gesamt (`orakel/` + `scripts/`) | 17.712 |
-| Coverage gesamt (Linux/CI) | **79,03 %** |
+| Coverage gesamt (Linux/CI) | **79,02 %** |
 | Coverage gesamt (Windows/lokal) | **79,05 %** |
 | Coverage der vier Kernmodule zusammen | **93,71 %** |
 | CI-Untergrenze Kern | 85 % |
 | Skip-/Xfail-Marker in Tests | 0 |
 
-Die Linux-Coverage ist im CI zu diesem Branch gemessen (79,03 %), der
-Windows-Wert lokal auf demselben Stand (79,05 %). Die Differenz von 0,02
+Die Linux-Coverage ist im CI zu diesem Branch gemessen (79,02 %), der
+Windows-Wert lokal auf demselben Stand (79,05 %). Die Differenz von 0,03
 Prozentpunkten ist plattformbedingt und selbst ein Prüfpunkt; geprüft wird der
 zur Laufzeit passende Wert.
 
