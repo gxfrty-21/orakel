@@ -13,12 +13,14 @@ from __future__ import annotations
 
 import json
 import re
+import time
 from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 from typing import Any
 from urllib.parse import urlparse
 
+from . import latenz
 from .config import Config
 from .kern.db import Facts, jetzt
 from .knowledge import Vault
@@ -182,8 +184,17 @@ class IntelNetz:
     # ---------- Weiterleitung ----------
     def weiterleiten(self, an: str, betreff: str, bezug: dict[str, Any],
                      von: str = "B:Spider Intelligence") -> str:
+        beginn = time.perf_counter()
         kennung = self._kennung("WL")
         self.db.intel_weiterleitung_speichern(kennung, von, an, betreff, bezug)
+        rohe_ids = bezug.get("artikel") if isinstance(bezug, dict) else None
+        anzahl = len(rohe_ids) if isinstance(rohe_ids, (list, tuple)) else 0
+        dauer, ende = latenz.abschluss(beginn)
+        latenz.messen(
+            self.db, "intel_weiterleitung", dauer, bezug=kennung,
+            details={"herkunft": "rss", "abteilung": an, "artikel": anzahl,
+                     "betreff": betreff[:160]}, ende=ende,
+        )
         return kennung
 
     # ---------- Forschungsauftrag ----------

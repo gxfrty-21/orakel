@@ -512,7 +512,8 @@ def test_migration_0009_rueckweg_entfernt_nur_crawler_tabellen(tmp_path):
     pfad = tmp_path / "rueckweg.db"
     migrationen.anwenden(pfad)
     ergebnis = migrationen.zurueckrollen(pfad, bis=8)
-    assert ergebnis["zurueckgerollt"] == [13, 12, 11, 10, 9]
+    erwartet = [m.nummer for m in migrationen.dateien() if m.nummer > 8][::-1]
+    assert ergebnis["zurueckgerollt"] == erwartet
     c = sqlite3.connect(pfad)
     try:
         tabellen = {r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type='table'")}
@@ -565,7 +566,8 @@ def test_migration_0010_rueckweg_behaelt_crawler_grundtabellen(tmp_path):
 
     pfad = tmp_path / "rueckweg10.db"
     migrationen.anwenden(pfad)
-    assert migrationen.zurueckrollen(pfad, bis=9)["zurueckgerollt"] == [13, 12, 11, 10]
+    erwartet = [m.nummer for m in migrationen.dateien() if m.nummer > 9][::-1]
+    assert migrationen.zurueckrollen(pfad, bis=9)["zurueckgerollt"] == erwartet
     c = sqlite3.connect(pfad)
     try:
         tabellen = {r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type='table'")}

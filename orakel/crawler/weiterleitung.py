@@ -19,10 +19,12 @@ Handelsentscheidung.
 from __future__ import annotations
 
 import json
+import time
 from collections import defaultdict
 from datetime import datetime, timezone
 from typing import Any
 
+from .. import latenz as latenz_messung
 from ..intel import ABTEILUNG, THEMEN
 from ..kern.db import Facts, jetzt
 from .routing import DATEN_UEBERNEHMEN, UEBERNEHMEN
@@ -77,6 +79,7 @@ def weiterleiten(db: Facts, lauf_id: int) -> dict[str, Any]:
     weiter. Gibt Kennungen und Seitenzahl zurück; ein zweiter Aufruf ohne neue
     Entscheidungen ändert nichts."""
     tag = datetime.now(timezone.utc).astimezone().strftime("%Y%m%d")
+    messungen: list[dict[str, Any]] = []
     kennungen: list[str] = []
     seiten = 0
     with db.conn() as c:
@@ -91,6 +94,9 @@ def weiterleiten(db: Facts, lauf_id: int) -> dict[str, Any]:
         zeit = jetzt()
         # Grösste Gruppe zuerst, bei Gleichstand nach Thema: stabile Kennungen.
         for thema, eintraege in sorted(gruppen.items(), key=lambda kv: (-len(kv[1]), kv[0])):
+            # Jede Gruppe misst ihre eigene Schreibzeit; der gemeinsame
+            # Kandidaten-Scan und die vorherigen Gruppen zählen nicht mit.
+            beginn = time.perf_counter()
             abt, name = ABTEILUNG[thema]
             zaehler += 1
             kennung = f"WL-{tag}-{zaehler:04d}"
@@ -114,4 +120,21 @@ def weiterleiten(db: Facts, lauf_id: int) -> dict[str, Any]:
                 [(int(z["id"]), lauf_id, kennung, name, thema, _grund(z), zeit) for z in eintraege])
             kennungen.append(kennung)
             seiten += len(eintraege)
+            dauer, ende = latenz_messung.abschluss(beginn)
+            messungen.append({
+                "dauer": dauer,
+                "ende": ende,
+                "bezug": kennung,
+                "details": {"herkunft": "crawler", "abteilung": name,
+                            "thema": thema, "seiten": len(eintraege),
+                            "lauf_id": lauf_id},
+            })
+    # Erst nach dem Commit schreiben: Eine zweite Verbindung während der
+    # offenen Schreibtransaktion würde nur auf das Lock warten.
+    for messung in messungen:
+        latenz_messung.messen(
+            db, "intel_weiterleitung", messung["dauer"],
+            bezug=messung["bezug"], details=messung["details"],
+            ende=messung["ende"],
+        )
     return {"lauf_id": lauf_id, "kennungen": kennungen, "seiten": seiten}

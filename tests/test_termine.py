@@ -198,7 +198,8 @@ def test_migration_0013_rueckweg(tmp_path):
 
     pfad = tmp_path / "rueckweg13.db"
     migrationen.anwenden(pfad)
-    assert migrationen.zurueckrollen(pfad, bis=12)["zurueckgerollt"] == [13]
+    erwartet = [m.nummer for m in migrationen.dateien() if m.nummer > 12][::-1]
+    assert migrationen.zurueckrollen(pfad, bis=12)["zurueckgerollt"] == erwartet
     c = sqlite3.connect(pfad)
     try:
         tabellen = {r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type='table'")}

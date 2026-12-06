@@ -33,7 +33,7 @@ ERWARTETE_MODULE = {
 VERBOTEN = {
     "orakel.web", "orakel.__main__", "orakel.agents", "orakel.betrieb",
     "orakel.company", "orakel.crawler", "orakel.globe", "orakel.intel", "orakel.knowledge",
-    "orakel.nexus", "orakel.pipeline", "orakel.report", "orakel.scheduler",
+    "orakel.latenz", "orakel.nexus", "orakel.pipeline", "orakel.report", "orakel.scheduler",
     "orakel.seed", "orakel.sekretariat", "orakel.spider", "orakel.watchdog",
 }
 

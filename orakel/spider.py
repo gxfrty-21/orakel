@@ -28,6 +28,7 @@ from typing import Any, Callable
 from urllib.parse import urlparse
 from urllib.robotparser import RobotFileParser
 
+from . import latenz
 from .crawler.einstellungen import KONTAKT_VARIABLE
 from .kern.db import Facts, jetzt
 from .knowledge import Vault
@@ -72,6 +73,7 @@ class Artikel:
     qualitaet: float = 0.0
     symbole: list[str] = field(default_factory=list)
     gewicht: float = 0.5
+    abgerufen_am: str = ""
 
     @property
     def titel_hash(self) -> str:
@@ -352,15 +354,38 @@ class Spider:
         if not self.erlaubt(url):
             self.db.ereignis("warnung", "Spider", f"robots.txt verbietet {url}")
             return []
+        # Der Abstand und robots.txt sind Wartezeit bzw. Vorbedingung; gemessen
+        # wird der eigentliche Abruf samt Parsen.
         self._host_abstand(url)
+        beginn = time.perf_counter()
+        name = str(quelle.get("name") or url)
+
+        def messen(status: str, gelesen: int = 0) -> None:
+            dauer, ende = latenz.abschluss(beginn)
+            latenz.messen(
+                self.db, "artikel_abruf", dauer, bezug=name,
+                details={"art": "feed", "url": url, "status": status,
+                         "gelesen": gelesen}, ende=ende,
+            )
+
         try:
             roh = self.abrufer(url, int(self.s["timeout_sekunden"]), str(self.s["user_agent"]))
         except (urllib.error.URLError, TimeoutError, OSError) as exc:
+            messen("fehler")
             self.db.ereignis("warnung", "Spider", f"{quelle['name']}: {exc}")
             return []
         if not roh:
+            messen("leer")
             return []
-        return self._parse(roh, quelle)
+        # Alle Einträge eines Feeds enden mit derselben Antwort; der Zeitpunkt
+        # ist damit echt und nicht je Artikel geschätzt. Er liegt vor dem
+        # Parsen, damit die Kette Abruf bis Weiterleitung das Parsen enthält.
+        abgerufen_am = latenz.jetzt_utc().isoformat(timespec="microseconds")
+        artikel = self._parse(roh, quelle)
+        for eintrag in artikel:
+            eintrag.abgerufen_am = abgerufen_am
+        messen("ok" if artikel else "ohne_eintraege", len(artikel))
+        return artikel
 
     def _parse(self, roh: bytes, quelle: dict[str, Any]) -> list[Artikel]:
         try:
@@ -534,6 +559,7 @@ class Spider:
                 artikel.quelle, artikel.typ, artikel.titel, artikel.url,
                 artikel.veroeffentlicht, artikel.zusammenfassung, artikel.qualitaet,
                 artikel.symbole, artikel.titel_hash, stufe, grund, jetzt(),
+                abgerufen_am=artikel.abgerufen_am or None,
             )
             if not aid:
                 continue

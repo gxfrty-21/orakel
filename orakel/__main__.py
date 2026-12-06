@@ -737,6 +737,16 @@ def cmd_daemon(args: argparse.Namespace) -> int:
     return 0
 
 
+def _ms_text(wert: object) -> str:
+    if wert is None:
+        return "–"
+    try:
+        zahl = float(wert)  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return "–"
+    return f"{zahl / 1000:.2f} s" if zahl >= 1000 else f"{zahl:.1f} ms"
+
+
 def cmd_betrieb(args: argparse.Namespace) -> int:
     from .betrieb import betrieb_status
 
@@ -758,6 +768,28 @@ def cmd_betrieb(args: argparse.Namespace) -> int:
         print(f"  {job['name']:<12} {job['zustand']:<10} "
               f"Intervall {job['intervall_sekunden']:>6} s · nächster {naechster}"
               + (f" · Fehler {job['fehlschluesse']}" if job["fehlschluesse"] else ""))
+    latenz = daten.get("latenz") or {}
+    if latenz.get("stufen"):
+        kopf = f"Latenz ({latenz.get('fenster_stunden', 24)} h, echte Messungen"
+        if latenz.get("gekuerzt"):
+            kopf += (f", gekürzt auf {int(latenz.get('messungen') or 0)} von "
+                     f"{int(latenz.get('anzahl_gesamt') or 0)}")
+        print(kopf + "):")
+        for stufe in latenz["stufen"]:
+            print(f"  {str(stufe.get('titel') or stufe.get('stufe')):<34} "
+                  f"n={int(stufe.get('anzahl') or 0):>5} · "
+                  f"p50 {_ms_text(stufe.get('p50_ms'))} · "
+                  f"p95 {_ms_text(stufe.get('p95_ms'))}")
+        for kette in latenz.get("ketten") or []:
+            titel = str(kette.get("titel") or kette.get("name"))
+            if kette.get("messbar") is False:
+                print(f"  {titel:<58} nicht messbar")
+                continue
+            print(f"  {titel:<58} n={int(kette.get('anzahl') or 0):>5} · "
+                  f"p50 {_ms_text(kette.get('p50_ms'))} · "
+                  f"p95 {_ms_text(kette.get('p95_ms'))}")
+        if latenz.get("hinweis"):
+            print(f"  Hinweis: {latenz['hinweis']}")
     for warnung in daten["warnungen"]:
         print(f"  [{warnung['stufe']}] {warnung['text']}")
     print(f"Letzte 24 h: {daten['statistik']['gesamt']} Läufe · "

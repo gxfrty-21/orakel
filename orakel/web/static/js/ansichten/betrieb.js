@@ -22,6 +22,41 @@ function betriebPill(zustand){
   return 'g';
 }
 
+function betriebMs(wert){
+  if(wert == null || isNaN(Number(wert))) return '–';
+  const n = Number(wert);
+  if(n >= 1000) return num(n/1000, 2) + ' s';
+  if(n >= 100) return num(n, 0) + ' ms';
+  return num(n, 1) + ' ms';
+}
+
+function betriebLatenz(d){
+  const box = $('#betriebLatenz');
+  if(!box) return;
+  const l = d.latenz || {}, stufen = l.stufen || [], ketten = l.ketten || [];
+  const tag = $('#betriebLatenzTag');
+  if(tag) tag.textContent = l.gekuerzt
+    ? `${num(l.fenster_stunden,0)} h · ${num(l.messungen,0)} von ${num(l.anzahl_gesamt,0)} Messungen (gekürzt)`
+    : `${num(l.fenster_stunden,0)} h · ${num(l.messungen,0)} Messungen`;
+  if(!stufen.length){
+    box.innerHTML = `<div class="empty">${esc(l.hinweis || 'Latenzmessungen nicht verfügbar.')}</div>`;
+    return;
+  }
+  const stufenHtml = stufen.map(s=>`<tr><td>${esc(s.titel || s.stufe)}</td>
+    <td class="m">${num(s.anzahl,0)}</td><td class="m">${betriebMs(s.p50_ms)}</td>
+    <td class="m">${betriebMs(s.p95_ms)}</td><td class="m">${betriebMs(s.max_ms)}</td></tr>`).join('');
+  const kettenHtml = ketten.map(k=>`<tr><td>${esc(k.titel || k.name)}<small>${esc(k.grundlage || '')}</small></td>
+    <td class="m">${k.messbar === false ? '<span class="na">nicht messbar</span>' : num(k.anzahl,0)}</td>
+    <td class="m">${k.messbar === false ? '–' : betriebMs(k.p50_ms)}</td>
+    <td class="m">${k.messbar === false ? '–' : betriebMs(k.p95_ms)}</td>
+    <td class="m">${k.messbar === false ? '–' : betriebMs(k.max_ms)}</td></tr>`).join('');
+  box.innerHTML = `<table class="tbl"><thead><tr><th>Stufe</th><th class="m">n</th><th class="m">p50</th><th class="m">p95</th><th class="m">max</th></tr></thead>
+    <tbody>${stufenHtml}</tbody></table>
+    <table class="tbl betrieb-latenz-ketten"><thead><tr><th>Gemessene Kette</th><th class="m">n</th><th class="m">p50</th><th class="m">p95</th><th class="m">max</th></tr></thead>
+    <tbody>${kettenHtml}</tbody></table>
+    ${l.hinweis ? `<div class="betrieb-note"><span class="pill g">hinweis</span><span>${esc(l.hinweis)}</span></div>` : ''}`;
+}
+
 function betriebMeter(wert, limit){
   const p = limit > 0 ? Math.min(100, Math.max(0, Number(wert) / Number(limit) * 100)) : 0;
   const farbe = p >= 100 ? COL.bad : p >= 75 ? COL.amber : COL.good;
@@ -52,6 +87,9 @@ function renderBetrieb(){
     $('#betriebJobs').innerHTML = `<div class="empty">Betriebsstatus nicht geladen: ${esc(betriebFehler)}</div>`;
     $('#betriebRes').innerHTML = '<div class="empty">Keine Ressourcenwerte.</div>';
     $('#betriebLog').innerHTML = '<div class="empty">Kein Jobprotokoll geladen.</div>';
+    $('#betriebLatenz').innerHTML = '<div class="empty">Latenz nicht geladen.</div>';
+    const latenzTag = $('#betriebLatenzTag');
+    if(latenzTag) latenzTag.textContent = 'nicht verfügbar';
     $('#betriebHinweise').innerHTML = '<div class="empty">Keine Hinweise geladen.</div>';
     return;
   }
@@ -74,6 +112,8 @@ function renderBetrieb(){
     ['Datenbank', `${num(res.db_mb,1)} MB`, `Limit ${num(lim.max_db_mb,0)} MB · ${num(res.freier_speicher_mb,0)} MB frei`],
     ['Fehler', num(st.fehler,0), `${num(st.uebersprungen,0)} wegen Grenzen übersprungen`],
   ].map(q=>`<div class="kpi"><div class="l">${q[0]}</div><div class="v">${q[1]}</div><div class="n">${q[2]}</div></div>`).join('');
+
+  betriebLatenz(d);
 
   $('#betriebJobs').innerHTML = jobs.length ? `<table class="tbl"><thead><tr>
     <th>Job</th><th>Zustand</th><th class="m">Intervall</th><th class="m">Nächster Versuch</th><th class="m">Fehler</th><th>Letzter Erfolg</th></tr></thead><tbody>

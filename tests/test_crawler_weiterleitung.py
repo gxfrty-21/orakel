@@ -12,12 +12,14 @@ from pathlib import Path
 
 import pytest
 
+from orakel import latenz as latenz_modul
 from orakel.__main__ import main
 from orakel.crawler.lauf import Crawler
 from orakel.crawler.netz import netz_snapshot
 from orakel.crawler.speicher import Speicher
 from orakel.crawler.weiterleitung import ABSENDER, thema_bestimmen, weiterleiten
 from orakel.kern.db import Facts
+from orakel.latenz import uebersicht
 from tests.test_crawler import Ersatz, db, einst  # noqa: F401 - Fixtures
 from tests.test_crawler_routing import REGELN, START, _ersatz, _seite
 
@@ -91,6 +93,33 @@ def test_uebernommene_seiten_gehen_je_thema_an_die_abteilung(db):
     assert knoten["kurz"]["weitergeleitet"] is None
 
 
+def test_weiterleitung_schreibt_echte_latenz_und_crawler_kette(db, monkeypatch):
+    staende: list[float] = []
+    echt = latenz_modul.abschluss
+
+    def aufzeichnen(start: float):
+        staende.append(start)
+        return echt(start)
+
+    monkeypatch.setattr(latenz_modul, "abschluss", aufzeichnen)
+    lauf_id = _lauf(db)
+    ergebnis = weiterleiten(db, lauf_id)
+    assert len(ergebnis["kennungen"]) == 2
+    # Jede Gruppe hat ihren eigenen Start; kein gemeinsamer Transaktionsstart.
+    assert len(staende) == 2
+    assert staende[0] != staende[1]
+
+    zeilen = [z for z in db.latenzen() if z["stufe"] == "intel_weiterleitung"]
+    assert len(zeilen) == 2
+    assert all(z["details"]["herkunft"] == "crawler" for z in zeilen)
+    assert all(z["ende"] >= z["beginn"] for z in zeilen)
+
+    ketten = {k["name"]: k for k in uebersicht(db, stunden=1)["ketten"]}
+    assert ketten["crawl_weiterleitung"]["anzahl"] == 2
+    assert ketten["crawl_weiterleitung"]["p50_ms"] is not None
+    assert ketten["crawl_weiterleitung"]["p50_ms"] >= 0
+
+
 def test_freigabe_entscheidet_ueber_die_weiterleitung(db, tmp_path):
     s = Speicher(db)
     abgelehnt = Crawler(einst(START, regeln=REGELN, max_tiefe=0), db, _ersatz()).starten().lauf_id
@@ -153,7 +182,8 @@ def test_migration_0012_rueckweg(tmp_path):
 
     pfad = tmp_path / "rueckweg12.db"
     migrationen.anwenden(pfad)
-    assert migrationen.zurueckrollen(pfad, bis=11)["zurueckgerollt"] == [13, 12]
+    erwartet = [m.nummer for m in migrationen.dateien() if m.nummer > 11][::-1]
+    assert migrationen.zurueckrollen(pfad, bis=11)["zurueckgerollt"] == erwartet
     c = sqlite3.connect(pfad)
     try:
         tabellen = {r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type='table'")}
