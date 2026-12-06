@@ -41,6 +41,13 @@ const ruhig = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matc
 
 const hatText = () => Boolean(zustand.daten?.text && zustand.woerter.length);
 
+/* Die Seitenauswahl hängt nur an der Liste, nicht am Text der aktuellen
+   Seite: Auch eine leere Seite darf den Wechsel zu einer Textseite öffnen. */
+function setzeSeitenwahl() {
+  const wahl = $('#textlaufSeite');
+  if (wahl) wahl.disabled = !(zustand.daten?.seiten || []).length;
+}
+
 /* Ohne gespeicherten Text gibt es nichts zu lesen und nichts zu bewegen.
    Die Steuerung wird dann sichtbar deaktiviert, statt einen laufenden Bot
    vorzutäuschen. */
@@ -57,10 +64,7 @@ function setzeSteuerung() {
     const el = document.getElementById(id);
     if (el) el.disabled = !aktiv;
   }
-  const seite = $('#textlaufSeite');
-  // Eine Seite ohne Text darf den Wechsel zu einer anderen Textseite nicht
-  // blockieren; die Auswahl selbst hängt nur am Vorhandensein von Seiten.
-  if (seite) seite.disabled = !(zustand.daten?.seiten || []).length;
+  setzeSeitenwahl();
 }
 
 function groesse() {
@@ -189,7 +193,7 @@ function baueSzene() {
     wahl.innerHTML = seiten.length
       ? seiten.map((s, i) => `<option value="${s.id}"${s.id === zustand.seiteId ? ' selected' : ''}>${i + 1}. ${kurzTitel(s)}</option>`).join('')
       : '<option value="">keine Seite mit Text</option>';
-    wahl.disabled = !seiten.length;
+    setzeSeitenwahl();
   }
   synchronisiereTempo();
 }
