@@ -54,18 +54,12 @@ async function ladeCrawlerNetz(){
   planeNachladen();
 }
 
-/* Ohne geladenen Lauf bleibt die gemeinsame Kennzahlen-Gruppe verborgen:
-   kein leerer Kopf, den das Grid auf die Höhe der Netz-Gruppe zieht. Die
-   Spalten ordnet der Streifen selbst (auto-fit), hier nur die Sichtbarkeit. */
-function setzeKpiGruppe(){
-  const gruppe = $('#crawlerKpiGruppe');
-  if(gruppe) gruppe.hidden = !zustand.daten?.lauf;
-}
-
 function uebernehmen(daten){
   const neuerLauf = !zustand.daten || zustand.daten.lauf?.id !== daten.lauf?.id;
   zustand.daten = daten;
-  setzeKpiGruppe();
+  // Ohne geladenen Lauf kein leerer Kopf im Streifen (das Grid zieht ihn sonst hoch).
+  const kpiGruppe = $('#crawlerKpiGruppe');
+  if(kpiGruppe) kpiGruppe.hidden = !daten.lauf;
   if(neuerLauf){
     zustand.pos.clear(); zustand.sichtbar.clear(); zustand.warteschlange = [];
     zustand.auswahl = null; zustand.zoom = 1; zustand.verschiebung = {x: 0, y: 0};
