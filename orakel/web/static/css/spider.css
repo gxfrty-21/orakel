@@ -91,6 +91,11 @@
 .spider-steuerung{padding:0 0 2px;gap:6px 10px}
 .spider-steuerung input[type="range"]{width:120px;max-width:100%;accent-color:var(--accent2)}
 .crawlerBar .toggle.on{color:var(--fg);border-color:var(--accent)}
+
+/* Ohne gespeicherten Lauf ist die Steuerung deaktiviert, nicht «lädt». */
+#spiderSteuerung :disabled{cursor:not-allowed}
+#spiderSteuerung input:disabled,
+#spiderSteuerung select:disabled{opacity:.5}
 #crawlerCanvas{cursor:grab;touch-action:none}
 .crawlerUrl{display:block;overflow-wrap:anywhere;word-break:break-word}
 #crawlerPanel .grid2{min-width:0}

@@ -438,16 +438,16 @@
       </div>
       <div class="spider-reiter" id="spiderReiterCrawler" role="tabpanel" aria-labelledby="spiderTabCrawler" hidden>
         <div class="crawlerBar spider-steuerung" id="spiderSteuerung" role="group" aria-label="Steuerung für Crawler-Netz und Textlauf">
-          <label>Lauf <select id="crawlerLauf" aria-label="Crawler-Lauf wählen"></select></label>
-          <label>Seite <select id="textlaufSeite" aria-label="Gecrawlte Seite mit Text wählen"></select></label>
-          <button type="button" class="toggle main" id="crawlerAbspielen">Abspielen</button>
-          <button type="button" class="toggle on" id="textlaufPause" aria-pressed="true">Pause</button>
+          <label>Lauf <select id="crawlerLauf" aria-label="Crawler-Lauf wählen" disabled></select></label>
+          <label>Seite <select id="textlaufSeite" aria-label="Gecrawlte Seite mit Text wählen" disabled></select></label>
+          <button type="button" class="toggle main" id="crawlerAbspielen" disabled>Abspielen</button>
+          <button type="button" class="toggle" id="textlaufPause" aria-pressed="false" disabled>Pause</button>
           <button type="button" class="toggle" id="spiderNeu" title="Crawler-Netz und Textlauf neu laden">Neu</button>
-          <label>Tempo <input type="range" id="textlaufTempo" min="1" max="350" value="15" aria-label="Lesetempo in Wörtern pro Sekunde"><span class="textlaufTempo" id="textlaufTempoWert">15 w/s</span></label>
-          <label>Presets <select id="textlaufPresets" aria-label="Lesetempo-Voreinstellung"></select></label>
-          <button type="button" class="toggle on" data-opt="spinne" aria-pressed="true">Spinne</button>
-          <button type="button" class="toggle on" data-opt="zitate" aria-pressed="true">Zitate</button>
-          <button type="button" class="toggle on" data-opt="frontier" aria-pressed="true">Frontier</button>
+          <label>Tempo <input type="range" id="textlaufTempo" min="1" max="350" value="15" aria-label="Lesetempo in Wörtern pro Sekunde" disabled><span class="textlaufTempo" id="textlaufTempoWert">15 w/s</span></label>
+          <label>Presets <select id="textlaufPresets" aria-label="Lesetempo-Voreinstellung" disabled></select></label>
+          <button type="button" class="toggle" data-opt="spinne" aria-pressed="false" disabled>Spinne</button>
+          <button type="button" class="toggle" data-opt="zitate" aria-pressed="false" disabled>Zitate</button>
+          <button type="button" class="toggle" data-opt="frontier" aria-pressed="false" disabled>Frontier</button>
         </div>
         <div class="panel" id="crawlerPanel">
           <div class="ph">Crawler-Netz<span class="sp"></span><span class="tag" id="crawlerTag">–</span></div>

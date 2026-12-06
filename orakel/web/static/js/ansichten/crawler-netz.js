@@ -282,7 +282,20 @@ function zeichneRahmen(zeit = performance.now()){
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, breite, hoehe);
   const daten = zustand.daten;
-  if(!daten?.knoten?.length) return;
+  if(!daten?.knoten?.length){
+    const hatLauf = Boolean(daten?.lauf);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#a8a4c0';
+    ctx.font = 'bold 13px ui-monospace, monospace';
+    ctx.fillText(zustand.fehler ? 'CRAWLER-NETZ NICHT GELADEN'
+      : hatLauf ? 'LAUF OHNE SEITEN' : 'KEIN CRAWLER-LAUF', breite / 2, hoehe / 2 - 8);
+    ctx.font = '11px ui-monospace, monospace';
+    ctx.fillStyle = '#6f7288';
+    ctx.fillText(zustand.fehler ? 'Daten konnten nicht geladen werden.'
+      : hatLauf ? 'Der Lauf hat keine gespeicherten Seiten.' : 'Nur gespeicherte Crawler-Daten.', breite / 2, hoehe / 2 + 14);
+    ctx.textAlign = 'start';
+    return;
+  }
   const t = transform(breite, hoehe);
   const bild = p => ({x: t.x + p.x * t.s, y: t.y + p.y * t.s});
   const nachId = new Map(daten.knoten.map(k => [k.id, k]));
@@ -392,7 +405,8 @@ function zeichneTexte(){
     : lauf ? `Lauf ${lauf.id} · ${lauf.status}` : 'kein Lauf';
   const auswahl = $('#crawlerLauf');
   if(auswahl && daten){
-    const html = (daten.laeufe || []).map(l => `<option value="${l.id}"${l.id === lauf?.id ? ' selected' : ''}>Lauf ${l.id} · ${esc(l.status)}</option>`).join('');
+    const html = (daten.laeufe || []).map(l => `<option value="${l.id}"${l.id === lauf?.id ? ' selected' : ''}>Lauf ${l.id} · ${esc(l.status)}</option>`).join('')
+      || '<option value="">Kein Lauf</option>';
     if(auswahl.dataset.html !== html){ auswahl.innerHTML = html; auswahl.dataset.html = html; }
   }
   $('#crawlerKpis').innerHTML = !lauf ? '' : [
@@ -404,18 +418,32 @@ function zeichneTexte(){
     ['Freigaben', num(z.freigaben_offen ?? 0, 0), 'offen'],
     ['Kalibriert', daten.kalibriert ? 'ja' : 'nein', esc(daten.regel_version || '–')],
   ].map(q => `<div class="kpi"><div class="l">${q[0]}</div><div class="v">${q[1]}</div><div class="n">${q[2]}</div></div>`).join('');
-  $('#crawlerHinweis').textContent = !lauf
-    ? 'Noch kein Crawler-Lauf. Start mit: python -m orakel crawler start'
+  $('#crawlerHinweis').textContent = zustand.fehler
+    ? `Crawler-Netz nicht geladen: ${zustand.fehler}`
+    : !lauf
+      ? 'Noch kein Crawler-Lauf. «Recherche starten» startet nur den RSS-Spider; Crawler: python -m orakel crawler start'
     : `${num(daten.knoten.length, 0)} Seiten aus gespeicherten Daten${daten.gekuerzt ? ' (gekürzt)' : ''}.`
       + (lauf.status === 'laeuft' ? ' Lauf aktiv: neue Fäden erscheinen live.' : '');
-  $('#crawlerCanvas')?.setAttribute('aria-label',
-    lauf ? `Crawler-Netz von Lauf ${lauf.id}: ${daten.knoten.length} Seiten, ${daten.kanten.length} Fäden` : 'Kein Crawler-Netz');
+  $('#crawlerCanvas')?.setAttribute('aria-label', zustand.fehler
+    ? 'Crawler-Netz nicht geladen; die Daten konnten nicht abgerufen werden.'
+    : lauf ? `Crawler-Netz von Lauf ${lauf.id}: ${daten.knoten.length} Seiten, ${daten.kanten.length} Fäden` : 'Kein Crawler-Netz');
   const fr = daten?.freigaben || [];
   $('#crawlerFreigaben').innerHTML = fr.length ? fr.map(f => `<div class="li"><span><b style="font-weight:400">#${f.id} · ${esc(f.frage)}</b>
     <small class="crawlerUrl">${esc(f.bezug)}</small><small>${esc(f.begruendung)}</small></span>
     <span class="pill w">p ${num(f.konfidenz, 2)}</span></div>`).join('')
     + '<div class="nacht-status">Beantworten: <code>python -m orakel crawler freigabe --id N --antwort ja|nein --von NAME</code></div>'
     : '<div class="empty">Keine offenen Freigaben.</div>';
+  const abspielen = $('#crawlerAbspielen');
+  if(abspielen) abspielen.disabled = !daten?.knoten?.length;
+  const laufWahl = $('#crawlerLauf');
+  if(laufWahl) laufWahl.disabled = !(daten?.laeufe || []).length;
+  document.querySelectorAll('#spiderSteuerung [data-opt]').forEach(knopf => {
+    const hatGraph = Boolean(daten?.knoten?.length);
+    const an = Boolean(zustand.optionen[knopf.dataset.opt]);
+    knopf.disabled = !hatGraph;
+    knopf.classList.toggle('on', hatGraph && an);
+    knopf.setAttribute('aria-pressed', String(hatGraph && an));
+  });
   zeichneDetail();
 }
 
@@ -423,7 +451,16 @@ function zeichneDetail(){
   const ziel = $('#crawlerDetail');
   if(!ziel) return;
   const k = zustand.daten?.knoten.find(x => x.id === zustand.auswahl);
-  if(!k){ ziel.innerHTML = '<div class="empty">Knoten anklicken für Details.</div>'; return; }
+  if(!k){
+    ziel.innerHTML = zustand.fehler
+      ? `<div class="empty">Crawler-Netz nicht geladen: ${esc(zustand.fehler)}</div>`
+      : zustand.daten?.knoten?.length
+      ? '<div class="empty">Knoten anklicken für Details.</div>'
+      : zustand.daten?.lauf
+        ? '<div class="empty">Dieser Lauf hat keine Seiten.</div>'
+        : '<div class="empty">Kein Crawler-Lauf gespeichert.</div>';
+    return;
+  }
   const kanten = zustand.daten.kanten;
   ziel.innerHTML = `<div class="li"><span><b style="font-weight:400">${esc(kurzerName(k))}</b>
     <small class="crawlerUrl"><a href="${esc(k.url)}" target="_blank" rel="noopener noreferrer">${esc(k.url)}</a></small>
