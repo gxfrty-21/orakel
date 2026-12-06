@@ -181,8 +181,8 @@ belegte Kandidatenliste, keine feststehende Wahrheit. Prüfe sie gegen den Code.
 > **Nachtrag 06.12.2026 (Gesamtstand der offenen Arbeitsstände):** Latenz,
 > Paper-Diagnose, Weltkugel-Abteilungszahlen und Crawler-Leerzustand liegen
 > gemeinsam auf einem Branch. Der lokale Lauf mit JUnit- und Coverage-Bericht
-> ergibt 1.073 bestandene Tests, 18.416 Statements, 79,13 % Coverage unter
-> Windows, 93,45 % in den vier Kernmodulen, 55.975 Python-Zeilen und 374
+> ergibt 1.074 bestandene Tests, 18.421 Statements, 79,13 % Coverage unter
+> Windows, 93,45 % in den vier Kernmodulen, 56.017 Python-Zeilen und 374
 > versionierte Dateien (188 Python-, 91 Testdateien, 26 JavaScript-Dateien,
 > 16 ES-Module). Der Linux-CI-Wert wird im Coverage-Job dieses Branches
 > gemessen. Die sechs neuen Pfade stehen in `scripts/review-paket-freigabe.json`,
@@ -261,7 +261,7 @@ Details: [ARCHITEKTUR-KERN.md](ARCHITEKTUR-KERN.md).
 | Python | 3.12.10 im lokalen `.venv` |
 | CPUs | 14 |
 | Messzeitpunkt | 06.12.2026, Windows lokal auf dem aktuellen Arbeitsstand; Linux-CI-Wert zuletzt am 06.12.2026 |
-| Suite | 1.073 Tests, 201,00 s Wanduhrzeit (Lauf mit Coverage) |
+| Suite | 1.074 Tests, 201,56 s Wanduhrzeit (Lauf mit Coverage) |
 | Datenbank | SQLite, WAL, ein schreibender Prozess |
 
 Die Laufzeit ist maschinen- und cacheabhängig. Sie ist keine Zusage für CI
@@ -279,9 +279,9 @@ Statements, nicht Verhalten.
 
 | Kennzahl | Wert |
 |---|---|
-| Tests | **1.073 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
+| Tests | **1.074 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
 | Testdateien | 91 |
-| Statements gesamt (`orakel/` + `scripts/`) | 18.416 |
+| Statements gesamt (`orakel/` + `scripts/`) | 18.421 |
 | Coverage gesamt (Linux/CI) | **79,10 %** |
 | Coverage gesamt (Windows/lokal) | **79,13 %** |
 | Coverage der vier Kernmodule zusammen | **93,45 %** |
@@ -353,7 +353,7 @@ Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
 |---|---|
 | Versionierte Dateien (Mess-Commit) | 374 |
 | Python-Dateien | 188 |
-| Python-Zeilen | 55.975 |
+| Python-Zeilen | 56.017 |
 | Testdateien | 91 |
 | JavaScript-Dateien (`.js`) / ES-Module (`.mjs`) | 26 / 16 |
 | CSS / HTML | 10 / 11 (von den 11 HTML-Dateien sind 10 Test-Fixtures unter `tests/fixtures/crawler_site/`; Anwendungscode ist nur `orakel/web/static/index.html`) |
@@ -369,11 +369,11 @@ Größte Python-Dateien:
 
 | Datei | Zeilen |
 |---|---:|
-| `orakel/kern/db.py` | 1.569 |
+| `orakel/kern/db.py` | 1.697 |
 | `scripts/transport_client.py` | 1.349 |
 | `scripts/baue_review_paket.py` | 1.312 |
 | `tests/test_data.py` | 1.218 |
-| `orakel/__main__.py` | 1.041 |
+| `orakel/__main__.py` | 1.159 |
 | `orakel/web.py` | 991 |
 | `orakel/company/learning.py` | 907 |
 | `tests/test_company.py` | 811 |
@@ -544,7 +544,7 @@ dort später und teurer gefunden.
 
 ### 6.5 Hotspots und Kopplung
 
-**Befund:** `orakel/kern/db.py` hat 1.569 Zeilen, `transport_client.py` 1.349,
+**Befund:** `orakel/kern/db.py` hat 1.697 Zeilen, `transport_client.py` 1.349,
 `web.py` 991. Die längsten Funktionen liegen bei 797, 392 und 304 Zeilen.
 Große Dateien sind nicht automatisch schlecht, erschweren aber Review,
 Testisolation und sichere Änderungen.
@@ -650,7 +650,7 @@ Linux/macOS im Projekt:
 git diff --check
 ```
 
-Erwartete Größenordnung auf dieser Maschine: 1.073 Tests in rund 201 s,
+Erwartete Größenordnung auf dieser Maschine: 1.074 Tests in rund 201 s,
 Gesamt-Coverage 79,13 % unter Windows, Kern 93,45 %; der Linux-CI-Wert dieses
 Arbeitsstands wird im Coverage-Job nachgemessen.
 Die Dossier-Prüfung meldet `Dossier-Zahlen OK`; sie vergleicht Testzahl,
