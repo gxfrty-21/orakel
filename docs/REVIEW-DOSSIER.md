@@ -126,7 +126,7 @@ belegte Kandidatenliste, keine feststehende Wahrheit. Prüfe sie gegen den Code.
 > Backtick-Pfade ab. Lokal unter Windows gemessen: 1.029 Tests, 17.705
 > Statements, 79,07 % Coverage, 53.653 Python-Zeilen, 367 versionierte
 > Dateien, 184 Python-Dateien, 89 Testdateien. Im Linux-CI dieses Pull
-> Requests gemessen: 79,04 % Coverage.
+> Requests gemessen: 79,05 % Coverage.
 
 ## 0. Auftrag an die reviewende KI
 
@@ -221,14 +221,14 @@ Coverage-Job zu diesem Branch. Coverage zählt Statements, nicht Verhalten.
 | Tests | **1.029 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
 | Testdateien | 89 |
 | Statements gesamt (`orakel/` + `scripts/`) | 17.705 |
-| Coverage gesamt (Linux/CI) | **79,04 %** |
+| Coverage gesamt (Linux/CI) | **79,05 %** |
 | Coverage gesamt (Windows/lokal) | **79,07 %** |
 | Coverage der vier Kernmodule zusammen | **93,71 %** |
 | CI-Untergrenze Kern | 85 % |
 | Skip-/Xfail-Marker in Tests | 0 |
 
-Die Linux-Coverage ist im CI zu diesem Branch gemessen (79,04 %), der
-Windows-Wert lokal auf demselben Stand (79,07 %). Die Differenz von 0,03
+Die Linux-Coverage ist im CI zu diesem Branch gemessen (79,05 %), der
+Windows-Wert lokal auf demselben Stand (79,07 %). Die Differenz von 0,02
 Prozentpunkten ist plattformbedingt und selbst ein Prüfpunkt; geprüft wird der
 zur Laufzeit passende Wert.
 
