@@ -385,6 +385,12 @@ function zeichneTexte(){
   const daten = zustand.daten;
   const lauf = daten?.lauf;
   const z = lauf?.zaehler || {};
+  // Ohne Lauf bleibt die ganze Gruppe verborgen: kein leerer Kopf, den das
+  // Grid auf die Höhe der Netz-Gruppe zieht, und der Streifen wird einspaltig.
+  const gruppe = $('#crawlerKpiGruppe');
+  if(gruppe) gruppe.hidden = !lauf;
+  const streifen = $('#spiderNetzKpis');
+  if(streifen) streifen.classList.toggle('eine-gruppe', !lauf);
   $('#crawlerTag').textContent = zustand.fehler ? `Fehler: ${zustand.fehler}`
     : lauf ? `Lauf ${lauf.id} · ${lauf.status}` : 'kein Lauf';
   const auswahl = $('#crawlerLauf');
