@@ -15,8 +15,10 @@ from __future__ import annotations
 import json
 import re
 from datetime import datetime, timedelta, timezone
+from time import perf_counter
 from typing import Any, Callable
 
+from .. import latenz
 from ..kern.db import Facts
 from ..knowledge import Vault
 from .gegenargument import lauf as gegenargumente_lauf
@@ -538,9 +540,17 @@ class Missionen:
                 "status": (bericht.get("kennzahlen") or {}),
                 "gegenargumente": len(bericht.get("gegenargumente") or []),
             }
+            beginn = perf_counter()
             self.db.intel_weiterleitung_speichern(
                 kennung_intel, "B:Spider Intelligence", abteilung,
                 f"Mission {kennung}: {titel}"[:200], bezug,
+            )
+            dauer, ende = latenz.abschluss(beginn)
+            latenz.messen(
+                self.db, "intel_weiterleitung", dauer, bezug=kennung_intel,
+                details={"herkunft": "nexus", "abteilung": abteilung,
+                         "mission": kennung, "betreff": f"Mission {kennung}: {titel}"[:160]},
+                ende=ende,
             )
             intel = {"status": "uebergeben", "kennung": kennung_intel,
                      "abteilung": abteilung}
