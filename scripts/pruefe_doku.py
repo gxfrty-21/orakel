@@ -352,8 +352,9 @@ def _backtick_pfad(roh: str, eintraege: set[str]) -> str | None:
     if any(zeichen in roh for zeichen in BACKTICK_PLATZHALTER):
         return None
     pfad = BACKTICK_ZEILENANGABE.sub("", roh.split("#", 1)[0])
-    # Doppelte Schrägstriche (``docs//x.md``) normalisieren, sonst meldet die
-    # Prüfung einen vorhandenen Pfad als fehlend.
+    # Mehrfache Schrägstriche (``docs//x.md``) normalisieren: Der Pfad löst
+    # zwar auch so auf, aber Meldung und Dedupe sollen dieselbe Schreibweise
+    # sehen wie ``docs/x.md``.
     pfad = re.sub(r"/{2,}", "/", pfad)
     # Pytest-Knoten-IDs (``datei.py::test``) und Windows-Laufwerke sind keine
     # Repo-Pfade, auch wenn sie einen Kochschrägstrich enthalten.
@@ -621,7 +622,7 @@ def negativtest() -> int:
             "Gültig: `docs/ok.md`, `docs/pr-schutz.md`, `docs/`, `docs/ok.md:3`,\n"
             "`docs//ok.md`, `docs/ok.md;`.\n"
             "Fehlt: `docs/fehlt.md`, `tests/fixtures/site/`, `docs/fehlt.md?raw=1`,\n"
-            "`docs/fehlt-semi.md;`.\n"
+            "`docs//fehlt.md`, `docs/fehlt-semi.md;`.\n"
             "Still: `README.md`, `docs/*.md`, `https://example.invalid/x`,\n"
             "`/api/spider/stand`, `spider/config.toml`, `.venv/bin/python`,\n"
             "`tests/test_x.py::test_y`, `scripts/pruefe_doku.py --negativtest`.\n"
@@ -726,6 +727,7 @@ def negativtest() -> int:
         doppelte_meldung = [
             befund for befund in pfad_fehler if "«docs/fehlt.md»" in befund
         ]
+        slash_meldung = [befund for befund in pfad_fehler if "//" in befund]
         if (
             not link_fehler
             or pflicht_bei_vorhandenem_link
@@ -736,13 +738,14 @@ def negativtest() -> int:
             or len(db_fehler) != 3
             or len(pfad_fehler) != 3
             or len(doppelte_meldung) != 1
-            or pfad_anzahl != 10
+            or slash_meldung
+            or pfad_anzahl != 11
             or anker_anzahl < 1
         ):
             print(
                 "Dokutest FEHLGESCHLAGEN: erwartet wurden ein fehlender Link, "
-                "ein fehlender Pflichtverweis, drei fehlende Backtick-Pfade "
-                "in drei Meldungen (docs/fehlt.md nur einmal), "
+                "ein fehlender Pflichtverweis, drei fehlende Pfade in fünf "
+                "Verweisen (docs/fehlt.md nur einmal), "
                 "vier falsche Anker, sieben "
                 "veraltete Begriffe, neun englische Altnamen, drei feste "
                 "--db-Pfade und mindestens ein gültiger Ankerlink, gefunden: "
@@ -754,7 +757,7 @@ def negativtest() -> int:
             f"Dokutest OK: {len(dateien)} Dateien, {link_anzahl} relative Links, "
             f"{anker_anzahl} gültige Ankerlinks, {pfad_anzahl} Backtick-Pfade, "
             "fehlender Link, fehlender "
-            "Pflichtverweis, drei fehlende Backtick-Pfade, vier falsche Anker, "
+            "Pflichtverweis, drei fehlende Pfade in fünf Verweisen, vier falsche Anker, "
             "sieben veraltete Raumschiff- und Navigationsbegriffe, neun "
             "englische Altnamen sowie drei feste --db-Pfade erkannt"
         )
