@@ -57,6 +57,9 @@ async function ladeCrawlerNetz(){
 function uebernehmen(daten){
   const neuerLauf = !zustand.daten || zustand.daten.lauf?.id !== daten.lauf?.id;
   zustand.daten = daten;
+  // Ohne geladenen Lauf kein leerer Kopf im Streifen (das Grid zieht ihn sonst hoch).
+  const kpiGruppe = $('#crawlerKpiGruppe');
+  if(kpiGruppe) kpiGruppe.hidden = !daten.lauf;
   if(neuerLauf){
     zustand.pos.clear(); zustand.sichtbar.clear(); zustand.warteschlange = [];
     zustand.auswahl = null; zustand.zoom = 1; zustand.verschiebung = {x: 0, y: 0};
