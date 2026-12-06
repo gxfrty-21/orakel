@@ -731,24 +731,37 @@ lassen sich nicht ausnehmen.
 ## Doku-Prüfung
 
 `python scripts/pruefe_doku.py` prüft die versionierten Markdown-Dateien auf
-relative Links, vorhandene Überschriften-Anker, veraltete Deck- und
-Navigationsbegriffe sowie englische Altnamen der Agentenabteilungen. Jeder
-relative Pfad wird vom jeweiligen Dokument aus aufgelöst; externe URLs werden
-übersprungen. Relative Links mit `#Sprungmarke` werden zusätzlich gegen die aus
-Markdown-Überschriften erzeugten GitHub-Anker und explizite `id`-Attribute in
-HTML-Überschriften (`<h1>`–`<h6>`) geprüft, auch reine Sprungmarken innerhalb
-derselben Datei. Der Lauf schlägt fehl, wenn ein Ziel oder ein Anker fehlt, ein
-alter Deck- oder Navigationsbegriff auftaucht oder ein englischer Altname einer
-Agentenabteilung erscheint. Der Normallauf verlangt ausserdem mindestens einen
-gültigen Ankerlink; sonst würde eine stillschweigend entfernte
-Sprungmarkenprüfung auffallen. Die historischen Planungsdokumente `MASTERPLAN.md`
-und `RAUMBUCH.md` sind ausgenommen, weil sie den früheren 3D-Prototyp und die
-damaligen Raumnamen dokumentieren. `--negativtest` erzeugt absichtlich einen
-kaputten Link, vier falsche Anker, mehrere alte Deck- und Navigationsangaben
-sowie neun englische Altnamen; alles muss erkannt werden. Der eigene CI-Job
-`doku` führt beide Läufe aus, sobald Markdown-Dateien oder das Prüfskript
-geändert wurden; andernfalls wird er übersprungen. Zusätzlich verlangt der
-Lauf, dass `README.md` die Schutz-Dokumentation
+relative Links, vorhandene Überschriften-Anker, Pfade in Backticks, veraltete
+Deck- und Navigationsbegriffe sowie englische Altnamen der Agentenabteilungen.
+Jeder relative Pfad wird vom jeweiligen Dokument aus aufgelöst; externe URLs
+werden übersprungen. Relative Links mit `#Sprungmarke` werden zusätzlich gegen
+die aus Markdown-Überschriften erzeugten GitHub-Anker und explizite
+`id`-Attribute in HTML-Überschriften (`<h1>`–`<h6>`) geprüft, auch reine
+Sprungmarken innerhalb derselben Datei. Der Lauf schlägt fehl, wenn ein Ziel
+oder ein Anker fehlt, ein alter Deck- oder Navigationsbegriff auftaucht oder
+ein englischer Altname einer Agentenabteilung erscheint. Ebenso schlägt er
+fehl, wenn ein Pfad in Inline-Code (Backticks) auf keine vorhandene Datei und
+kein vorhandenes Verzeichnis zeigt.
+
+Geprüft werden nur Repo-Pfade mit «/», deren erstes Segment im
+Wurzelverzeichnis existiert. Reine Dateinamen, URLs, absolute Pfade,
+Platzhalter, Pytest-Knoten-IDs und Pfade in Codeblöcken bleiben aussen vor,
+weil sie je nach Dokument relativ oder symbolisch gemeint sind. Datiert
+dokumentierte Phasen- und Plandokumente (Kopfzeile «Stand: …», etwa
+`docs/spider/PHASE-3.md`) sind ausgenommen, weil ihre Pfade den damaligen
+Aufbau beschreiben; dasselbe gilt für einen Pfad, den ein Dokument
+ausdrücklich als fehlend nennt (`RAILWAY.md`).
+
+Der Normallauf verlangt ausserdem mindestens einen gültigen Ankerlink; sonst
+würde eine stillschweigend entfernte Sprungmarkenprüfung auffallen. Die
+historischen Planungsdokumente `MASTERPLAN.md` und `RAUMBUCH.md` sind
+ausgenommen, weil sie den früheren 3D-Prototyp und die damaligen Raumnamen
+dokumentieren. `--negativtest` erzeugt absichtlich einen kaputten Link, zwei
+fehlende Backtick-Pfade, vier falsche Anker, mehrere alte Deck- und
+Navigationsangaben sowie neun englische Altnamen; alles muss erkannt werden.
+Der eigene CI-Job `doku` führt beide Läufe aus, sobald Markdown-Dateien oder
+das Prüfskript geändert wurden; andernfalls wird er übersprungen. Zusätzlich
+verlangt der Lauf, dass `README.md` die Schutz-Dokumentation
 [docs/pr-schutz.md](docs/pr-schutz.md) verlinkt; sonst schlägt er fehl, damit
 die Datei nicht unbemerkt verwaist.
 
