@@ -228,7 +228,7 @@ der erzeugte Rohbericht liegt nach dem Lauf unter
 | Risiko | 1 % je Trade bis Stop, 10 % Not-Stop, max. 15 Positionen, Engagement, Bargeld, Korrelation |
 | Paper-Takt | direkte SQLite-Simulation aus Kerzen; kein Broker-Aufruf, keine echten Orders |
 | Agenten | 80 bestehende Agenten in 8 Abteilungen, jeder mit echter Aufgabe und Ergebnis in der DB |
-| Company-Schicht | Phase 1: 103 Profile, SQLite-Queue mit Lease/Retry, Policy-Engine, Audit-Kette; Company-API für Übersicht, Agenten, Aufgaben, Details, Nachrichten, Räume und Konferenz; Agentenkommunikation mit Threads/Ack und persönliche Gedächtnisse; 2D-Agenten-Querschnitt mit 103 Räumen; Selbstlernschleife in Research (Gewichte, Heatmap, Brain, Lernstufen), Trade-Marker in Strategien, HUD und Comms im Schiff; 3D noch nicht |
+| Company-Schicht | Phase 1: 103 Profile, SQLite-Queue mit Lease/Retry, Policy-Engine, Audit-Kette; Company-API für Übersicht, Agenten, Aufgaben, Details, Nachrichten, Räume und Konferenz; Agentenkommunikation mit Threads/Ack und persönliche Gedächtnisse; 2D-Agenten-Querschnitt mit 103 Räumen; Selbstlernschleife in Research (Backtest-P&L, Gewichte, Heatmap, Brain, Lernstufen), Trade-Marker in Strategien, HUD und Comms im Schiff; 3D noch nicht |
 | Konferenz | 00:00 Europe/Zurich, Nachholen verpasster Termine, Protokoll im Vault |
 | Wissenszentrum | Obsidian-Vault mit Frontmatter, Tags, `[[Links]]` |
 | Dashboard | Orakel-Design, 12 Ansichten, Live-Polling, 2D-Agenten-Querschnitt, «Lauf starten» |
@@ -289,7 +289,7 @@ Scroll-Affordanz, das Verhalten bei reduzierter Bewegung (Fades,
 Scrollen, Fokus, keine Animationen oder Übergänge) sowie das
 Querformat-Verhalten.
 
-Der Holdout ist der letzte Datenblock und wird erst nach der Walk-Forward-Auswahl einmal geöffnet; scheitert er, gibt es keinen Ersatzkandidaten. Im Lab zeigt ein Chart die aggregierte Kapitalkurve der Testfenster; beim Überfahren nennt ein Tooltip Kapitalstand, Veränderung seit dem Start in Prozent, Datum sowie den bisherigen Höchststand mit Abstand in Prozent; per Tastatur (Tab, Pfeiltasten, Home/Ende) ist dieselbe Anzeige erreichbar. Solange der Tastaturfokus im sichtbaren Lab-Detail liegt, pausiert der Auto-Refresh nur den Ansichts-Render, damit die Anzeige beim Ablesen nicht neu aufgebaut wird; Daten und Kopfzeile werden weiter aktualisiert; ein Status in der Listenkopfzeile (`#labNeu`, höfliche Live-Region) zeigt «Neue Daten verfügbar», und beim Verlassen des Details wird sofort neu gezeichnet statt auf den nächsten Takt zu warten. Ein Fokus auf der Lab-Liste oder einem anderen Lab-Element blockiert den Render nicht; ein ausgeblendetes Lab ebenfalls nicht. Der Refresh baut die Liste nicht neu auf: Vorhandene Einträge werden über eine stabile Kandidatenkennung in die neue Reihenfolge gebracht, Auswahl, Fokus und Scrollposition bleiben erhalten. Der Acht-Sekunden-Takt startet keinen zweiten Aufruf, solange eine Antwort läuft, pausiert im Hintergrundtab und lädt beim Zurückkehren sofort nach. Dort und in der Strategien-Ansicht lässt sich zudem bei jedem Kandidaten die Liste der Walk-Forward-Fenster aufklappen: Trainings- und Testblock, gewählter Parameter, Trades, Profit Factor und Netto je Fenster.
+Der Holdout ist der letzte Datenblock und wird erst nach der Walk-Forward-Auswahl einmal geöffnet; scheitert er, gibt es keinen Ersatzkandidaten. Im Lab zeigt ein Chart die aggregierte Kapitalkurve der Testfenster; beim Überfahren nennt ein Tooltip Kapitalstand, Veränderung seit dem Start in Prozent, Datum sowie den bisherigen Höchststand mit Abstand in Prozent; per Tastatur (Tab, Pfeiltasten, Home/Ende) ist dieselbe Anzeige erreichbar. Solange der Tastaturfokus im sichtbaren Lab-Detail liegt, pausiert der Auto-Refresh nur den Ansichts-Render, damit die Anzeige beim Ablesen nicht neu aufgebaut wird; Daten und Kopfzeile werden weiter aktualisiert; ein Status in der Listenkopfzeile (`#labNeu`, höfliche Live-Region) zeigt «Neue Daten verfügbar», und beim Verlassen des Details wird sofort neu gezeichnet statt auf den nächsten Takt zu warten. Ein Fokus auf der Lab-Liste oder einem anderen Lab-Element blockiert den Render nicht; ein ausgeblendetes Lab ebenfalls nicht. Der Refresh baut die Liste nicht neu auf: Vorhandene Einträge werden über eine stabile Kandidatenkennung in die neue Reihenfolge gebracht, Auswahl, Fokus und Scrollposition bleiben erhalten. Jede Kandidatenzeile hält Symbol, Strategie und Parameter links sowie Urteil und Profit Factor rechts; bei schmaler Breite schrumpft der linke Block, und wenn beide Spalten nicht mehr nebeneinander passen, rückt die Statusspalte rechtsbündig unter den Text. Der Acht-Sekunden-Takt startet keinen zweiten Aufruf, solange eine Antwort läuft, pausiert im Hintergrundtab und lädt beim Zurückkehren sofort nach. Dort und in der Strategien-Ansicht lässt sich zudem bei jedem Kandidaten die Liste der Walk-Forward-Fenster aufklappen: Trainings- und Testblock, gewählter Parameter, Trades, Profit Factor und Netto je Fenster.
 
 Der isolierte [Monte-Carlo-Perturbationstest](docs/ROBUSTHEIT.md) prüft einen bereits festgelegten Kandidaten zusätzlich gegen kleine Preis- und Parameteränderungen. Er ist nicht Teil des Richters und ändert weder Risiko noch Paper-Sperre.
 
@@ -820,32 +820,36 @@ Chromium-Emulationslaufs stehen in
 
 ## Trade- und Lern-Panel-Browser-Test
 
-`scripts/pruefe-trade-panel.mjs` prüft die Trade-Marker in Strategien und die
+`scripts/pruefe-trade-panel.mjs` prüft den Trade-Marker in Strategien und die
 Heatmap in Research gegen drei echte Seed-Kopien: eine ohne offene Positionen,
-eine Chart-Leer-Kopie mit genau einem geschlossenen Backtest-Trade und keine
-Positionen sowie eine mit zwei Paper-Positionen aus
-`scripts/seed_trade_panel.py`. Die Chart-Leer-Kopie muss den Zweig «Noch kein
-Backtest-Verlauf» ohne SVG und KPI-Zeile rendern. Die
-belegte Kopie enthält 134 geschlossene Backtest-Trades aus Validierungen, drei
-ältere Testtrades für GER40/AAPL/XAUUSD und einen jüngsten Trade ohne
-Einstieg/Ausstieg. Der Browser vergleicht die Tabellenzeilen mit
-`cockpit.positionen` aus `/api/report`, prüft den Leerzustand, die KPI-Zeile,
-die Chart-Höhe, die Zeit-/USD-Achsen, das sichtbare 120-Trade-Fenster samt
-KPI-Werten, die Kürzelleisten für Fenster und Gesamtbestand, die Kennzeichnung
-`BACKTEST / VALIDIERUNG` samt abgegrenztem Paper-Konto sowie getrennte
-Hover-Detailtexte für US500 und EURUSD und die Beschriftung «ohne Zeit» bei
-fehlendem Zeitstempel und
-stellt sicher, dass die Heatmap als `TREFFERQUOTEN-HEATMAP` mit Prozentwerten
-und ohne Live-Signal-Behauptung erscheint. Der Grenzlauf prüft bei 1099 px, dass HUD und Comms im Raumschiff
+eine mit genau einem Backtest-Trade und ohne Positionen sowie eine mit zwei
+Paper-Positionen aus `scripts/seed_trade_panel.py`. Der Marker zeigt
+ausschliesslich das Paper-Konto: Status, Equity, Cash, offene Positionen und
+letzten Takt aus `/api/report`. Der einzelne Backtest-Trade der zweiten Kopie
+darf weder als Zahl noch als Chart, Kürzel oder Liste erscheinen. Die belegte
+Kopie enthält zusätzlich 134 Backtest-Trades; der Browser vergleicht die
+Tabellenzeilen mit `cockpit.positionen`, prüft den Paper-Status, die vier
+Kennzahlen, lesbare Schriftgrössen und den ehrlichen Leerzustand. Ein eigener
+Zustand mit gestubtem Paper-Konto prüft Equity, Cash sowie frischen, 23 h
+alten, zukünftigen, 2020er, gestoppten und fehlenden Takt; bei 240 px müssen die
+Positionskarten ohne Beschnitt lesbar bleiben, ebenso ein 40-Zeichen-Symbol und
+eine 60-Zeichen-Strategie. Bei 280 px und 250 % prüft er den Positionskopf auf
+Wortrisse und die Karten auf Überlauf. Der
+Test stellt ausserdem sicher, dass die Heatmap als `TREFFERQUOTEN-HEATMAP` mit
+Prozentwerten und ohne Live-Signal-Behauptung erscheint. Der Grenzlauf prüft bei 1099 px, dass HUD und Comms im Raumschiff
 ausgeblendet sind, während die Trade-Tabelle in Strategien sichtbar bleibt,
 und bei exakt 1100 px, dass HUD und Comms sichtbar sind und alle sechs
 Tabellenspalten sichtbar sind, nicht überlappen und die Tabelle ohne
-horizontalen Überlauf in ihren Scrollbereich passt. Dabei prüft er auch die
-Beschriftungen `BACKTEST-P&L (USD)`, `134 BACKTEST-TRADES` im HUD,
-`134 BACKTEST-TRADES` und `BACKTEST / VALIDIERUNG` im Trade-Panel,
-`BACKTEST-TRADE` in den Comms und einen Datenstatus statt `LIVE`. Die HUD-Werte
-stammen aus dem letzten abgeschlossenen Backtest-Lauf; der Test prüft zusätzlich,
-dass beide HUD-Zeilen nicht beschnitten werden. Außerdem prüft er,
+horizontalen Überlauf in ihren Scrollbereich passt. Dabei prüft er im HUD die
+vier Zellen ohne P&L, im Trade-Panel `PAPER-KONTO · 2 OFFEN`, in den Comms
+`BACKTEST-TRADE` und einen Datenstatus statt `LIVE`. In Research prüft er die Karte `BACKTEST-P&L (USD)` mit der
+Netto-Summe des letzten abgeschlossenen Laufs, der Gesamtsumme aller Trades,
+der Gewinn-/Verlust-Aufteilung und dem kumulierten Verlauf; Beschriftung,
+Basis, Wert, Meta, Gesamtsumme, Aufteilung und Kurven-Caption dürfen nicht
+beschnitten werden. Die P&L stammt aus dem letzten deduplizierten
+Backtest-Lauf. Außerdem prüft er beim verzögerten Lernstand den
+Ladezustand, bei HTTP 500 den Fehlerzustand und nach einem fehlgeschlagenen
+Neuberechnen den veralteten Stand der Karte. Zusätzlich prüft er,
 dass `/` mit `Cache-Control: no-cache` antwortet und die versionierten
 Asset-URLs tatsächlich geladen werden. Der Lauf ist als CI-Job
 `Trade- und Lern-Panel-Test` verdrahtet; lokal werden drei Dashboards
@@ -853,18 +857,24 @@ parallel gestartet und das Skript mit `--url-leer`, `--url-chart` und
 `--url-positionen` aufgerufen. Die Produktionsdatenbank wird nie verwendet;
 alle drei Datenbanken entstehen als Kopien von `seed/orakel-seed.db`.
 
-### HUD-P&L und Gesamtsumme prüfen
+### Backtest-P&L in Research und Gesamtsumme prüfen
 
-Die HUD-P&L zeigt nur den **letzten abgeschlossenen Lauf** aus
-`zustand.letzter_lauf_id`. Innerhalb dieses Laufs werden inhaltsgleiche
-Validierungen (Symbol, Strategie, Schlüssel, Urteil und Trade-Liste) einmal
-gezählt; die jüngste Zeile bleibt erhalten. Ist kein Abschluss vorhanden,
-bleibt die HUD-P&L leer, statt ersatzweise die Gesamtsumme zu zeigen. Fehlen
-zum markierten Lauf passende Validierungen, zeigt das HUD ausdrücklich
-`UNVOLLSTÄNDIGER LAUF`. Die Gesamtsumme aller Trades steht weiterhin im
-Lernstand unter `quellen`.
+Die P&L-Karte in Research zeigt als Hauptzahl nur den **letzten
+abgeschlossenen Lauf** aus `zustand.letzter_lauf_id`. Innerhalb dieses Laufs
+werden inhaltsgleiche Validierungen (Symbol, Strategie, Schlüssel, Urteil und
+Trade-Liste) einmal gezählt; die jüngste Zeile bleibt erhalten. Ist kein
+Abschluss vorhanden, bleibt die Hauptzahl leer, statt ersatzweise die
+Gesamtsumme zu zeigen. Fehlen zum markierten Lauf passende Validierungen,
+nennt die Karte den Lauf «Unvollständiger Lauf». Daneben stehen die
+Gesamtsumme aller Trades, die Aufteilung Gewinn/Verlust und der kumulierte
+Verlauf aus `quellen` und `verlauf`. Die Kurve ist auf die letzten 200 Punkte
+begrenzt, die Werte bleiben aber über alle Trades kumuliert. Beim Laden nennt
+die Karte «Lernstand wird geladen»; bei einem API-Fehler zeigt sie «Lern-API
+nicht erreichbar» oder kennzeichnet den letzten geladenen Stand als veraltet.
+Das Schiff-HUD trägt diese Zahlen nicht mehr.
 
-Der schreibgeschützte Befehl zeigt HUD-Lauf und Gesamtsumme getrennt und
+Der schreibgeschützte Befehl `hud-pnl` (der Name bleibt historisch) zeigt
+HUD-Lauf und Gesamtsumme getrennt und
 markiert `ALT` (nicht die jüngste Zeile derselben Symbol/Strategie/Schlüssel-
 Kombination), `DOPPELT` (gleiche Trade-Liste wie eine andere Zeile) und
 `VERWAIST` (Trades ohne vorhandene Validierung):

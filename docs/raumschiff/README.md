@@ -230,15 +230,20 @@ API (nur lesend bzw. neu berechnend, `Cache-Control: no-store`):
   trägt `art: trefferquote` und `basis: geschlossene Backtest-Trades`; sie ist
   keine Signalquelle. `quellen` bleibt die Gesamtsumme aller Trades. Fehlen zum
   markierten Lauf passende Validierungen, meldet `hud.status`
-  `unvollstaendig`; das HUD zeigt dann `UNVOLLSTÄNDIGER LAUF` statt einer
-  Ersatzsumme.
+  `unvollstaendig`; die P&L-Karte in Research nennt den Lauf dann
+  «Unvollständiger Lauf» statt einer Ersatzsumme.
 - `POST /api/company/learning/refresh` berechnet und speichert die Gewichte neu.
   Der Knopf «Neu berechnen» in Research ruft genau diese Route auf.
 
 Beim Öffnen von Research lädt `orakel/web/static/js/ansichten/lernen.js` den Lernstand frisch von
-`/api/company/learning`; HUD, Comms und Trade-Marker lesen denselben Cache.
-Research zeigt Brain, Gewichte, Heatmap und Lernstufen, Strategien zeigen die
-Trade-Marker, das Schiff behält HUD und Comms.
+`/api/company/learning`; HUD und Comms lesen denselben Cache. Der Trade-Marker
+in Strategien liest dagegen ausschliesslich das Paper-Konto aus `/api/report`.
+Research zeigt die Backtest-P&L-Karte, Brain, Gewichte, Heatmap und Lernstufen;
+Strategien zeigen den Trade-Marker, das Schiff behält HUD und Comms. Die
+P&L-Karte nennt beim Laden «Lernstand wird geladen», bei einem API-Fehler
+«Lern-API nicht erreichbar» oder markiert den letzten geladenen Stand als
+veraltet. Die Kurve ist auf die letzten 200 Punkte begrenzt, die Werte bleiben
+über alle Trades kumuliert.
 
 Fünf der sechs Add-ons aus Video 5 sind umgesetzt und auf Research,
 Strategien und das Schiff verteilt:
@@ -259,57 +264,53 @@ Strategien und das Schiff verteilt:
    Aufgaben und die letzten Backtest-Trades; die Trade-Zeilen sind als
    «BACKTEST-TRADE» markiert. Der Kopf nennt den Datenstatus samt Zeitpunkt
    statt «LIVE»; ohne Aktivität bleibt der Strom leer.
-5. **Trade-Marker:** in Strategien. Oben die offenen Paper-Positionen aus
+5. **Trade-Marker:** in Strategien. Er zeigt ausschliesslich das Paper-Konto
+   des Bots: Status, Equity, Cash, offene Positionen und letzten Takt aus
+   `/api/report`; darunter die offenen Paper-Positionen aus
    `cockpit.positionen` mit Einstieg, letztem Schlusskurs, Stop, unrealisiertem
    Ergebnis in Prozent und USD sowie einer ehrlichen Leerzeile ohne Position.
-   Darunter eine KPI-Zeile und der chronologische Backtest-Verlauf der letzten
-   120 Trades aus der Backend-Zeitreihe (Sortierung nach Zeit, Gleichstand nach
-   Trade-ID; Trades ohne Zeitstempel stehen am Ende), auf dessen sichtbares
-   Fenster skaliert, mit Zeit- und USD-Achse sowie den letzten vier
-   geschlossenen Backtest-Trades. Die Chart-Höhe ist begrenzt. Jeder Punkt ist
-   ein geschlossener Backtest-Trade aus einer Validierung und trägt das Kürzel
-   seines Instruments; US500 erscheint zusätzlich als S&P 500. Die Herkunft
-   steht als «BACKTEST / VALIDIERUNG» über der KPI-Zeile und im Chart-Hinweis;
-   «geschlossene Paper-Trades» wäre falsch. Eine Kürzelleiste unter dem Chart nennt
-   alle Instrumente des sichtbaren Fensters mit ihrer Trade-Anzahl. Liegen
-   weitere Märkte nur ausserhalb dieses Fensters, nennt eine zweite Leiste
-   deren Kürzel aus dem Gesamtbestand. Beim Zeigen nennt der Detailtext Kürzel,
-   Markt, Ergebnis in USD, Strategie, Zeit und kumulierten Wert. Alle Werte
-   stammen aus SQLite; fehlt ein Kurs, bleibt die Zelle leer.
-
-   Einen Filter «ab Kontoeröffnung» gibt es bewusst nicht: `trades` enthält
-   Marktzeitpunkte aus Backtests, keinen Buchungszeitpunkt und keine Konto-ID;
-   `konto` ist die getrennte Paper-Buchhaltung. Ein Datumsfilter würde
-   historische Validierungen abschneiden, nicht das Kontoalter abbilden. Für
-   Konto-Equity gelten `konto` und `positionen`, nicht der Trade-Verlauf.
+   Der Status kommt aus `cockpit.bot`: «TAKT AKTUELL», wenn das Backend den
+   Takt als laufend meldet, «TAKT VERALTET», wenn es steht oder der Takt aus
+   der Zukunft kommt, «GESTOPPT» beim Risikostopp, «KONTO OHNE TAKT» bei
+   vorhandenem Konto ohne Takt und «NOCH KEIN TAKT» ohne beides. Backtest-Trades aus
+   Validierungen erscheinen hier nicht mehr. Sie bleiben Thema von Lab und
+   Research; der frühere Chart mit 120 historischen Punkten, die
+   Kürzelleisten und die Backtest-KPI-Zeile sind entfernt. Alle Werte stammen
+   aus SQLite; fehlt ein Kurs oder ein Paper-Takt, bleibt die Zelle «–», statt
+   einen Wert zu erfinden. Unter 520 px werden die Positionen zu Karten mit
+   Beschriftung je Wert; bei 240 px ist kein Text beschnitten.
 
 Der dauerhafte Browser-Test dafür ist `scripts/pruefe-trade-panel.mjs`; er
-vergleicht eine leere, eine Chart-Leer-Kopie mit genau einem geschlossenen
+vergleicht eine leere, eine Backtest-Kopie mit genau einem geschlossenen
 Backtest-Trade und eine mit zwei Paper-Positionen bestückte Seed-Kopie. Die
-Chart-Leer-Kopie muss den Zweig «Noch kein Backtest-Verlauf» ohne SVG und
-KPI-Zeile rendern. Die belegte Kopie enthält 134 geschlossene Backtest-Trades,
-drei ältere Testtrades für GER40, AAPL und XAUUSD und einen zeitlosen Trade;
-geprüft werden die Trade-Marker unter `#/strat`, dabei KPI-Zeile,
-Chart-Höhe, Zeit-/USD-Achsen, das sichtbare 120-Trade-Fenster samt KPI-Werten,
-die Kürzelleisten für Fenster und Gesamtbestand, die Kennzeichnung
-«BACKTEST / VALIDIERUNG» samt abgegrenztem Paper-Konto sowie getrennte
-Hover-Detailtexte für US500 und EURUSD, «ohne Zeit» bei fehlendem Zeitstempel,
-die Heatmap unter `#/research`, bei
-1099 px das Ausblenden von HUD und Comms im Schiff bei
-sichtbarer Trade-Tabelle sowie bei 1100 px alle sechs Spalten und den
-horizontalen Überlauf der Tabelle. Bei 1100 px prüft er zusätzlich die
-Beschriftungen «BACKTEST-P&L (USD)», «134 BACKTEST-TRADES» im HUD,
-«134 BACKTEST-TRADES» und «BACKTEST / VALIDIERUNG» im Trade-Panel,
-«BACKTEST-TRADE» in den Comms und den Datenstatus statt «LIVE». Die HUD-Werte
-stammen aus dem letzten abgeschlossenen Backtest-Lauf; der Test prüft zusätzlich,
-dass beide HUD-Zeilen nicht beschnitten werden. Zusätzlich prüft er,
+Backtest-Kopie darf im Panel weder Zahl noch Chart, Kürzel oder Liste
+rendern. Die belegte Kopie enthält zusätzlich 134 Backtest-Trades; geprüft
+werden die Trade-Marker unter `#/strat`, dabei das Paper-Konto mit Status und
+vier Kennzahlen, die Tabelle gegen `cockpit.positionen`, lesbare
+Schriftgrössen und kein Backtest-Rest, ein gestubbter Paper-Konto-Zustand mit
+Equity, Cash sowie frischem, 23 h altem, zukünftigem, 2020er und fehlendem
+Takt, die 240-px-Karten ohne Beschnitt samt langem Symbol und langer Strategie,
+den Positionskopf ohne Wortriss bei 280 px/250 %, die Heatmap unter `#/research`, bei 1099 px das
+Ausblenden von HUD und Comms im Schiff bei sichtbarer Trade-Tabelle sowie bei
+1100 px alle sechs Spalten und den horizontalen Überlauf der Tabelle. Bei
+1100 px prüft er zusätzlich das HUD mit vier Zellen ohne P&L,
+`PAPER-KONTO · 2 OFFEN` im Trade-Panel, «BACKTEST-TRADE» in den Comms und
+den Datenstatus statt «LIVE». In Research prüft er die Karte
+«BACKTEST-P&L (USD)» mit der Netto-Summe des letzten abgeschlossenen Laufs,
+der Gesamtsumme aller Trades, der Gewinn-/Verlust-Aufteilung und dem
+kumulierten Verlauf; Beschriftung, Basis, Wert, Meta, Gesamtsumme, Aufteilung
+und Kurven-Caption dürfen nicht beschnitten werden. Beim verzögerten Lernstand
+prüft er den Ladezustand, bei HTTP 500 den Fehlerzustand und nach einem
+fehlgeschlagenen Neuberechnen den veralteten Stand. Zusätzlich prüft er,
 dass `/` mit `Cache-Control: no-cache` antwortet und die versionierten
 Asset-URLs geladen werden. Er ist als CI-Job
 `Trade- und Lern-Panel-Test` verdrahtet. HUD und Comms sind ab 1100 px sichtbar;
 Research und Strategien bleiben auch darunter ihre eigenen, responsiven
-Ansichten. Das HUD zeigt Crew, aktive Agenten, offene Aufgaben, Schleifenstatus
-und die P&L des letzten abgeschlossenen, deduplizierten Laufs in USD; die
-Gesamtsumme aller Trades bleibt im Lernstand und in `hud-pnl` getrennt. Die
+Ansichten. Das HUD zeigt Crew, aktive Agenten, offene Aufgaben und den
+Schleifenstatus. Die P&L des letzten abgeschlossenen, deduplizierten Laufs
+steht in Research über den Strategie-Panels, zusammen mit der Gesamtsumme
+aller Trades, der Gewinn-/Verlust-Aufteilung und dem kumulierten Verlauf; die
+Wertebasis bleibt `/api/company/learning` und `hud-pnl`. Die
 Weltkugel zeigt jetzt echte Landpunkte aus Natural Earth 1:110m (Public
 Domain, lokal unter `orakel/web/static/data/world-land.json`); es gibt keinen
 externen Kartenabruf. Die Datenanbindung bleibt `/api/globe`.

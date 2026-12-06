@@ -63,7 +63,17 @@ und werden nur gruppiert.
 Die Reiter nutzen das vorhandene Muster des Wissensgraphs (`.tabs`/`.tab`,
 `role="tablist"/"tab"/"tabpanel"`, Pfeiltasten, `aria-selected`, `tabindex`).
 Ein verborgener Reiter nimmt keinen Platz ein; sein Canvas wird erst beim
-Öffnen gezeichnet, weil es vorher die Breite 0 hätte. Das Netz zeichnet beim
+Öffnen gezeichnet, weil es vorher die Breite 0 hätte. In der Liste «Zuletzt
+gelesen» bleiben Wichtig/normal und Punktzahl rechts; lange Titel und Metadaten
+werden einzeilig mit Ellipse gekürzt, damit ein langer Titel die Statusspalte
+nicht verdrängt. Der vollständige Titel bleibt als `title`-Attribut erreichbar.
+Reicht die Breite nicht (240 und 320 px bei 250 % Text), darf die Statusspalte
+unter den Text rücken, bleibt aber rechtsbündig; ab 352 px steht sie auch bei
+250 % neben dem Text. Bei 240 px in normaler Schrift kann das längere Wort
+«unbekannt» je nach Plattform unter den Text rücken; wichtig/normal bleiben
+in der Zeile.
+`scripts/pruefe-spider-liste.mjs` prüft 1264, 800, 352, 320 und 240 px sowie
+1264/352/320/240 px bei 250 %. Das Netz zeichnet beim
 Wechsel neu, der Textlauf behält Lesefortschritt und Zähler. `text250` misst
 jeden Reiter einzeln bei 240 px und 250 % Schrift: `Textlauf` öffnet den Reiter
 «Crawler», Claim- und Langhost-Prüfungen den Reiter «Analyse»; ohne

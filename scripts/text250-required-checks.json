@@ -171,6 +171,14 @@
         {
           "id": "text250.refresh-takt",
           "description": "Refresh-Takt: Kein überlappender Aufruf, kein Laden im Hintergrundtab und sofortiges Nachladen beim Zurückkehren."
+        },
+        {
+          "id": "text250.lab-liste.352",
+          "description": "Lab-Kandidatenliste bei 352 px: jede Zeile hält Urteil und Profit Factor rechts, Badge einzeilig, keine Zeile ohne Status."
+        },
+        {
+          "id": "text250.lab-liste.240-250",
+          "description": "Lab-Kandidatenliste bei 240 px und 250 % Text: Status bleibt rechts, bei Platzmangel kontrolliert unter dem Text, ohne Seitenüberlauf."
         }
       ],
       "allow_skips": []

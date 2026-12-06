@@ -1,7 +1,7 @@
 /* Research: Ablauf von Daten bis Ausführung und Selbstlernschleife. */
 import { R } from '../kern/daten.js';
 import { $, esc } from '../kern/helfer.js';
-import { lernAktiviere, lernDeaktiviere, renderLernPanel } from './lernen.js?v=4';
+import { lernAktiviere, lernDeaktiviere, renderLernPanel } from './lernen.js?v=6';
 
 function renderFlow(){
   const v = R.validierungen||[], dq = R.datenqualitaet||[], P = R.plan||[];

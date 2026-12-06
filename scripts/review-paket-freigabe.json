@@ -919,6 +919,10 @@
       "ziel": "dateien/scripts/pruefe-sidebar-navigation.mjs"
     },
     {
+      "quelle": "scripts/pruefe-spider-liste.mjs",
+      "ziel": "dateien/scripts/pruefe-spider-liste.mjs"
+    },
+    {
       "quelle": "scripts/pruefe-text250-ergebnis.mjs",
       "ziel": "dateien/scripts/pruefe-text250-ergebnis.mjs"
     },

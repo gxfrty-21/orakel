@@ -299,11 +299,11 @@ Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
 
 | Kennzahl | Wert |
 |---|---|
-| Versionierte Dateien (Mess-Commit) | 367 |
+| Versionierte Dateien (Mess-Commit) | 368 |
 | Python-Dateien | 184 |
 | Python-Zeilen | 53.680 |
 | Testdateien | 89 |
-| JavaScript-Dateien (`.js`) / ES-Module (`.mjs`) | 26 / 15 |
+| JavaScript-Dateien (`.js`) / ES-Module (`.mjs`) | 26 / 16 |
 | CSS / HTML | 10 / 11 (von den 11 HTML-Dateien sind 10 Test-Fixtures unter `tests/fixtures/crawler_site/`; Anwendungscode ist nur `orakel/web/static/index.html`) |
 | SQL-Migrationen | 26 (13 hoch, 13 zurück) |
 | Markdown-Dateien (Mess-Commit) | 44 |

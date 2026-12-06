@@ -5,20 +5,20 @@ import { registriereAnsicht, zeige, zeichne, initialisiereNavigation } from './k
 import { renderOverview } from './ansichten/uebersicht.js';
 import { renderRisk } from './ansichten/risiko.js';
 import { renderLab, pausiertRenderWegenLabDetail, setzeLabNeuStatus } from './ansichten/lab.js';
-import { renderStrat, stratAktiviere } from './ansichten/strategien.js?v=5';
-import { renderFlow, researchAktiviere, researchDeaktiviere } from './ansichten/research.js?v=5';
+import { renderStrat } from './ansichten/strategien.js?v=9';
+import { renderFlow, researchAktiviere, researchDeaktiviere } from './ansichten/research.js?v=7';
 import { renderKb } from './ansichten/wissen.js';
 import { renderAgents } from './ansichten/agenten.js';
 import { renderKonf } from './ansichten/konferenz.js';
 import { renderGlobe, globeAktiviere, globeDeaktiviere } from './ansichten/globe.js?v=2';
 import { renderBetrieb, betriebAktiviere, betriebDeaktiviere } from './ansichten/betrieb.js';
-import { renderShip, shipAktiviere, shipDeaktiviere } from './ansichten/raumschiff.js?v=17';
+import { renderShip, shipAktiviere, shipDeaktiviere } from './ansichten/raumschiff.js?v=19';
 import { renderSpider, zeichneBewertung } from './ansichten/spider.js?v=7';
 
 registriereAnsicht('overview', {render: renderOverview});
 registriereAnsicht('risk', {render: renderRisk});
 registriereAnsicht('lab', {render: renderLab});
-registriereAnsicht('strat', {render: renderStrat, aktiviere: stratAktiviere});
+registriereAnsicht('strat', {render: renderStrat});
 registriereAnsicht('research', {render: renderFlow, aktiviere: researchAktiviere, deaktiviere: researchDeaktiviere});
 registriereAnsicht('kb', {render: renderKb});
 registriereAnsicht('agents', {render: renderAgents});
