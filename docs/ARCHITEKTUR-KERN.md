@@ -32,6 +32,7 @@ erzwungen:
 | Kern | `orakel/kern/migrationen.py` | Nummerierte Migrationen, Backup, Downgrade |
 | Kern | `orakel/kern/markt.py` | Korrelation und Marktbreite für Risiko/Paper |
 | Basis | `orakel/config.py` | Konfiguration, Risikogrenzen |
+| Auswertung | `orakel/paper_diagnose.py` | Read-only PSR/CUSUM/Bayes-Diagnose aus Paper- und Backtest-Trades |
 | Oberfläche | `orakel/web.py`, `orakel/web/` | HTTP-Endpunkte, Templates, Statik |
 | Oberfläche | `orakel/company/`, `orakel/nexus/` | Agenten, Räume, Sitzungen |
 | Betrieb | `orakel/betrieb.py`, `orakel/scheduler.py`, `orakel/watchdog.py` | Takt, Wartung, Wächter |

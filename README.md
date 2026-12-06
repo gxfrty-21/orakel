@@ -208,6 +208,32 @@ Betriebszeile sowie die Schiffs-Kennzahlen (11 Cluster, 103 Agenten). Details
 und ehrliche Grenzen:
 [docs/spider/PHASE-8.md](docs/spider/PHASE-8.md).
 
+### Stufen-Latenz
+
+Seit Migration 0014 misst der Betrieb vier Stufen mit echten Zeitstempeln:
+**Artikel-Abruf** (RSS, je Quelle), **Intel-Weiterleitung** (Schreiben),
+**Paper-Entscheidung** (ab Taktbeginn) und **Paper-Order** (Buchung).
+`python -m orakel betrieb` zeigt je Stufe `n`, `p50` und `p95`; dieselben
+Werte stehen unter `GET /api/betrieb` im Block `latenz`. Die Dauer kommt aus
+`time.perf_counter()`; der Endzeitpunkt wird direkt am Stufenende als
+UTC-Zeitstempel mit Mikrosekunden erfasst, nicht erst beim Protokollieren.
+Gemessen wird die Rechenzeit im Prozess, nicht die Wartezeit bis zum nächsten
+Takt. Der offene Health-Check liest für die vier Stufen höchstens die neuesten
+2.000 Messungen, liefert keine Ketten und markiert eine Kürzung mit
+`gekuerzt`.
+
+Ausgewiesen werden nur echte Ketten: Artikel-Abruf bis Intel-Weiterleitung,
+Crawler-Seite bis Intel-Weiterleitung und Paper-Entscheidung bis Paper-Order.
+Die Paper-Kette rechnet Order-Ende minus Entscheidungsbeginn und enthält damit
+auch die Lücke zwischen Entscheidung und Buchung. Die Crawler-Kette endet mit
+dem Eintrag; der Commit der Transaktion ist nicht Teil der Messung. Zwischen
+Intel-Weiterleitung und Paper-Takt gibt es keinen kausalen Pfad; die Kette
+Artikel bis Paper-Order steht deshalb ausdrücklich als «nicht messbar» da,
+statt eine Zahl zu erfinden. Werden im 24-Stunden-Fenster mehr als 20.000 Messungen geschrieben,
+wertet die Übersicht die neuesten 20.000 aus und weist die Kürzung aus. Die
+Messung ändert keine Handelsregel, keine Menge und keine Paper-Grenze;
+`order_freigabe` bleibt unverändert `false`.
+
 ### Backoff-Fehlerfall
 
 Der separate deterministische Fehlerfall prüft zwei aufeinanderfolgende
@@ -1441,7 +1467,12 @@ importieren (`.importlinter`).
   Frontier blass. Die Farbe zeigt Status und Datenentscheidung (übernommen,
   offen, verworfen, Fehler). Daten kommen nur aus `GET /api/spider/crawler`
   (`orakel/crawler/netz.py`), also aus SQLite: Neuladen ergibt denselben
-  Graphen. Läuft ein Lauf, lädt die Ansicht alle 2,5 s nach, und eine Spinne
+  Graphen. Die Ansicht startet keinen Crawl; ohne gespeicherten Lauf bleibt sie
+  im ruhigen Leerzustand. Einen Lauf erzeugt nur
+  `python -m orakel crawler start` oder der stündliche Takt, wenn
+  `[crawler] aktiv = true` gilt und der Server mit `ORAKEL_TAKT=1` läuft.
+  Der Knopf «Recherche starten» startet nur den RSS-Spider, nicht diesen Lauf.
+  Läuft ein Lauf, lädt die Ansicht alle 2,5 s nach, und eine Spinne
   spinnt die neuen Fäden in Abrufreihenfolge; «Abspielen» spinnt einen
   gespeicherten Lauf nach. Zoom mit dem Mausrad, Ziehen verschiebt, ein Klick
   zeigt die Seite im Detail. Bei «Bewegung reduzieren» im Betriebssystem gibt
@@ -1455,12 +1486,15 @@ importieren (`.importlinter`).
 
 - **Textlauf** (Schritt 5): Das Panel «Textlauf» in `#/spider` lässt eine
   Metallspinne über den gespeicherten Haupttext einer gecrawlten Seite laufen.
+  Der Textlauf startet keinen Crawl; die Spinne ist nur die Darstellung.
   Der Text kommt aus `crawler_texte`, markiert werden ausschliesslich
   wörtliche Zitate mit Zeichenstelle aus `crawler_zitate`; Belege ohne
   Textstelle werden nur gezählt. Daten liefert
   `GET /api/spider/crawler/text` (`textlauf` in `orakel/crawler/netz.py`), also
   nur SQLite: keine Zufallszahlen, keine geschätzten Grössen, höchstens 12.000
   Zeichen je Seite (an der Wortgrenze gekürzt und als gekürzt gekennzeichnet).
+  Ohne gespeicherten Seitentext zeigt das Panel einen ruhigen Leerzustand; die
+  Steuerung ist dann deaktiviert.
   Tempo 1–350 Wörter je Sekunde mit Voreinstellungen, «Pause» und «Neu», die
   Seite ist wählbar. Bei «Bewegung reduzieren» steht das Bild still; am
   Seitenende kehrt der Text an den Anfang zurück, damit die ganze Seite mit
@@ -1537,6 +1571,46 @@ Stops innerhalb der Kerze, Ausstieg per Signal, Kommission und Slippage, Kontost
 Ein Symbol, das in einem Takt per Stop geschlossen wurde, wird in diesem Takt nicht sofort
 wieder gekauft. Es verlässt keine Order den Rechner.
 
+### Read-only Paper-Diagnose
+
+```bash
+python -m orakel paper-diagnose            # Tabelle je Strategie
+python -m orakel paper-diagnose --json     # vollständige Ausgabe
+```
+
+Die Diagnose liest geschlossene Paper-Runden aus der Entscheidungshistorie
+(`entscheide`: Kauf -> Verkauf) und die gespeicherten Walk-Forward-Trades der
+Validierungen als Referenz. Steht im Verkauf eine `validierung_id`, wird genau
+diese autorisierende Validierung verwendet; sonst die neueste je Symbol und
+Strategieschlüssel. Sie öffnet die SQLite-Datei nur lesend
+(`mode=ro`), legt also auch auf einer leeren Datei keine Tabellen an und ändert
+weder Orders noch Risikostopps oder Positionen. Bei einer WAL-Datenbank kann
+SQLite leere `-wal`/`-shm`-Sidecars anlegen; die Datenbank selbst bleibt
+unverändert.
+
+Je Strategie erscheinen drei Kennzahlen:
+
+- **PSR** (Probabilistic Sharpe Ratio) im rollierenden Fenster von 30 Trades:
+  Wahrscheinlichkeit, dass die wahre Sharpe-Ratio über null liegt. Der JSON-
+  Verlauf `psr_verlauf` zeigt alle bisherigen Fenster, nicht nur den letzten.
+- **CUSUM** der Paper-Renditen gegen die Backtest-Erwartung: höher bedeutet
+eine stärkere Unterperformance.
+- **Bayes** mit skeptischem Prior: Wahrscheinlichkeit „Edge > 0“ nach den
+  bisherigen Paper-Trades unter einem Normalmodell, das die Backtest-Streuung
+  als bekannte Breite verwendet.
+
+Die Schwellen kommen nicht aus dem Reel, sondern aus der Verteilung der
+Backtest-Trades: PSR und Bayes vergleichen gegen das 5-%-Quantil, CUSUM gegen
+das 95-%-Quantil der rollierenden Backtest-Fenster. Bei weniger als 30
+Paper-Trades bleiben die Werte leer (`-`). Für eine belastbare Schwelle braucht
+es mindestens zehn rollierende Backtest-Fenster; bei 30 Paper-Trades sind das
+mindestens 39 Backtest-Trades. Reicht die Referenz nicht, bleiben Werte und
+Schwellen leer und der Status nennt den Grund. Paper läuft immer M15. Steht `richter_zeitrahmen` auf
+H1, liefert die Diagnose bewusst keine M15-Referenz, statt H1- und
+M15-Renditen zu mischen. Validierungen speichern ihren Zeitrahmen im Bericht;
+ältere Zeilen ohne diesen Marker werden nicht als Referenz verwendet. Die
+Diagnose ist beobachtend und löst keinen Risikostopp aus.
+
 ### Weltkugel und Raumschiff (Phase 10–11)
 
 Zwei neue Ansichten im Dashboard, vollständig aus echten Daten:
@@ -1544,7 +1618,11 @@ Zwei neue Ansichten im Dashboard, vollständig aus echten Daten:
 - **Weltkugel**: Handelsplätze je Symbol, Kurs, 24-h-Änderung, ATR, Regime und Korrelationen
   (letzte 500 Kerzen). Die Landpunkte stammen aus Natural Earth 1:110m
   (Public Domain) und liegen lokal unter `orakel/web/static/data/world-land.json`;
-  die Zahlen kommen aus SQLite.
+  die Zahlen kommen aus SQLite. Die Abteilungsliste zählt die im gewählten
+  Zeitraum tatsächlich zugeordneten Einträge (Informationen, Aufträge,
+  Weiterleitungen, dargestellte Marktknoten und Vault-Notizen), nicht die Zahl
+  der Agentenläufe; Tooltip und Detail nennen zusätzlich aktive Agenten und
+  Läufe. Ein Klick oder Enter auf eine Abteilungszeile öffnet das Detail.
   Scientific Research (ScienceDaily), Books & Publications (Guardian Books),
   Video Intelligence (Vimeo Staff Picks) und External Research (NBER) sind
   über eigene, robots.txt-geprüfte RSS-Feeds angebunden; die Quellenliste

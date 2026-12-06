@@ -35,6 +35,12 @@ bezeichnet deshalb Zugriffsklassen, keine Rechte-Stufen:
   innerhalb der Frischegrenze liegt; die Sperre ab vier Stunden bleibt
   unverändert. Dieselbe Vorwarnung zeigt die Betriebsseite (`#/betrieb`) im
   Hinweisbereich; `GET /api/betrieb` liefert sie als `daten_vorwarnung`.
+- `betrieb.latenz` nennt je Stufe (`artikel_abruf`, `intel_weiterleitung`,
+  `paper_entscheidung`, `paper_order`) die Anzahl sowie `p50_ms` und
+  `p95_ms`. Dieselben Stufen und die vollständigen Ketten stehen unter
+  `GET /api/betrieb`. Der Health-Check liest höchstens die neuesten 2.000
+  Messungen, liefert keine Ketten und meldet mit `gekuerzt`, ob das Fenster
+  dafür nicht reichte.
 
 ## Herkunft und CSRF
 
@@ -86,7 +92,7 @@ bezeichnet.
 | `GET` | `/api/nexus/graph` | Betreiber | Basic | – | Nexus-Graph |
 | `GET` | `/api/nexus/raum` | Betreiber | Basic | – | Nexus-Raumansicht |
 | `GET` | `/api/nexus/kalibrierung` | Betreiber | Basic | – | Kalibrierungsstatus |
-| `GET` | `/api/betrieb` | Betreiber | Basic | – | Betriebsplan, Ressourcen und Jobs |
+| `GET` | `/api/betrieb` | Betreiber | Basic | – | Betriebsplan, Ressourcen, Jobs und Stufen-Latenz |
 | `GET` | `/api/health` | Öffentlich | – | – | Öffentlicher Health-Check für Container und Uptime |
 | `GET` | `/api/lauf/{lauf_id}` | Betreiber | Basic | – | Status eines Hintergrundlaufs |
 
