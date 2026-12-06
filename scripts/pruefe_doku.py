@@ -342,6 +342,9 @@ def _backtick_pfad(roh: str, eintraege: set[str]) -> str | None:
     """
     if not roh or "://" in roh or roh.startswith("/") or "\\" in roh:
         return None
+    # Abfrage-Anhänge wie ``docs/x.md?raw=1`` gehören nicht zum Pfad; erst
+    # danach entscheidet der Platzhaltertest, damit ``docs/?`` still bleibt.
+    roh = roh.split("?", 1)[0].strip()
     if any(zeichen in roh for zeichen in BACKTICK_PLATZHALTER):
         return None
     pfad = BACKTICK_ZEILENANGABE.sub("", roh.split("#", 1)[0])
@@ -595,6 +598,9 @@ def negativtest() -> int:
         )
         (root / "tests" / "fixtures").mkdir(parents=True)
         (root / ".venv" / "bin").mkdir(parents=True)
+        # Damit der RAILWAY-Pfad ein Kandidat wird, muss sein erstes Segment
+        # existieren; erst dann greift die Pfad-Ausnahme.
+        (root / ".github" / "workflows").mkdir(parents=True)
         # Pfade in Backticks: vorhandene Repo-Pfade zählen, fehlende werden
         # gemeldet; Code, URLs, Platzhalter, absolute Pfade, reine Dateinamen
         # und Pfade in Fenced Code bleiben still.
@@ -602,7 +608,7 @@ def negativtest() -> int:
             "# Pfade\n"
             "\n"
             "Gültig: `docs/ok.md`, `docs/pr-schutz.md`, `docs/`, `docs/ok.md:3`.\n"
-            "Fehlt: `docs/fehlt.md`, `tests/fixtures/site/`.\n"
+            "Fehlt: `docs/fehlt.md`, `tests/fixtures/site/`, `docs/fehlt.md?raw=1`.\n"
             "Still: `README.md`, `docs/*.md`, `https://example.invalid/x`,\n"
             "`/api/spider/stand`, `spider/config.toml`, `.venv/bin/python`,\n"
             "`tests/test_x.py::test_y`, `scripts/pruefe_doku.py --negativtest`.\n"
@@ -712,13 +718,13 @@ def negativtest() -> int:
             or len(begriff_fehler) != 7
             or len(altnamen_fehler) != 9
             or len(db_fehler) != 3
-            or len(pfad_fehler) != 2
-            or pfad_anzahl != 6
+            or len(pfad_fehler) != 3
+            or pfad_anzahl != 7
             or anker_anzahl < 1
         ):
             print(
                 "Dokutest FEHLGESCHLAGEN: erwartet wurden ein fehlender Link, "
-                "ein fehlender Pflichtverweis, zwei fehlende Backtick-Pfade, "
+                "ein fehlender Pflichtverweis, drei fehlende Backtick-Pfade, "
                 "vier falsche Anker, sieben "
                 "veraltete Begriffe, neun englische Altnamen, drei feste "
                 "--db-Pfade und mindestens ein gültiger Ankerlink, gefunden: "
@@ -730,7 +736,7 @@ def negativtest() -> int:
             f"Dokutest OK: {len(dateien)} Dateien, {link_anzahl} relative Links, "
             f"{anker_anzahl} gültige Ankerlinks, {pfad_anzahl} Backtick-Pfade, "
             "fehlender Link, fehlender "
-            "Pflichtverweis, zwei fehlende Backtick-Pfade, vier falsche Anker, "
+            "Pflichtverweis, drei fehlende Backtick-Pfade, vier falsche Anker, "
             "sieben veraltete Raumschiff- und Navigationsbegriffe, neun "
             "englische Altnamen sowie drei feste --db-Pfade erkannt"
         )

@@ -746,7 +746,8 @@ kein vorhandenes Verzeichnis zeigt.
 Geprüft werden nur Repo-Pfade mit «/», deren erstes Segment im
 Wurzelverzeichnis existiert. Reine Dateinamen, URLs, absolute Pfade,
 Platzhalter, Pytest-Knoten-IDs und Pfade in Codeblöcken bleiben aussen vor,
-weil sie je nach Dokument relativ oder symbolisch gemeint sind. Datiert
+weil sie je nach Dokument relativ oder symbolisch gemeint sind; einen
+Abfrage-Anhang wie `?raw=1` trennt die Prüfung vorher ab. Datiert
 dokumentierte Phasen- und Plandokumente wie `docs/spider/PHASE-3.md` stehen
 in einer Ausnahmeliste im Skript, weil ihre Pfade den damaligen Aufbau
 beschreiben; neue datierte Dokumente kommen erst hinein, wenn sie alte
@@ -759,7 +760,7 @@ Der Normallauf verlangt ausserdem mindestens einen gültigen Ankerlink; sonst
 würde eine stillschweigend entfernte Sprungmarkenprüfung auffallen. Die
 historischen Planungsdokumente `MASTERPLAN.md` und `RAUMBUCH.md` sind
 ausgenommen, weil sie den früheren 3D-Prototyp und die damaligen Raumnamen
-dokumentieren. `--negativtest` erzeugt absichtlich einen kaputten Link, zwei
+dokumentieren. `--negativtest` erzeugt absichtlich einen kaputten Link, drei
 fehlende Backtick-Pfade, vier falsche Anker, mehrere alte Deck- und
 Navigationsangaben sowie neun englische Altnamen; alles muss erkannt werden.
 Der eigene CI-Job `doku` führt beide Läufe aus, sobald Markdown-Dateien oder
