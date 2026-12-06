@@ -182,7 +182,7 @@ belegte Kandidatenliste, keine feststehende Wahrheit. Prüfe sie gegen den Code.
 > Paper-Diagnose, Weltkugel-Abteilungszahlen und Crawler-Leerzustand liegen
 > gemeinsam auf einem Branch. Der lokale Lauf mit JUnit- und Coverage-Bericht
 > ergibt 1.074 bestandene Tests, 18.421 Statements, 79,13 % Coverage unter
-> Windows, 93,45 % in den vier Kernmodulen, 56.017 Python-Zeilen und 374
+> Windows, 93,45 % in den vier Kernmodulen, 56.019 Python-Zeilen und 374
 > versionierte Dateien (188 Python-, 91 Testdateien, 26 JavaScript-Dateien,
 > 16 ES-Module). Der Linux-CI-Wert wurde im Coverage-Job dieses Branches
 > gemessen. Die sechs neuen Pfade stehen in `scripts/review-paket-freigabe.json`,
@@ -352,7 +352,7 @@ Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
 |---|---|
 | Versionierte Dateien (Mess-Commit) | 374 |
 | Python-Dateien | 188 |
-| Python-Zeilen | 56.017 |
+| Python-Zeilen | 56.019 |
 | Testdateien | 91 |
 | JavaScript-Dateien (`.js`) / ES-Module (`.mjs`) | 26 / 16 |
 | CSS / HTML | 10 / 11 (von den 11 HTML-Dateien sind 10 Test-Fixtures unter `tests/fixtures/crawler_site/`; Anwendungscode ist nur `orakel/web/static/index.html`) |
@@ -368,7 +368,7 @@ Größte Python-Dateien:
 
 | Datei | Zeilen |
 |---|---:|
-| `orakel/kern/db.py` | 1.697 |
+| `orakel/kern/db.py` | 1.699 |
 | `scripts/transport_client.py` | 1.349 |
 | `scripts/baue_review_paket.py` | 1.312 |
 | `tests/test_data.py` | 1.218 |
@@ -543,7 +543,7 @@ dort später und teurer gefunden.
 
 ### 6.5 Hotspots und Kopplung
 
-**Befund:** `orakel/kern/db.py` hat 1.697 Zeilen, `transport_client.py` 1.349,
+**Befund:** `orakel/kern/db.py` hat 1.699 Zeilen, `transport_client.py` 1.349,
 `web.py` 991. Die längsten Funktionen liegen bei 797, 392 und 304 Zeilen.
 Große Dateien sind nicht automatisch schlecht, erschweren aber Review,
 Testisolation und sichere Änderungen.

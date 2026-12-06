@@ -440,11 +440,13 @@ class Facts:
     ) -> int | None:
         """id einer bereits gespeicherten, inhaltsgleichen Bewertung.
 
-        Das Urteil gehört zur Identität: eine andere Bewertung darf die
-        gespeicherte nicht ersetzen. Bei gleichem Urteil sind die Trades der
-        Beleg — gleiche Konfiguration, gleiche Kurse und gleiche Ausstiege
-        bedeuten dieselbe Bewertung. Ohne Trades bleibt nur das Urteil als
-        Unterscheidung; feiner ist die Bewertung dann nicht belegt.
+        Urteil und Zeitrahmen gehören zur Identität: eine andere Bewertung
+        darf die gespeicherte nicht ersetzen. Bei gleichem Urteil und
+        Zeitrahmen sind die Trades der Beleg — gleiche Konfiguration, gleiche
+        Kurse und gleiche Ausstiege bedeuten dieselbe Bewertung. Ohne Trades
+        bleibt nur das Urteil als Unterscheidung; feiner ist die Bewertung
+        dann nicht belegt. Bestandszeilen ohne Zeitrahmen-Marker werden nicht
+        als M15 behandelt und deshalb nie mit einem M15-Lauf verschmolzen.
         """
         kandidaten = c.execute(
             "SELECT id, urteil, json_extract(bericht,'$.zeitrahmen') AS zeitrahmen"
