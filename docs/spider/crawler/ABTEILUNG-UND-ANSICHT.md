@@ -68,8 +68,8 @@ gelesen» bleiben Wichtig/normal und Punktzahl rechts; lange Titel und Metadaten
 werden einzeilig mit Ellipse gekürzt, damit ein langer Titel die Statusspalte
 nicht verdrängt. Der vollständige Titel bleibt als `title`-Attribut erreichbar.
 Reicht die Breite nicht (240 und 320 px bei 250 % Text), darf die Statusspalte
-unter den Text rücken,
-bleibt aber rechtsbündig; ab 352 px steht sie auch bei 250 % neben dem Text.
+unter den Text rücken, bleibt aber rechtsbündig; ab 352 px steht sie auch bei
+250 % neben dem Text.
 `scripts/pruefe-spider-liste.mjs` prüft 1264, 800, 352, 320 und 240 px sowie
 1264/352/320/240 px bei 250 %. Das Netz zeichnet beim
 Wechsel neu, der Textlauf behält Lesefortschritt und Zähler. `text250` misst
@@ -86,9 +86,14 @@ einzelner Knöpfe; die Filter `Spinne`, `Zitate`, `Frontier` bleiben Knöpfe.
 `GET /api/spider/crawler/text`), weil jede Funktion genau einen Auslöser hat.
 Die Kennzahlen beider Canvas-Panels stehen in einem Streifen
 (`#spiderNetzKpis`) über der Reiterleiste, je Gruppe mit eigenem Kopf; der
-Textlauf führt keine Kennzahlen. Bei 240 px bricht die Zeile um, statt seitlich
-herauszuragen; `text250` prüft genau das im Fall «spider-textlauf» mitsamt der
-acht Bedienelemente und der sechs Preset-Einträge.
+Textlauf führt keine Kennzahlen. Ohne geladenen Crawler-Lauf ist die
+Crawler-Gruppe ganz ausgeblendet — kein leerer Kopf, den das Grid auf die
+Höhe der Netz-Gruppe zieht — und der Streifen bleibt einspaltig. Ab 900 px
+teilen sich beide Gruppen die Breite, darunter stapeln sie. Ihr Kopf heisst
+«Crawler-Kennzahlen», damit er nicht den Panel-Titel «Crawler-Netz»
+doppelt. Bei 240 px bricht die Zeile um, statt seitlich herauszuragen;
+`text250` prüft genau das im Fall «spider-textlauf» mitsamt den acht
+Bedienelementen und den sechs Preset-Einträgen.
 
 **Reiter-Prüfung.** Der Fall `text250.spider-reiter` belegt, dass jeder Reiter
 wirklich umschaltet: je Reiter genau ein sichtbares Panel, `aria-selected` und

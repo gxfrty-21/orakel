@@ -1,7 +1,7 @@
 /* Spider: Quellen, Claims, Nachtbetrieb, Graph und Kalibrierung. */
 import { R, lade } from '../kern/daten.js';
 import { $, esc, kurzZeit, num, pct } from '../kern/helfer.js';
-import { renderCrawlerNetz } from './crawler-netz.js?v=4';
+import { renderCrawlerNetz } from './crawler-netz.js?v=5';
 import { renderTextlauf } from './crawler-textlauf.js?v=5';
 
 let nachtDaten = null, nachtFehler = null;
