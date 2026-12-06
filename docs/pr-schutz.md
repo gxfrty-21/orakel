@@ -21,7 +21,7 @@ erweitert; die drei bisherigen Checks bleiben unverändert bestehen.
 | Check | Job in `.github/workflows/tests.yml` | Belegte Wirkung |
 |---|---|---|
 | `Doku-relevante Änderungen ermitteln` | `changes` | Ermittelt, ob Doku-Prüfungen nötig sind |
-| `Doku-Prüfung` | `doku` | Relative Links, Markdown- und HTML-Anker, alte Begriffe |
+| `Doku-Prüfung` | `doku` | Relative Links, Backtick-Pfade, Markdown- und HTML-Anker, alte Begriffe |
 | `pytest` | `pytest` | Python-Testsuite |
 | `text250` | `text250` | 240-px-/250-%-Layout, Claims, Refresh, Tooltip, Tastatur, Widerspruch-E2E |
 | `Touch-Test` | `touch` | Touch-Ziele und mobile Bedienung |

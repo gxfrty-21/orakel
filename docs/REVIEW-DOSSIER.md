@@ -1,7 +1,7 @@
 # Review-Dossier Orakel
 
-**Stand:** 5. Dezember 2026, Windows-Messstand und Linux-CI-Coverage auf
-`main` (`67153fb`); Arbeitsbaum beim Messlauf sauber.
+**Stand:** 6. Dezember 2026, Windows-Messstand und Linux-CI-Coverage auf
+dem Branch dieses Pull Requests; Arbeitsbaum beim Messlauf sauber.
 **Zweck:** Eine externe KI soll das Repository realistisch einschätzen und die
 schwächsten Bereiche identifizieren. Dieses Dossier liefert dafür Architektur,
 Randbedingungen, gemessene Zahlen, Dateipfade und konkrete Prüfaufträge.
@@ -115,6 +115,19 @@ belegte Kandidatenliste, keine feststehende Wahrheit. Prüfe sie gegen den Code.
 > 53.532 Python-Zeilen, 367 versionierte Dateien, 184 Python-Dateien,
 > 89 Testdateien, 26 JavaScript-Dateien, 15 ES-Module. Im Linux-CI dieses
 > Pull Requests gemessen: 79,17 % Coverage.
+>
+> **Nachtrag 06.12.2026 (Doku-Gate für Backtick-Pfade):**
+> `scripts/pruefe_doku.py` prüft jetzt Pfade in Inline-Code gegen das
+> Repository. Ausgenommen sind die datierten Phasen- und Plandokumente
+> (Liste im Skript) und Pfade, die ein Dokument ausdrücklich als fehlend
+> nennt; ein veralteter
+> Verweis in `docs/raumschiff/README.md` (`001_company.sql` →
+> `0002_company.sql`) ist korrigiert, `--negativtest` deckt zwei fehlende
+> Backtick-Pfade ab, Abfrage-Anhänge wie `?raw=1` trennt er vorher ab. Lokal
+> unter Windows gemessen: 1.029 Tests, 17.707 Statements, 79,06 % Coverage,
+> 53.659 Python-Zeilen, 367 versionierte Dateien, 184 Python-Dateien,
+> 89 Testdateien. Im Linux-CI dieses Pull Requests gemessen: 79,04 %
+> Coverage.
 
 ## 0. Auftrag an die reviewende KI
 
@@ -188,8 +201,8 @@ Details: [ARCHITEKTUR-KERN.md](ARCHITEKTUR-KERN.md).
 | Betriebssystem | Windows 11 (Build 10.0.26300), AMD64 |
 | Python | 3.12.10 im lokalen `.venv` |
 | CPUs | 14 |
-| Messzeitpunkt | 05.12.2026, Windows lokal und Linux-CI auf `main` (`67153fb`) |
-| Suite | 1.029 Tests, 211,02 s Wanduhrzeit (Lauf mit Coverage) |
+| Messzeitpunkt | 06.12.2026, Windows lokal und Linux-CI auf dem Branch dieses Pull Requests |
+| Suite | 1.029 Tests, 229,51 s Wanduhrzeit (Lauf mit Coverage) |
 | Datenbank | SQLite, WAL, ein schreibender Prozess |
 
 Die Laufzeit ist maschinen- und cacheabhängig. Sie ist keine Zusage für CI
@@ -197,10 +210,10 @@ oder Produktion.
 
 ## 4. Gemessene Fakten
 
-Alle Werte wurden am 05.12.2026 mit den Befehlen aus Abschnitt 8 auf `main`
-(`67153fb`) erhoben. Der Windows-Wert stammt aus dem
+Alle Werte wurden am 06.12.2026 mit den Befehlen aus Abschnitt 8 auf dem
+Branch dieses Pull Requests erhoben. Der Windows-Wert stammt aus dem
 lokalen Lauf mit JUnit- und Coverage-Bericht, der Linux-CI-Wert aus dem
-Coverage-Job zu diesem Commit. Coverage zählt Statements, nicht Verhalten.
+Coverage-Job zu diesem Branch. Coverage zählt Statements, nicht Verhalten.
 
 ### 4.1 Tests und Coverage
 
@@ -208,15 +221,15 @@ Coverage-Job zu diesem Commit. Coverage zählt Statements, nicht Verhalten.
 |---|---|
 | Tests | **1.029 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
 | Testdateien | 89 |
-| Statements gesamt (`orakel/` + `scripts/`) | 17.660 |
-| Coverage gesamt (Linux/CI) | **79,17 %** |
-| Coverage gesamt (Windows/lokal) | **79,20 %** |
+| Statements gesamt (`orakel/` + `scripts/`) | 17.707 |
+| Coverage gesamt (Linux/CI) | **79,04 %** |
+| Coverage gesamt (Windows/lokal) | **79,06 %** |
 | Coverage der vier Kernmodule zusammen | **93,71 %** |
 | CI-Untergrenze Kern | 85 % |
 | Skip-/Xfail-Marker in Tests | 0 |
 
-Die Linux-Coverage ist im CI zu diesem Commit gemessen (79,17 %), der
-Windows-Wert lokal auf demselben Stand (79,20 %). Die Differenz von 0,03
+Die Linux-Coverage ist im CI zu diesem Branch gemessen (79,04 %), der
+Windows-Wert lokal auf demselben Stand (79,06 %). Die Differenz von 0,02
 Prozentpunkten ist plattformbedingt und selbst ein Prüfpunkt; geprüft wird der
 zur Laufzeit passende Wert.
 
@@ -241,7 +254,7 @@ Niedrige Coverage außerhalb des Kerns (nur Dateien ab 40 Statements):
 | `orakel/web.py` | 50,7 % | 596 | 294 |
 | `scripts/messe_synthetisch.py` | 50,0 % | 274 | 137 |
 | `scripts/soak_abnahme.py` | 50,6 % | 261 | 129 |
-| `scripts/pruefe_doku.py` | 54,3 % | 337 | 154 |
+| `scripts/pruefe_doku.py` | 51,0 % | 384 | 188 |
 | `orakel/watchdog.py` | 54,8 % | 93 | 42 |
 | `orakel/agents.py` | 61,6 % | 268 | 103 |
 | `scripts/soak_startklar.py` | 64,3 % | 115 | 41 |
@@ -259,7 +272,7 @@ Fünf Dateien mit mindestens 40 Statements liegen unter 50 % Coverage.
 |---|---|
 | `ruff check .` | **All checks passed** (Exit 0) |
 | `mypy` | **Success: no issues found in 4 source files** (Exit 0) |
-| Doku-Prüfung | **OK**: 44 Dateien inkl. diesem Dossier, 127 relative Links, 10 Ankerlinks, 0 Befunde |
+| Doku-Prüfung | **OK**: 44 Dateien inkl. diesem Dossier, 127 relative Links, 10 Ankerlinks, 290 Backtick-Pfade, 12 datierte Dokumente ohne Pfadprüfung, 0 Befunde |
 | `git diff --check` | Exit 0 |
 
 Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
@@ -279,7 +292,7 @@ Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
 |---|---|
 | Versionierte Dateien (Mess-Commit) | 367 |
 | Python-Dateien | 184 |
-| Python-Zeilen | 53.532 |
+| Python-Zeilen | 53.659 |
 | Testdateien | 89 |
 | JavaScript-Dateien (`.js`) / ES-Module (`.mjs`) | 26 / 15 |
 | CSS / HTML | 10 / 11 (von den 11 HTML-Dateien sind 10 Test-Fixtures unter `tests/fixtures/crawler_site/`; Anwendungscode ist nur `orakel/web/static/index.html`) |
@@ -336,10 +349,10 @@ Längste Funktionen (nur `orakel/`):
   Dossier und PR #315 den Coverage-Bericht im CI; der letzte Check-Lauf steht
   im jeweiligen Pull Request.
 - Offene GitHub-Issues: **keine** (Stand 05.12.2026).
-- Der aktuelle Mess-Commit ist `67153fb` auf `main`, der Stand nach den
-  Merges #364 bis #366; alle Check-Runs des Laufs dazu waren grün (16 Erfolg, 2
-  übersprungen: `live` und `Doku-Prüfung`). Der frühere Mess-Commit
-  `f3298d4` liegt auf dem Branch `feature/trade-panel-verlauf`.
+- Der aktuelle Messstand liegt auf dem Branch dieses Pull Requests, dem
+  Stand nach den Merges #367 bis #370; die Check-Runs dazu stehen im Pull
+  Request. Der frühere Mess-Commit `67153fb` liegt auf `main`, `f3298d4`
+  auf dem Branch `feature/trade-panel-verlauf`.
 
 ## 5. Was belastbar abgesichert ist
 

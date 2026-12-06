@@ -411,5 +411,5 @@ Die Freigabe für Phase 1 wurde erteilt; die 2D-Ansicht ist umgesetzt. Die früh
    Agentenkommunikation und persönliche Gedächtnisse sind umgesetzt.
 
 Der aktuelle Arbeitsstand liegt in `orakel/company/` und
-`orakel/migrations/001_company.sql`; der 2D-Agenten-Querschnitt liegt in
+`orakel/migrations/0002_company.sql`; der 2D-Agenten-Querschnitt liegt in
 `orakel/web/static/`. Phase 1 ist implementiert, getestet und committet.
