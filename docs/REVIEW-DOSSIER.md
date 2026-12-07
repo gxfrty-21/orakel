@@ -202,7 +202,7 @@ belegte Kandidatenliste, keine feststehende Wahrheit. Prüfe sie gegen den Code.
 > vier Kernmodulen, 57.158 Python-Zeilen und 380 versionierte Dateien
 > (191 Python-, 93 Testdateien, 26 JavaScript-Dateien, 16 ES-Module,
 > 45 Markdown-Dateien). Im Linux-CI dieses Pull Requests gemessen:
-> 79,36 % Coverage.
+> 79,38 % Coverage.
 
 ## 0. Auftrag an die reviewende KI
 
@@ -298,7 +298,7 @@ Statements, nicht Verhalten.
 | Tests | **1.106 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
 | Testdateien | 93 |
 | Statements gesamt (`orakel/` + `scripts/`) | 18.688 |
-| Coverage gesamt (Linux/CI) | **79,36 %** |
+| Coverage gesamt (Linux/CI) | **79,38 %** |
 | Coverage gesamt (Windows/lokal) | **79,40 %** |
 | Coverage der vier Kernmodule zusammen | **93,45 %** |
 | CI-Untergrenze Kern | 85 % |
