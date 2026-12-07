@@ -567,6 +567,12 @@ def cmd_validierung(args: argparse.Namespace) -> int:
     except EvidenzFehler as exc:
         print(f"FEHLER {exc}", file=sys.stderr)
         return 2
+    except ValueError as exc:
+        # Ein Zeitstempel, den weder SQLite noch der Fingerabdruck parst, ist
+        # ein Lesefehler und kein Absturz: §5.2 sagt für "nicht lesbar"
+        # Exitcode 2 zu.
+        print(f"FEHLER Daten nicht lesbar: {exc}", file=sys.stderr)
+        return 2
 
     hinweise: list[str] = []
     aktuell_config = config_hash_fuer_lauf(cfg)

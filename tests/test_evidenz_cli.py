@@ -250,6 +250,23 @@ def test_pruefpass_liest_zeitstempel_mit_utc_suffix(
     assert "Keine Kerzen" not in ausgabe
 
 
+def test_unlesbarer_zeitstempel_meldet_exit_2(cfg, kerzen, monkeypatch, capsys):
+    """Ein kaputter Zeitstempel endet als Lesefehler, nicht als Traceback."""
+    vid, db = _anlegen(cfg, kerzen)
+    with db.conn() as c:
+        c.execute(
+            "UPDATE kerzen SET ts = strftime('%Y-%m-%d %H:%M:%S', ts) || ' Mars'"
+            " WHERE symbol='TEST' AND zeitrahmen='M15'"
+        )
+
+    code = _aufruf(monkeypatch, cfg, vid)
+
+    fehler = capsys.readouterr().err
+    assert code == 2
+    assert "nicht lesbar" in fehler
+    assert "Traceback" not in fehler
+
+
 def test_fehlende_konfiguration_meldet_exit_2(tmp_path, capsys):
     code = cli.main([
         "validierung", "--pruefen", "1",
