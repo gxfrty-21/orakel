@@ -2,9 +2,10 @@
 
 **Stand:** 7. Dezember 2026.
 **Geltung:** Verbindlich für jede gespeicherte Strategie-Bewertung und für die
-drei noch nicht umgesetzten Evidenzstufen Holdout-Protokoll, Schattenbuch und
-Paper-Nachweis. Der Prüfpass ist mit Migration `0015_evidenz.sql` umgesetzt;
-die übrigen Stufen sind hier festgelegt, aber noch nicht implementiert.
+Evidenzstufen Holdout-Protokoll, Schattenbuch und Paper-Nachweis. Prüfpass und
+Holdout-Protokoll sind mit den Migrationen `0015_evidenz.sql` und
+`0016_holdout.sql` umgesetzt; Schattenbuch und Paper-Nachweis sind hier
+festgelegt, aber noch nicht implementiert.
 
 ## 1. Zweck
 
@@ -63,9 +64,9 @@ Der Config-Hash wird auf der Richter-Konfiguration gebildet, also nach
 `fuer_zeitrahmen`: Jahresbasis und Mindestkerzen gehen so ein, wie der Richter
 sie tatsächlich liest. Der Prüfpass verwendet dieselbe Ableitung.
 
-### 3.2 Holdout-Protokoll (noch nicht umgesetzt)
+### 3.2 Holdout-Protokoll (umgesetzt mit `0016_holdout.sql`)
 
-Geplante Tabelle `holdout_zugriffe`:
+Tabelle `holdout_zugriffe`, geschrieben von `orakel/holdout.py`:
 
 | Spalte | Bedeutung |
 |---|---|
@@ -78,7 +79,11 @@ Geplante Tabelle `holdout_zugriffe`:
 | `zweck` | `pipeline` oder `bericht` |
 | `zeit` | UTC-Zeitstempel der Öffnung |
 | `ergebnis` | `bestanden`, `abgelehnt` oder `fehler` |
-| `grund` | bei `fehler` die Ursache; sonst leer |
+| `grund` | bei `fehler` die Ursache, bei `abgelehnt` die Gründe; sonst leer |
+
+`zweck` und `ergebnis` sind per CHECK auf die genannten Werte begrenzt.
+`validierung_id` hat bewusst keinen Fremdschlüssel und keine Kaskade: Eine
+Öffnung bleibt erhalten, auch wenn die Validierung später gelöscht wird (H5).
 
 ### 3.3 Schattenbuch (noch nicht umgesetzt)
 
@@ -342,7 +347,7 @@ Evidenz, kein Handelseingriff.
 | Stufe | Stand | Abhängigkeit |
 |---|---|---|
 | Prüfpass | umgesetzt mit `0015_evidenz.sql` | keine |
-| Holdout-Protokoll | festgelegt, nicht umgesetzt | Prüfpass (Datenfingerabdruck) |
+| Holdout-Protokoll | umgesetzt mit `0016_holdout.sql` | Prüfpass (Datenfingerabdruck) |
 | Forschungsregister/Familie | festgelegt in Abschnitt 2, Auswertung offen | Prüfpass |
 | Schattenbuch | festgelegt, nicht umgesetzt | Prüfpass, reale Kerzen |
 | Paper-Nachweis | festgelegt, nicht umgesetzt | Prüfpass, Paper-Trades |
@@ -355,7 +360,7 @@ verwendet.
 ## 10. Prüfbefehle
 
 ```bash
-python -m pytest -q tests/test_evidenz.py tests/test_evidenz_cli.py
+python -m pytest -q tests/test_evidenz.py tests/test_evidenz_cli.py tests/test_holdout.py
 python -m orakel validierung --pruefen 1 --db DB-PFAD
 python scripts/pruefe_doku.py
 git diff --check

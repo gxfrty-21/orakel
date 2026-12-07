@@ -1,0 +1,78 @@
+"""Holdout-Protokoll: jede Öffnung wird in SQLite festgehalten.
+
+Die Regeln stehen in ``docs/EVIDENZ-SCHEMA.md``, Abschnitt 6. Dieses Modul
+schreibt nur Protokollzeilen; es ändert keine Schwelle, keinen Parameter, keine
+Auswahl, keine Order und nicht ``order_freigabe``.
+
+Ablauf im Richter-Lauf: ``pruefe_holdout`` öffnet den Holdout und ruft das hier
+gebaute Protokoll genau einmal auf. Die Zeile entsteht sofort mit
+``validierung_id = NULL``, weil die Validierung erst danach gespeichert wird;
+``verknuepfe`` trägt die ID nach. Scheitert das Schreiben, gilt der Holdout als
+nicht belegt (H3).
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from typing import Any, Mapping
+
+from .kern.db import Facts
+
+ZWECKE = ("pipeline", "bericht")
+
+
+def parameter_hash(parameter: Mapping[str, Any] | None) -> str:
+    """SHA-256 über die kanonisch sortierten Parameter einer Öffnung.
+
+    Sortierte Schlüssel und feste Trenner machen den Hash unabhängig von der
+    Reihenfolge im Dict; Zahlen und Texte gehen so ein, wie sie gespeichert
+    wurden.
+    """
+    text = json.dumps(
+        dict(parameter or {}), sort_keys=True, ensure_ascii=False, separators=(",", ":"),
+    )
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+class HoldoutProtokoll:
+    """Schreibt je Holdout-Öffnung genau eine Zeile in ``holdout_zugriffe``.
+
+    ``fingerabdruecke`` bildet das Symbol auf den Prüfpass der bewerteten
+    Kerzen ab. Fehlt ein Symbol, bleibt der Fingerabdruck leer; die Zeile
+    entsteht trotzdem, damit keine Öffnung unsichtbar wird.
+    """
+
+    def __init__(
+        self, db: Facts, lauf: str, zweck: str,
+        fingerabdruecke: Mapping[str, Mapping[str, Any]],
+    ) -> None:
+        if zweck not in ZWECKE:
+            raise ValueError(
+                f"Unbekannter Zweck {zweck!r}; erlaubt sind {', '.join(ZWECKE)}."
+            )
+        self.db = db
+        self.lauf = str(lauf)
+        self.zweck = zweck
+        self.fingerabdruecke = fingerabdruecke
+
+    def __call__(self, eintrag: dict[str, Any]) -> int:
+        """Schreibt die Zeile und liefert ihre ID für die spätere Verknüpfung."""
+        symbol = str(eintrag.get("symbol") or "")
+        pass_ = self.fingerabdruecke.get(symbol) or {}
+        return self.db.holdout_zugriff_speichern(
+            lauf=self.lauf,
+            symbol=symbol,
+            strategie=str(eintrag.get("strategie") or ""),
+            parameter_hash=parameter_hash(eintrag.get("parameter")),
+            daten_fingerabdruck=str(pass_.get("daten_fingerabdruck") or ""),
+            zweck=self.zweck,
+            ergebnis=str(eintrag.get("ergebnis") or "fehler"),
+            grund=str(eintrag.get("grund") or ""),
+        )
+
+    def verknuepfe(self, zugriff_id: int | None, validierung_id: int) -> bool:
+        """Trägt die Validierungs-ID nach; ``False``, wenn keine ID vorliegt."""
+        if not zugriff_id:
+            return False
+        return self.db.holdout_zugriff_verknuepfen(int(zugriff_id), int(validierung_id))

@@ -13,6 +13,7 @@ Die Validierung ist rollierend:
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -50,6 +51,9 @@ class Urteil:
     holdout: dict[str, Any] = field(default_factory=dict)
     holdout_ab: str = ""
     holdout_bestanden: bool | None = None
+    # ID der Protokollzeile, damit der Lauf sie nach dem Speichern an die
+    # Validierung binden kann; gehört nicht in den gespeicherten Bericht.
+    holdout_zugriff_id: int | None = None
 
     def als_dict(self) -> dict[str, Any]:
         return {
@@ -467,10 +471,14 @@ def beurteile_walk_forward(
     return u
 
 
-def pruefe_holdout(
+class HoldoutProtokollFehler(RuntimeError):
+    """Die Holdout-Öffnung konnte nicht protokolliert werden (H3)."""
+
+
+def _pruefe_holdout(
     u: Urteil, df: pd.DataFrame, strategie: Strategie, cfg: Config, grenzen: RisikoGrenzen,
 ) -> None:
-    """Öffnet den versiegelten Holdout genau einmal für einen ausgewählten Kandidaten."""
+    """Rechnet den versiegelten Holdout, ohne zu protokollieren."""
     v = cfg["validierung"]
     if not u.parameter:
         u.holdout = {"bestanden": False, "gruende": ["Kein finaler Parameter vorhanden"]}
@@ -545,3 +553,54 @@ def pruefe_holdout(
             f"{oos.get('trades', 0)} Trades)"
         )
     u.urteil = "abgelehnt" if u.gruende else "bestanden"
+
+
+def pruefe_holdout(
+    u: Urteil, df: pd.DataFrame, strategie: Strategie, cfg: Config, grenzen: RisikoGrenzen,
+    *, protokoll: Callable[[dict[str, Any]], Any],
+) -> None:
+    """Öffnet den versiegelten Holdout genau einmal und protokolliert die Öffnung.
+
+    Jeder Aufruf schreibt über ``protokoll`` genau eine Zeile (H1), auch wenn
+    die Prüfung mit einem Fehler endet. Scheitert das Schreiben, gilt der
+    Holdout als nicht belegt: Das Urteil wird abgelehnt und ein
+    ``HoldoutProtokollFehler`` gemeldet (H3). Schwellen, Parameter und Auswahl
+    bleiben unverändert (H6).
+    """
+    try:
+        _pruefe_holdout(u, df, strategie, cfg, grenzen)
+    except Exception as exc:
+        u.holdout_bestanden = False
+        u.urteil = "abgelehnt"
+        u.gruende.append(f"Versiegelter Holdout nicht prüfbar: {exc}")
+        _protokolliere(protokoll, u, "fehler", str(exc))
+        raise
+
+    ergebnis = "bestanden" if u.holdout_bestanden else "abgelehnt"
+    grund = ""
+    if ergebnis == "abgelehnt":
+        grund = "; ".join(str(g) for g in (u.holdout.get("gruende") or u.gruende))
+    _protokolliere(protokoll, u, ergebnis, grund)
+
+
+def _protokolliere(
+    protokoll: Callable[[dict[str, Any]], Any], u: Urteil, ergebnis: str, grund: str,
+) -> None:
+    """Schreibt die Öffnung; ein Fehler macht sie fail-closed ungültig."""
+    try:
+        zugriff = protokoll({
+            "symbol": u.symbol,
+            "strategie": u.strategie,
+            "parameter": dict(u.parameter or {}),
+            "ergebnis": ergebnis,
+            "grund": grund,
+        })
+    except Exception as exc:
+        u.urteil = "abgelehnt"
+        u.holdout_bestanden = False
+        u.gruende.append(f"Holdout-Protokoll nicht schreibbar: {exc}")
+        raise HoldoutProtokollFehler(
+            f"Holdout-Protokoll nicht schreibbar: {exc}"
+        ) from exc
+    if isinstance(zugriff, int):
+        u.holdout_zugriff_id = zugriff

@@ -363,6 +363,10 @@
       "ziel": "dateien/orakel/evidenz.py"
     },
     {
+      "quelle": "orakel/holdout.py",
+      "ziel": "dateien/orakel/holdout.py"
+    },
+    {
       "quelle": "orakel/globe.py",
       "ziel": "dateien/orakel/globe.py"
     },
@@ -557,6 +561,14 @@
     {
       "quelle": "orakel/migrations/0015_evidenz.sql",
       "ziel": "dateien/orakel/migrations/0015_evidenz.sql"
+    },
+    {
+      "quelle": "orakel/migrations/0016_holdout.down.sql",
+      "ziel": "dateien/orakel/migrations/0016_holdout.down.sql"
+    },
+    {
+      "quelle": "orakel/migrations/0016_holdout.sql",
+      "ziel": "dateien/orakel/migrations/0016_holdout.sql"
     },
     {
       "quelle": "orakel/migrations/0014_latenz.sql",
@@ -1265,6 +1277,10 @@
     {
       "quelle": "tests/test_evidenz_cli.py",
       "ziel": "dateien/tests/test_evidenz_cli.py"
+    },
+    {
+      "quelle": "tests/test_holdout.py",
+      "ziel": "dateien/tests/test_holdout.py"
     },
     {
       "quelle": "tests/test_latenz.py",

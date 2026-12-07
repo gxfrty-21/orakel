@@ -172,9 +172,10 @@ def test_migration_0015_downgrade_erhaelt_validierungszeilen(cfg):
         vorher = c.execute("SELECT COUNT(*) FROM validierungen").fetchone()[0]
 
     nummern = [m.nummer for m in migrationen.dateien()]
-    ergebnis = migrationen.zurueckrollen(cfg.db_pfad, bis=nummern[-2])
+    # Bis vor 0015 zurückrollen, auch wenn danach weitere Migrationen folgen.
+    ergebnis = migrationen.zurueckrollen(cfg.db_pfad, bis=nummern[nummern.index(15) - 1])
 
-    assert ergebnis["zurueckgerollt"] == [nummern[-1]]
+    assert set(ergebnis["zurueckgerollt"]) == set(nummern[nummern.index(15):])
     with db.conn() as c:
         assert c.execute("SELECT COUNT(*) FROM validierungen").fetchone()[0] == vorher
         spalten = {zeile["name"] for zeile in c.execute("PRAGMA table_info(validierungen)")}
@@ -257,6 +258,7 @@ def test_pipeline_schreibt_den_pruefpass(cfg, kerzen, monkeypatch, tmp_path):
         gruende = ["Testurteil"]
         out_of_sample = {"profit_factor": 1.0}
         holdout: dict = {}
+        holdout_zugriff_id = None
         gesamt: dict = {}
         walk_forward_bestanden = 0.0
 

@@ -209,7 +209,8 @@ def test_holdout_gate_nutzt_nur_letzten_block(cfg, kerzen, monkeypatch):
 
     bestanden = Urteil("TEST", strategie.name, {"fast": 10, "slow": 50},
                        strategie.beschreibung, "bestanden")
-    pruefe_holdout(bestanden, kerzen, strategie, cfg, grenzen)
+    pruefe_holdout(bestanden, kerzen, strategie, cfg, grenzen,
+                   protokoll=lambda _eintrag: None)
 
     assert aufrufe == [(len(kerzen), dev, len(kerzen))]
     assert bestanden.holdout_bestanden is True
@@ -220,7 +221,8 @@ def test_holdout_gate_nutzt_nur_letzten_block(cfg, kerzen, monkeypatch):
     _fakes(monkeypatch, aufrufe, gut=False)
     abgelehnt = Urteil("TEST", strategie.name, {"fast": 10, "slow": 50},
                        strategie.beschreibung, "bestanden")
-    pruefe_holdout(abgelehnt, kerzen, strategie, cfg, grenzen)
+    pruefe_holdout(abgelehnt, kerzen, strategie, cfg, grenzen,
+                   protokoll=lambda _eintrag: None)
 
     assert aufrufe == [(len(kerzen), dev, len(kerzen))]
     assert abgelehnt.holdout_bestanden is False
