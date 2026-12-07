@@ -232,6 +232,24 @@ def test_pruefpass_liest_zeitstempel_mit_zeitzonen_offset(
     assert "Keine Kerzen" not in ausgabe
 
 
+def test_pruefpass_liest_zeitstempel_mit_utc_suffix(
+        cfg, kerzen, monkeypatch, capsys):
+    """Ein Format, das SQLite nicht parst, darf keine Kerzen verschlucken."""
+    vid, db = _anlegen(cfg, kerzen)
+    with db.conn() as c:
+        c.execute(
+            "UPDATE kerzen SET ts = strftime('%Y-%m-%d %H:%M:%S', ts) || ' UTC'"
+            " WHERE symbol='TEST' AND zeitrahmen='M15'"
+        )
+
+    code = _aufruf(monkeypatch, cfg, vid)
+
+    ausgabe = capsys.readouterr().out
+    assert code == 0
+    assert "Ergebnis: bestanden" in ausgabe
+    assert "Keine Kerzen" not in ausgabe
+
+
 def test_fehlende_konfiguration_meldet_exit_2(tmp_path, capsys):
     code = cli.main([
         "validierung", "--pruefen", "1",

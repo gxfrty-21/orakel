@@ -414,7 +414,18 @@ class Facts:
         fingerabdruck = str(p.get("daten_fingerabdruck") or "")
         daten_von = str(p.get("daten_von") or "")
         daten_bis = str(p.get("daten_bis") or "")
-        kerzen = int(p.get("kerzen") or 0)
+        kerzen = 0
+        if pruefpass is not None:
+            roh_kerzen = p.get("kerzen")
+            if isinstance(roh_kerzen, bool) or not isinstance(roh_kerzen, int):
+                # Dieselbe Regel wie Pruefpass.aus_teilen: 2.9 darf nicht
+                # stillschweigend zu 2 werden, sonst widersprechen sich
+                # Dataclass und Speicherpfad.
+                raise ValueError(
+                    f"Prüfpass unvollständig: kerzen "
+                    f"({roh_kerzen!r} ist keine ganze Zahl)"
+                )
+            kerzen = roh_kerzen
         config_hash = str(p.get("config_hash") or "")
         code_commit = str(p.get("code_commit") or "")
         strategie_version = str(p.get("strategie_version") or "")

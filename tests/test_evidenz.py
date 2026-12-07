@@ -201,6 +201,23 @@ def test_unvollstaendiger_pruefpass_wird_abgelehnt(cfg):
         )
 
 
+def test_speicherpfad_lehnt_nicht_ganzzahlige_kerzenzahl_ab(cfg):
+    db = Facts(cfg.db_pfad)
+
+    with pytest.raises(ValueError, match="kerzen"):
+        db.validierung_speichern(
+            "TEST", "donchian", "donchian|lookback=20", {"lookback": 20},
+            "abgelehnt", "Test", {"gruende": []}, lauf="L1",
+            pruefpass={
+                "daten_fingerabdruck": "c" * 64,
+                "daten_von": "2025-01-01 00:00:00",
+                "daten_bis": "2025-01-01 00:15:00",
+                "kerzen": 2.9, "config_hash": "d" * 64,
+                "code_commit": "e" * 40, "strategie_version": "f" * 64,
+            },
+        )
+
+
 def test_deduplizierung_trennt_konfigurationen(cfg, kerzen):
     db = Facts(cfg.db_pfad)
     db.kerzen_speichern_df("TEST", "M15", kerzen)

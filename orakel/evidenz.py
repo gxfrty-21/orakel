@@ -196,9 +196,15 @@ class EvidenzLeser:
                 # datetime() normalisiert Zeitzonen-Offsets. substr() würde
                 # einen Zeitstempel wie ``+01:00`` gegen UTC-Grenzen filtern
                 # und unveränderte Kerzen fälschlich als fehlend melden.
-                " AND datetime(ts) BETWEEN datetime(?) AND datetime(?)"
+                " AND (datetime(ts) BETWEEN datetime(?) AND datetime(?)"
+                # Ein Zeitstempel, den SQLite nicht parst (etwa mit
+                # `` UTC``-Suffix), wird nicht stillschweigend verworfen:
+                # Dann greift wie bisher der Textvergleich der ersten 19
+                # Zeichen, statt unveränderte Kerzen als fehlend zu melden.
+                "      OR (datetime(ts) IS NULL"
+                "          AND substr(ts,1,19) BETWEEN ? AND ?))"
                 " ORDER BY datetime(ts), ts",
-                (symbol, zeitrahmen, von, bis),
+                (symbol, zeitrahmen, von, bis, von, bis),
             ))
         except sqlite3.Error as exc:
             raise EvidenzFehler(f"Kerzen nicht lesbar: {exc}") from exc

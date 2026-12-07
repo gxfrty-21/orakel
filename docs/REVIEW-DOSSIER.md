@@ -198,8 +198,8 @@ belegte Kandidatenliste, keine feststehende Wahrheit. Prüfe sie gegen den Code.
 > Evidenz-Schema mit den Abnahmekriterien
 > für Holdout-Protokoll, Schattenbuch und Paper-Nachweis steht in
 > [EVIDENZ-SCHEMA.md](EVIDENZ-SCHEMA.md). Lokal unter Windows gemessen:
-> 1.106 bestandene Tests, 18.688 Statements, 79,40 % Coverage, 93,45 % in den
-> vier Kernmodulen, 57.158 Python-Zeilen und 380 versionierte Dateien
+> 1.108 bestandene Tests, 18.693 Statements, 79,41 % Coverage, 93,45 % in den
+> vier Kernmodulen, 57.210 Python-Zeilen und 380 versionierte Dateien
 > (191 Python-, 93 Testdateien, 26 JavaScript-Dateien, 16 ES-Module,
 > 45 Markdown-Dateien). Im Linux-CI dieses Pull Requests gemessen:
 > 79,38 % Coverage.
@@ -295,11 +295,11 @@ Statements, nicht Verhalten.
 
 | Kennzahl | Wert |
 |---|---|
-| Tests | **1.106 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
+| Tests | **1.108 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
 | Testdateien | 93 |
-| Statements gesamt (`orakel/` + `scripts/`) | 18.688 |
+| Statements gesamt (`orakel/` + `scripts/`) | 18.693 |
 | Coverage gesamt (Linux/CI) | **79,38 %** |
-| Coverage gesamt (Windows/lokal) | **79,40 %** |
+| Coverage gesamt (Windows/lokal) | **79,41 %** |
 | Coverage der vier Kernmodule zusammen | **93,45 %** |
 | CI-Untergrenze Kern | 85 % |
 | Skip-/Xfail-Marker in Tests | 0 |
@@ -369,7 +369,7 @@ Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
 |---|---|
 | Versionierte Dateien (Mess-Commit) | 380 |
 | Python-Dateien | 191 |
-| Python-Zeilen | 57.158 |
+| Python-Zeilen | 57.210 |
 | Testdateien | 93 |
 | JavaScript-Dateien (`.js`) / ES-Module (`.mjs`) | 26 / 16 |
 | CSS / HTML | 10 / 11 (von den 11 HTML-Dateien sind 10 Test-Fixtures unter `tests/fixtures/crawler_site/`; Anwendungscode ist nur `orakel/web/static/index.html`) |
@@ -385,7 +385,7 @@ Größte Python-Dateien:
 
 | Datei | Zeilen |
 |---|---:|
-| `orakel/kern/db.py` | 1.753 |
+| `orakel/kern/db.py` | 1.764 |
 | `scripts/transport_client.py` | 1.349 |
 | `scripts/baue_review_paket.py` | 1.312 |
 | `orakel/__main__.py` | 1.305 |
