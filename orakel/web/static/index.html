@@ -7,7 +7,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2307090c'/%3E%3Ccircle cx='16' cy='16' r='8' fill='none' stroke='%235fe0c8' stroke-width='2'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap">
-<link rel="stylesheet" href="/static/style.css?v=137">
+<link rel="stylesheet" href="/static/style.css?v=139">
 </head>
 <body>
 <a class="skip-link" href="#inhalt">Zum Inhalt</a>
@@ -269,8 +269,8 @@
               <button type="button" class="g-control" id="globeToggleSpin">Rotation pausieren</button>
             </div>
           </div>
-          <aside class="globe-rail globe-rail-right" aria-label="Verarbeitende Abteilungen">
-            <div class="globe-rail-head"><span>ABTEILUNGEN</span><b id="globeDeptTotal">–</b></div>
+          <aside class="globe-rail globe-rail-right" aria-label="Zugeordnete Einträge je Abteilung im gewählten Zeitraum">
+            <div class="globe-rail-head"><span>ABTEILUNGEN · EINTRÄGE</span><b id="globeDeptTotal">–</b></div>
             <div class="globe-rail-list" id="globeDepartments"></div>
             <div class="globe-rail-foot"><span class="g-signal"></span>Datenfluss zum Core</div>
           </aside>
@@ -300,6 +300,10 @@
       <div class="panel">
         <div class="ph">Zeitplan<span class="sp"></span><span class="tag" id="betriebTag">–</span></div>
         <div class="tw" id="betriebJobs"><div class="empty">Betriebsstatus wird geladen.</div></div>
+      </div>
+      <div class="panel">
+        <div class="ph">Stufen-Latenz<span class="sp"></span><span class="tag" id="betriebLatenzTag">24 h · echte Messungen</span></div>
+        <div class="tw" id="betriebLatenz"><div class="empty">Latenz wird geladen.</div></div>
       </div>
       <div class="betrieb-grid">
         <div class="panel">
@@ -434,16 +438,16 @@
       </div>
       <div class="spider-reiter" id="spiderReiterCrawler" role="tabpanel" aria-labelledby="spiderTabCrawler" hidden>
         <div class="crawlerBar spider-steuerung" id="spiderSteuerung" role="group" aria-label="Steuerung für Crawler-Netz und Textlauf">
-          <label>Lauf <select id="crawlerLauf" aria-label="Crawler-Lauf wählen"></select></label>
-          <label>Seite <select id="textlaufSeite" aria-label="Gecrawlte Seite mit Text wählen"></select></label>
-          <button type="button" class="toggle main" id="crawlerAbspielen">Abspielen</button>
-          <button type="button" class="toggle on" id="textlaufPause" aria-pressed="true">Pause</button>
+          <label>Lauf <select id="crawlerLauf" aria-label="Crawler-Lauf wählen" disabled></select></label>
+          <label>Seite <select id="textlaufSeite" aria-label="Gecrawlte Seite mit Text wählen" disabled></select></label>
+          <button type="button" class="toggle main" id="crawlerAbspielen" disabled>Abspielen</button>
+          <button type="button" class="toggle" id="textlaufPause" aria-pressed="false" disabled>Pause</button>
           <button type="button" class="toggle" id="spiderNeu" title="Crawler-Netz und Textlauf neu laden">Neu</button>
-          <label>Tempo <input type="range" id="textlaufTempo" min="1" max="350" value="15" aria-label="Lesetempo in Wörtern pro Sekunde"><span class="textlaufTempo" id="textlaufTempoWert">15 w/s</span></label>
-          <label>Presets <select id="textlaufPresets" aria-label="Lesetempo-Voreinstellung"></select></label>
-          <button type="button" class="toggle on" data-opt="spinne" aria-pressed="true">Spinne</button>
-          <button type="button" class="toggle on" data-opt="zitate" aria-pressed="true">Zitate</button>
-          <button type="button" class="toggle on" data-opt="frontier" aria-pressed="true">Frontier</button>
+          <label>Tempo <input type="range" id="textlaufTempo" min="1" max="350" value="15" aria-label="Lesetempo in Wörtern pro Sekunde" disabled><span class="textlaufTempo" id="textlaufTempoWert">15 w/s</span></label>
+          <label>Presets <select id="textlaufPresets" aria-label="Lesetempo-Voreinstellung" disabled></select></label>
+          <button type="button" class="toggle" data-opt="spinne" aria-pressed="false" disabled>Spinne</button>
+          <button type="button" class="toggle" data-opt="zitate" aria-pressed="false" disabled>Zitate</button>
+          <button type="button" class="toggle" data-opt="frontier" aria-pressed="false" disabled>Frontier</button>
         </div>
         <div class="panel" id="crawlerPanel">
           <div class="ph">Crawler-Netz<span class="sp"></span><span class="tag" id="crawlerTag">–</span></div>
@@ -528,7 +532,7 @@
   </main>
 </div>
 <script src="/static/ship-gross.js?v=2"></script>
-<script type="module" src="/static/js/main.js?v=33"></script>
+<script type="module" src="/static/js/main.js?v=48"></script>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 </body>
 </html>

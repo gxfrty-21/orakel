@@ -135,8 +135,58 @@ belegte Kandidatenliste, keine feststehende Wahrheit. Prüfe sie gegen den Code.
 > `--negativtest` zählt dafür 11 Backtick-Pfade und erwartet drei
 > Meldungen. Lokal unter Windows gemessen: 1.029 Tests, 17.713 Statements,
 > 79,04 % Coverage, 53.680 Python-Zeilen, 367 versionierte Dateien,
-> 184 Python-Dateien, 89 Testdateien. Im Linux-CI dieses Pull Requests
-> gemessen: 79,02 % Coverage.
+> 184 Python-Dateien, 89 Testdateien. Zuletzt im Linux-CI gemessen: 79,02 %
+> Coverage.
+
+> **Nachtrag 06.12.2026 (Abteilungszahlen der Weltkugel):** Die rechte
+> Abteilungsliste zählt jetzt die im gewählten Zeitraum tatsächlich
+> zugeordneten Einträge (Informationen, Aufträge, Weiterleitungen,
+> dargestellte Marktknoten und Vault-Notizen) statt nur Agentenläufe; aktive Agenten und
+> Läufe stehen im Tooltip und Detail. Zwei neue Tests decken die Trennung von
+> Einträgen und Läufen sowie das 24-Stunden-Fenster für Marktnoten ab. Lokal
+> unter Windows gemessen: 1.031 Tests, 17.739 Statements, 79,07 % Coverage,
+> 53.785 Python-Zeilen, 368 versionierte Dateien, 184 Python-Dateien,
+> 89 Testdateien. Der Linux-CI-Wert wurde für diesen Arbeitsstand nicht neu
+> gemessen; der letzte CI-Stand lag bei 79,02 %.
+
+> **Nachtrag 06.12.2026 (Crawler-Leerzustand):** Crawler-Netz und Textlauf
+> starten keinen Crawl, sondern zeigen ausschliesslich gespeicherte Daten.
+> Ohne Lauf zeigen beide Canvas-Flächen einen ruhigen Leerzustand, die Steuerung ist deaktiviert
+> und der Textlauf zeigt keine laufende Spinne; die Hinweise nennen den
+> Startbefehl. Mit gespeichertem Seitentext läuft die Spinne wie bisher, Pause
+> stoppt die Animation. Das Canvas-Label beschreibt in beiden Zuständen den
+> aktuellen Inhalt; ein Lauf ohne Seiten wird von «kein Lauf» unterschieden.
+> Die Steuerung ist bereits im HTML deaktiviert und wird erst mit Daten
+> freigegeben. Geprüft mit `tests/test_crawler_netz.py` (9 Tests),
+> `scripts/pruefe-text250.mjs` (Spider bei 240 px, inklusive Leerzustand und
+> Stillstand) und `scripts/pruefe-crawler-beschriftung.mjs`; ein separater
+> Browserlauf mit einem Fixture-Crawl prüfte aktive Animation und Pause.
+
+> **Nachtrag 06.12.2026 (Stufen-Latenz):** Migration 0014 speichert je Stufe
+> (Artikel-Abruf je RSS-Quelle, Intel-Weiterleitung, Paper-Entscheidung,
+> Paper-Order) beginn, ende, dauer_ms und eine gemeinsame Spur; der
+> Endzeitpunkt entsteht direkt am Stufenende, p50/p95 aus den echten Messungen
+> im 24-Stunden-Fenster. `GET /api/betrieb` und `python -m orakel betrieb`
+> zeigen die Stufen und die belegten Ketten; die Paper-Kette rechnet
+> Order-Ende minus Entscheidungsbeginn. Die Crawler-Weiterleitung misst jede
+> Gruppe ab ihrem eigenen Start; RSS-Abrufzeiten werden blockweise gelesen,
+> damit auch große Ketten die Übersicht nicht verlieren. `/api/health` liest
+> nur die neuesten 2.000 Stufenmessungen ohne Ketten. Die Kette Artikel bis
+> Paper-Order bleibt
+> ausdrücklich «nicht messbar», weil zwischen Weiterleitung und Paper-Takt
+> kein kausaler Pfad besteht. Paper-Grenzen, Mengen und `order_freigabe` sind
+> unverändert. Neue Tests in `tests/test_latenz.py`; die Rückrolltests der
+> Migrationen leiten ihre Erwartung jetzt aus den vorhandenen Nummern ab.
+
+> **Nachtrag 06.12.2026 (Gesamtstand der offenen Arbeitsstände):** Latenz,
+> Paper-Diagnose, Weltkugel-Abteilungszahlen und Crawler-Leerzustand liegen
+> gemeinsam auf einem Branch. Der lokale Lauf mit JUnit- und Coverage-Bericht
+> ergibt 1.074 bestandene Tests, 18.421 Statements, 79,13 % Coverage unter
+> Windows, 93,45 % in den vier Kernmodulen, 56.019 Python-Zeilen und 374
+> versionierte Dateien (188 Python-, 91 Testdateien, 26 JavaScript-Dateien,
+> 16 ES-Module). Der Linux-CI-Wert wurde im Coverage-Job dieses Branches
+> gemessen. Die sechs neuen Pfade stehen in `scripts/review-paket-freigabe.json`,
+> damit das Review-Paket sie nicht still verliert.
 
 ## 0. Auftrag an die reviewende KI
 
@@ -210,8 +260,8 @@ Details: [ARCHITEKTUR-KERN.md](ARCHITEKTUR-KERN.md).
 | Betriebssystem | Windows 11 (Build 10.0.26300), AMD64 |
 | Python | 3.12.10 im lokalen `.venv` |
 | CPUs | 14 |
-| Messzeitpunkt | 06.12.2026, Windows lokal und Linux-CI auf dem Branch dieses Pull Requests |
-| Suite | 1.029 Tests, 188,72 s Wanduhrzeit (Lauf mit Coverage) |
+| Messzeitpunkt | 06.12.2026, Windows lokal auf dem aktuellen Arbeitsstand; Linux-CI-Wert zuletzt am 06.12.2026 |
+| Suite | 1.074 Tests, 201,56 s Wanduhrzeit (Lauf mit Coverage) |
 | Datenbank | SQLite, WAL, ein schreibender Prozess |
 
 Die Laufzeit ist maschinen- und cacheabhängig. Sie ist keine Zusage für CI
@@ -220,33 +270,34 @@ oder Produktion.
 ## 4. Gemessene Fakten
 
 Alle Werte wurden am 06.12.2026 mit den Befehlen aus Abschnitt 8 auf dem
-Branch dieses Pull Requests erhoben. Der Windows-Wert stammt aus dem
-lokalen Lauf mit JUnit- und Coverage-Bericht, der Linux-CI-Wert aus dem
-Coverage-Job zu diesem Branch. Coverage zählt Statements, nicht Verhalten.
+aktuellen Arbeitsstand erhoben. Der Windows-Wert stammt aus dem lokalen Lauf
+mit JUnit- und Coverage-Bericht; der Linux-CI-Wert ist der letzte vorhandene
+CI-Stand und wurde für diese Änderung nicht neu gemessen. Coverage zählt
+Statements, nicht Verhalten.
 
 ### 4.1 Tests und Coverage
 
 | Kennzahl | Wert |
 |---|---|
-| Tests | **1.029 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
-| Testdateien | 89 |
-| Statements gesamt (`orakel/` + `scripts/`) | 17.713 |
-| Coverage gesamt (Linux/CI) | **79,02 %** |
-| Coverage gesamt (Windows/lokal) | **79,04 %** |
-| Coverage der vier Kernmodule zusammen | **93,71 %** |
+| Tests | **1.074 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
+| Testdateien | 91 |
+| Statements gesamt (`orakel/` + `scripts/`) | 18.421 |
+| Coverage gesamt (Linux/CI) | **79,11 %** |
+| Coverage gesamt (Windows/lokal) | **79,13 %** |
+| Coverage der vier Kernmodule zusammen | **93,45 %** |
 | CI-Untergrenze Kern | 85 % |
 | Skip-/Xfail-Marker in Tests | 0 |
 
-Die Linux-Coverage ist im CI zu diesem Branch gemessen (79,02 %), der
-Windows-Wert lokal auf demselben Stand (79,04 %). Die Differenz von 0,02
-Prozentpunkten ist plattformbedingt und selbst ein Prüfpunkt; geprüft wird der
-zur Laufzeit passende Wert.
+Die Linux-Coverage ist der gemessene CI-Stand (79,11 %), der Windows-Wert
+lokal auf dem aktuellen Arbeitsstand (79,13 %). Die kleine Differenz ist
+plattformbedingt und selbst ein Prüfpunkt; geprüft wird der zur Laufzeit
+passende Wert.
 
 Kernmodule im Einzelnen:
 
 | Modul | Coverage | Statements |
 |---|---:|---:|
-| `orakel/kern/paper.py` | 95,1 % | 267 |
+| `orakel/kern/paper.py` | 94,3 % | 296 |
 | `orakel/kern/risk.py` | 87,9 % | 99 |
 | `orakel/kern/backtest.py` | 96,8 % | 158 |
 | `orakel/kern/judge.py` | 92,7 % | 287 |
@@ -281,7 +332,7 @@ Fünf Dateien mit mindestens 40 Statements liegen unter 50 % Coverage.
 |---|---|
 | `ruff check .` | **All checks passed** (Exit 0) |
 | `mypy` | **Success: no issues found in 4 source files** (Exit 0) |
-| Doku-Prüfung | **OK**: 44 Dateien inkl. diesem Dossier, 127 relative Links, 10 Ankerlinks, 290 Backtick-Pfade, 12 datierte Dokumente ohne Pfadprüfung, 0 Befunde |
+| Doku-Prüfung | **OK**: 44 Dateien inkl. diesem Dossier, 127 relative Links, 10 Ankerlinks, 297 Backtick-Pfade, 12 datierte Dokumente ohne Pfadprüfung, 0 Befunde |
 | `git diff --check` | Exit 0 |
 
 Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
@@ -299,13 +350,13 @@ Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
 
 | Kennzahl | Wert |
 |---|---|
-| Versionierte Dateien (Mess-Commit) | 368 |
-| Python-Dateien | 184 |
-| Python-Zeilen | 53.680 |
-| Testdateien | 89 |
+| Versionierte Dateien (Mess-Commit) | 374 |
+| Python-Dateien | 188 |
+| Python-Zeilen | 56.019 |
+| Testdateien | 91 |
 | JavaScript-Dateien (`.js`) / ES-Module (`.mjs`) | 26 / 16 |
 | CSS / HTML | 10 / 11 (von den 11 HTML-Dateien sind 10 Test-Fixtures unter `tests/fixtures/crawler_site/`; Anwendungscode ist nur `orakel/web/static/index.html`) |
-| SQL-Migrationen | 26 (13 hoch, 13 zurück) |
+| SQL-Migrationen | 28 (14 hoch, 14 zurück) |
 | Markdown-Dateien (Mess-Commit) | 44 |
 
 Der pytest-Job vergleicht die Zeilen zu Python-, Test- und
@@ -317,11 +368,11 @@ Größte Python-Dateien:
 
 | Datei | Zeilen |
 |---|---:|
-| `orakel/kern/db.py` | 1.569 |
+| `orakel/kern/db.py` | 1.699 |
 | `scripts/transport_client.py` | 1.349 |
 | `scripts/baue_review_paket.py` | 1.312 |
 | `tests/test_data.py` | 1.218 |
-| `orakel/__main__.py` | 1.041 |
+| `orakel/__main__.py` | 1.159 |
 | `orakel/web.py` | 991 |
 | `orakel/company/learning.py` | 907 |
 | `tests/test_company.py` | 811 |
@@ -367,7 +418,7 @@ Längste Funktionen (nur `orakel/`):
 
 Diese Bereiche sind nicht perfekt, aber deutlich besser belegt als der Rest:
 
-- **Handelskern:** 93,71 % Coverage, mypy, Architekturvertrag und gezielte
+- **Handelskern:** 93,45 % Coverage, mypy, Architekturvertrag und gezielte
   Tests für Backtest, Richter, Risiko und Paper-Takt.
 - **Datenbankmigrationen:** Anwenden, Teilstände, Rollback, Sicherung und
   Altbestände sind in [MIGRATIONEN.md](MIGRATIONEN.md) und
@@ -492,7 +543,7 @@ dort später und teurer gefunden.
 
 ### 6.5 Hotspots und Kopplung
 
-**Befund:** `orakel/kern/db.py` hat 1.569 Zeilen, `transport_client.py` 1.349,
+**Befund:** `orakel/kern/db.py` hat 1.699 Zeilen, `transport_client.py` 1.349,
 `web.py` 991. Die längsten Funktionen liegen bei 797, 392 und 304 Zeilen.
 Große Dateien sind nicht automatisch schlecht, erschweren aber Review,
 Testisolation und sichere Änderungen.
@@ -598,8 +649,9 @@ Linux/macOS im Projekt:
 git diff --check
 ```
 
-Erwartete Größenordnung auf dieser Maschine: 1.029 Tests in rund 211 s,
-Gesamt-Coverage 79,20 % unter Windows und 79,17 % im Linux-CI, Kern 93,71 %.
+Erwartete Größenordnung auf dieser Maschine: 1.074 Tests in rund 201 s,
+Gesamt-Coverage 79,13 % unter Windows, Kern 93,45 %; der Linux-CI-Wert dieses
+Arbeitsstands wird im Coverage-Job nachgemessen.
 Die Dossier-Prüfung meldet `Dossier-Zahlen OK`; sie vergleicht Testzahl,
 Python-Zeilen, versionierte Dateien und die Strukturzahlen aus Abschnitt 4.3
 (Python-, Test- und JavaScript-Dateien). Abweichungen sind möglich und selbst

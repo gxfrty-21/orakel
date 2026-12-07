@@ -93,6 +93,10 @@ def test_mission_laeuft_ueber_neustart_und_schreibt_bericht(tmp_path):
     assert notizen
     assert "Gegenargumente" in notizen[0].read_text(encoding="utf-8")
     assert any(row["an"] == "Trading Floor" for row in db.intel_weiterleitungen())
+    messungen = [m for m in db.latenzen() if m["stufe"] == "intel_weiterleitung"]
+    assert len(messungen) == 1
+    assert messungen[0]["details"]["herkunft"] == "nexus"
+    assert messungen[0]["details"]["mission"] == mission["kennung"]
     assert not any(b["art"] == "rollenfehler"
                    for a in fertig["bericht"]["agenten"] for b in a["befunde"])
 

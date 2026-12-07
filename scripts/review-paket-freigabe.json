@@ -427,6 +427,10 @@
       "ziel": "dateien/orakel/knowledge.py"
     },
     {
+      "quelle": "orakel/latenz.py",
+      "ziel": "dateien/orakel/latenz.py"
+    },
+    {
       "quelle": "orakel/lauf_queue.py",
       "ziel": "dateien/orakel/lauf_queue.py"
     },
@@ -535,6 +539,14 @@
       "ziel": "dateien/orakel/migrations/0013_veroeffentlichungstermine.sql"
     },
     {
+      "quelle": "orakel/migrations/0014_latenz.down.sql",
+      "ziel": "dateien/orakel/migrations/0014_latenz.down.sql"
+    },
+    {
+      "quelle": "orakel/migrations/0014_latenz.sql",
+      "ziel": "dateien/orakel/migrations/0014_latenz.sql"
+    },
+    {
       "quelle": "orakel/nexus/__init__.py",
       "ziel": "dateien/code/nexus/__init__.py"
     },
@@ -609,6 +621,10 @@
     {
       "quelle": "orakel/nexus/status.py",
       "ziel": "dateien/code/nexus/status.py"
+    },
+    {
+      "quelle": "orakel/paper_diagnose.py",
+      "ziel": "dateien/orakel/paper_diagnose.py"
     },
     {
       "quelle": "orakel/pipeline.py",
@@ -1227,6 +1243,10 @@
       "ziel": "dateien/tests/test_kosten.py"
     },
     {
+      "quelle": "tests/test_latenz.py",
+      "ziel": "dateien/tests/test_latenz.py"
+    },
+    {
       "quelle": "tests/test_lauf_queue.py",
       "ziel": "dateien/tests/test_lauf_queue.py"
     },
@@ -1325,6 +1345,10 @@
     {
       "quelle": "tests/test_paper_datenqualitaet.py",
       "ziel": "dateien/tests/test_paper_datenqualitaet.py"
+    },
+    {
+      "quelle": "tests/test_paper_diagnose.py",
+      "ziel": "dateien/tests/test_paper_diagnose.py"
     },
     {
       "quelle": "tests/test_paper_long_short.py",

@@ -12,6 +12,9 @@ from typing import Any, Iterable, Iterator, Sequence
 
 from . import migrationen
 
+# Eine Quelle für das globale Protokolllimit: Übersicht, Trim und Reservelesen.
+LATENZ_MAX_ZEILEN = 20_000
+
 
 def jetzt() -> str:
     return datetime.now(timezone.utc).astimezone().replace(microsecond=0).isoformat()
@@ -375,6 +378,7 @@ class Facts:
         self, symbol: str, strategie: str, schluessel: str, parameter: dict[str, Any],
         urteil: str, beschreibung: str, bericht: dict[str, Any],
         trades: Sequence[dict[str, Any]] = (), lauf: str = "",
+        zeitrahmen: str = "M15",
     ) -> int:
         """Speichert eine Bewertung; ein unverändertes Ergebnis bleibt eine Zeile.
 
@@ -390,10 +394,20 @@ class Facts:
         Zeile nie einen alten Erstellungszeitpunkt mit einem neuen Lauf trägt.
         Ein anderes Urteil ist eine neue Bewertung und wird eingefügt — die
         frühere Zeile bleibt mit ihrem Urteil und ihrem Lauf erhalten.
+
+        ``zeitrahmen`` wird im Bericht abgelegt. Die Paper-Diagnose liest nur
+        Validierungen desselben Zeitrahmens; ohne diesen Marker würde ein
+        späterer Wechsel von H1 zurück auf M15 alte H1-Trades als M15-Referenz
+        verwenden.
         """
+        bericht = dict(bericht)
+        tf = str(zeitrahmen or "M15").strip().upper() or "M15"
+        # Der explizite Parameter ist autoritativ; ein alter Marker im Bericht
+        # darf den aktuellen Zeitrahmen nicht überschreiben.
+        bericht["zeitrahmen"] = tf
         with self.conn() as c:
             gleich = self._gleiche_validierung(c, symbol, strategie, schluessel,
-                                               urteil, trades)
+                                               urteil, trades, tf)
             if gleich is not None:
                 c.execute(
                     "UPDATE validierungen SET erstellt=?, lauf=?, parameter=?,"
@@ -422,18 +436,21 @@ class Facts:
     @staticmethod
     def _gleiche_validierung(
         c: sqlite3.Connection, symbol: str, strategie: str, schluessel: str,
-        urteil: str, trades: Sequence[dict[str, Any]],
+        urteil: str, trades: Sequence[dict[str, Any]], zeitrahmen: str,
     ) -> int | None:
         """id einer bereits gespeicherten, inhaltsgleichen Bewertung.
 
-        Das Urteil gehört zur Identität: eine andere Bewertung darf die
-        gespeicherte nicht ersetzen. Bei gleichem Urteil sind die Trades der
-        Beleg — gleiche Konfiguration, gleiche Kurse und gleiche Ausstiege
-        bedeuten dieselbe Bewertung. Ohne Trades bleibt nur das Urteil als
-        Unterscheidung; feiner ist die Bewertung dann nicht belegt.
+        Urteil und Zeitrahmen gehören zur Identität: eine andere Bewertung
+        darf die gespeicherte nicht ersetzen. Bei gleichem Urteil und
+        Zeitrahmen sind die Trades der Beleg — gleiche Konfiguration, gleiche
+        Kurse und gleiche Ausstiege bedeuten dieselbe Bewertung. Ohne Trades
+        bleibt nur das Urteil als Unterscheidung; feiner ist die Bewertung
+        dann nicht belegt. Bestandszeilen ohne Zeitrahmen-Marker werden nicht
+        als M15 behandelt und deshalb nie mit einem M15-Lauf verschmolzen.
         """
         kandidaten = c.execute(
-            "SELECT id, urteil FROM validierungen"
+            "SELECT id, urteil, json_extract(bericht,'$.zeitrahmen') AS zeitrahmen"
+            " FROM validierungen"
             " WHERE symbol=? AND strategie=? AND schluessel=? ORDER BY id",
             (symbol, strategie, schluessel),
         ).fetchall()
@@ -444,6 +461,12 @@ class Facts:
                for t in trades]
         for zeile in kandidaten:
             if zeile["urteil"] != urteil:
+                continue
+            # Alte Zeilen ohne Marker sind kein M15-Beleg. Sie werden bewusst
+            # nicht für die Deduplizierung verwendet, sonst könnte eine alte
+            # H1-Bewertung als M15 umgeschrieben werden.
+            vorhandener_tf = str(zeile["zeitrahmen"] or "").strip().upper()
+            if not vorhandener_tf or vorhandener_tf != zeitrahmen:
                 continue
             vid = int(zeile["id"])
             if not neu:
@@ -611,6 +634,7 @@ class Facts:
         self, quelle: str, typ: str, titel: str, url: str, veroeffentlicht: str | None,
         zusammenfassung: str, qualitaet: float, symbole: list[str], titel_hash: str,
         prioritaet: str = "", prioritaet_grund: str = "", erkannt: str | None = None,
+        *, abgerufen_am: str | None = None,
     ) -> int | None:
         """Speichert einen Artikel und gibt seine id zurück. None = Dublette.
 
@@ -625,13 +649,36 @@ class Facts:
                 return None
             cur = c.execute(
                 "INSERT INTO artikel(geholt,quelle,typ,titel,url,veroeffentlicht,zusammenfassung,"
-                "qualitaet,symbole,titel_hash,prioritaet,prioritaet_grund,erkannt)"
-                " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                "qualitaet,symbole,titel_hash,prioritaet,prioritaet_grund,erkannt,"
+                "abgerufen_am)"
+                " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                 (jetzt(), quelle, typ, titel, url, veroeffentlicht, zusammenfassung,
                  qualitaet, json.dumps(symbole, ensure_ascii=False), titel_hash,
-                 prioritaet, prioritaet_grund, erkannt or jetzt()),
+                 prioritaet, prioritaet_grund, erkannt or jetzt(), abgerufen_am),
             )
             return int(cur.lastrowid or 0) or None
+
+    def artikel_abrufzeiten(self, ids: Iterable[int]) -> dict[int, str]:
+        """Gespeicherte Abrufzeitpunkte (UTC, Mikrosekunden) je Artikel-ID.
+
+        Die IDs werden in Blöcken gelesen; eine einzelne IN-Liste würde ab
+        SQLites VARIABLE_NUMBER-Grenze (Windows: 32.766) scheitern.
+        """
+        liste = sorted({int(wert) for wert in ids})
+        if not liste:
+            return {}
+        raus: dict[int, str] = {}
+        with self.conn() as c:
+            for start in range(0, len(liste), 500):
+                block = liste[start:start + 500]
+                platzhalter = ",".join("?" for _ in block)
+                zeilen = c.execute(
+                    f"SELECT id, abgerufen_am FROM artikel WHERE id IN ({platzhalter})"  # noqa: S608 - nur Platzhalter, keine Werte
+                    " AND abgerufen_am IS NOT NULL",
+                    block,
+                )
+                raus.update({int(r["id"]): str(r["abgerufen_am"]) for r in zeilen})
+        return raus
 
     def artikel_ohne_prioritaet(self, limit: int = 500) -> list[sqlite3.Row]:
         with self.conn() as c:
@@ -1510,6 +1557,89 @@ class Facts:
     def zustand_loeschen(self, schluessel: str) -> None:
         with self.conn() as c:
             c.execute("DELETE FROM zustand WHERE schluessel=?", (schluessel,))
+
+    # ---------- Latenz (Stufen) ----------
+    def latenz_speichern(
+        self, stufe: str, dauer_ms: float, *, bezug: str = "",
+        spur: str = "", details: dict[str, Any] | None = None,
+        ende: datetime | None = None,
+    ) -> int:
+        """Schreibt eine Stufenmessung; ``beginn`` folgt aus Ende minus Dauer."""
+        ende_dt = ende or datetime.now(timezone.utc)
+        if ende_dt.tzinfo is None:
+            ende_dt = ende_dt.replace(tzinfo=timezone.utc)
+        ende_dt = ende_dt.astimezone(timezone.utc)
+        dauer = max(0.0, float(dauer_ms))
+        beginn = ende_dt - timedelta(milliseconds=dauer)
+        with self.conn() as c:
+            cur = c.execute(
+                "INSERT INTO latenz_messungen(spur,stufe,beginn,ende,dauer_ms,bezug,details)"
+                " VALUES (?,?,?,?,?,?,?)",
+                (str(spur)[:120], str(stufe)[:40],
+                 beginn.isoformat(timespec="microseconds"),
+                 ende_dt.isoformat(timespec="microseconds"),
+                 round(dauer, 3), str(bezug)[:200],
+                 json.dumps(details or {}, ensure_ascii=False, sort_keys=True)[:4000]),
+            )
+            return int(cur.lastrowid or 0)
+
+    def latenzen(self, seit: str | None = None,
+                 limit: int = LATENZ_MAX_ZEILEN) -> list[dict[str, Any]]:
+        """Messungen im Zeitfenster, neueste zuerst; Details sind entpackt."""
+        grenze = max(1, min(int(limit), 100_000))
+        with self.conn() as c:
+            if seit:
+                zeilen = list(c.execute(
+                    "SELECT * FROM latenz_messungen WHERE ende >= ? ORDER BY id DESC LIMIT ?",
+                    (seit, grenze)))
+            else:
+                zeilen = list(c.execute(
+                    "SELECT * FROM latenz_messungen ORDER BY id DESC LIMIT ?", (grenze,)))
+        raus: list[dict[str, Any]] = []
+        for zeile in zeilen:
+            eintrag = dict(zeile)
+            eintrag["details"] = _json_wert(eintrag.get("details") or "{}", {})
+            raus.append(eintrag)
+        return raus
+
+    def latenz_anzahl(self, seit: str | None = None) -> int:
+        """Anzahl der Messungen im Fenster, unabhängig vom Leselimit."""
+        with self.conn() as c:
+            if seit:
+                zeile = c.execute(
+                    "SELECT COUNT(*) FROM latenz_messungen WHERE ende >= ?",
+                    (seit,),
+                ).fetchone()
+            else:
+                zeile = c.execute("SELECT COUNT(*) FROM latenz_messungen").fetchone()
+        return int(zeile[0]) if zeile else 0
+
+    def crawler_weiterleitungs_abrufe(
+        self, seit: float, limit: int = LATENZ_MAX_ZEILEN,
+    ) -> dict[str, float]:
+        """Frühester Seitenabruf je Weiterleitungskennung im Zeitfenster."""
+        grenze = max(1, min(int(limit), 100_000))
+        with self.conn() as c:
+            zeilen = c.execute(
+                "SELECT w.kennung AS kennung, MIN(a.zeit) AS abruf"
+                " FROM crawler_weiterleitungen w"
+                " JOIN crawler_abrufe a ON a.seite_id = w.seite_id"
+                " WHERE a.art = 'seite' AND a.fehlerklasse IS NULL AND a.zeit >= ?"
+                " GROUP BY w.kennung ORDER BY MIN(a.zeit) DESC LIMIT ?",
+                (float(seit), grenze),
+            )
+            return {str(r["kennung"]): float(r["abruf"]) for r in zeilen}
+
+    def latenz_trim(self, max_zeilen: int = LATENZ_MAX_ZEILEN) -> int:
+        """Hält das Messprotokoll beschränkt; Fachdaten werden nicht berührt."""
+        grenze = max(100, int(max_zeilen))
+        with self.conn() as c:
+            cur = c.execute(
+                "DELETE FROM latenz_messungen WHERE id NOT IN ("
+                "SELECT id FROM latenz_messungen ORDER BY id DESC LIMIT ?)",
+                (grenze,),
+            )
+            return int(cur.rowcount or 0)
 
     # ---------- Betrieb (Phase 8) ----------
     def betrieb_lauf_speichern(

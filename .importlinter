@@ -20,6 +20,7 @@ forbidden_modules =
     orakel.globe
     orakel.intel
     orakel.knowledge
+    orakel.latenz
     orakel.nexus
     orakel.pipeline
     orakel.report

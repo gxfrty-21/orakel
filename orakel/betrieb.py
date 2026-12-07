@@ -29,6 +29,7 @@ from .kern.data import frische_kennzahl
 from .kern.db import Facts
 from .intel import IntelNetz
 from .knowledge import Vault
+from .latenz import uebersicht as latenz_uebersicht
 from .nexus.missionen import Missionen
 
 LOGGER = logging.getLogger(__name__)
@@ -37,6 +38,8 @@ from .spider import Spider
 
 STATUS_KEY = "betrieb_status"
 STATUS_VERSION = 1
+# Der offene Health-Check liest nur die jüngsten Messungen und keine Ketten.
+HEALTH_LATENZ_ZEILEN = 2_000
 
 
 def _int(wert: object, standard: int, minimum: int = 0) -> int:
@@ -507,6 +510,10 @@ class Betrieb:
             self.db.betrieb_laeufe_trim(self.grenzen.max_laeufe)
         except Exception:  # noqa: BLE001 - Aufräumen ist nicht kritisch für den Takt
             LOGGER.warning("Betriebsläufe konnten nicht gekürzt werden", exc_info=True)
+        try:
+            self.db.latenz_trim()
+        except Exception:  # noqa: BLE001 - Aufräumen ist nicht kritisch für den Takt
+            LOGGER.warning("Latenzmessungen konnten nicht gekürzt werden", exc_info=True)
         ergebnis["betrieb"]["status"] = self._status["letzter_takt_status"]
         ergebnis["betrieb"]["dauer_ms"] = self._status["letzter_takt_dauer_ms"]
         return ergebnis
@@ -518,7 +525,8 @@ class Betrieb:
             return False
         return (jetzt - letzter).total_seconds() <= max(300, 2 * self.takt_sekunden)
 
-    def status_daten(self, jetzt_wert: datetime | None = None) -> dict[str, Any]:
+    def status_daten(self, jetzt_wert: datetime | None = None, *,
+                     kompakt: bool = False) -> dict[str, Any]:
         jetzt = jetzt_wert or self._jetzt()
         snapshot = ressourcen_snapshot(self.db)
         aktiv = self._takt_aktiv(jetzt)
@@ -624,6 +632,20 @@ class Betrieb:
             historie, statistik = [], {"stunden": 24, "gesamt": 0, "fehler": 0,
                                        "uebersprungen": 0}
         try:
+            if kompakt:
+                latenz = latenz_uebersicht(
+                    self.db, stunden=24, max_zeilen=HEALTH_LATENZ_ZEILEN,
+                    mit_ketten=False)
+            else:
+                latenz = latenz_uebersicht(self.db, stunden=24)
+        except Exception:
+            LOGGER.warning("Latenzübersicht nicht lesbar", exc_info=True)
+            latenz = {
+                "fenster_stunden": 24, "messungen": 0, "anzahl_gesamt": 0,
+                "gekuerzt": False, "stufen": [], "ketten": [],
+                "hinweis": "Latenzmessungen konnten nicht gelesen werden.",
+            }
+        try:
             datenfrische: list[dict[str, Any]] = []
             for zeile in self.db.kerzen_uebersicht():
                 kennzahl = frische_kennzahl(zeile["juengste"], self.cfg["daten"],
@@ -655,14 +677,16 @@ class Betrieb:
             "daten_vorwarnung": _daten_vorwarnung(datenfrische),
             "statistik": statistik,
             "letzte_laeufe": historie,
+            "latenz": latenz,
             "warnungen": warnungen,
         }
 
 
 def betrieb_status(cfg: Config, db: Facts,
-                   jetzt_wert: datetime | None = None) -> dict[str, Any]:
+                   jetzt_wert: datetime | None = None, *,
+                   kompakt: bool = False) -> dict[str, Any]:
     """Bequemer, seiteneffektfreier Einstieg für API, CLI und Health."""
-    return Betrieb(cfg, db).status_daten(jetzt_wert)
+    return Betrieb(cfg, db).status_daten(jetzt_wert, kompakt=kompakt)
 
 
 VORWARNUNG_KURSE_STUNDEN = 2.0
@@ -698,8 +722,9 @@ def _daten_vorwarnung(datenfrische: list[dict[str, Any]]) -> dict[str, Any]:
 def betrieb_health(cfg: Config, db: Facts,
                    jetzt_wert: datetime | None = None) -> dict[str, Any]:
     """Kompakte, nicht geheime Betriebszeile für /api/health."""
-    daten = betrieb_status(cfg, db, jetzt_wert)
+    daten = betrieb_status(cfg, db, jetzt_wert, kompakt=True)
     warnungen = daten["warnungen"]
+    latenz = daten.get("latenz") or {}
     return {
         "status": daten["takt"]["status"],
         "letzter_takt": daten["takt"]["letzter"],
@@ -712,4 +737,15 @@ def betrieb_health(cfg: Config, db: Facts,
         "rss_mb": daten["ressourcen"].get("rss_mb"),
         # Vorwarnung vor der 4-h-Sperre; die Frischeprüfung bleibt unverändert.
         "daten_vorwarnung": daten["daten_vorwarnung"],
+        # Kompakt für den offenen Health-Check; die vollen Details stehen
+        # hinter dem Login unter /api/betrieb.
+        "latenz": {
+            "fenster_stunden": latenz.get("fenster_stunden"),
+            "gekuerzt": latenz.get("gekuerzt"),
+            "stufen": [
+                {"stufe": s.get("stufe"), "anzahl": s.get("anzahl"),
+                 "p50_ms": s.get("p50_ms"), "p95_ms": s.get("p95_ms")}
+                for s in latenz.get("stufen") or []
+            ],
+        },
     }

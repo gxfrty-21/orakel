@@ -198,6 +198,20 @@ export class IntelligenceGlobe {
     if (this.dom.detail) this.dom.detail.addEventListener('click', (e) => {
       if (e.target.closest('.gd-close')) { this.selected = null; this._detail(null); this._weiter(); }
     });
+    if (this.dom.departments) {
+      const oeffne = (ziel) => {
+        const row = ziel.closest('.globe-rail-item[data-node^="dept:"]');
+        if (row) this._deptDetail(row.dataset.node.slice(5));
+      };
+      this.dom.departments.addEventListener('click', (e) => oeffne(e.target));
+      this.dom.departments.addEventListener('keydown', (e) => {
+        if (e.key !== 'Enter' && e.key !== ' ') return;
+        const row = e.target.closest('.globe-rail-item[data-node^="dept:"]');
+        if (!row) return;
+        e.preventDefault();
+        oeffne(e.target);
+      });
+    }
   }
 
   _zuruecksetzen() {
@@ -697,9 +711,23 @@ export class IntelligenceGlobe {
         <button type="button" class="gd-close" aria-label="Schliessen">×</button></div>
       <h3>${esc(n.title || n.id)}</h3>
       ${n.summary ? `<p class="gd-summary">${esc(n.summary)}</p>` : ''}
-      <div class="gd-grid">${feld('Quelle', n.source || '—')}${feld('Abteilung', n.department || '—')}${feld('Zeit', zeit)}${feld('Status', n.status || '—')}</div>
+      <div class="gd-grid">${feld('Quelle', n.source || '—')}${feld('Abteilung', n.department || '—')}${feld('Zeit', zeit)}${feld('Status', n.status || '—')}${n.agent_runs != null ? `${feld('Einträge', n.items ?? 0)}${feld('Aktive Agenten', n.active_agents ?? 0)}${feld('Läufe', n.agent_runs)}` : ''}</div>
       ${n.detail ? `<p class="gd-detail">${esc(n.detail)}</p>` : ''}
       ${quelle ? `<a class="gd-link" href="${esc(quelle)}" target="_blank" rel="noopener noreferrer">Quelle öffnen ↗</a>` : ''}`;
+  }
+
+  _deptDetail(id) {
+    const a = (this.data?.departments || []).find(d => String(d.id) === String(id));
+    if (!a) return;
+    this.selected = `dept:${a.id}`;
+    this._detail({
+      id: this.selected, type: 'department', category: 'Abteilung',
+      title: a.name, department: a.name, source: 'Orakel',
+      time: a.last_seen, status: a.status || '—', summary: a.hint,
+      items: a.items, agent_runs: a.agent_runs, active_agents: a.active_agents,
+      detail: `${a.open_orders ?? 0} offene Aufträge · ${a.active ? 'aktiv' : 'keine aktuelle Aktivität'}`,
+    });
+    this._weiter();
   }
 
   /* ---------- Listen links/rechts (wie bisher, plus data-node für die Linien) ---------- */
@@ -713,6 +741,7 @@ export class IntelligenceGlobe {
       (summe, q) => summe + (Number(q.market_symbols) || 0), 0,
     );
     const abteilungen = d.departments || [];
+    const zeitraum = d.window?.short || d.window?.label || 'Zeitraum';
     const counts = d.counts || {};
     const activity = d.activity || {};
     if (this.dom.sources) {
@@ -733,11 +762,21 @@ export class IntelligenceGlobe {
       this.dom.sources.onscroll = () => { this._anker(); this._weiter(); };
     }
     if (this.dom.departments) {
-      this.dom.departments.innerHTML = abteilungen.map(a => `<div class="globe-rail-item${Number(a.agent_runs) > 0 || a.active ? ' is-live' : ''}" data-node="dept:${esc(a.id)}">
+      this.dom.departments.innerHTML = abteilungen.map(a => {
+        const eintraege = Number(a.items) || 0;
+        const laeufe = Number(a.agent_runs) || 0;
+        const aktive = Number(a.active_agents) || 0;
+        const eintragWort = eintraege === 1 ? 'Eintrag' : 'Einträge';
+        const laufWort = laeufe === 1 ? 'Lauf' : 'Läufe';
+        const agentWort = aktive === 1 ? 'aktiver Agent' : 'aktive Agenten';
+        const titel = `${a.name}: ${eintraege} ${eintragWort} im Zeitraum ${zeitraum}`
+          + ` · ${laeufe} ${laufWort} · ${aktive} ${agentWort}`;
+        return `<div class="globe-rail-item${eintraege > 0 ? ' is-live' : ''}" data-node="dept:${esc(a.id)}" tabindex="0" role="button" title="${esc(titel)}" aria-label="${esc(titel)}. Details öffnen.">
         <span class="globe-rail-dot" style="background:${esc(a.color || '#38e8ff')}"></span>
         <span class="globe-rail-name">${esc(a.name)}</span>
-        <span class="globe-rail-count">${a.agent_runs ?? 0}</span>
-      </div>`).join('') || '<div class="globe-rail-empty">Keine Abteilung aktiv.</div>';
+        <span class="globe-rail-count" aria-label="${esc(titel)}"><span class="globe-rail-count-number">${eintraege}</span></span>
+      </div>`;
+      }).join('') || '<div class="globe-rail-empty">Keine Abteilung aktiv.</div>';
       this.dom.departments.onscroll = () => { this._anker(); this._weiter(); };
     }
     const setz = (el, wert) => { if (el) el.textContent = wert; };
@@ -747,7 +786,14 @@ export class IntelligenceGlobe {
     setz(this.dom.messageCount, meldungen);
     setz(this.dom.messageCountTop, meldungen);
     setz(this.dom.marketCountTop, marktSymbole);
-    setz(this.dom.deptTotal, abteilungen.length);
+    const deptSumme = abteilungen.reduce(
+      (summe, a) => summe + (Number(a.items) || 0), 0,
+    );
+    setz(this.dom.deptTotal, deptSumme);
+    if (this.dom.deptTotal) {
+      const deptWort = abteilungen.length === 1 ? 'Abteilung' : 'Abteilungen';
+      this.dom.deptTotal.title = `${abteilungen.length} ${deptWort} · ${deptSumme} Einträge im Zeitraum ${zeitraum}`;
+    }
     setz(this.dom.nodeCount, counts.nodes ?? (d.nodes || []).length);
     setz(this.dom.edgeCount, counts.edges ?? (d.edges || []).length);
     setz(this.dom.activity, activity.label || '—');

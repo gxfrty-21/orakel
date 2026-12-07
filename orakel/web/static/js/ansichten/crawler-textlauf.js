@@ -39,6 +39,34 @@ const zustand = {
 
 const ruhig = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
+const hatText = () => Boolean(zustand.daten?.text && zustand.woerter.length);
+
+/* Die Seitenauswahl hängt nur an der Liste, nicht am Text der aktuellen
+   Seite: Auch eine leere Seite darf den Wechsel zu einer Textseite öffnen. */
+function setzeSeitenwahl() {
+  const wahl = $('#textlaufSeite');
+  if (wahl) wahl.disabled = !(zustand.daten?.seiten || []).length;
+}
+
+/* Ohne gespeicherten Text gibt es nichts zu lesen und nichts zu bewegen.
+   Die Steuerung wird dann sichtbar deaktiviert, statt einen laufenden Bot
+   vorzutäuschen. */
+function setzeSteuerung() {
+  const aktiv = hatText();
+  const pause = $('#textlaufPause');
+  if (pause) {
+    pause.disabled = !aktiv;
+    pause.textContent = aktiv && !zustand.laeuft ? 'Fortsetzen' : 'Pause';
+    pause.classList.toggle('on', aktiv && zustand.laeuft);
+    pause.setAttribute('aria-pressed', String(aktiv && zustand.laeuft));
+  }
+  for (const id of ['textlaufTempo', 'textlaufPresets']) {
+    const el = document.getElementById(id);
+    if (el) el.disabled = !aktiv;
+  }
+  setzeSeitenwahl();
+}
+
 function groesse() {
   const canvas = $('#textlaufCanvas');
   if (!canvas) return null;
@@ -165,7 +193,7 @@ function baueSzene() {
     wahl.innerHTML = seiten.length
       ? seiten.map((s, i) => `<option value="${s.id}"${s.id === zustand.seiteId ? ' selected' : ''}>${i + 1}. ${kurzTitel(s)}</option>`).join('')
       : '<option value="">keine Seite mit Text</option>';
-    wahl.disabled = !seiten.length;
+    setzeSeitenwahl();
   }
   synchronisiereTempo();
 }
@@ -443,8 +471,10 @@ function schleife(zeit) {
   const dt = Math.min(0.05, Math.max(0, (zeit - zustand.letzterFrame) / 1000));
   zustand.letzterFrame = zeit;
   // Ansicht oder Reiter zu: Schleife anhalten; das Einblenden startet sie neu.
-  if ($('#v-spider')?.hidden || $('#textlaufPanel')?.closest('[hidden]')) {
+  if (!hatText() || !zustand.laeuft
+      || $('#v-spider')?.hidden || $('#textlaufPanel')?.closest('[hidden]')) {
     zustand.raf = null;
+    if (!hatText()) zeichneLeer();
     return;
   }
   zustand.spinne.x = zustand.breite / 2 + Math.sin(zeit * 0.0015) * 16;
@@ -463,8 +493,36 @@ function schleife(zeit) {
 function starte() {
   stoppe();
   zustand.letzterFrame = performance.now();
+  if (!hatText()) {
+    zustand.laeuft = false;
+    setzeSteuerung();
+    zeichneLeer();
+    return;
+  }
+  setzeSteuerung();
+  if (!zustand.laeuft) { zeichneRahmen(performance.now()); return; }
   if (ruhig()) { zeichneRahmen(performance.now()); return; }
   zustand.raf = requestAnimationFrame(schleife);
+}
+
+/* Ehrlicher Leerzustand: keine laufende Spinne ohne Text. */
+function zeichneLeer() {
+  const ctx = zustand.ctx || groesse();
+  if (!ctx) return;
+  const { breite, hoehe } = zustand;
+  ctx.clearRect(0, 0, breite, hoehe);
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#a8a4c0';
+  ctx.font = 'bold 13px ui-monospace, monospace';
+  ctx.fillText(zustand.fehler ? 'TEXT NICHT GELADEN' : 'KEIN TEXT GESPEICHERT', breite / 2, hoehe / 2 - 8);
+  ctx.font = '11px ui-monospace, monospace';
+  ctx.fillStyle = '#6f7288';
+  ctx.fillText(zustand.fehler ? 'Daten konnten nicht geladen werden.' : 'Der Textlauf startet keinen Crawl.', breite / 2, hoehe / 2 + 14);
+  ctx.textAlign = 'start';
+  const canvas = $('#textlaufCanvas');
+  if (canvas) canvas.setAttribute('aria-label', zustand.fehler
+    ? 'Textlauf nicht geladen; die Daten konnten nicht abgerufen werden.'
+    : 'Kein Text gespeichert; der Textlauf startet keinen Crawl.');
 }
 
 function stoppe() {
@@ -483,8 +541,8 @@ function zeichneTexte() {
   const zeichen = zustand.daten?.zeichen ?? 0;
   const teile = [];
   if (zustand.fehler) teile.push(`Text nicht geladen: ${zustand.fehler}.`);
-  else if (!zustand.daten?.lauf) teile.push('Noch kein Crawler-Lauf. Der Textlauf zeigt den gespeicherten Haupttext gecrawlter Seiten.');
-  else if (!seite) teile.push('Dieser Lauf hat keinen gespeicherten Seitentext. Er entsteht beim Crawlen freigegebener Seiten.');
+  else if (!zustand.daten?.lauf) teile.push('Noch kein Crawler-Lauf. Der Textlauf zeigt den gespeicherten Haupttext gecrawlter Seiten; die Spinne startet keinen Crawl.');
+  else if (!seite) teile.push('Dieser Lauf hat keinen gespeicherten Seitentext. Er entsteht beim Crawlen freigegebener Seiten; die Spinne startet keinen Crawl.');
   else {
     teile.push(`„${kurzTitel(seite)}“ · ${num(zeichen, 0)} Zeichen${zustand.daten.gekuerzt ? ' (gekürzt)' : ''} · Tiefe ${seite.tiefe}.`);
     teile.push(zitate ? `${zitate} wörtliche Zitate sind im Text markiert.` : 'Keine wörtlichen Zitate auf dieser Seite.');
@@ -493,9 +551,21 @@ function zeichneTexte() {
     else if (zustand.fertig) teile.push('Seite vollständig gelesen. «Neu» startet sie noch einmal.');
   }
   $('#textlaufHinweis').textContent = teile.join(' ');
+  const canvas = $('#textlaufCanvas');
+  if (canvas) {
+    canvas.setAttribute('aria-label', seite
+      ? `Textlauf der Seite „${kurzTitel(seite)}“: gespeicherter Haupttext und Zitate.`
+      : zustand.fehler
+        ? 'Textlauf nicht geladen; die Daten konnten nicht abgerufen werden.'
+        : 'Kein Text gespeichert; der Textlauf startet keinen Crawl.');
+  }
+  setzeSteuerung();
   const wahl = $('#textlaufSeite');
-  if (wahl && wahl.options.length !== seiten.length) {
-    wahl.innerHTML = seiten.map((s, i) => `<option value="${s.id}"${s.id === zustand.seiteId ? ' selected' : ''}>${i + 1}. ${kurzTitel(s)}</option>`).join('');
+  if (wahl) {
+    const optionen = seiten.length
+      ? seiten.map((s, i) => `<option value="${s.id}"${s.id === zustand.seiteId ? ' selected' : ''}>${i + 1}. ${kurzTitel(s)}</option>`).join('')
+      : '<option value="">keine Seite mit Text</option>';
+    if (wahl.innerHTML !== optionen) wahl.innerHTML = optionen;
   }
 }
 
@@ -545,12 +615,14 @@ function verdrahten() {
   if (pause && !pause.dataset.gebunden) {
     pause.dataset.gebunden = '1';
     pause.addEventListener('click', () => {
+      if (!hatText()) return;
       zustand.laeuft = !zustand.laeuft;
       pause.textContent = zustand.laeuft ? 'Pause' : 'Fortsetzen';
       pause.setAttribute('aria-pressed', zustand.laeuft ? 'true' : 'false');
       pause.classList.toggle('on', zustand.laeuft);
       if (!zustand.laeuft) zeichneRahmen(performance.now());
       else starte();
+      setzeSteuerung();
     });
   }
   const wahl = $('#textlaufSeite');

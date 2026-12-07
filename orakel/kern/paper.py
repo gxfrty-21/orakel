@@ -27,7 +27,10 @@ bewertet, und neue Einstiege sind gesperrt, solange die Bewertung unsicher ist.
 from __future__ import annotations
 
 import json
+import logging
 import math
+import time
+import uuid
 from dataclasses import replace
 from datetime import datetime, timezone
 from typing import Any
@@ -46,6 +49,8 @@ from .strategies import atr, strategien
 # Handelstag und Tagesverlust rechnen in der Handelszeitzone. Der Server läuft
 # in UTC; ein Takt um 00:30 UTC gehört in Zürich bereits zum neuen Tag.
 HANDELSZEITZONE = ZoneInfo("Europe/Zurich")
+
+LOGGER = logging.getLogger(__name__)
 
 # Der Paper-Takt liest ausschliesslich M15-Kerzen. Eine Aktualitätsgrenze von
 # 24 h wäre für Daytrading zu grosszügig: Ein Kurs kann dann fast einen ganzen
@@ -111,6 +116,27 @@ def _strategien_fuer_paper(cfg: Config) -> dict[str, Any]:
     H1-Validierung wird im Paper-Takt schlicht nicht registriert.
     """
     return strategien(cfg, zeitrahmen=PAPER_ZEITRAHMEN)
+
+
+def _latenz(db: Facts, stufe: str, beginn: float, *, bezug: str = "",
+            spur: str = "", details: dict[str, Any] | None = None) -> None:
+    """Schreibt eine Messung mit dem Endzeitpunkt direkt am Stufenende.
+
+    Dauer und Ende werden bewusst lokal berechnet: Der Handelskern importiert
+    keine Telemetrie-Schicht (``.importlinter``).
+    """
+    ende = datetime.now(timezone.utc)
+    dauer = max(0.0, (time.perf_counter() - beginn) * 1000.0)
+    try:
+        db.latenz_speichern(stufe, dauer, bezug=bezug, spur=spur,
+                            details=details, ende=ende)
+    except Exception:  # noqa: BLE001 - Telemetrie ist kein Handelspfad
+        LOGGER.warning("Latenzmessung %s nicht gespeichert", stufe, exc_info=True)
+
+
+def _neue_spur() -> str:
+    """Gemeinsame Spur für Entscheidung und Order eines Kandidaten."""
+    return f"paper-{uuid.uuid4().hex[:12]}"
 
 
 def _fill(preis: float, richtung: float, cfg: Config) -> float:
@@ -249,6 +275,7 @@ def _konto_zustand(equity: float, cash: float, hoechst: float,
 def tick(cfg: Config, db: Facts, zeitpunkt: datetime | None = None) -> dict[str, Any]:
     """Ein Takt: Stops prüfen, Ausstiege, Einstiege, Konto fortschreiben."""
     _pruefe_paper_konfiguration(cfg)
+    tick_beginn = time.perf_counter()
     grenzen = RisikoGrenzen.aus_config(cfg)
     manager = Risikomanager(grenzen)
     jetzt_dt = zeitpunkt or datetime.now(timezone.utc)
@@ -336,10 +363,24 @@ def tick(cfg: Config, db: Facts, zeitpunkt: datetime | None = None) -> dict[str,
         # Stop-Loss zuerst und unabhängig von der Historie: eine gültige
         # Kerze genügt.
         if float(letzte["low"]) <= stop:
+            spur = _neue_spur()
+            _latenz(
+                db, "paper_entscheidung", tick_beginn,
+                bezug=symbol, spur=spur,
+                details={"aktion": "verkaufen", "status": "Stop ausgelöst",
+                         "genehmigt": True, "menge": float(p["menge"])},
+            )
             preis = _fill(min(float(letzte["open"]), stop), -1.0, cfg)
+            order_beginn = time.perf_counter()
             cash = _verkauf(db, cfg, p, preis, "ausgeführt (Paper, Stop)",
                             f"Stop bei {stop:.5f} erreicht", "Stop ausgelöst",
                             cash=cash, zustand=konto_zustand)
+            _latenz(
+                db, "paper_order", order_beginn,
+                bezug=symbol, spur=spur,
+                details={"aktion": "verkaufen", "status": "ausgeführt (Paper, Stop)",
+                         "menge": float(p["menge"]), "kurs": float(preis)},
+            )
             konto_zustand["cash"] = cash
             gesperrt.add(symbol)
             continue
@@ -358,10 +399,24 @@ def tick(cfg: Config, db: Facts, zeitpunkt: datetime | None = None) -> dict[str,
                     signal = float(strat.signale(df.iloc[:-1], parameter)[-1])
         if signal <= 0:
             gesperrt.add(symbol)
+            spur = _neue_spur()
+            _latenz(
+                db, "paper_entscheidung", tick_beginn,
+                bezug=symbol, spur=spur,
+                details={"aktion": "verkaufen", "status": "Ausstieg per Signal",
+                         "genehmigt": True, "menge": float(p["menge"])},
+            )
             preis = _fill(float(letzte["open"]), -1.0, cfg)
+            order_beginn = time.perf_counter()
             cash = _verkauf(db, cfg, p, preis, "ausgeführt (Paper, Signal)",
                             "Strategiesignal ist neutral", "Ausstieg per Signal",
                             cash=cash, zustand=konto_zustand)
+            _latenz(
+                db, "paper_order", order_beginn,
+                bezug=symbol, spur=spur,
+                details={"aktion": "verkaufen", "status": "ausgeführt (Paper, Signal)",
+                         "menge": float(p["menge"]), "kurs": float(preis)},
+            )
             konto_zustand["cash"] = cash
 
     # ---------- 2) Konto neu bewerten ----------
@@ -452,6 +507,15 @@ def tick(cfg: Config, db: Facts, zeitpunkt: datetime | None = None) -> dict[str,
                                   if k is not None else konto)
 
         if not pruefung.genehmigt:
+            # Wie im genehmigten Pfad endet die Entscheidungsstufe vor dem
+            # Entscheidungs-Insert; nur die Orderbuchung wird separat gemessen.
+            _latenz(
+                db, "paper_entscheidung", tick_beginn,
+                bezug=symbol, spur=_neue_spur(),
+                details={"aktion": "kaufen", "status": "vom Risiko abgelehnt",
+                         "genehmigt": False, "menge": float(menge),
+                         "gruende": [str(g)[:200] for g in pruefung.gruende[:3]]},
+            )
             db.entscheid_speichern(symbol, "kaufen", menge, kurs, wahl["schluessel"],
                                    "vom Risiko abgelehnt", False, pruefung.gruende)
             db.ereignis("warnung", "Risiko", f"{symbol}: Kauf abgelehnt — {pruefung.gruende[0]}")
@@ -459,13 +523,33 @@ def tick(cfg: Config, db: Facts, zeitpunkt: datetime | None = None) -> dict[str,
             continue
 
         if menge <= 0:
+            _latenz(
+                db, "paper_entscheidung", tick_beginn,
+                bezug=symbol, spur=_neue_spur(),
+                details={"aktion": "kaufen", "status": "nicht ausgeführt (Menge 0)",
+                         "genehmigt": True, "menge": float(menge)},
+            )
             continue
 
         prov = kosten_je_seite(menge, cfg, symbol, kurs=kurs)
         neuer_cash = cash - (menge * kurs + prov)
         if neuer_cash < 0:
+            _latenz(
+                db, "paper_entscheidung", tick_beginn,
+                bezug=symbol, spur=_neue_spur(),
+                details={"aktion": "kaufen", "status": "nicht ausgeführt (Bargeld)",
+                         "genehmigt": True, "menge": float(menge)},
+            )
             continue
         kurs_map[symbol] = kurs
+        spur = _neue_spur()
+        _latenz(
+            db, "paper_entscheidung", tick_beginn,
+            bezug=symbol, spur=spur,
+            details={"aktion": "kaufen", "status": "genehmigt",
+                     "genehmigt": True, "menge": float(menge), "kurs": float(kurs)},
+        )
+        order_beginn = time.perf_counter()
         # Kauf, Entscheid, Ereignis und Cash-Stand sind eine Buchung. Ohne
         # diese Transaktion könnte ein Absturz eine Position ohne die
         # zugehörige Cash-Belastung hinterlassen.
@@ -483,6 +567,12 @@ def tick(cfg: Config, db: Facts, zeitpunkt: datetime | None = None) -> dict[str,
                         f"{symbol}: Paper-Kauf {menge:.0f} Stück zu {kurs:.5f}, Stop {stop:.5f}",
                         c=c)
             db.zustand_setzen("paper_konto", {**konto_zustand, "cash": neuer_cash}, c=c)
+        _latenz(
+            db, "paper_order", order_beginn,
+            bezug=symbol, spur=spur,
+            details={"aktion": "kaufen", "status": "ausgeführt (Paper)",
+                     "menge": float(menge), "kurs": float(kurs)},
+        )
         cash = neuer_cash
         konto_zustand["cash"] = cash
         ereignisse.append(f"{symbol}: gekauft {menge:.0f}")

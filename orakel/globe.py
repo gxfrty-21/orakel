@@ -48,6 +48,8 @@ DEPARTMENTS = [
      "hint": "Vault, Gedächtnis und Wissensnetz", "color": "#e8c46a"},
 ]
 
+DEPARTMENT_EDGE_KINDS = ("routing", "assignment", "forward", "market", "knowledge")
+
 DEPARTMENT_BY_CODE = {d["id"]: d for d in DEPARTMENTS}
 DEPARTMENT_BY_NAME = {d["name"]: d for d in DEPARTMENTS}
 ALL_DEPARTMENTS = {
@@ -92,6 +94,11 @@ def _alter_stunden(wert: Any, jetzt_utc: datetime) -> float | None:
     if zeit is None:
         return None
     return max(0.0, (jetzt_utc - zeit).total_seconds() / 3600)
+
+
+def _zeitpunkt(wert: Any) -> datetime:
+    """Vergleichbarer UTC-Zeitpunkt; fehlende oder kaputte Werte ganz früh."""
+    return _parse_zeit(wert) or datetime.min.replace(tzinfo=timezone.utc)
 
 
 def _json_wert(wert: Any, standard: Any) -> Any:
@@ -516,13 +523,41 @@ def baue_globe(cfg: Config, db: Facts, zeitraum: str = STANDARD_ZEITRAUM) -> dic
                       "time": q["last_seen"], "label": "Datenkanal",
                       "node_id": None, "detail": "Eingehender Kanal"})
 
+    dept_eintraege = {d["id"]: 0 for d in DEPARTMENTS}
+    for kante in kanten:
+        if kante.get("kind") not in DEPARTMENT_EDGE_KINDS:
+            continue
+        if kante.get("kind") == "market" and not kante.get("active"):
+            continue
+        ziel_id = str(kante.get("to") or "")
+        if ziel_id.startswith("dept:"):
+            code = ziel_id.split(":", 1)[1]
+            if code in dept_eintraege:
+                dept_eintraege[code] += 1
+
+    dept_letzte: dict[str, str] = {}
+    for node in knoten:
+        code = str(node.get("department_code") or "")
+        zeit = node.get("time")
+        zeitpunkt = _parse_zeit(zeit)
+        if (code in dept_eintraege and zeitpunkt
+                and not (node.get("type") == "market"
+                         and not _im_zeitraum(zeit, jetzt_utc, stunden))):
+            if code not in dept_letzte or zeitpunkt > _zeitpunkt(dept_letzte[code]):
+                dept_letzte[code] = str(zeit)
+
     dept_liste: list[dict[str, Any]] = []
     for index, basis_dept in enumerate(DEPARTMENTS):
         rows = agent_pro_abteilung.get(basis_dept["id"], [])
         letzte = rows[0]["zeit"] if rows else None
-        aktiv = bool(rows and _im_zeitraum(letzte, jetzt_utc, stunden))
+        kandidat = dept_letzte.get(basis_dept["id"])
+        if kandidat and (not letzte or _zeitpunkt(kandidat) > _zeitpunkt(letzte)):
+            letzte = kandidat
+        aktiv = bool(dept_eintraege[basis_dept["id"]] or (rows and _im_zeitraum(letzte, jetzt_utc, stunden)))
+        aktive_agenten = len({str(row["agent"]) for row in rows if row["agent"]})
         dept_liste.append({
-            **basis_dept, "slot": index, "agent_runs": len(rows),
+            **basis_dept, "slot": index, "items": dept_eintraege[basis_dept["id"]],
+            "agent_runs": len(rows), "active_agents": aktive_agenten,
             "open_orders": sum(1 for o in auftraege if o.get("abteilung") == basis_dept["id"] and o.get("status") == "offen"),
             "last_seen": letzte, "active": aktiv,
             "status": "aktiv" if aktiv else ("bereit" if rows else "keine Aktivität"),
@@ -550,7 +585,8 @@ def baue_globe(cfg: Config, db: Facts, zeitraum: str = STANDARD_ZEITRAUM) -> dic
             "category": "Abteilung", "source": "Orakel", "time": d["last_seen"],
             "relevance": None, "status": d["status"], "department": d["name"],
             "department_code": d["id"], "summary": d["hint"],
-            "agent_runs": d["agent_runs"], "open_orders": d["open_orders"],
+            "items": d["items"], "agent_runs": d["agent_runs"],
+            "active_agents": d["active_agents"], "open_orders": d["open_orders"],
             "active": d["active"], "demo": False,
         })
 

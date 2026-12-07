@@ -16,6 +16,8 @@
 
 .betrieb-view .tbl small{display:block;color:var(--dim);font-family:var(--mono);font-size:10px;margin-top:2px}
 
+.betrieb-latenz-ketten{margin-top:10px}
+
 .betrieb-note{display:flex;align-items:flex-start;gap:8px;padding:9px 0;border-bottom:1px solid var(--line);font-size:12px;line-height:1.45;color:var(--muted)}
 
 .betrieb-note:last-child{border-bottom:0}

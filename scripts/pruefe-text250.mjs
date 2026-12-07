@@ -573,16 +573,24 @@ async function pruefeTextlaufPanel(browser, url) {
     await page.waitForTimeout(WARTEZEIT.spider);
     await oeffneSpiderReiter(page, 'crawler');
     if (!(await page.locator('#textlaufPanel').count())) return ['Textlauf-Panel fehlt in #/spider'];
+    await page.waitForFunction(() => {
+      const tag = document.querySelector('#textlaufTag')?.textContent?.trim();
+      return Boolean(tag) && tag !== '–';
+    }, null, { timeout: 5000 });
     await page.evaluate(() => document.querySelector('#spiderSteuerung')?.scrollIntoView({ block: 'center' }));
     await page.waitForTimeout(200);
-    const stand = await page.evaluate(() => {
+    const stand = await page.evaluate(async () => {
       const leiste = document.querySelector('#spiderSteuerung');
       const canvas = document.querySelector('#textlaufCanvas');
       const wrap = canvas?.closest('.netzWrap');
       const streifen = document.querySelector('#spiderNetzKpis');
       const presets = document.querySelector('#textlaufPresets');
+      const tag = document.querySelector('#textlaufTag')?.textContent?.trim() || '';
       const teile = ['crawlerLauf', 'textlaufSeite', 'crawlerAbspielen', 'textlaufPause',
         'spiderNeu', 'textlaufTempo', 'textlaufPresets'];
+      const vorher = canvas?.toDataURL();
+      await new Promise(resolve => setTimeout(resolve, 300));
+      const nachher = canvas?.toDataURL();
       return {
         canvas: !!canvas,
         steuerung: !!leiste,
@@ -592,6 +600,15 @@ async function pruefeTextlaufPanel(browser, url) {
         streifen: !!streifen && !!streifen.querySelector('#netzKpis') && !!streifen.querySelector('#crawlerKpis'),
         leisteUeberlauf: leiste ? leiste.scrollWidth > leiste.clientWidth + 1 : false,
         canvasPasst: !canvas || !wrap || canvas.getBoundingClientRect().width <= wrap.getBoundingClientRect().width + 1,
+        fehler: tag.startsWith('Fehler:'),
+        keineDaten: tag === 'kein Text',
+        deaktiviert: ['crawlerLauf', 'textlaufSeite', 'crawlerAbspielen', 'textlaufPause',
+          'textlaufTempo', 'textlaufPresets']
+          .filter(id => !document.getElementById(id)?.disabled),
+        canvasLabel: canvas?.getAttribute('aria-label') || '',
+        stillstand: !vorher || vorher === nachher,
+        optionenAktiv: [...document.querySelectorAll('#spiderSteuerung [data-opt]')]
+          .filter(knopf => !knopf.disabled).length,
       };
     });
     if (!stand.canvas) return ['Textlauf-Canvas fehlt'];
@@ -602,6 +619,13 @@ async function pruefeTextlaufPanel(browser, url) {
     if (!stand.streifen) befunde.push('Kennzahlen-Streifen ohne Netz- und Crawler-Zahlen');
     if (stand.leisteUeberlauf) befunde.push('Bedienleiste läuft seitlich über');
     if (!stand.canvasPasst) befunde.push('Canvas breiter als sein Rahmen');
+    if (stand.fehler) befunde.push('Textlauf meldet einen Ladefehler statt eines Leerzustands');
+    if (stand.keineDaten) {
+      if (stand.deaktiviert.length) befunde.push(`Ohne Crawler-Lauf aktiv: ${stand.deaktiviert.join(', ')}`);
+      if (stand.optionenAktiv) befunde.push(`Ohne Crawler-Lauf ${stand.optionenAktiv} Netz-Optionen aktiv`);
+      if (!stand.canvasLabel.includes('Kein Text gespeichert')) befunde.push('Leerer Textlauf nennt keinen Leerzustand');
+      if (!stand.stillstand) befunde.push('Leerer Textlauf animiert ohne Text');
+    }
   } finally {
     await page.close();
   }

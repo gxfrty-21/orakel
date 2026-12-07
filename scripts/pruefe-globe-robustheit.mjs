@@ -105,8 +105,12 @@ try {
     ];
     globe.setData({
       sources: quellenTest,
-      departments: [], nodes: [], edges: [], counts: {},
-      activity: { label: 'TEST' }, window: { label: '24 h' },
+      departments: [{
+        id: 'D', name: 'Trading Floor', items: 3, agent_runs: 60,
+        active_agents: 10, color: '#5fe0c8', active: true,
+      }],
+      nodes: [], edges: [], counts: {},
+      activity: { label: 'TEST' }, window: { label: '24 h', short: '24 h' },
       generated_at: '2026-11-29T12:00:00+00:00',
     });
     await Promise.race([
@@ -117,6 +121,7 @@ try {
     const scienceRail = document.querySelector('#globeSources [data-node="source:science"]');
     const newsRail = document.querySelector('#globeSources [data-node="source:news"]');
     const marketRail = document.querySelector('#globeSources [data-node="source:market"]');
+    const deptRail = document.querySelector('#globeDepartments [data-node="dept:D"]');
     const quellen = {
       scienceLabel: scienceRail?.querySelector('.globe-rail-name small')?.textContent || '',
       scienceCount: scienceRail?.querySelector('.globe-rail-count-number')?.textContent.trim() || '',
@@ -124,6 +129,21 @@ try {
       newsCount: newsRail?.querySelector('.globe-rail-count-number')?.textContent.trim() || '',
       marketNumber: marketRail?.querySelector('.globe-rail-count-number')?.textContent.trim() || '',
       marketSymbols: marketRail?.querySelector('.globe-rail-count small')?.textContent.trim() || '',
+    };
+    const abteilung = {
+      count: deptRail?.querySelector('.globe-rail-count-number')?.textContent.trim() || '',
+      klein: deptRail?.querySelector('.globe-rail-count small')?.textContent.trim() || '',
+      titel: deptRail?.getAttribute('title') || '',
+      kopf: document.querySelector('.globe-rail-right .globe-rail-head span')?.textContent.trim() || '',
+      kopfZahl: document.getElementById('globeDeptTotal')?.textContent.trim() || '',
+      kopfTitel: document.getElementById('globeDeptTotal')?.getAttribute('title') || '',
+      tabindex: deptRail?.getAttribute('tabindex') || '',
+      rolle: deptRail?.getAttribute('role') || '',
+    };
+    deptRail?.click();
+    const detailNachKlick = {
+      hidden: document.getElementById('globeDetail')?.hidden,
+      text: document.getElementById('globeDetail')?.textContent.replace(/\s+/g, ' ').trim() || '',
     };
     const einheiten = {
       railHead: document.querySelector('.globe-rail-head span')?.textContent.trim() || '',
@@ -151,6 +171,8 @@ try {
       slerp,
       land,
       quellen,
+      abteilung,
+      detailNachKlick,
       einheiten,
       url: {
         javascriptLink: Boolean(javascriptLink),
@@ -198,6 +220,21 @@ try {
     `Quelle mit Feed zeigt «${stand.quellen.newsCount}» statt «6».`);
   pruefe(stand.quellen.marketNumber === '0' && stand.quellen.marketSymbols === '2 Marktsymbole',
     `Marktzeile zeigt «${stand.quellen.marketNumber}» Meldungen und «${stand.quellen.marketSymbols}».`);
+  pruefe(stand.abteilung.count === '3' && stand.abteilung.klein === '',
+    `Abteilungszeile zeigt «${stand.abteilung.count}» Einträge ohne separate Laufzeile.`);
+  pruefe(stand.abteilung.kopf === 'ABTEILUNGEN · EINTRÄGE',
+    `Abteilungsleiste ist als «Einträge» ausgewiesen («${stand.abteilung.kopf}»).`);
+  pruefe(stand.abteilung.kopfZahl === '3'
+    && stand.abteilung.kopfTitel.includes('1 Abteilung · 3 Einträge'),
+  `Kopfzahl summiert die Einträge («${stand.abteilung.kopfZahl}», «${stand.abteilung.kopfTitel}»).`);
+  pruefe(stand.abteilung.tabindex === '0' && stand.abteilung.rolle === 'button'
+    && stand.detailNachKlick.hidden === false
+    && stand.detailNachKlick.text.includes('Trading Floor')
+    && stand.detailNachKlick.text.includes('3') && stand.detailNachKlick.text.includes('60'),
+  `Abteilungszeile öffnet per Klick das Detail mit Einträgen, Agenten und Läufen («${stand.detailNachKlick.text}»).`);
+  pruefe(stand.abteilung.titel.includes('3 Einträge im Zeitraum 24 h')
+    && stand.abteilung.titel.includes('10 aktive Agenten'),
+  `Abteilungs-Tooltip nennt Einträge, Läufe und aktive Agenten («${stand.abteilung.titel}»).`);
   pruefe(stand.einheiten.railHead === 'QUELLENKANÄLE',
     `Kopfzeile nennt «${stand.einheiten.railHead}» statt «QUELLENKANÄLE».`);
   pruefe(stand.einheiten.sourceTotal === '3' && stand.einheiten.messageCount === '6',
