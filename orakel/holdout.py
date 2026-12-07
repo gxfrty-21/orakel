@@ -4,11 +4,12 @@ Die Regeln stehen in ``docs/EVIDENZ-SCHEMA.md``, Abschnitt 6. Dieses Modul
 schreibt nur Protokollzeilen; es ändert keine Schwelle, keinen Parameter, keine
 Auswahl, keine Order und nicht ``order_freigabe``.
 
-Ablauf im Richter-Lauf: ``pruefe_holdout`` öffnet den Holdout und ruft das hier
-gebaute Protokoll genau einmal auf. Die Zeile entsteht sofort mit
-``validierung_id = NULL``, weil die Validierung erst danach gespeichert wird;
-``verknuepfe`` trägt die ID nach. Scheitert das Schreiben, gilt der Holdout als
-nicht belegt (H3).
+Ablauf im Richter-Lauf: ``pruefe_holdout`` öffnet den Holdout und ruft
+``oeffnen`` genau einmal auf. Die Zeile entsteht sofort mit
+``validierung_id = NULL`` und vorläufig ``ergebnis = 'fehler'``; ``abschliessen``
+trägt das Ergebnis nach, ``verknuepfe`` später die Validierungs-ID. Bricht der
+Prozess während der Prüfung ab, bleibt die vorläufige Zeile stehen. Scheitert
+das Schreiben, gilt der Holdout als nicht belegt (H3).
 """
 
 from __future__ import annotations
@@ -56,8 +57,13 @@ class HoldoutProtokoll:
         self.zweck = zweck
         self.fingerabdruecke = fingerabdruecke
 
-    def __call__(self, eintrag: dict[str, Any]) -> int:
-        """Schreibt die Zeile und liefert ihre ID für die spätere Verknüpfung."""
+    def oeffnen(self, eintrag: dict[str, Any]) -> int:
+        """Legt die Zeile beim Öffnen an und liefert ihre ID.
+
+        Vorläufig steht ``ergebnis = 'fehler'`` mit dem Grund «noch nicht
+        abgeschlossen»; damit überlebt die Öffnung auch einen Abbruch während
+        der Prüfung. ``abschliessen`` trägt das echte Ergebnis nach.
+        """
         symbol = str(eintrag.get("symbol") or "")
         pass_ = self.fingerabdruecke.get(symbol) or {}
         return self.db.holdout_zugriff_speichern(
@@ -67,8 +73,14 @@ class HoldoutProtokoll:
             parameter_hash=parameter_hash(eintrag.get("parameter")),
             daten_fingerabdruck=str(pass_.get("daten_fingerabdruck") or ""),
             zweck=self.zweck,
-            ergebnis=str(eintrag.get("ergebnis") or "fehler"),
-            grund=str(eintrag.get("grund") or ""),
+            ergebnis="fehler",
+            grund="noch nicht abgeschlossen",
+        )
+
+    def abschliessen(self, zugriff_id: int, ergebnis: str, grund: str) -> bool:
+        """Trägt das Ergebnis der Prüfung in die geöffnete Zeile ein."""
+        return self.db.holdout_zugriff_abschliessen(
+            int(zugriff_id), str(ergebnis), str(grund),
         )
 
     def verknuepfe(self, zugriff_id: int | None, validierung_id: int) -> bool:

@@ -13,9 +13,8 @@ Die Validierung ist rollierend:
 
 from __future__ import annotations
 
-from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, Protocol
 
 import numpy as np
 import pandas as pd
@@ -555,52 +554,76 @@ def _pruefe_holdout(
     u.urteil = "abgelehnt" if u.gruende else "bestanden"
 
 
+class Protokoll(Protocol):
+    """Was der Richter vom Holdout-Protokoll braucht (H1/H3)."""
+
+    def oeffnen(self, eintrag: dict[str, Any]) -> int | None: ...
+
+    def abschliessen(self, zugriff_id: int, ergebnis: str, grund: str) -> bool: ...
+
+
 def pruefe_holdout(
     u: Urteil, df: pd.DataFrame, strategie: Strategie, cfg: Config, grenzen: RisikoGrenzen,
-    *, protokoll: Callable[[dict[str, Any]], Any],
+    *, protokoll: Protokoll,
 ) -> None:
-    """Öffnet den versiegelten Holdout genau einmal und protokolliert die Öffnung.
+    """Öffnet den versiegelten Holdout genau einmal und protokolliert ihn.
 
-    Jeder Aufruf schreibt über ``protokoll`` genau eine Zeile (H1), auch wenn
-    die Prüfung mit einem Fehler endet. Scheitert das Schreiben, gilt der
-    Holdout als nicht belegt: Das Urteil wird abgelehnt und ein
+    Die Zeile entsteht **vor** der Rechnung (H1), vorläufig mit
+    ``ergebnis = 'fehler'``; nach der Prüfung trägt ``abschliessen`` das
+    Ergebnis ein. Bricht der Prozess während der Prüfung ab, bleibt die
+    vorläufige Zeile stehen. Scheitert das Schreiben, gilt der Holdout als
+    nicht belegt: Das Urteil wird abgelehnt und ein
     ``HoldoutProtokollFehler`` gemeldet (H3). Schwellen, Parameter und Auswahl
     bleiben unverändert (H6).
     """
+    zugriff = _oeffne(protokoll, u)
     try:
         _pruefe_holdout(u, df, strategie, cfg, grenzen)
     except Exception as exc:
         u.holdout_bestanden = False
         u.urteil = "abgelehnt"
         u.gruende.append(f"Versiegelter Holdout nicht prüfbar: {exc}")
-        _protokolliere(protokoll, u, "fehler", str(exc))
+        _abschliesse(protokoll, zugriff, u, "fehler", str(exc))
         raise
 
     ergebnis = "bestanden" if u.holdout_bestanden else "abgelehnt"
     grund = ""
     if ergebnis == "abgelehnt":
         grund = "; ".join(str(g) for g in (u.holdout.get("gruende") or u.gruende))
-    _protokolliere(protokoll, u, ergebnis, grund)
+    _abschliesse(protokoll, zugriff, u, ergebnis, grund)
 
 
-def _protokolliere(
-    protokoll: Callable[[dict[str, Any]], Any], u: Urteil, ergebnis: str, grund: str,
-) -> None:
-    """Schreibt die Öffnung; ein Fehler macht sie fail-closed ungültig."""
+def _oeffne(protokoll: Protokoll, u: Urteil) -> int | None:
+    """Legt die Protokollzeile an; ohne Zeile gilt der Holdout als nicht belegt."""
     try:
-        zugriff = protokoll({
+        zugriff = protokoll.oeffnen({
             "symbol": u.symbol,
             "strategie": u.strategie,
             "parameter": dict(u.parameter or {}),
-            "ergebnis": ergebnis,
-            "grund": grund,
         })
     except Exception as exc:
-        u.urteil = "abgelehnt"
-        u.holdout_bestanden = False
-        u.gruende.append(f"Holdout-Protokoll nicht schreibbar: {exc}")
-        raise HoldoutProtokollFehler(
-            f"Holdout-Protokoll nicht schreibbar: {exc}"
-        ) from exc
+        raise _protokoll_fehler(u, exc) from exc
     if isinstance(zugriff, int):
         u.holdout_zugriff_id = zugriff
+        return zugriff
+    return None
+
+
+def _abschliesse(
+    protokoll: Protokoll, zugriff: int | None, u: Urteil, ergebnis: str, grund: str,
+) -> None:
+    """Trägt das Ergebnis nach; ein Fehler macht die Öffnung fail-closed ungültig."""
+    if not isinstance(zugriff, int):
+        return
+    try:
+        protokoll.abschliessen(zugriff, ergebnis, grund)
+    except Exception as exc:
+        raise _protokoll_fehler(u, exc) from exc
+
+
+def _protokoll_fehler(u: Urteil, exc: Exception) -> HoldoutProtokollFehler:
+    """Meldet einen Protokollfehler und wertet den Holdout als nicht belegt."""
+    u.urteil = "abgelehnt"
+    u.holdout_bestanden = False
+    u.gruende.append(f"Holdout-Protokoll nicht schreibbar: {exc}")
+    return HoldoutProtokollFehler(f"Holdout-Protokoll nicht schreibbar: {exc}")

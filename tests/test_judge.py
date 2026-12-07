@@ -7,6 +7,16 @@ from orakel.kern import judge
 from orakel.kern.backtest import BacktestErgebnis
 from orakel.config import RisikoGrenzen
 from orakel.kern.judge import Urteil, _aufteilung, beurteile_walk_forward, pruefe_holdout
+
+
+class _StillesProtokoll:
+    """Protokoll-Attrappe für Richtertests ohne Datenbank."""
+
+    def oeffnen(self, _eintrag):
+        return None
+
+    def abschliessen(self, _zugriff_id, _ergebnis, _grund):
+        return False
 from orakel.kern.strategies import strategien
 
 
@@ -210,7 +220,7 @@ def test_holdout_gate_nutzt_nur_letzten_block(cfg, kerzen, monkeypatch):
     bestanden = Urteil("TEST", strategie.name, {"fast": 10, "slow": 50},
                        strategie.beschreibung, "bestanden")
     pruefe_holdout(bestanden, kerzen, strategie, cfg, grenzen,
-                   protokoll=lambda _eintrag: None)
+                   protokoll=_StillesProtokoll())
 
     assert aufrufe == [(len(kerzen), dev, len(kerzen))]
     assert bestanden.holdout_bestanden is True
@@ -222,7 +232,7 @@ def test_holdout_gate_nutzt_nur_letzten_block(cfg, kerzen, monkeypatch):
     abgelehnt = Urteil("TEST", strategie.name, {"fast": 10, "slow": 50},
                        strategie.beschreibung, "bestanden")
     pruefe_holdout(abgelehnt, kerzen, strategie, cfg, grenzen,
-                   protokoll=lambda _eintrag: None)
+                   protokoll=_StillesProtokoll())
 
     assert aufrufe == [(len(kerzen), dev, len(kerzen))]
     assert abgelehnt.holdout_bestanden is False

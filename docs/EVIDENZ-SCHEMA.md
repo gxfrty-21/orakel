@@ -71,19 +71,23 @@ Tabelle `holdout_zugriffe`, geschrieben von `orakel/holdout.py`:
 | Spalte | Bedeutung |
 |---|---|
 | `id` | Primärschlüssel |
-| `validierung_id` | Verweis auf die geprüfte Validierung; `NULL` bei einem Fehler vor dem Speichern |
+| `validierung_id` | Verweis auf die geprüfte Validierung; `NULL`, solange keine Validierung gespeichert ist (Pipeline bis zur Verknüpfung, Bericht ohne Validierung) |
 | `lauf` | Laufkennung |
 | `symbol`, `strategie` | Gegenstand der Öffnung |
 | `parameter_hash` | SHA-256 über die kanonisch sortierten Parameter |
 | `daten_fingerabdruck` | Datenbasis der Öffnung |
 | `zweck` | `pipeline` oder `bericht` |
-| `zeit` | UTC-Zeitstempel der Öffnung |
+| `zeit` | Zeitstempel der Öffnung (lokal mit UTC-Offset, wie die übrigen Laufzeiten) |
 | `ergebnis` | `bestanden`, `abgelehnt` oder `fehler` |
 | `grund` | bei `fehler` die Ursache, bei `abgelehnt` die Gründe; sonst leer |
 
 `zweck` und `ergebnis` sind per CHECK auf die genannten Werte begrenzt.
 `validierung_id` hat bewusst keinen Fremdschlüssel und keine Kaskade: Eine
 Öffnung bleibt erhalten, auch wenn die Validierung später gelöscht wird (H5).
+Die Zeile entsteht beim Öffnen **vor** der Rechnung, vorläufig mit
+`ergebnis = 'fehler'` und `grund = 'noch nicht abgeschlossen'`; nach der
+Prüfung werden `ergebnis` und `grund` gesetzt. Bricht der Prozess während der
+Prüfung ab, bleibt die vorläufige Zeile stehen.
 
 ### 3.3 Schattenbuch (noch nicht umgesetzt)
 
@@ -217,9 +221,12 @@ Schreiben in die Evidenz. Fehlen die Prüfpass-Spalten, meldet der Befehl
 ### 6.1 Abnahmekriterien
 
 **H1 — Eine Zeile je Öffnung.** Jeder Aufruf von `pruefe_holdout` schreibt
-genau eine Zeile, auch wenn die Prüfung mit einem Fehler endet. Ist noch keine
-`validierung_id` vorhanden, wird die Zeile mit `validierung_id = NULL`, dem
-Zweck, dem Zeitpunkt, `ergebnis = 'fehler'` und `grund` geschrieben.
+genau eine Zeile, auch wenn die Prüfung mit einem Fehler endet. Die Zeile
+entsteht beim Öffnen, also vor der Rechnung, vorläufig mit
+`ergebnis = 'fehler'` und `grund = 'noch nicht abgeschlossen'`; nach der
+Prüfung werden `ergebnis` und `grund` gesetzt. Bricht der Prozess während der
+Prüfung ab, bleibt die vorläufige Zeile stehen. Ist noch keine
+`validierung_id` vorhanden, steht dort `NULL`.
 
 **H2 — Vollständige Bindung.** Die Zeile nennt Validierung (oder ausdrücklich
 NULL), Lauf, Symbol, Strategie, Parameter-Hash, Datenfingerabdruck, Zweck

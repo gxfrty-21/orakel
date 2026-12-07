@@ -27,6 +27,7 @@ from .kern.datenimport import (
     vorhandener_import,
 )
 from .kern.db import Facts, Kerzenkonflikte, jetzt
+from .kern.judge import HoldoutProtokollFehler
 from .paper_diagnose import FENSTER as DIAGNOSE_FENSTER, MIN_TRADES as DIAGNOSE_MIN_TRADES
 from .kern.robustheit import STANDARD_LAEUFE, STANDARD_SEED
 from .knowledge import Vault
@@ -309,8 +310,14 @@ def cmd_strategie_bericht(args: argparse.Namespace) -> int:
         return 1
 
     quelle = args.quelle or (f"{args.db} (Datenbank)" if args.db else str(cfg.db_pfad))
-    bericht = erstelle_bericht(daten, urteil_cfg, grenzen, quelle=quelle,
-                               commit=code_commit(), db=db, lauf=jetzt())
+    try:
+        bericht = erstelle_bericht(daten, urteil_cfg, grenzen, quelle=quelle,
+                                   commit=code_commit(), db=db, lauf=jetzt())
+    except HoldoutProtokollFehler as exc:
+        # H3: ohne Protokollzeile kein Bericht, der eine Öffnung verschweigt.
+        db.ereignis("fehler", "Strategiebericht", str(exc))
+        print(f"FEHLER Holdout-Protokoll nicht schreibbar: {exc}", file=sys.stderr)
+        return 2
     json_pfad, md_pfad = schreibe_bericht(bericht, args.ausgabe)
     z = bericht["zusammenfassung"]
     print(f"Strategie-Bericht: {z['kandidaten']} Kandidaten · bestanden {z['bestanden']} · "

@@ -317,7 +317,7 @@ def lauf(
     # Der Holdout wird nur für den besten Walk-Forward-Kandidaten je Symbol geöffnet.
     # Das Protokoll schreibt jede Öffnung sofort; die Validierungs-ID wird nach
     # dem Speichern nachgetragen.
-    protokoll = HoldoutProtokoll(db, lauf_id, "pipeline", fingerabdruecke)
+    holdout_protokoll = HoldoutProtokoll(db, lauf_id, "pipeline", fingerabdruecke)
     beste_urteile: dict[str, Any] = {}
     for symbol, kandidaten in roh.items():
         bestanden = [(u, s) for u, s in kandidaten if u.urteil == "bestanden"]
@@ -336,7 +336,7 @@ def lauf(
         )
         try:
             pruefe_holdout(bester, daten[symbol], strategie, urteil_cfg, grenzen,
-                           protokoll=protokoll)
+                           protokoll=holdout_protokoll)
         except Exception as exc:
             bester.urteil = "abgelehnt"
             bester.gruende.append(f"Versiegelter Holdout konnte nicht geprüft werden: {exc}")
@@ -376,7 +376,7 @@ def lauf(
             d["validierung_id"] = vid
             if u.holdout_zugriff_id:
                 try:
-                    protokoll.verknuepfe(u.holdout_zugriff_id, vid)
+                    holdout_protokoll.verknuepfe(u.holdout_zugriff_id, vid)
                 except Exception as exc:
                     db.ereignis("fehler", "Richter",
                                 f"{symbol} Holdout-Protokoll: {exc}")

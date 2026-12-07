@@ -58,12 +58,16 @@ def test_oeffnung_schreibt_genau_eine_zeile(cfg, kerzen):
     assert u.holdout_zugriff_id == zeile["id"]
 
 
-def test_pruefungsfehler_schreibt_zeile_mit_grund(cfg, kerzen, monkeypatch):
-    """H1: auch ein Fehler hinterlässt genau eine Zeile mit Grund."""
+def test_oeffnung_steht_schon_vor_der_rechnung_in_der_datenbank(cfg, kerzen, monkeypatch):
+    """H1: die Zeile entsteht beim Öffnen, nicht erst nach der Prüfung."""
     db, strategie, grenzen, _pass, protokoll = _lage(cfg, kerzen)
     u = _urteil(strategie)
 
     def platze(*_args, **_kwargs):
+        vorlaeufig = _zeilen(db)
+        assert len(vorlaeufig) == 1
+        assert vorlaeufig[0]["ergebnis"] == "fehler"
+        assert vorlaeufig[0]["grund"] == "noch nicht abgeschlossen"
         raise RuntimeError("Backtest nicht möglich")
 
     monkeypatch.setattr("orakel.kern.judge.backtest", platze)
@@ -82,16 +86,36 @@ def test_nicht_schreibbares_protokoll_ist_fail_closed(cfg, kerzen):
     db, strategie, grenzen, _pass, _protokoll = _lage(cfg, kerzen)
     u = _urteil(strategie)
 
-    def kaputt(_eintrag):
-        raise sqlite3.OperationalError("kein Schreibzugriff")
+    class Kaputt:
+        def oeffnen(self, _eintrag):
+            raise sqlite3.OperationalError("kein Schreibzugriff")
+
+        def abschliessen(self, _zugriff_id, _ergebnis, _grund):
+            return False
 
     with pytest.raises(HoldoutProtokollFehler):
-        pruefe_holdout(u, kerzen, strategie, cfg, grenzen, protokoll=kaputt)
+        pruefe_holdout(u, kerzen, strategie, cfg, grenzen, protokoll=Kaputt())
 
     assert u.urteil == "abgelehnt"
     assert u.holdout_bestanden is False
     assert any("Protokoll" in grund for grund in u.gruende)
     assert _zeilen(db) == []
+
+
+def test_fehlendes_abschliessen_ist_fail_closed(cfg, kerzen, monkeypatch):
+    """H3: bleibt die Zeile vorläufig, gilt der Holdout nicht als belegt."""
+    db, strategie, grenzen, _pass, protokoll = _lage(cfg, kerzen)
+    u = _urteil(strategie)
+
+    def kaputt(*_args):
+        raise sqlite3.OperationalError("Update verweigert")
+
+    monkeypatch.setattr(protokoll, "abschliessen", kaputt)
+    with pytest.raises(HoldoutProtokollFehler):
+        pruefe_holdout(u, kerzen, strategie, cfg, grenzen, protokoll=protokoll)
+
+    assert u.urteil == "abgelehnt"
+    assert _zeilen(db)[0]["ergebnis"] == "fehler"
 
 
 def test_verknuepft_die_gespeicherte_validierung(cfg, kerzen):
@@ -162,6 +186,7 @@ def test_protokoll_aendert_keine_grenzen(cfg, kerzen):
     with db.conn() as c:
         assert c.execute("SELECT COUNT(*) FROM trades").fetchone()[0] == 0
         assert c.execute("SELECT COUNT(*) FROM entscheide").fetchone()[0] == 0
+        assert c.execute("SELECT COUNT(*) FROM auswahl").fetchone()[0] == 0
 
 
 def test_migration_0016_entfernt_die_tabelle_bei_downgrade(cfg):
@@ -174,10 +199,98 @@ def test_migration_0016_entfernt_die_tabelle_bei_downgrade(cfg):
         zweck="pipeline", ergebnis="abgelehnt",
     )
     nummern = [m.nummer for m in migrationen.dateien()]
+    assert 16 in nummern
 
-    migrationen.zurueckrollen(cfg.db_pfad, bis=nummern[-2])
+    ergebnis = migrationen.zurueckrollen(cfg.db_pfad, bis=nummern[nummern.index(16) - 1])
+    assert 16 in ergebnis["zurueckgerollt"]
 
     with db.conn() as c:
         tabellen = {zeile["name"] for zeile in c.execute(
             "SELECT name FROM sqlite_master WHERE type='table'")}
     assert "holdout_zugriffe" not in tabellen
+
+
+def test_pipeline_verknuepft_die_oeffnung_mit_der_validierung(
+    cfg, kerzen, monkeypatch, tmp_path,
+):
+    """H2: der Pipeline-Lauf trägt die Validierungs-ID in die Protokollzeile."""
+    from orakel import pipeline
+
+    db = Facts(cfg.db_pfad)
+    db.kerzen_speichern_df("TEST", "M15", kerzen)
+    zugriff = db.holdout_zugriff_speichern(
+        lauf="P-1", symbol="TEST", strategie="test",
+        parameter_hash=parameter_hash(PARAMETER), daten_fingerabdruck="a" * 64,
+        zweck="pipeline", ergebnis="abgelehnt",
+    )
+
+    gewaehlte = strategien(cfg)["ema_cross"]
+
+    class Urteil:
+        urteil = "bestanden"
+        symbol = "TEST"
+        strategie = gewaehlte.name
+        beschreibung = gewaehlte.beschreibung
+        schluessel = "ema_cross|fast=10|slow=50"
+        parameter = dict(PARAMETER)
+        trades: list = []
+        gruende: list = []
+        out_of_sample = {"profit_factor": 1.5, "netto": 1.0}
+        holdout: dict = {}
+        holdout_zugriff_id = None
+        gesamt: dict = {}
+        walk_forward_bestanden = 1.0
+
+        def als_dict(self):
+            return {"symbol": self.symbol, "strategie": self.strategie,
+                    "beschreibung": self.beschreibung, "zeitrahmen": "M15",
+                    "schluessel": self.schluessel, "parameter": self.parameter,
+                    "holdout": self.holdout,
+                    "out_of_sample": self.out_of_sample,
+                    "gruende": self.gruende, "trades": []}
+
+    monkeypatch.setattr(pipeline, "load_config", lambda pfad="config.toml": cfg)
+    monkeypatch.setattr(pipeline, "sicherstellen_daten",
+                        lambda *a, **k: (["TEST"], "synthetisch"))
+    monkeypatch.setattr(pipeline, "strategien",
+                        lambda *a, **k: {gewaehlte.name: gewaehlte})
+    monkeypatch.setattr(pipeline, "beurteile_walk_forward", lambda *a, **k: Urteil())
+    monkeypatch.setattr(
+        pipeline, "pruefe_holdout",
+        lambda u, *a, **k: setattr(u, "holdout_zugriff_id", zugriff),
+    )
+
+    pipeline.lauf(bericht_pfad=str(tmp_path / "dashboard.json"),
+                  mit_agenten=False, mit_konferenz=False, mit_spider=False)
+
+    validierung = db.validierung(1)
+    with db.conn() as c:
+        zeile = c.execute(
+            "SELECT validierung_id FROM holdout_zugriffe WHERE id=?", (zugriff,),
+        ).fetchone()
+    assert validierung is not None
+    assert zeile["validierung_id"] == validierung["id"]
+
+
+def test_bericht_meldet_protokollfehler_und_endet_mit_zwei(
+    cfg, kerzen, tmp_path, monkeypatch,
+):
+    """H3 im Berichtspfad: Fehler wird protokolliert, kein Bericht, Exit 2."""
+    import argparse
+
+    from orakel import __main__ as cli
+    import orakel.strategiebericht as strategiebericht
+
+    db = Facts(cfg.db_pfad)
+    db.kerzen_speichern_df("TEST", "M15", kerzen)
+    monkeypatch.setattr(cli, "_cfg", lambda _pfad: cfg)
+
+    def kaputt(*_args, **_kwargs):
+        raise HoldoutProtokollFehler("kein Schreibzugriff")
+
+    monkeypatch.setattr(strategiebericht, "erstelle_bericht", kaputt)
+    args = argparse.Namespace(config="unbenutzt", db=None, quelle="Test",
+                              symbol=None, ausgabe=str(tmp_path / "out"))
+
+    assert cli.cmd_strategie_bericht(args) == 2
+    assert any("kein Schreibzugriff" in zeile["text"] for zeile in db.ereignisse())

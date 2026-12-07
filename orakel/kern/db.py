@@ -627,6 +627,17 @@ class Facts:
             )
             return cur.rowcount > 0
 
+    def holdout_zugriff_abschliessen(
+        self, zugriff_id: int, ergebnis: str, grund: str,
+    ) -> bool:
+        """Trägt Ergebnis und Grund einer zuvor geöffneten Zeile nach."""
+        with self.conn() as c:
+            cur = c.execute(
+                "UPDATE holdout_zugriffe SET ergebnis=?, grund=? WHERE id=?",
+                (str(ergebnis), str(grund), int(zugriff_id)),
+            )
+            return cur.rowcount > 0
+
     def holdout_oeffnungen(
         self, daten_fingerabdruck: str,
     ) -> dict[tuple[str, str], dict[str, int]]:
