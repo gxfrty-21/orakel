@@ -289,20 +289,9 @@ def cmd_pruefen(args: argparse.Namespace) -> int:
     return 0
 
 
-def _commit() -> str:
-    """Aktueller Commit für den Bericht; ohne git (Container) leer."""
-    import subprocess
-
-    try:
-        r = subprocess.run(['git', '-c', 'safe.directory=*', 'rev-parse', 'HEAD'],  # noqa: S607
-                           capture_output=True, text=True, timeout=10)
-        return r.stdout.strip() if r.returncode == 0 else ''
-    except (OSError, subprocess.SubprocessError):
-        return ''
-
-
 def cmd_strategie_bericht(args: argparse.Namespace) -> int:
     from .strategiebericht import erstelle_bericht, schreibe_bericht
+    from .evidenz import code_commit
 
     cfg = _cfg(args.config)
     db = Facts(Path(args.db) if args.db else cfg.db_pfad)
@@ -320,7 +309,8 @@ def cmd_strategie_bericht(args: argparse.Namespace) -> int:
         return 1
 
     quelle = args.quelle or (f"{args.db} (Datenbank)" if args.db else str(cfg.db_pfad))
-    bericht = erstelle_bericht(daten, urteil_cfg, grenzen, quelle=quelle, commit=_commit())
+    bericht = erstelle_bericht(daten, urteil_cfg, grenzen, quelle=quelle,
+                               commit=code_commit())
     json_pfad, md_pfad = schreibe_bericht(bericht, args.ausgabe)
     z = bericht["zusammenfassung"]
     print(f"Strategie-Bericht: {z['kandidaten']} Kandidaten · bestanden {z['bestanden']} · "
@@ -490,6 +480,145 @@ def cmd_status(args: argparse.Namespace) -> int:
     vault = Vault(cfg.vault_ordner)
     print(f"Vault:     {sum(vault.zaehle().values())} Notizen in {cfg.vault_ordner}")
     return 0
+
+
+def cmd_validierung(args: argparse.Namespace) -> int:
+    """Rechnet den Prüfpass einer gespeicherten Validierung nach.
+
+    Der Befehl liest nur: Er öffnet die Datenbank, holt die Kerzen im
+    gespeicherten Zeitraum und vergleicht den Fingerabdruck. Urteil, Auswahl,
+    Risiko und Paper-Sperre bleiben unberührt. Die Regeln stehen in
+    ``docs/EVIDENZ-SCHEMA.md``.
+    """
+    from .evidenz import (
+        PRUEFPASS_SCHEMA, EvidenzFehler, EvidenzLeser, code_commit,
+        config_hash_fuer_lauf, kerzen_fingerabdruck,
+    )
+
+    cfg = _cfg(args.config)
+    db_pfad = Path(args.db) if args.db else cfg.db_pfad
+    if not db_pfad.is_file():
+        print(f"FEHLER Datenbank nicht gefunden: {db_pfad}", file=sys.stderr)
+        return 2
+
+    try:
+        with EvidenzLeser(db_pfad) as leser:
+            zeile = leser.validierung(int(args.pruefen))
+            if zeile is None:
+                print(f"FEHLER Validierung {args.pruefen} nicht gefunden.",
+                      file=sys.stderr)
+                return 2
+
+            verfuegbar = set(zeile.keys())
+            felder = ("daten_fingerabdruck", "daten_von", "daten_bis", "kerzen",
+                      "config_hash", "code_commit", "strategie_version")
+            gespeichert = {
+                feld: (zeile[feld] if feld in verfuegbar else "")
+                for feld in felder
+            }
+            gespeichert["kerzen"] = int(gespeichert["kerzen"] or 0)
+            symbol = str(zeile["symbol"] if "symbol" in verfuegbar else "")
+            strategie = str(zeile["strategie"] if "strategie" in verfuegbar else "")
+            try:
+                bericht = json.loads(
+                    (zeile["bericht"] if "bericht" in verfuegbar else "") or "{}"
+                )
+            except (TypeError, ValueError):
+                bericht = {}
+            zeitrahmen = str(bericht.get("zeitrahmen") or cfg.richter_zeitrahmen).upper()
+
+            gruende: list[str] = []
+            nachgerechnet: dict[str, Any] = {
+                "daten_fingerabdruck": "", "daten_von": "", "daten_bis": "",
+                "kerzen": 0,
+            }
+            if not gespeichert["daten_fingerabdruck"]:
+                gruende.append(
+                    "Prüfpass fehlt (Zeile aus der Zeit vor Migration 0015 "
+                    "oder ohne Richter)."
+                )
+            else:
+                zeilen = leser.kerzen_bereich(
+                    symbol, zeitrahmen,
+                    str(gespeichert["daten_von"] or ""),
+                    str(gespeichert["daten_bis"] or ""),
+                )
+                nachgerechnet = kerzen_fingerabdruck(symbol, zeitrahmen, zeilen)
+                if not zeilen:
+                    gruende.append("Keine Kerzen im gespeicherten Zeitraum gefunden.")
+                else:
+                    if nachgerechnet["daten_fingerabdruck"] != gespeichert["daten_fingerabdruck"]:
+                        gruende.append("Datenfingerabdruck weicht ab: Die Kerzen im Zeitraum wurden verändert.")
+                    if int(nachgerechnet["kerzen"]) != int(gespeichert["kerzen"]):
+                        gruende.append(
+                            f"Kerzenzahl weicht ab: gespeichert {gespeichert['kerzen']}, "
+                            f"nachgerechnet {nachgerechnet['kerzen']}."
+                        )
+                    if nachgerechnet["daten_von"] != str(gespeichert["daten_von"] or ""):
+                        gruende.append("Erster Zeitstempel weicht ab.")
+                    if nachgerechnet["daten_bis"] != str(gespeichert["daten_bis"] or ""):
+                        gruende.append("Letzter Zeitstempel weicht ab.")
+    except EvidenzFehler as exc:
+        print(f"FEHLER {exc}", file=sys.stderr)
+        return 2
+
+    hinweise: list[str] = []
+    aktuell_config = config_hash_fuer_lauf(cfg)
+    if gespeichert["config_hash"] and gespeichert["config_hash"] != aktuell_config:
+        hinweise.append(
+            "Konfiguration weicht ab; die Bewertung ist nur mit dem damaligen "
+            "Stand vollständig reproduzierbar."
+        )
+    aktueller_commit = code_commit()
+    if (gespeichert["code_commit"] and aktueller_commit
+            and gespeichert["code_commit"] != aktueller_commit):
+        hinweise.append(
+            f"Code weicht ab: gespeichert {gespeichert['code_commit'][:12]}, "
+            f"aktuell {aktueller_commit[:12]}."
+        )
+
+    bestanden = not gruende
+    ergebnis = {
+        "schema": PRUEFPASS_SCHEMA,
+        "id": int(args.pruefen),
+        "symbol": symbol,
+        "strategie": strategie,
+        "zeitrahmen": zeitrahmen,
+        "bestanden": bestanden,
+        "status": "bestanden" if bestanden else "nicht_bestanden",
+        "gruende": gruende,
+        "hinweise": hinweise,
+        "gespeichert": gespeichert,
+        "nachgerechnet": nachgerechnet,
+        "aktueller_config_hash": aktuell_config,
+        "aktueller_commit": aktueller_commit,
+    }
+    if args.json:
+        print(json.dumps(ergebnis, ensure_ascii=True, indent=2))
+        return 0 if bestanden else 1
+
+    try:
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    except (AttributeError, ValueError):
+        pass
+    print(f"Prüfpass Validierung {args.pruefen}: {symbol} · {strategie} · {zeitrahmen}")
+    print(f"Gespeichert: {gespeichert['kerzen']} Kerzen, "
+          f"{gespeichert['daten_von'] or '—'} bis {gespeichert['daten_bis'] or '—'}")
+    print(f"Nachgerechnet: {nachgerechnet['kerzen']} Kerzen, "
+          f"{nachgerechnet['daten_von'] or '—'} bis {nachgerechnet['daten_bis'] or '—'}")
+    print(f"Fingerabdruck: {gespeichert['daten_fingerabdruck'][:16] or '—'}"
+          f" (nachgerechnet {nachgerechnet['daten_fingerabdruck'][:16] or '—'})")
+    if bestanden:
+        print("Ergebnis: bestanden — die Datenbasis ist unverändert.")
+    else:
+        print("Ergebnis: NICHT bestanden")
+        for grund in gruende:
+            print(f"- {grund}")
+    for hinweis in hinweise:
+        print(f"Hinweis: {hinweis}")
+    if bestanden and not hinweise:
+        print("Konfiguration und Commit stimmen ebenfalls überein.")
+    return 0 if bestanden else 1
 
 
 def cmd_hud_pnl(args: argparse.Namespace) -> int:
@@ -1057,6 +1186,17 @@ def main(argv: list[str] | None = None) -> int:
     rb.add_argument("--seed", type=int, default=STANDARD_SEED,
                     help=f"Zufallsseed (Standard: {STANDARD_SEED})")
     rb.set_defaults(func=cmd_robustheit)
+
+    va = sub.add_parser("validierung",
+                        help="Prüfpass einer gespeicherten Validierung nachrechnen")
+    va.add_argument("--pruefen", type=int, required=True, metavar="ID",
+                    help="ID des Kandidaten aus der Tabelle validierungen")
+    va.add_argument("--db", default=None,
+                    help="Datenbank mit Validierung und Kerzen (Standard: config.toml)")
+    va.add_argument("--config", default=argparse.SUPPRESS,
+                    help="Konfiguration für den Hash-Vergleich (Standard: config.toml)")
+    va.add_argument("--json", action="store_true", help="vollständiges Ergebnis als JSON")
+    va.set_defaults(func=cmd_validierung)
 
     s = sub.add_parser("serve", help="Dashboard im Browser starten")
     # Ohne Zugangsdaten nur Loopback; Container setzen 0.0.0.0 ausdruecklich

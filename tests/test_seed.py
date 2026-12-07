@@ -208,6 +208,50 @@ def test_deduplizieren_entfernt_kopien_und_haengt_auswahl_um(tmp_path: Path) -> 
         assert c.execute("SELECT validierung_id FROM auswahl").fetchone()[0] == ids[-1]
 
 
+def test_deduplizieren_trennt_verschiedene_fingerabdruecke(tmp_path: Path) -> None:
+    pfad = tmp_path / "orakel.db"
+    ids = _altbestand(pfad)
+    db = Facts(pfad)
+    with db.conn() as c:
+        c.execute(
+            "UPDATE validierungen SET daten_fingerabdruck=?, config_hash=?,"
+            " strategie_version=? WHERE id=?",
+            ("a" * 64, "b" * 64, "c" * 64, ids[-1]),
+        )
+
+    ergebnis = validierungen_deduplizieren(pfad, log=_ruhig)
+
+    assert ergebnis["gruppen"] == 2
+    assert ergebnis["validierungen"] == 1
+    with sqlite3.connect(pfad) as c:
+        assert c.execute("SELECT COUNT(*) FROM validierungen").fetchone()[0] == 2
+        assert c.execute(
+            "SELECT COUNT(*) FROM validierungen WHERE daten_fingerabdruck=?",
+            ("a" * 64,),
+        ).fetchone()[0] == 1
+
+
+def test_deduplizieren_trennt_verschiedene_zeitrahmen(tmp_path: Path) -> None:
+    pfad = tmp_path / "orakel.db"
+    ids = _altbestand(pfad)
+    db = Facts(pfad)
+    with db.conn() as c:
+        c.execute(
+            "UPDATE validierungen SET bericht=? WHERE id=?",
+            ('{"zeitrahmen":"H1"}', ids[-1]),
+        )
+
+    ergebnis = validierungen_deduplizieren(pfad, log=_ruhig)
+
+    assert ergebnis["gruppen"] == 2
+    assert ergebnis["validierungen"] == 1
+    with sqlite3.connect(pfad) as c:
+        assert c.execute("SELECT COUNT(*) FROM validierungen").fetchone()[0] == 2
+        assert c.execute(
+            "SELECT COUNT(*) FROM validierungen WHERE bericht LIKE '%H1%'"
+        ).fetchone()[0] == 1
+
+
 def test_deduplizieren_ist_wiederholbar(tmp_path: Path) -> None:
     pfad = tmp_path / "orakel.db"
     _altbestand(pfad)
