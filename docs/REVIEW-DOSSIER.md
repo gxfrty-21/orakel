@@ -201,8 +201,8 @@ belegte Kandidatenliste, keine feststehende Wahrheit. Prüfe sie gegen den Code.
 > 1.103 bestandene Tests, 18.681 Statements, 79,39 % Coverage, 93,45 % in den
 > vier Kernmodulen, 57.101 Python-Zeilen und 380 versionierte Dateien
 > (191 Python-, 93 Testdateien, 26 JavaScript-Dateien, 16 ES-Module,
-> 45 Markdown-Dateien). Der Linux-CI-Wert wird im Coverage-Job dieses
-> Branches neu gemessen.
+> 45 Markdown-Dateien). Im Linux-CI dieses Pull Requests gemessen:
+> 79,36 % Coverage.
 
 ## 0. Auftrag an die reviewende KI
 
@@ -298,7 +298,7 @@ Statements, nicht Verhalten.
 | Tests | **1.103 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
 | Testdateien | 93 |
 | Statements gesamt (`orakel/` + `scripts/`) | 18.681 |
-| Coverage gesamt (Linux/CI) | **79,11 %** |
+| Coverage gesamt (Linux/CI) | **79,36 %** |
 | Coverage gesamt (Windows/lokal) | **79,39 %** |
 | Coverage der vier Kernmodule zusammen | **93,45 %** |
 | CI-Untergrenze Kern | 85 % |
