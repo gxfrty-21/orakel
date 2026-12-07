@@ -310,13 +310,13 @@ Statements, nicht Verhalten.
 | Tests | **1.120 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
 | Testdateien | 94 |
 | Statements gesamt (`orakel/` + `scripts/`) | 18.811 |
-| Coverage gesamt (Linux/CI) | **79,45 %** |
+| Coverage gesamt (Linux/CI) | **79,68 %** |
 | Coverage gesamt (Windows/lokal) | **79,70 %** |
 | Coverage der vier Kernmodule zusammen | **93,74 %** |
 | CI-Untergrenze Kern | 85 % |
 | Skip-/Xfail-Marker in Tests | 0 |
 
-Die Linux-Coverage ist der zuletzt gemessene CI-Stand (79,45 %), der
+Die Linux-Coverage ist der zuletzt gemessene CI-Stand (79,68 %), der
 Windows-Wert lokal auf dem aktuellen Arbeitsstand (79,70 %). Die kleine
 Differenz ist plattformbedingt und selbst ein Prüfpunkt; geprüft wird der zur
 Laufzeit passende Wert. Der Coverage-Job dieses Branches misst den Linux-Wert
