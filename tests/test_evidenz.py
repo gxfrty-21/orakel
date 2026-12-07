@@ -294,3 +294,12 @@ def test_altzeile_ohne_pruefpass_wird_nicht_verschmolzen(cfg):
     assert neu != alt
     with db.conn() as c:
         assert c.execute("SELECT COUNT(*) FROM validierungen").fetchone()[0] == 2
+
+
+def test_pruefpass_lehnt_nicht_ganzzahlige_kerzenzahl_ab():
+    with pytest.raises(ValueError, match="kerzen"):
+        Pruefpass.aus_teilen(
+            {"daten_fingerabdruck": "a" * 64, "daten_von": "2025-01-01 00:00:00",
+             "daten_bis": "2025-01-01 00:15:00", "kerzen": 2.9},
+            "b" * 64, "c" * 40, "d" * 64,
+        )

@@ -495,7 +495,13 @@ def cmd_validierung(args: argparse.Namespace) -> int:
         config_hash_fuer_lauf, kerzen_fingerabdruck,
     )
 
-    cfg = _cfg(args.config)
+    try:
+        cfg = _cfg(args.config)
+    except (OSError, ValueError) as exc:
+        # Eine fehlende oder kaputte Konfiguration ist ein Lesefehler, kein
+        # Absturz: §5.2 des Schemas sagt für "nicht lesbar" Exitcode 2 zu.
+        print(f"FEHLER Konfiguration nicht lesbar: {exc}", file=sys.stderr)
+        return 2
     db_pfad = Path(args.db) if args.db else cfg.db_pfad
     if not db_pfad.is_file():
         print(f"FEHLER Datenbank nicht gefunden: {db_pfad}", file=sys.stderr)

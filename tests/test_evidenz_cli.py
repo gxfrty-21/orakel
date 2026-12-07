@@ -211,3 +211,35 @@ def test_pruefpass_json_ist_maschinenlesbar(cfg, kerzen, monkeypatch, capsys):
     assert daten["gespeichert"]["kerzen"] == len(kerzen)
     assert daten["nachgerechnet"]["daten_fingerabdruck"] == \
         daten["gespeichert"]["daten_fingerabdruck"]
+
+
+def test_pruefpass_liest_zeitstempel_mit_zeitzonen_offset(
+        cfg, kerzen, monkeypatch, capsys):
+    """+01:00 benennt denselben Zeitpunkt wie UTC; er muss bestanden werden."""
+    vid, db = _anlegen(cfg, kerzen)
+    with db.conn() as c:
+        c.execute(
+            "UPDATE kerzen SET ts = strftime('%Y-%m-%d %H:%M:%S',"
+            " datetime(ts, '+1 hour')) || '+01:00'"
+            " WHERE symbol='TEST' AND zeitrahmen='M15'"
+        )
+
+    code = _aufruf(monkeypatch, cfg, vid)
+
+    ausgabe = capsys.readouterr().out
+    assert code == 0
+    assert "Ergebnis: bestanden" in ausgabe
+    assert "Keine Kerzen" not in ausgabe
+
+
+def test_fehlende_konfiguration_meldet_exit_2(tmp_path, capsys):
+    code = cli.main([
+        "validierung", "--pruefen", "1",
+        "--db", str(tmp_path / "fehlt.db"),
+        "--config", str(tmp_path / "fehlt.toml"),
+    ])
+
+    fehler = capsys.readouterr().err
+    assert code == 2
+    assert "Konfiguration nicht lesbar" in fehler
+    assert "Traceback" not in fehler

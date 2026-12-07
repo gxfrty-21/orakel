@@ -193,8 +193,11 @@ class EvidenzLeser:
             return list(self._conn.execute(
                 "SELECT ts,open,high,low,close,volume FROM kerzen"
                 " WHERE symbol=? AND zeitrahmen=?"
-                " AND substr(ts,1,19) BETWEEN ? AND ?"
-                " ORDER BY ts",
+                # datetime() normalisiert Zeitzonen-Offsets. substr() würde
+                # einen Zeitstempel wie ``+01:00`` gegen UTC-Grenzen filtern
+                # und unveränderte Kerzen fälschlich als fehlend melden.
+                " AND datetime(ts) BETWEEN datetime(?) AND datetime(?)"
+                " ORDER BY datetime(ts), ts",
                 (symbol, zeitrahmen, von, bis),
             ))
         except sqlite3.Error as exc:
@@ -281,11 +284,18 @@ class Pruefpass:
         Leser als «fehlt» oder als bestanden erscheinen. ``code_commit`` darf
         ausserhalb eines Git-Checkouts leer sein.
         """
+        roh_kerzen = kerzen.get("kerzen")
+        if isinstance(roh_kerzen, bool) or not isinstance(roh_kerzen, int):
+            # 2.9 darf nicht stillschweigend zu 2 werden: Der Prüfpass
+            # behauptete sonst eine Kerzenzahl, die nie gespeichert wurde.
+            raise ValueError(
+                f"Prüfpass unvollständig: kerzen ({roh_kerzen!r} ist keine ganze Zahl)"
+            )
         pass_ = cls(
             daten_fingerabdruck=str(kerzen.get("daten_fingerabdruck") or ""),
             daten_von=str(kerzen.get("daten_von") or ""),
             daten_bis=str(kerzen.get("daten_bis") or ""),
-            kerzen=int(kerzen.get("kerzen") or 0),
+            kerzen=roh_kerzen,
             config_hash=str(config_hash),
             code_commit=str(code_commit),
             strategie_version=str(strategie_version),
