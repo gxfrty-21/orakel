@@ -130,7 +130,7 @@ def _diagnose(df: pd.DataFrame, trades: list[dict[str, Any]]) -> dict[str, Any]:
 
 def _eintrag(
     u: Any, df: pd.DataFrame, strategie: Strategie, cfg: Config,
-    oeffnungen: dict[str, int] | None = None,
+    oeffnungen: dict[str, int] | None = None, fingerabdruck: str = "",
 ) -> dict[str, Any]:
     """Ein Kandidat mit Entwicklungs-, Walk-Forward- und Holdout-Zahlen."""
     auf = aufteilung(len(df), cfg)
@@ -190,6 +190,7 @@ def _eintrag(
         "zufall_p_wert": p_wert,
         "zufall_p_wert_bonferroni": p_bonferroni,
         "monte_carlo_dd_p95": u.monte_carlo_dd_p95,
+        "daten_fingerabdruck": fingerabdruck,
         "holdout_oeffnungen": {
             "pipeline": int((oeffnungen or {}).get("pipeline", 0)),
             "bericht": int((oeffnungen or {}).get("bericht", 0)),
@@ -226,7 +227,8 @@ def erstelle_bericht(
     }
     eintraege = [
         _eintrag(u, df, strategie, cfg,
-                 zaehler.get(u.symbol, {}).get((u.symbol, strategie.name)))
+                 zaehler.get(u.symbol, {}).get((u.symbol, strategie.name)),
+                 str(fingerabdruecke.get(u.symbol, {}).get("daten_fingerabdruck") or ""))
         for u, df, strategie in roh
     ]
 
@@ -314,12 +316,13 @@ def rendere_markdown(bericht: dict[str, Any]) -> str:
             f"{_prozent(e['monte_carlo_dd_p95'])} | {e['urteil']} |"
         )
     zeilen += ["", "## Holdout-Öffnungen", "",
-               "| Symbol | Strategie | Pipeline | Bericht |",
-               "|---|---|---:|---:|"]
+               "| Symbol | Strategie | Datenbasis | Pipeline | Bericht |",
+               "|---|---|---|---:|---:|"]
     for e in sorted(bericht["kandidaten"], key=lambda x: (x["symbol"], x["strategie"])):
         o = e.get("holdout_oeffnungen") or {}
+        basis = str(e.get("daten_fingerabdruck") or "")[:12] or "–"
         zeilen.append(
-            f"| {e['symbol']} | {e['strategie']} | "
+            f"| {e['symbol']} | {e['strategie']} | `{basis}` | "
             f"{int(o.get('pipeline', 0))} | {int(o.get('bericht', 0))} |"
         )
     zeilen += ["", "## Entwicklungsteil (vor dem Holdout)", "",

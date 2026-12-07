@@ -557,7 +557,7 @@ def _pruefe_holdout(
 class Protokoll(Protocol):
     """Was der Richter vom Holdout-Protokoll braucht (H1/H3)."""
 
-    def oeffnen(self, eintrag: dict[str, Any]) -> int | None: ...
+    def oeffnen(self, eintrag: dict[str, Any]) -> int: ...
 
     def abschliessen(self, zugriff_id: int, ergebnis: str, grund: str) -> bool: ...
 
@@ -603,7 +603,7 @@ def _oeffne(protokoll: Protokoll, u: Urteil) -> int:
         })
     except Exception as exc:
         raise _protokoll_fehler(u, exc) from exc
-    if not isinstance(zugriff, int) or zugriff <= 0:
+    if isinstance(zugriff, bool) or not isinstance(zugriff, int) or zugriff <= 0:
         raise _protokoll_fehler(
             u, RuntimeError("Protokoll lieferte keine Zeilen-ID"),
         )

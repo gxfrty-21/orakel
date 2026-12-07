@@ -121,6 +121,40 @@ def test_protokoll_ohne_zeilen_id_ist_fail_closed(cfg, kerzen):
     assert _zeilen(db) == []
 
 
+def test_bool_ist_keine_zeilen_id(cfg, kerzen):
+    """H1/H3: True ist keine Zeilen-ID und darf kein Urteil tragen."""
+    db, strategie, grenzen, _pass, _protokoll = _lage(cfg, kerzen)
+    u = _urteil(strategie)
+
+    class BoolId:
+        def oeffnen(self, _eintrag):
+            return True
+
+        def abschliessen(self, _zugriff_id, _ergebnis, _grund):
+            return True
+
+    with pytest.raises(HoldoutProtokollFehler):
+        pruefe_holdout(u, kerzen, strategie, cfg, grenzen, protokoll=BoolId())
+
+    assert u.urteil == "abgelehnt"
+    assert _zeilen(db) == []
+
+
+def test_ohne_datenfingerabdruck_ist_fail_closed(cfg, kerzen):
+    """H2: ohne Datenbasis entsteht keine ungebundene Zeile."""
+    db = Facts(cfg.db_pfad)
+    strategie = strategien(cfg)["ema_cross"]
+    grenzen = RisikoGrenzen.aus_config(cfg)
+    protokoll = HoldoutProtokoll(db, "L1", "pipeline", {})
+    u = _urteil(strategie)
+
+    with pytest.raises(HoldoutProtokollFehler):
+        pruefe_holdout(u, kerzen, strategie, cfg, grenzen, protokoll=protokoll)
+
+    assert u.urteil == "abgelehnt"
+    assert _zeilen(db) == []
+
+
 def test_fehlendes_abschliessen_ist_fail_closed(cfg, kerzen, monkeypatch):
     """H3: bleibt die Zeile vorläufig, gilt der Holdout nicht als belegt."""
     db, strategie, grenzen, _pass, protokoll = _lage(cfg, kerzen)
@@ -193,6 +227,12 @@ def test_bericht_nennt_oeffnungen_je_datenbasis(cfg, kerzen):
         parameter_hash=parameter_hash(PARAMETER), daten_fingerabdruck=fingerabdruck,
         zweck="pipeline", ergebnis="abgelehnt",
     )
+    # Eine Öffnung auf anderer Datenbasis darf nicht mitgezählt werden.
+    db.holdout_zugriff_speichern(
+        lauf="P-2", symbol="TEST", strategie="ema_cross",
+        parameter_hash=parameter_hash(PARAMETER), daten_fingerabdruck="b" * 64,
+        zweck="pipeline", ergebnis="abgelehnt",
+    )
 
     bericht = erstelle_bericht(
         {"TEST": kerzen}, cfg, grenzen, quelle="Test", commit="0" * 40,
@@ -203,7 +243,7 @@ def test_bericht_nennt_oeffnungen_je_datenbasis(cfg, kerzen):
     assert eintrag["holdout_oeffnungen"] == {"pipeline": 1, "bericht": 1}
     markdown = rendere_markdown(bericht)
     assert "## Holdout-Öffnungen" in markdown
-    assert "| TEST | ema_cross | 1 | 1 |" in markdown
+    assert f"| TEST | ema_cross | `{fingerabdruck[:12]}` | 1 | 1 |" in markdown
 
 
 def test_protokoll_aendert_keine_grenzen(cfg, kerzen):

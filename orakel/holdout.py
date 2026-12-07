@@ -66,12 +66,17 @@ class HoldoutProtokoll:
         """
         symbol = str(eintrag.get("symbol") or "")
         pass_ = self.fingerabdruecke.get(symbol) or {}
+        fingerabdruck = str(pass_.get("daten_fingerabdruck") or "")
+        if not fingerabdruck:
+            # H2: ohne Datenbasis ist die Öffnung nicht gebunden; lieber
+            # fail-closed als eine unvollständige Zeile, die wie Evidenz aussieht.
+            raise ValueError(f"Kein Datenfingerabdruck für {symbol!r} bekannt.")
         return self.db.holdout_zugriff_speichern(
             lauf=self.lauf,
             symbol=symbol,
             strategie=str(eintrag.get("strategie") or ""),
             parameter_hash=parameter_hash(eintrag.get("parameter")),
-            daten_fingerabdruck=str(pass_.get("daten_fingerabdruck") or ""),
+            daten_fingerabdruck=fingerabdruck,
             zweck=self.zweck,
             ergebnis="fehler",
             grund="noch nicht abgeschlossen",
