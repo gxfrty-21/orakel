@@ -102,6 +102,25 @@ def test_nicht_schreibbares_protokoll_ist_fail_closed(cfg, kerzen):
     assert _zeilen(db) == []
 
 
+def test_protokoll_ohne_zeilen_id_ist_fail_closed(cfg, kerzen):
+    """H1/H3: ein Recorder ohne Zeilen-ID belegt keine Öffnung."""
+    db, strategie, grenzen, _pass, _protokoll = _lage(cfg, kerzen)
+    u = _urteil(strategie)
+
+    class OhneId:
+        def oeffnen(self, _eintrag):
+            return None
+
+        def abschliessen(self, _zugriff_id, _ergebnis, _grund):
+            return True
+
+    with pytest.raises(HoldoutProtokollFehler):
+        pruefe_holdout(u, kerzen, strategie, cfg, grenzen, protokoll=OhneId())
+
+    assert u.urteil == "abgelehnt"
+    assert _zeilen(db) == []
+
+
 def test_fehlendes_abschliessen_ist_fail_closed(cfg, kerzen, monkeypatch):
     """H3: bleibt die Zeile vorläufig, gilt der Holdout nicht als belegt."""
     db, strategie, grenzen, _pass, protokoll = _lage(cfg, kerzen)
@@ -111,6 +130,19 @@ def test_fehlendes_abschliessen_ist_fail_closed(cfg, kerzen, monkeypatch):
         raise sqlite3.OperationalError("Update verweigert")
 
     monkeypatch.setattr(protokoll, "abschliessen", kaputt)
+    with pytest.raises(HoldoutProtokollFehler):
+        pruefe_holdout(u, kerzen, strategie, cfg, grenzen, protokoll=protokoll)
+
+    assert u.urteil == "abgelehnt"
+    assert _zeilen(db)[0]["ergebnis"] == "fehler"
+
+
+def test_nicht_bestaetigtes_abschliessen_ist_fail_closed(cfg, kerzen, monkeypatch):
+    """H3: ein Update ohne Treffer zählt nicht als protokolliert."""
+    db, strategie, grenzen, _pass, protokoll = _lage(cfg, kerzen)
+    u = _urteil(strategie)
+
+    monkeypatch.setattr(protokoll, "abschliessen", lambda *_args: False)
     with pytest.raises(HoldoutProtokollFehler):
         pruefe_holdout(u, kerzen, strategie, cfg, grenzen, protokoll=protokoll)
 
@@ -210,20 +242,13 @@ def test_migration_0016_entfernt_die_tabelle_bei_downgrade(cfg):
     assert "holdout_zugriffe" not in tabellen
 
 
-def test_pipeline_verknuepft_die_oeffnung_mit_der_validierung(
-    cfg, kerzen, monkeypatch, tmp_path,
-):
-    """H2: der Pipeline-Lauf trägt die Validierungs-ID in die Protokollzeile."""
+def _pipeline_lauf(cfg, kerzen, monkeypatch, tmp_path):
+    """Startet die Pipeline mit echtem Recorder; nur der Backtest ist ersetzt."""
     from orakel import pipeline
+    import orakel.kern.judge as judge
 
     db = Facts(cfg.db_pfad)
     db.kerzen_speichern_df("TEST", "M15", kerzen)
-    zugriff = db.holdout_zugriff_speichern(
-        lauf="P-1", symbol="TEST", strategie="test",
-        parameter_hash=parameter_hash(PARAMETER), daten_fingerabdruck="a" * 64,
-        zweck="pipeline", ergebnis="abgelehnt",
-    )
-
     gewaehlte = strategien(cfg)["ema_cross"]
 
     class Urteil:
@@ -255,21 +280,49 @@ def test_pipeline_verknuepft_die_oeffnung_mit_der_validierung(
     monkeypatch.setattr(pipeline, "strategien",
                         lambda *a, **k: {gewaehlte.name: gewaehlte})
     monkeypatch.setattr(pipeline, "beurteile_walk_forward", lambda *a, **k: Urteil())
-    monkeypatch.setattr(
-        pipeline, "pruefe_holdout",
-        lambda u, *a, **k: setattr(u, "holdout_zugriff_id", zugriff),
-    )
+    monkeypatch.setattr(judge, "_pruefe_holdout",
+                        lambda u, *a, **k: setattr(u, "holdout_bestanden", True))
 
     pipeline.lauf(bericht_pfad=str(tmp_path / "dashboard.json"),
                   mit_agenten=False, mit_konferenz=False, mit_spider=False)
+    return db
+
+
+def test_pipeline_verknuepft_die_oeffnung_mit_der_validierung(
+    cfg, kerzen, monkeypatch, tmp_path,
+):
+    """H2: der echte Recorder schreibt, die Pipeline verknüpft mit der Validierung."""
+    db = _pipeline_lauf(cfg, kerzen, monkeypatch, tmp_path)
 
     validierung = db.validierung(1)
     with db.conn() as c:
-        zeile = c.execute(
-            "SELECT validierung_id FROM holdout_zugriffe WHERE id=?", (zugriff,),
-        ).fetchone()
+        zeilen = list(c.execute("SELECT * FROM holdout_zugriffe"))
     assert validierung is not None
-    assert zeile["validierung_id"] == validierung["id"]
+    assert len(zeilen) == 1
+    assert zeilen[0]["zweck"] == "pipeline"
+    assert zeilen[0]["ergebnis"] == "bestanden"
+    assert zeilen[0]["daten_fingerabdruck"]
+    assert zeilen[0]["validierung_id"] == validierung["id"]
+
+
+def test_pipeline_meldet_gescheiterte_verknuepfung(
+    cfg, kerzen, monkeypatch, tmp_path,
+):
+    """H2: scheitert das Verknüpfen, bleibt die Zeile NULL und der Lauf meldet es."""
+    from orakel import pipeline
+
+    def kaputt(self, *_args):
+        raise sqlite3.OperationalError("Verknüpfen verweigert")
+
+    monkeypatch.setattr(pipeline.HoldoutProtokoll, "verknuepfe", kaputt)
+    db = _pipeline_lauf(cfg, kerzen, monkeypatch, tmp_path)
+
+    with db.conn() as c:
+        zeile = c.execute(
+            "SELECT validierung_id FROM holdout_zugriffe").fetchone()
+    assert zeile is not None
+    assert zeile["validierung_id"] is None
+    assert any("Holdout-Protokoll" in eintrag["text"] for eintrag in db.ereignisse())
 
 
 def test_bericht_meldet_protokollfehler_und_endet_mit_zwei(

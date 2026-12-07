@@ -13,10 +13,10 @@ class _StillesProtokoll:
     """Protokoll-Attrappe für Richtertests ohne Datenbank."""
 
     def oeffnen(self, _eintrag):
-        return None
+        return 1
 
     def abschliessen(self, _zugriff_id, _ergebnis, _grund):
-        return False
+        return True
 from orakel.kern.strategies import strategien
 
 

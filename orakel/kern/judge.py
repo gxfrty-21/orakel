@@ -593,8 +593,8 @@ def pruefe_holdout(
     _abschliesse(protokoll, zugriff, u, ergebnis, grund)
 
 
-def _oeffne(protokoll: Protokoll, u: Urteil) -> int | None:
-    """Legt die Protokollzeile an; ohne Zeile gilt der Holdout als nicht belegt."""
+def _oeffne(protokoll: Protokoll, u: Urteil) -> int:
+    """Legt die Protokollzeile an; ohne Zeilen-ID gilt der Holdout als nicht belegt."""
     try:
         zugriff = protokoll.oeffnen({
             "symbol": u.symbol,
@@ -603,22 +603,26 @@ def _oeffne(protokoll: Protokoll, u: Urteil) -> int | None:
         })
     except Exception as exc:
         raise _protokoll_fehler(u, exc) from exc
-    if isinstance(zugriff, int):
-        u.holdout_zugriff_id = zugriff
-        return zugriff
-    return None
+    if not isinstance(zugriff, int) or zugriff <= 0:
+        raise _protokoll_fehler(
+            u, RuntimeError("Protokoll lieferte keine Zeilen-ID"),
+        )
+    u.holdout_zugriff_id = zugriff
+    return zugriff
 
 
 def _abschliesse(
-    protokoll: Protokoll, zugriff: int | None, u: Urteil, ergebnis: str, grund: str,
+    protokoll: Protokoll, zugriff: int, u: Urteil, ergebnis: str, grund: str,
 ) -> None:
     """Trägt das Ergebnis nach; ein Fehler macht die Öffnung fail-closed ungültig."""
-    if not isinstance(zugriff, int):
-        return
     try:
-        protokoll.abschliessen(zugriff, ergebnis, grund)
+        geschrieben = protokoll.abschliessen(zugriff, ergebnis, grund)
     except Exception as exc:
         raise _protokoll_fehler(u, exc) from exc
+    if not geschrieben:
+        raise _protokoll_fehler(
+            u, RuntimeError("Protokollzeile nicht aktualisiert"),
+        )
 
 
 def _protokoll_fehler(u: Urteil, exc: Exception) -> HoldoutProtokollFehler:
