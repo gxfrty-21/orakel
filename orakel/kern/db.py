@@ -378,7 +378,7 @@ class Facts:
         self, symbol: str, strategie: str, schluessel: str, parameter: dict[str, Any],
         urteil: str, beschreibung: str, bericht: dict[str, Any],
         trades: Sequence[dict[str, Any]] = (), lauf: str = "",
-        zeitrahmen: str = "M15",
+        zeitrahmen: str = "M15", pruefpass: dict[str, Any] | None = None,
     ) -> int:
         """Speichert eine Bewertung; ein unverändertes Ergebnis bleibt eine Zeile.
 
@@ -388,8 +388,9 @@ class Facts:
         Läufe, und jede Zählung über die Tabelle wäre um genau diesen Faktor
         zu hoch.
 
-        Gleich heisst: gleiche Konfiguration, gleiche Trades **und dasselbe
-        Urteil**. Dann wird die vorhandene Zeile dem aktuellen Lauf
+        Gleich heisst: gleicher Prüfpass (Fingerabdruck, Config-Hash,
+        Strategieversion), gleiche Trades **und dasselbe Urteil**. Dann wird die
+        vorhandene Zeile dem aktuellen Lauf
         zugeordnet; ``erstellt`` und ``lauf`` wandern gemeinsam, damit eine
         Zeile nie einen alten Erstellungszeitpunkt mit einem neuen Lauf trägt.
         Ein anderes Urteil ist eine neue Bewertung und wird eingefügt — die
@@ -399,29 +400,80 @@ class Facts:
         Validierungen desselben Zeitrahmens; ohne diesen Marker würde ein
         späterer Wechsel von H1 zurück auf M15 alte H1-Trades als M15-Referenz
         verwenden.
+
+        ``pruefpass`` bindet die Zeile an Daten, Konfiguration und Code; die
+        Felder und ihre Bedeutung stehen in ``docs/EVIDENZ-SCHEMA.md``. Fehlt
+        er, bleiben die Spalten leer (Altbestand oder Aufruf ohne Richter).
         """
         bericht = dict(bericht)
         tf = str(zeitrahmen or "M15").strip().upper() or "M15"
         # Der explizite Parameter ist autoritativ; ein alter Marker im Bericht
         # darf den aktuellen Zeitrahmen nicht überschreiben.
         bericht["zeitrahmen"] = tf
+        p = dict(pruefpass or {})
+        fingerabdruck = str(p.get("daten_fingerabdruck") or "")
+        daten_von = str(p.get("daten_von") or "")
+        daten_bis = str(p.get("daten_bis") or "")
+        kerzen = 0
+        if pruefpass is not None:
+            roh_kerzen = p.get("kerzen")
+            if isinstance(roh_kerzen, bool) or not isinstance(roh_kerzen, int):
+                # Dieselbe Regel wie Pruefpass.aus_teilen: 2.9 darf nicht
+                # stillschweigend zu 2 werden, sonst widersprechen sich
+                # Dataclass und Speicherpfad.
+                raise ValueError(
+                    f"Prüfpass unvollständig: kerzen "
+                    f"({roh_kerzen!r} ist keine ganze Zahl)"
+                )
+            kerzen = roh_kerzen
+        config_hash = str(p.get("config_hash") or "")
+        code_commit = str(p.get("code_commit") or "")
+        strategie_version = str(p.get("strategie_version") or "")
+        if pruefpass is not None:
+            fehlend: list[str] = []
+            for name, wert in (
+                ("daten_fingerabdruck", fingerabdruck),
+                ("daten_von", daten_von), ("daten_bis", daten_bis),
+                ("kerzen", kerzen), ("config_hash", config_hash),
+                ("strategie_version", strategie_version),
+            ):
+                if name == "kerzen":
+                    if int(wert) <= 0:
+                        fehlend.append(name)
+                elif not wert:
+                    fehlend.append(name)
+            if not code_commit and (Path(__file__).resolve().parents[2] / ".git").exists():
+                fehlend.append("code_commit")
+            if fehlend:
+                raise ValueError(
+                    "Prüfpass unvollständig: " + ", ".join(fehlend)
+                )
         with self.conn() as c:
-            gleich = self._gleiche_validierung(c, symbol, strategie, schluessel,
-                                               urteil, trades, tf)
+            gleich = self._gleiche_validierung(
+                c, symbol, strategie, schluessel, urteil, trades, tf,
+                fingerabdruck, config_hash, strategie_version,
+            )
             if gleich is not None:
                 c.execute(
                     "UPDATE validierungen SET erstellt=?, lauf=?, parameter=?,"
-                    " beschreibung=?, bericht=? WHERE id=?",
+                    " beschreibung=?, bericht=?, daten_fingerabdruck=?, daten_von=?,"
+                    " daten_bis=?, kerzen=?, config_hash=?, code_commit=?,"
+                    " strategie_version=? WHERE id=?",
                     (jetzt(), lauf, json.dumps(parameter, ensure_ascii=False), beschreibung,
-                     json.dumps(bericht, ensure_ascii=False), gleich),
+                     json.dumps(bericht, ensure_ascii=False), fingerabdruck, daten_von,
+                     daten_bis, kerzen, config_hash, code_commit, strategie_version, gleich),
                 )
                 return gleich
             cur = c.execute(
-                "INSERT INTO validierungen(erstellt,lauf,symbol,strategie,schluessel,parameter,urteil,beschreibung,bericht)"
-                " VALUES (?,?,?,?,?,?,?,?,?)",
+                "INSERT INTO validierungen(erstellt,lauf,symbol,strategie,schluessel,"
+                "parameter,urteil,beschreibung,bericht,daten_fingerabdruck,daten_von,"
+                "daten_bis,kerzen,config_hash,code_commit,strategie_version)"
+                " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                 (jetzt(), lauf, symbol, strategie, schluessel,
                  json.dumps(parameter, ensure_ascii=False),
-                 urteil, beschreibung, json.dumps(bericht, ensure_ascii=False)),
+                 urteil, beschreibung, json.dumps(bericht, ensure_ascii=False),
+                 fingerabdruck, daten_von, daten_bis, kerzen, config_hash,
+                 code_commit, strategie_version),
             )
             vid = int(cur.lastrowid or 0)
             if trades:
@@ -437,6 +489,8 @@ class Facts:
     def _gleiche_validierung(
         c: sqlite3.Connection, symbol: str, strategie: str, schluessel: str,
         urteil: str, trades: Sequence[dict[str, Any]], zeitrahmen: str,
+        daten_fingerabdruck: str = "", config_hash: str = "",
+        strategie_version: str = "",
     ) -> int | None:
         """id einer bereits gespeicherten, inhaltsgleichen Bewertung.
 
@@ -447,9 +501,14 @@ class Facts:
         bleibt nur das Urteil als Unterscheidung; feiner ist die Bewertung
         dann nicht belegt. Bestandszeilen ohne Zeitrahmen-Marker werden nicht
         als M15 behandelt und deshalb nie mit einem M15-Lauf verschmolzen.
+        Dasselbe gilt für den Prüfpass: Eine Zeile ohne Fingerabdruck ist keine
+        Zeile für einen Lauf mit Fingerabdruck, und umgekehrt. Config-Hash und
+        Strategieversion gehören ebenfalls zur Identität; eine abweichende
+        Konfiguration darf den Nachweis der früheren Zeile nicht überschreiben.
         """
         kandidaten = c.execute(
-            "SELECT id, urteil, json_extract(bericht,'$.zeitrahmen') AS zeitrahmen"
+            "SELECT id, urteil, daten_fingerabdruck, config_hash, strategie_version,"
+            " json_extract(bericht,'$.zeitrahmen') AS zeitrahmen"
             " FROM validierungen"
             " WHERE symbol=? AND strategie=? AND schluessel=? ORDER BY id",
             (symbol, strategie, schluessel),
@@ -467,6 +526,12 @@ class Facts:
             # H1-Bewertung als M15 umgeschrieben werden.
             vorhandener_tf = str(zeile["zeitrahmen"] or "").strip().upper()
             if not vorhandener_tf or vorhandener_tf != zeitrahmen:
+                continue
+            if str(zeile["daten_fingerabdruck"] or "") != daten_fingerabdruck:
+                continue
+            if str(zeile["config_hash"] or "") != config_hash:
+                continue
+            if str(zeile["strategie_version"] or "") != strategie_version:
                 continue
             vid = int(zeile["id"])
             if not neu:

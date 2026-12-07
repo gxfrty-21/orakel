@@ -172,10 +172,12 @@ def validierungen_deduplizieren(
     """Entfernt inhaltsgleiche Validierungen samt ihren Trades.
 
     Gleich sind Zeilen mit derselben Kombination aus Symbol, Strategie,
-    Schlüssel, Urteil und Trade-Liste. Je Gruppe bleibt die jüngste Zeile
-    (höchste ``id``), also die des letzten Laufs; ältere Kopien verschwinden.
-    Weil das Urteil zur Gleichheit gehört, löscht der Befehl keine abweichende
-    Bewertung. ``auswahl`` wird auf die verbliebene Zeile umgehängt.
+    Schlüssel, Urteil, Prüfpass (Fingerabdruck, Config-Hash, Strategieversion)
+    und Trade-Liste. Je Gruppe bleibt die jüngste Zeile (höchste ``id``), also
+    die des letzten Laufs; ältere Kopien verschwinden. Weil Urteil und
+    Prüfpass zur Gleichheit gehören, löscht der Befehl keine abweichende
+    Bewertung und keine andere Datenbasis. ``auswahl`` wird auf die
+    verbliebene Zeile umgehängt.
 
     Der Befehl ist idempotent: ein zweiter Aufruf entfernt nichts mehr.
     Rückgabe sind die Zähler für Bericht und Tests.
@@ -183,13 +185,25 @@ def validierungen_deduplizieren(
     ergebnis = {"gruppen": 0, "validierungen": 0, "trades": 0, "auswahl": 0}
     with closing(sqlite3.connect(Path(db_pfad), timeout=30)) as c:
         c.row_factory = sqlite3.Row
+        spalten = {str(r["name"]) for r in c.execute("PRAGMA table_info(validierungen)")}
+        felder = ["id", "symbol", "strategie", "schluessel", "urteil",
+                  "json_extract(bericht,'$.zeitrahmen') AS zeitrahmen"]
+        felder += [name for name in ("daten_fingerabdruck", "config_hash",
+                                      "strategie_version") if name in spalten]
         zeilen = list(c.execute(
-            "SELECT id, symbol, strategie, schluessel, urteil FROM validierungen"
-            " ORDER BY id"))
-        behalten: dict[tuple[str, str, str, str, str], int] = {}
+            f"SELECT {', '.join(felder)} FROM validierungen ORDER BY id"  # noqa: S608
+        ))
+        behalten: dict[tuple[str, ...], int] = {}
         for zeile in zeilen:
-            gruppe = (zeile["symbol"], zeile["strategie"], zeile["schluessel"],
-                      zeile["urteil"], _trades_signatur(c, int(zeile["id"])))
+            gruppe = (
+                str(zeile["symbol"]), str(zeile["strategie"]),
+                str(zeile["schluessel"]), str(zeile["urteil"]),
+                str(zeile["zeitrahmen"] or "").strip().upper(),
+                *(str(zeile[name] or "") if name in zeile.keys() else ""
+                  for name in ("daten_fingerabdruck", "config_hash",
+                               "strategie_version")),
+                _trades_signatur(c, int(zeile["id"])),
+            )
             behalten[gruppe] = int(zeile["id"])
         bleibt = set(behalten.values())
         raus = [int(zeile["id"]) for zeile in zeilen if int(zeile["id"]) not in bleibt]

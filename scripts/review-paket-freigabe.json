@@ -99,6 +99,10 @@
       "ziel": "dateien/docs/H1-RETEST.md"
     },
     {
+      "quelle": "docs/EVIDENZ-SCHEMA.md",
+      "ziel": "dateien/docs/EVIDENZ-SCHEMA.md"
+    },
+    {
       "quelle": "docs/MIGRATIONEN.md",
       "ziel": "dateien/docs/MIGRATIONEN.md"
     },
@@ -355,6 +359,10 @@
       "ziel": "dateien/orakel/crawler/weiterleitung.py"
     },
     {
+      "quelle": "orakel/evidenz.py",
+      "ziel": "dateien/orakel/evidenz.py"
+    },
+    {
       "quelle": "orakel/globe.py",
       "ziel": "dateien/orakel/globe.py"
     },
@@ -541,6 +549,14 @@
     {
       "quelle": "orakel/migrations/0014_latenz.down.sql",
       "ziel": "dateien/orakel/migrations/0014_latenz.down.sql"
+    },
+    {
+      "quelle": "orakel/migrations/0015_evidenz.down.sql",
+      "ziel": "dateien/orakel/migrations/0015_evidenz.down.sql"
+    },
+    {
+      "quelle": "orakel/migrations/0015_evidenz.sql",
+      "ziel": "dateien/orakel/migrations/0015_evidenz.sql"
     },
     {
       "quelle": "orakel/migrations/0014_latenz.sql",
@@ -1241,6 +1257,14 @@
     {
       "quelle": "tests/test_kosten.py",
       "ziel": "dateien/tests/test_kosten.py"
+    },
+    {
+      "quelle": "tests/test_evidenz.py",
+      "ziel": "dateien/tests/test_evidenz.py"
+    },
+    {
+      "quelle": "tests/test_evidenz_cli.py",
+      "ziel": "dateien/tests/test_evidenz_cli.py"
     },
     {
       "quelle": "tests/test_latenz.py",

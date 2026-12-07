@@ -1,0 +1,364 @@
+# Evidenz-Schema und Abnahmekriterien
+
+**Stand:** 7. Dezember 2026.
+**Geltung:** Verbindlich für jede gespeicherte Strategie-Bewertung und für die
+drei noch nicht umgesetzten Evidenzstufen Holdout-Protokoll, Schattenbuch und
+Paper-Nachweis. Der Prüfpass ist mit Migration `0015_evidenz.sql` umgesetzt;
+die übrigen Stufen sind hier festgelegt, aber noch nicht implementiert.
+
+## 1. Zweck
+
+Jede Zahl, die eine Strategie bewertet, muss auf **Daten**, **Konfiguration**
+und **Code** zurückführbar sein. Eine Bewertung ohne diese Bindung ist eine
+Meinung, kein Beleg. Das Schema beantwortet vier Fragen:
+
+1. Welche Kerzen wurden tatsächlich bewertet? (Datenfingerabdruck)
+2. Mit welchen Grenzen, Kosten und Gates? (Konfigurations-Hash)
+3. Mit welchem Code und welcher Strategielogik? (Commit, Strategieversion)
+4. Wie oft wurde der versiegelte Holdout geöffnet, und wofür?
+
+Es ändert keine Handelslogik, keine Risikogrenze, keine Positionsgrösse und
+nicht `order_freigabe`.
+
+## 2. Begriffe
+
+- **Validierung:** eine Zeile in `validierungen` mit Symbol, Strategie,
+  Parameter, Urteil und Bericht.
+- **Lauf:** die Kennung in `validierungen.lauf`. Sie gruppiert alle
+  Validierungen eines Pipeline- oder Berichtslaufs.
+- **Familie:** Symbol × Zeitrahmen × Datenzeitraum (`daten_von` bis
+  `daten_bis`). Alle Parameterkombinationen, die auf dieser Datenbasis getestet
+  wurden, gehören zu derselben Familie. Die Familie ist eine Auswertung, keine
+  eigene Tabelle: Sie wird aus `validierungen` gebildet.
+- **Prüfpass:** das Manifest einer Validierung aus Datenfingerabdruck,
+  Datenzeitraum, Kerzenzahl, Konfigurations-Hash, Commit und Strategieversion.
+- **Holdout-Öffnung:** genau ein Aufruf von `pruefe_holdout`. Nicht ein Lauf,
+  nicht eine Strategie und nicht ein Symbol.
+- **Schatten-Trade:** simulierte Buchung eines zum Urteilszeitpunkt
+  eingefrorenen Kandidaten auf Kerzen, die erst nach dem Urteil entstanden
+  sind. Keine Order, keine Auswahlwirkung.
+- **Paper-Nachweis:** vorab registrierte sequenzielle Prüfung der tatsächlichen
+  Paper-Ergebnisse mit kontrollierter Fehlerwahrscheinlichkeit.
+
+## 3. Datenmodell
+
+### 3.1 Prüfpass in `validierungen`
+
+Migration `0015_evidenz.sql` ergänzt sieben Spalten. Bestandszeilen erhalten
+leere Werte und `kerzen = 0`; sie gelten ausdrücklich **nicht** als belegt.
+Seed- und Fixture-Zeilen werden bewusst ohne Prüfpass angelegt; sie sind
+Testdaten, keine Evidenz.
+
+| Spalte | Typ | Bedeutung |
+|---|---|---|
+| `daten_fingerabdruck` | TEXT | SHA-256 über Symbol, Zeitrahmen, Zeitraum, Kerzenzahl und alle OHLCV-Zeilen |
+| `daten_von` | TEXT | erste Kerze des bewerteten Ausschnitts, UTC als `YYYY-MM-DD HH:MM:SS` |
+| `daten_bis` | TEXT | letzte Kerze des bewerteten Ausschnitts, gleiche Form |
+| `kerzen` | INTEGER | Anzahl der bewerteten Kerzen |
+| `config_hash` | TEXT | SHA-256 über die bewertungsrelevanten Konfigurationsabschnitte |
+| `code_commit` | TEXT | `git rev-parse HEAD` beim Lauf; bei verändertem Arbeitsbaum mit Suffix `-dirty`, ausserhalb eines Git-Checkouts leer |
+| `strategie_version` | TEXT | SHA-256 über Klassenname, Strategiename, Quelltext der Signal-/Rechenfunktion und Strategiemodul |
+
+Der Config-Hash wird auf der Richter-Konfiguration gebildet, also nach
+`fuer_zeitrahmen`: Jahresbasis und Mindestkerzen gehen so ein, wie der Richter
+sie tatsächlich liest. Der Prüfpass verwendet dieselbe Ableitung.
+
+### 3.2 Holdout-Protokoll (noch nicht umgesetzt)
+
+Geplante Tabelle `holdout_zugriffe`:
+
+| Spalte | Bedeutung |
+|---|---|
+| `id` | Primärschlüssel |
+| `validierung_id` | Verweis auf die geprüfte Validierung; `NULL` bei einem Fehler vor dem Speichern |
+| `lauf` | Laufkennung |
+| `symbol`, `strategie` | Gegenstand der Öffnung |
+| `parameter_hash` | SHA-256 über die kanonisch sortierten Parameter |
+| `daten_fingerabdruck` | Datenbasis der Öffnung |
+| `zweck` | `pipeline` oder `bericht` |
+| `zeit` | UTC-Zeitstempel der Öffnung |
+| `ergebnis` | `bestanden`, `abgelehnt` oder `fehler` |
+| `grund` | bei `fehler` die Ursache; sonst leer |
+
+### 3.3 Schattenbuch (noch nicht umgesetzt)
+
+Geplante Tabelle `schatten_trades`:
+
+| Spalte | Bedeutung |
+|---|---|
+| `validierung_id` | eingefrorener Kandidat |
+| `eingefroren_am` | Urteilszeitpunkt, UTC |
+| `parameter` | Parameter-JSON im Urteilszeitpunkt |
+| `strategie_version` | Version der eingefrorenen Logik |
+| `daten_fingerabdruck` | Datenbasis des Urteils |
+| `symbol`, `einstieg`, `ausstieg`, `stueck`, `netto`, `rendite_pct`, `grund` | Schatten-Trade |
+| `quelle` | immer `schatten`, nie `paper` |
+
+### 3.4 Paper-Nachweis (noch nicht umgesetzt)
+
+Geplante Tabelle `paper_nachweis`:
+
+| Spalte | Bedeutung |
+|---|---|
+| `id` | Primärschlüssel |
+| `registriert_am` | Zeitpunkt **vor** dem ersten Paper-Trade |
+| `strategie`, `symbol` | Gegenstand |
+| `hypothese` | `H0`/`H1` im Klartext |
+| `alpha`, `beta` | Fehlerwahrscheinlichkeiten |
+| `mindest_effekt` | wirtschaftlich relevante Erwartung je Trade |
+| `min_trades` | Mindeststichprobe |
+| `sigma` | eingefrorene Streuung der Backtest-Handelsrenditen |
+| `grenzen` | JSON der SPRT-Grenzen `A` und `B` |
+| `teststatistik`, `llr`, `abgeschlossen_am`, `status`, `begruendung` | Ergebnis |
+
+## 4. Datenfingerabdruck, Version 1
+
+Der Fingerabdruck ist deterministisch und plattformunabhängig:
+
+```text
+orakel-kerzen.v1
+<symbol>|<zeitrahmen>|<kerzen>|<daten_von>|<daten_bis>
+<ts>|<open>|<high>|<low>|<close>|<volume>
+...
+```
+
+- Zeitstempel werden als UTC in der Form `YYYY-MM-DD HH:MM:SS` geschrieben.
+- Preise und Volumen werden mit genau zehn Nachkommastellen geschrieben.
+- Die Zeilen werden nach Zeitstempel sortiert.
+- Gehasht wird die UTF-8-Bytesequenz mit SHA-256.
+- Der Fingerabdruck enthält **keine** Pfade, Kommentare oder Dateinamen.
+
+Ein abweichender Fingerabdruck bedeutet: Die Datenbasis ist nicht mehr
+dieselbe. Das kann eine korrigierte Kerze, ein neuer Import im Zeitraum oder
+eine gelöschte Zeile sein. In allen Fällen ist die alte Bewertung nicht mehr
+unverändert reproduzierbar.
+
+## 5. Prüfpass
+
+### 5.1 Aufruf
+
+```bash
+python -m orakel validierung --pruefen <id> --db DB-PFAD
+python -m orakel validierung --pruefen <id> --db DB-PFAD --json
+```
+
+Der Befehl liest ausschliesslich. Er öffnet die Datenbank mit `mode=ro`,
+wendet keine Migration an, liest die Validierung und die Kerzen im
+gespeicherten Zeitraum und rechnet den Fingerabdruck neu. Er schreibt keine
+Zeile, keine Auswahl und keine Order; eine alte Datenbank bleibt unverändert,
+auch wenn ihre Spalten fehlen.
+
+### 5.2 Rückgabewerte
+
+| Exit | Bedeutung |
+|---:|---|
+| `0` | Prüfpass bestanden: Fingerabdruck, Zeitraum und Kerzenzahl stimmen |
+| `1` | Prüfpass nicht bestanden oder unvollständig (fehlende Felder, Abweichung) |
+| `2` | Validierung oder Datenbank nicht gefunden oder nicht lesbar |
+
+Konfigurations-Hash und Commit werden zusätzlich berichtet. Eine Abweichung
+dort ist ein **Hinweis**, kein Fehlschlag: Die Reproduktion gilt dem
+gespeicherten Commit und der damaligen Konfiguration, nicht dem heutigen
+Arbeitsstand.
+
+### 5.3 Abnahmekriterien
+
+**P1 — Vollständigkeit.** Jede vom Pipeline-Lauf neu gespeicherte Validierung
+trägt einen nicht-leeren Fingerabdruck, `daten_von`, `daten_bis`,
+`kerzen > 0`, `config_hash` und `strategie_version`. Ein unvollständiger
+Prüfpass wird beim Speichern abgelehnt. `code_commit` darf nur ausserhalb
+eines Git-Checkouts leer sein; ein veränderter Arbeitsbaum endet auf `-dirty`.
+
+**P2 — Reproduzierbarkeit.** Für jede Zeile mit Prüfpass liefert
+`validierung --pruefen` den Exitcode `0`, solange die Kerzen im gespeicherten
+Zeitraum unverändert sind.
+
+**P3 — Tamper-Erkennung.** Wird eine OHLCV-Zeile im Zeitraum geändert, eine
+Kerze gelöscht oder der Zeitraum verschoben, liefert der Befehl Exitcode `1`
+und nennt die Abweichung.
+
+**P4 — Altbestand.** Zeilen ohne Fingerabdruck werden als «Prüfpass fehlt»
+gemeldet und nie stillschweigend als bestanden behandelt.
+
+**P5 — Deduplizierung.** Zwei Bewertungen mit unterschiedlichem Fingerabdruck
+werden nie zu einer Zeile verschmolzen, auch wenn Urteil und Trades gleich
+sind. Zur Identität gehören ausserdem Config-Hash und Strategieversion; eine
+abweichende Konfiguration überschreibt den Nachweis der früheren Zeile nicht.
+Gleicher Prüfpass und gleiches Ergebnis dürfen eine Zeile bleiben.
+`orakel-seed --deduplizieren` verwendet dieselbe Regel und löscht keine Zeile
+mit anderem Fingerabdruck.
+
+**P6 — Konfigurationsbindung.** Der Hash ändert sich, wenn sich ein
+bewertungsrelevanter Wert in `[basis]`, `[risiko]`, `[kosten]`, `[daten]`,
+`[validierung]` oder `[research]` ändert. Änderungen an `db_pfad`,
+`daten_ordner` oder `vault_ordner` ändern ihn nicht.
+
+**P7 — Strategiebindung.** Die Strategieversion ändert sich, wenn sich der
+Quelltext der Signal- oder Rechenfunktion oder des Strategiemoduls ändert.
+Zwei Aufrufe mit unverändertem Code liefern dieselbe Version.
+
+**P8 — Keine Nebenwirkung.** Der Prüfpass ändert weder Urteil noch Auswahl,
+Risiko, Menge, Stop oder `order_freigabe`.
+
+**P9 — Lesen ohne Migration.** `validierung --pruefen` öffnet die Datenbank
+nur mit `mode=ro`, legt keine Tabellen oder Spalten an, erzeugt keine
+Sicherungskopie und verändert keine Datenzeilen oder die Hauptdatei. SQLite
+kann im selben Verzeichnis `-wal`/`-shm`-Nebendateien anlegen; das ist kein
+Schreiben in die Evidenz. Fehlen die Prüfpass-Spalten, meldet der Befehl
+«Prüfpass fehlt» mit Exitcode 1.
+
+## 6. Holdout-Protokoll
+
+### 6.1 Abnahmekriterien
+
+**H1 — Eine Zeile je Öffnung.** Jeder Aufruf von `pruefe_holdout` schreibt
+genau eine Zeile, auch wenn die Prüfung mit einem Fehler endet. Ist noch keine
+`validierung_id` vorhanden, wird die Zeile mit `validierung_id = NULL`, dem
+Zweck, dem Zeitpunkt, `ergebnis = 'fehler'` und `grund` geschrieben.
+
+**H2 — Vollständige Bindung.** Die Zeile nennt Validierung (oder ausdrücklich
+NULL), Lauf, Symbol, Strategie, Parameter-Hash, Datenfingerabdruck, Zweck
+(`pipeline` oder `bericht`) und Zeitpunkt.
+
+**H3 — Fail-closed.** Kann die Zeile nicht geschrieben werden, gilt die
+Holdout-Prüfung als nicht belegt; der Lauf protokolliert den Fehler, bricht
+die Öffnung ab und wertet sie nicht als bestanden. Der Holdout wird nie
+stillschweigend ohne Protokoll geöffnet.
+
+**H4 — Sichtbarkeit.** Der Strategie-Bericht nennt je Datenbasis und Strategie,
+wie oft der Holdout geöffnet wurde, getrennt nach `pipeline` und `bericht`.
+
+**H5 — Aufbewahrung.** Zugriffe bleiben mindestens so lange erhalten wie die
+zugehörige Validierung. Sie werden nicht mit der Validierung gelöscht, solange
+diese noch referenziert wird.
+
+**H6 — Unveränderte Gates.** Das Protokoll ändert keine Schwelle, keinen
+Parameter und keine Auswahl. Es macht Öffnungen nur sichtbar.
+
+## 7. Schattenbuch
+
+### 7.1 Einfrierzeitpunkt
+
+Parameter, Strategieversion und Datenfingerabdruck werden **im Moment des
+Urteils** gespeichert. Spätere Änderungen am Research-Raster ändern den
+Schattenkandidaten nicht. Es werden nur Kerzen verwendet, deren Zeitstempel
+**nach** dem Urteilszeitpunkt liegt; eine rückwirkende Befüllung ist unzulässig.
+
+### 7.2 Auswertung
+
+- Mindestens **25 Schatten-Trades** oder **sechs Monate** ab dem Urteil,
+  je nachdem, was zuerst erreicht ist.
+- Kennzahlen: Shadow-Profit-Factor, Trefferquote, maximaler Drawdown und
+  Nettorendite. Der Vergleichsbenchmark ist Kaufen und Halten im selben
+  Zeitraum.
+- **Falschnegativrate:** Anteil der abgelehnten Kandidaten, die vorwärts
+  gleichzeitig `Profit Factor >= 1,15`, mindestens 25 Trades und eine positive
+  Nettorendite gegenüber dem Benchmark erreichen.
+
+### 7.3 Abnahmekriterien
+
+**S1 — Jeder Kandidat.** Jede bewertete Strategie erhält einen eingefrorenen
+Schatteneintrag, unabhängig vom Urteil.
+
+**S2 — Keine Order.** Schatten-Trades werden nie gebucht, nie an das Risiko
+gegeben und nie in `trades` oder `entscheide` geschrieben.
+
+**S3 — Vorab definierte Metriken.** Schwelle, Mindesttrades, Fenster und
+Benchmark stehen vor dem ersten Schatten-Trade fest.
+
+**S4 — Auswertbarkeit.** Nach dem Fenster ist die Falschnegativrate ohne
+nachträgliche Parameterwahl berechenbar.
+
+**S5 — Kein Look-Ahead.** Kein Schatten-Trade verwendet eine Kerze, die zum
+Zeitpunkt seiner Entscheidung noch nicht abgeschlossen war.
+
+## 8. Paper-Nachweis
+
+### 8.1 Vorab-Registrierung
+
+Vor dem ersten Paper-Trade einer Strategie werden festgelegt:
+
+- **H0:** Erwartung je Trade ist `<= 0`.
+- **H1:** Erwartung je Trade ist mindestens der wirtschaftlich relevante
+  Mindesteffekt. Der Mindesteffekt wird aus dem Backtest abgeleitet und
+  **vor** der Paper-Phase eingefroren.
+- **Alpha:** 0,05 einseitig. **Beta:** 0,20.
+- **Grenzen:** SPRT-Grenzen, die sich aus Alpha, Beta und Mindesteffekt
+  ergeben. Der Nachweis verwendet **SPRT**, keinen Bayes-Faktor; damit ist die
+  Entscheidungsregel eindeutig.
+- **Mindeststichprobe:** mindestens 25 Paper-Trades oder sechs Monate.
+
+### 8.1.1 SPRT-Regel
+
+Je Paper-Trade wird die Nettorendite `x_i` als Anteil des Kontos beim Einstieg
+festgehalten. `mu0 = 0`, `mu1 = mindest_effekt`; `sigma` ist die Streuung der
+Handelsrenditen aus dem Backtest und wird mit der Registrierung eingefroren.
+Die Log-Likelihood-Ratio nach `n` Trades ist
+
+```text
+LLR_n = sum_{i=1..n} ((mu1 - mu0) / sigma^2) * (x_i - (mu0 + mu1) / 2)
+A     = ln((1 - beta) / alpha)
+B     = ln(beta / (1 - alpha))
+```
+
+- `LLR_n >= A`: `stop`, Entscheidung `H1`.
+- `LLR_n <= B`: `stop`, Entscheidung `H0`.
+- Sonst `weiter`; vor `min_trades` wird nie `stop` gemeldet, sondern `unklar`.
+- `unklar` gilt ausserdem bei fehlenden Trades, `sigma <= 0` oder nicht
+  endlichen Werten.
+
+Testvektor: `alpha = 0,05`, `beta = 0,20`, `mu1 = 0,01`, `sigma = 0,02`
+ergibt `A = 2,7726` und `B = -1,5581`. Bei `x_i = 0,02` wächst `LLR` je Trade
+um `0,375`; nach acht Trades ist `A` rechnerisch überschritten. Bei `x_i = 0`
+sinkt `LLR` je Trade um `0,125`; nach 13 Trades ist `B` rechnerisch
+unterschritten. `stop` wird wegen `min_trades = 25` erst danach gemeldet; bis
+dahin bleibt der Zustand `unklar`. Die Zahlen sind auf vier Nachkommastellen
+gerundet; die Implementierung rechnet ungerundet.
+
+### 8.2 Abnahmekriterien
+
+**N1 — Registrierung vor dem ersten Trade.** Die Registrierung liegt
+zeitlich vor dem ersten Paper-Trade; eine nachträgliche Registrierung ist
+ungültig.
+
+**N2 — Gespeicherte Grenzen.** Alpha, Beta, Mindesteffekt, Mindeststichprobe,
+`sigma`, Teststatistik `LLR`, Grenzen `A`/`B` und die Entscheidung stehen in
+der Datenbank und im Bericht.
+
+**N3 — Nur gespeicherte Trades.** Die Auswertung liest ausschliesslich
+gebuchte Paper-Trades; fehlende Daten bleiben leer und werden nicht geschätzt.
+
+**N4 — Drei Zustände.** Der Nachweis kennt `weiter`, `stop` und `unklar`.
+`stop` beendet die Phase und nennt die Entscheidung `H0` oder `H1`; `weiter`
+verlängert sie bis zur nächsten Grenze, `unklar` verlangt mehr Daten. Vor
+`min_trades` ist `stop` unzulässig.
+
+**N5 — Keine Nebenwirkung.** Der Nachweis ändert keine Order, keinen Stop,
+keine Menge und keine Risikogrenze. Ein `stop` ist eine Aussage über die
+Evidenz, kein Handelseingriff.
+
+## 9. Umsetzungsstand und Reihenfolge
+
+| Stufe | Stand | Abhängigkeit |
+|---|---|---|
+| Prüfpass | umgesetzt mit `0015_evidenz.sql` | keine |
+| Holdout-Protokoll | festgelegt, nicht umgesetzt | Prüfpass (Datenfingerabdruck) |
+| Forschungsregister/Familie | festgelegt in Abschnitt 2, Auswertung offen | Prüfpass |
+| Schattenbuch | festgelegt, nicht umgesetzt | Prüfpass, reale Kerzen |
+| Paper-Nachweis | festgelegt, nicht umgesetzt | Prüfpass, Paper-Trades |
+
+Die Reihenfolge ist bewusst: Ohne Datenfingerabdruck ist keine der späteren
+Stufen an eine konkrete Datenbasis gebunden. Das Holdout-Protokoll folgt
+direkt nach dem Prüfpass, weil es dieselbe Zeile und denselben Fingerabdruck
+verwendet.
+
+## 10. Prüfbefehle
+
+```bash
+python -m pytest -q tests/test_evidenz.py tests/test_evidenz_cli.py
+python -m orakel validierung --pruefen 1 --db DB-PFAD
+python scripts/pruefe_doku.py
+git diff --check
+```
+
+Ein Prüfpass ohne diese Befehle gilt nicht als abgenommen.

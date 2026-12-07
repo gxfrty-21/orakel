@@ -11,6 +11,10 @@ import pandas as pd
 
 from . import agents as agenten
 from .config import Config, RisikoGrenzen, load_config
+from .evidenz import (
+    Pruefpass, code_commit, config_hash_fuer_lauf, fingerabdruck_aus_df,
+    strategie_version,
+)
 from .kern.datenimport import (
     ImportErgebnis, ParallelerImport, frische_text, importiere_datei,
 )
@@ -271,10 +275,14 @@ def lauf(
         cfg, db, quelle, frisch=frisch, max_alter_stunden=max_alter_stunden)
     qualitaet: list[dict[str, Any]] = []
     daten: dict[str, pd.DataFrame] = {}
+    fingerabdruecke: dict[str, dict[str, Any]] = {}
+    lauf_commit = code_commit()
+    lauf_config = config_hash_fuer_lauf(cfg)
 
     for symbol in symbole:
         df = df_aus_db(db.kerzen(symbol, zeitrahmen))
         daten[symbol] = df
+        fingerabdruecke[symbol] = fingerabdruck_aus_df(df, symbol, zeitrahmen)
         q = pruefe_daten(df, symbol, cfg, timeframe=zeitrahmen)
         qualitaet.append(q.als_dict())
         if not q.ok:
@@ -351,10 +359,14 @@ def lauf(
     for symbol, liste in roh.items():
         for u, strategie in liste:
             d = u.als_dict()
+            pruefpass = Pruefpass.aus_teilen(
+                fingerabdruecke.get(symbol, {}), lauf_config, lauf_commit,
+                strategie_version(strategie),
+            ).als_dict()
             vid = db.validierung_speichern(
                 symbol, strategie.name, u.schluessel, u.parameter, u.urteil,
                 strategie.beschreibung, d, u.trades, lauf=lauf_id,
-                zeitrahmen=cfg.richter_zeitrahmen,
+                zeitrahmen=cfg.richter_zeitrahmen, pruefpass=pruefpass,
             )
             d["validierung_id"] = vid
             urteil_liste.append(d)
