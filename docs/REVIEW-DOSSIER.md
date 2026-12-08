@@ -228,13 +228,14 @@ belegte Kandidatenliste, keine feststehende Wahrheit. Prüfe sie gegen den Code.
 
 > **Nachtrag 08.12.2026 (Dossier-Abgleich und Gegenprobe):** Die Abschnitte 3
 > und 4.2 nennen wieder den Stand dieses Branches: sechs mypy-Module,
-> 303 Backtick-Pfade, 1.125 Tests und ein einheitliches Messdatum. Der
-> Backup-Test prüft jetzt beide Seiten der Behaltefrist: 30 Tage alter und
-> 25 Stunden alter Bestand verschwindet, 24 Stunden alter und 23 Stunden
-> alter bleibt stehen; alle Zeitstempel hängen an `JETZT`, nicht an der
-> Wanduhr. Lokal unter Windows gemessen: 1.125 bestandene Tests,
-> 18.815 Statements, 79,72 % Coverage, 93,74 % in den vier Kernmodulen,
-> 57.957 Python-Zeilen und 384 versionierte Dateien.
+> 304 Backtick-Pfade, 1.125 Tests und ein einheitliches Messdatum; auch §6.5
+> (`orakel/kern/db.py`, 1.831 Zeilen) und der Merge-Stand in §4.4 (#376 bis
+> #378) folgen der Messung. Der Backup-Test prüft jetzt beide Seiten der
+> Behaltefrist: 30 Tage alter und 25 Stunden alter Bestand verschwindet,
+> 24 Stunden alter und 23 Stunden alter bleibt stehen; alle Zeitstempel
+> hängen an `JETZT`, nicht an der Wanduhr. Lokal unter Windows gemessen:
+> 1.125 bestandene Tests, 18.815 Statements, 79,72 % Coverage, 93,74 % in
+> den vier Kernmodulen, 57.957 Python-Zeilen und 384 versionierte Dateien.
 
 ## 0. Auftrag an die reviewende KI
 
@@ -380,7 +381,7 @@ Fünf Dateien mit mindestens 40 Statements liegen unter 50 % Coverage.
 |---|---|
 | `ruff check .` | **All checks passed** (Exit 0) |
 | `mypy` | **Success: no issues found in 6 source files** (Exit 0) |
-| Doku-Prüfung | **OK**: 45 Dateien inkl. diesem Dossier, 130 relative Links, 10 Ankerlinks, 303 Backtick-Pfade, 12 datierte Dokumente ohne Pfadprüfung, 0 Befunde |
+| Doku-Prüfung | **OK**: 45 Dateien inkl. diesem Dossier, 130 relative Links, 10 Ankerlinks, 304 Backtick-Pfade, 12 datierte Dokumente ohne Pfadprüfung, 0 Befunde |
 | `git diff --check` | Exit 0 |
 
 Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
@@ -460,7 +461,7 @@ Längste Funktionen (nur `orakel/`):
   im jeweiligen Pull Request.
 - Offene GitHub-Issues: **keine** (Stand 05.12.2026).
 - Der aktuelle Messstand liegt auf dem Branch dieses Pull Requests, dem
-  Stand nach den Merges #367 bis #370; die Check-Runs dazu stehen im Pull
+  Stand nach den Merges #376 bis #378; die Check-Runs dazu stehen im Pull
   Request. Der frühere Mess-Commit `67153fb` liegt auf `main`, `f3298d4`
   auf dem Branch `feature/trade-panel-verlauf`.
 
@@ -594,7 +595,7 @@ dort später und teurer gefunden.
 
 ### 6.5 Hotspots und Kopplung
 
-**Befund:** `orakel/kern/db.py` hat 1.753 Zeilen, `transport_client.py` 1.349,
+**Befund:** `orakel/kern/db.py` hat 1.831 Zeilen, `transport_client.py` 1.349,
 `web.py` 991. Die längsten Funktionen liegen bei 797, 421 und 329 Zeilen.
 Große Dateien sind nicht automatisch schlecht, erschweren aber Review,
 Testisolation und sichere Änderungen.
