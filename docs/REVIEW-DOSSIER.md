@@ -228,13 +228,13 @@ belegte Kandidatenliste, keine feststehende Wahrheit. Prüfe sie gegen den Code.
 
 > **Nachtrag 08.12.2026 (Dossier-Abgleich und Gegenprobe):** Die Abschnitte 3
 > und 4.2 nennen wieder den Stand dieses Branches: sechs mypy-Module,
-> 301 Backtick-Pfade, 1.125 Tests und ein einheitliches Messdatum. Der
+> 303 Backtick-Pfade, 1.125 Tests und ein einheitliches Messdatum. Der
 > Backup-Test prüft jetzt beide Seiten der Behaltefrist: 30 Tage alter und
-> 25 Stunden alter Bestand verschwindet, 23 Stunden alter Bestand bleibt
-> stehen; alle Zeitstempel hängen an `JETZT`, nicht an der Wanduhr. Lokal
-> unter Windows gemessen: 1.125 bestandene Tests, 18.815 Statements, 79,72 %
-> Coverage, 93,74 % in den vier Kernmodulen, 57.956 Python-Zeilen und 384
-> versionierte Dateien.
+> 25 Stunden alter Bestand verschwindet, 24 Stunden alter und 23 Stunden
+> alter bleibt stehen; alle Zeitstempel hängen an `JETZT`, nicht an der
+> Wanduhr. Lokal unter Windows gemessen: 1.125 bestandene Tests,
+> 18.815 Statements, 79,72 % Coverage, 93,74 % in den vier Kernmodulen,
+> 57.957 Python-Zeilen und 384 versionierte Dateien.
 
 ## 0. Auftrag an die reviewende KI
 
@@ -309,7 +309,7 @@ Details: [ARCHITEKTUR-KERN.md](ARCHITEKTUR-KERN.md).
 | Python | 3.12.10 im lokalen `.venv` |
 | CPUs | 14 |
 | Messzeitpunkt | 08.12.2026, Windows lokal auf dem Arbeitsstand dieses Pull Requests; Linux-CI-Wert aus dem Coverage-Job dieses Pull Requests |
-| Suite | 1.125 Tests, 258,61 s Wanduhrzeit (Lauf mit Coverage) |
+| Suite | 1.125 Tests, 246,04 s Wanduhrzeit (Lauf mit Coverage) |
 | Datenbank | SQLite, WAL, ein schreibender Prozess |
 
 Die Laufzeit ist maschinen- und cacheabhängig. Sie ist keine Zusage für CI
@@ -380,7 +380,7 @@ Fünf Dateien mit mindestens 40 Statements liegen unter 50 % Coverage.
 |---|---|
 | `ruff check .` | **All checks passed** (Exit 0) |
 | `mypy` | **Success: no issues found in 6 source files** (Exit 0) |
-| Doku-Prüfung | **OK**: 45 Dateien inkl. diesem Dossier, 130 relative Links, 10 Ankerlinks, 301 Backtick-Pfade, 12 datierte Dokumente ohne Pfadprüfung, 0 Befunde |
+| Doku-Prüfung | **OK**: 45 Dateien inkl. diesem Dossier, 130 relative Links, 10 Ankerlinks, 303 Backtick-Pfade, 12 datierte Dokumente ohne Pfadprüfung, 0 Befunde |
 | `git diff --check` | Exit 0 |
 
 Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
@@ -402,7 +402,7 @@ Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
 |---|---|
 | Versionierte Dateien (Mess-Commit) | 384 |
 | Python-Dateien | 193 |
-| Python-Zeilen | 57.956 |
+| Python-Zeilen | 57.957 |
 | Testdateien | 94 |
 | JavaScript-Dateien (`.js`) / ES-Module (`.mjs`) | 26 / 16 |
 | CSS / HTML | 10 / 11 (von den 11 HTML-Dateien sind 10 Test-Fixtures unter `tests/fixtures/crawler_site/`; Anwendungscode ist nur `orakel/web/static/index.html`) |
@@ -702,7 +702,7 @@ Linux/macOS im Projekt:
 git diff --check
 ```
 
-Erwartete Größenordnung auf dieser Maschine: 1.125 Tests in rund 210 s,
+Erwartete Größenordnung auf dieser Maschine: 1.125 Tests in rund 250 s,
 Gesamt-Coverage 79,72 % unter Windows, Kern 93,74 %; der Linux-CI-Wert dieses
 Arbeitsstands wird im Coverage-Job nachgemessen.
 Die Dossier-Prüfung meldet `Dossier-Zahlen OK`; sie vergleicht Testzahl,

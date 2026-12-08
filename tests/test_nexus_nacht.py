@@ -203,8 +203,9 @@ def test_backup_entfernt_alte_dateien(tmp_path):
     # Beiwerk, _backup entscheidet allein über die mtime.
     alt = ordner / "orakel-alt.db"
     knapp = ordner / "orakel-knapp.db"
+    grenze = ordner / "orakel-grenze.db"
     frisch = ordner / "orakel-frisch.db"
-    for datei, stunden in ((alt, 30 * 24), (knapp, 25), (frisch, 23)):
+    for datei, stunden in ((alt, 30 * 24), (knapp, 25), (grenze, 24), (frisch, 23)):
         datei.write_bytes(b"bestand")
         zeit = (JETZT - timedelta(hours=stunden)).timestamp()
         os.utime(datei, (zeit, zeit))
@@ -212,11 +213,11 @@ def test_backup_entfernt_alte_dateien(tmp_path):
     ergebnis = _backup(db, ordner, JETZT, behalten_tage=1)
     assert ergebnis["integrity"] == "ok"
     assert ergebnis["erstellt"].startswith("2026-11-09")
-    # Die Frist von einem Tag entscheidet, nicht das Alter im Allgemeinen:
-    # 25 Stunden alte Dateien verschwinden, 23 Stunden alte bleiben stehen.
+    # Die Frist von genau einem Tag entscheidet: ältere Dateien verschwinden,
+    # die Grenze selbst und alles Jüngere bleibt stehen.
     assert set(ergebnis["entfernt"]) == {"orakel-alt.db", "orakel-knapp.db"}
     assert not alt.exists() and not knapp.exists()
-    assert frisch.exists()
+    assert grenze.exists() and frisch.exists()
 
 
 def test_dns_pruefung_meldet_fehler_statt_ausnahme():
