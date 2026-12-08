@@ -226,6 +226,17 @@ belegte Kandidatenliste, keine feststehende Wahrheit. Prüfe sie gegen den Code.
 > 79,72 % Coverage, 93,74 % in den vier Kernmodulen, 57.951 Python-Zeilen und
 > 384 versionierte Dateien.
 
+> **Nachtrag 08.12.2026 (Dossier-Abgleich und Gegenprobe):** Die Abschnitte 3
+> und 4.2 nennen wieder den Stand dieses Branches: sechs mypy-Module,
+> 304 Backtick-Pfade, 1.125 Tests und ein einheitliches Messdatum; auch §6.5
+> (`orakel/kern/db.py`, 1.831 Zeilen) und der Merge-Stand in §4.4 (#376 bis
+> #378) folgen der Messung. Der Backup-Test prüft jetzt beide Seiten der
+> Behaltefrist: 30 Tage alter und 25 Stunden alter Bestand verschwindet,
+> 24 Stunden alter und 23 Stunden alter bleibt stehen; alle Zeitstempel
+> hängen an `JETZT`, nicht an der Wanduhr. Lokal unter Windows gemessen:
+> 1.125 bestandene Tests, 18.815 Statements, 79,72 % Coverage, 93,74 % in
+> den vier Kernmodulen, 57.957 Python-Zeilen und 384 versionierte Dateien.
+
 ## 0. Auftrag an die reviewende KI
 
 Lies zuerst dieses Dossier, dann die in Abschnitt 7 genannten Dateien. Bewerte
@@ -298,8 +309,8 @@ Details: [ARCHITEKTUR-KERN.md](ARCHITEKTUR-KERN.md).
 | Betriebssystem | Windows 11 (Build 10.0.26300), AMD64 |
 | Python | 3.12.10 im lokalen `.venv` |
 | CPUs | 14 |
-| Messzeitpunkt | 07.12.2026, Windows lokal auf dem aktuellen Arbeitsstand; Linux-CI-Wert zuletzt am 06.12.2026 |
-| Suite | 1.103 Tests, 251,64 s Wanduhrzeit (Lauf mit Coverage) |
+| Messzeitpunkt | 08.12.2026, Windows lokal auf dem Arbeitsstand dieses Pull Requests; Linux-CI-Wert aus dem Coverage-Job dieses Pull Requests |
+| Suite | 1.125 Tests, 246,04 s Wanduhrzeit (Lauf mit Coverage) |
 | Datenbank | SQLite, WAL, ein schreibender Prozess |
 
 Die Laufzeit ist maschinen- und cacheabhängig. Sie ist keine Zusage für CI
@@ -307,11 +318,10 @@ oder Produktion.
 
 ## 4. Gemessene Fakten
 
-Alle Werte wurden am 07.12.2026 mit den Befehlen aus Abschnitt 8 auf dem
-aktuellen Arbeitsstand erhoben. Der Windows-Wert stammt aus dem lokalen Lauf
-mit JUnit- und Coverage-Bericht; der Linux-CI-Wert ist der letzte vorhandene
-CI-Stand und wurde für diese Änderung nicht neu gemessen. Coverage zählt
-Statements, nicht Verhalten.
+Alle Werte wurden am 08.12.2026 mit den Befehlen aus Abschnitt 8 auf dem
+Arbeitsstand dieses Pull Requests erhoben. Der Windows-Wert stammt aus dem
+lokalen Lauf mit JUnit- und Coverage-Bericht, der Linux-CI-Wert aus dem
+Coverage-Job dieses Pull Requests. Coverage zählt Statements, nicht Verhalten.
 
 ### 4.1 Tests und Coverage
 
@@ -370,16 +380,18 @@ Fünf Dateien mit mindestens 40 Statements liegen unter 50 % Coverage.
 | Prüfung | Ergebnis |
 |---|---|
 | `ruff check .` | **All checks passed** (Exit 0) |
-| `mypy` | **Success: no issues found in 4 source files** (Exit 0) |
-| Doku-Prüfung | **OK**: 45 Dateien inkl. diesem Dossier, 130 relative Links, 10 Ankerlinks, 298 Backtick-Pfade, 12 datierte Dokumente ohne Pfadprüfung, 0 Befunde |
+| `mypy` | **Success: no issues found in 6 source files** (Exit 0) |
+| Doku-Prüfung | **OK**: 45 Dateien inkl. diesem Dossier, 130 relative Links, 10 Ankerlinks, 304 Backtick-Pfade, 12 datierte Dokumente ohne Pfadprüfung, 0 Befunde |
 | `git diff --check` | Exit 0 |
 
 Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
 
-- mypy prüft nur `paper.py`, `risk.py`, `backtest.py`, `judge.py` und deren
-  Kernimporte. Web, Company, Nexus, Scheduler und Skripte bleiben außen vor.
+- mypy prüft nur die vier entscheidenden Kernmodule (`paper.py`, `risk.py`,
+  `backtest.py`, `judge.py`) und die beiden Evidenzmodule (`evidenz.py`,
+  `holdout.py`) samt deren Kernimporten. Web, Company, Nexus, Scheduler und
+  Skripte bleiben außen vor.
 - ruff nutzt eine **Schuldenliste**: 24 `per-file-ignores`-Einträge (19
-  Module in `orakel/`, 4 Soak-Skripte, `tests/**`) sowie 124
+  Module in `orakel/`, 4 Soak-Skripte, `tests/**`) sowie 134
   `noqa`-Kommentare. Neue blinde Fänge außerhalb der Liste lassen die CI
   scheitern; der Altbestand bleibt erlaubt.
 - Es gibt keine Abhängigkeitsprüfung (`pip-audit` oder vergleichbar). Das
@@ -391,7 +403,7 @@ Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
 |---|---|
 | Versionierte Dateien (Mess-Commit) | 384 |
 | Python-Dateien | 193 |
-| Python-Zeilen | 57.951 |
+| Python-Zeilen | 57.957 |
 | Testdateien | 94 |
 | JavaScript-Dateien (`.js`) / ES-Module (`.mjs`) | 26 / 16 |
 | CSS / HTML | 10 / 11 (von den 11 HTML-Dateien sind 10 Test-Fixtures unter `tests/fixtures/crawler_site/`; Anwendungscode ist nur `orakel/web/static/index.html`) |
@@ -449,7 +461,7 @@ Längste Funktionen (nur `orakel/`):
   im jeweiligen Pull Request.
 - Offene GitHub-Issues: **keine** (Stand 05.12.2026).
 - Der aktuelle Messstand liegt auf dem Branch dieses Pull Requests, dem
-  Stand nach den Merges #367 bis #370; die Check-Runs dazu stehen im Pull
+  Stand nach den Merges #376 bis #378; die Check-Runs dazu stehen im Pull
   Request. Der frühere Mess-Commit `67153fb` liegt auf `main`, `f3298d4`
   auf dem Branch `feature/trade-panel-verlauf`.
 
@@ -562,8 +574,9 @@ Buchung ist schwer zu bemerken und schwer zu reparieren.
 
 ### 6.4 Typ- und Lint-Schulden außerhalb des Kerns
 
-**Befund:** mypy prüft vier Kernmodule. 24 `per-file-ignores` und 124
-`noqa`-Kommentare erlauben breite Fänge und stilles Schlucken im Altbestand.
+**Befund:** mypy prüft sechs Dateien: die vier Kernmodule und die beiden
+Evidenzmodule. 24 `per-file-ignores`-Einträge und 134 `noqa`-Kommentare
+erlauben breite Fänge und stilles Schlucken im Altbestand.
 Das ist bewusst als Schuldenliste dokumentiert, aber es verdeckt Fehler.
 
 **Warum wichtig:** Genau die Module mit schwacher Coverage (Web, Scheduler,
@@ -582,7 +595,7 @@ dort später und teurer gefunden.
 
 ### 6.5 Hotspots und Kopplung
 
-**Befund:** `orakel/kern/db.py` hat 1.753 Zeilen, `transport_client.py` 1.349,
+**Befund:** `orakel/kern/db.py` hat 1.831 Zeilen, `transport_client.py` 1.349,
 `web.py` 991. Die längsten Funktionen liegen bei 797, 421 und 329 Zeilen.
 Große Dateien sind nicht automatisch schlecht, erschweren aber Review,
 Testisolation und sichere Änderungen.
@@ -690,7 +703,7 @@ Linux/macOS im Projekt:
 git diff --check
 ```
 
-Erwartete Größenordnung auf dieser Maschine: 1.125 Tests in rund 210 s,
+Erwartete Größenordnung auf dieser Maschine: 1.125 Tests in rund 250 s,
 Gesamt-Coverage 79,72 % unter Windows, Kern 93,74 %; der Linux-CI-Wert dieses
 Arbeitsstands wird im Coverage-Job nachgemessen.
 Die Dossier-Prüfung meldet `Dossier-Zahlen OK`; sie vergleicht Testzahl,

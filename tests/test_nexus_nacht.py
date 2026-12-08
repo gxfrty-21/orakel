@@ -198,20 +198,26 @@ def test_backup_entfernt_alte_dateien(tmp_path):
 
     ordner = tmp_path / "backups"
     ordner.mkdir()
-    alt = ordner / "orakel-2020-01-01.db"
-    alt.write_bytes(b"alt")
-    # Die mtime hängt am festen JETZT, nicht an der Wanduhr. Sonst kippt der
-    # Test, sobald die reale Zeit den Anker überholt: die Datei wäre dann
-    # jünger als die Grenze und bliebe stehen.
-    altzeit = (JETZT - timedelta(days=30)).timestamp()
-    import os
-    os.utime(alt, (altzeit, altzeit))
+    # Alle Zeitstempel hängen am festen JETZT, nicht an der Wanduhr; sonst
+    # kippt der Test, sobald die reale Zeit den Anker überholt. Die Namen sind
+    # Beiwerk, _backup entscheidet allein über die mtime.
+    alt = ordner / "orakel-alt.db"
+    knapp = ordner / "orakel-knapp.db"
+    grenze = ordner / "orakel-grenze.db"
+    frisch = ordner / "orakel-frisch.db"
+    for datei, stunden in ((alt, 30 * 24), (knapp, 25), (grenze, 24), (frisch, 23)):
+        datei.write_bytes(b"bestand")
+        zeit = (JETZT - timedelta(hours=stunden)).timestamp()
+        os.utime(datei, (zeit, zeit))
 
     ergebnis = _backup(db, ordner, JETZT, behalten_tage=1)
     assert ergebnis["integrity"] == "ok"
     assert ergebnis["erstellt"].startswith("2026-11-09")
-    assert "orakel-2020-01-01.db" in ergebnis["entfernt"]
-    assert not alt.exists()
+    # Die Frist von genau einem Tag entscheidet: ältere Dateien verschwinden,
+    # die Grenze selbst und alles Jüngere bleibt stehen.
+    assert set(ergebnis["entfernt"]) == {"orakel-alt.db", "orakel-knapp.db"}
+    assert not alt.exists() and not knapp.exists()
+    assert grenze.exists() and frisch.exists()
 
 
 def test_dns_pruefung_meldet_fehler_statt_ausnahme():
