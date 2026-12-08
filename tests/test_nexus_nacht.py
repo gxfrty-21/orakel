@@ -6,7 +6,6 @@ import shutil
 import sqlite3
 import subprocess
 import threading
-import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -201,7 +200,10 @@ def test_backup_entfernt_alte_dateien(tmp_path):
     ordner.mkdir()
     alt = ordner / "orakel-2020-01-01.db"
     alt.write_bytes(b"alt")
-    altzeit = time.time() - 60 * 60 * 24 * 30
+    # Die mtime hängt am festen JETZT, nicht an der Wanduhr. Sonst kippt der
+    # Test, sobald die reale Zeit den Anker überholt: die Datei wäre dann
+    # jünger als die Grenze und bliebe stehen.
+    altzeit = (JETZT - timedelta(days=30)).timestamp()
     import os
     os.utime(alt, (altzeit, altzeit))
 

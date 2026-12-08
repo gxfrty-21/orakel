@@ -1,6 +1,6 @@
 # Review-Dossier Orakel
 
-**Stand:** 7. Dezember 2026, Windows-Messstand und Linux-CI-Coverage auf
+**Stand:** 8. Dezember 2026, Windows-Messstand und Linux-CI-Coverage auf
 dem Branch dieses Pull Requests; der Windows-Messlauf entstand auf dem
 Arbeitsstand dieses Pull Requests.
 **Zweck:** Eine externe KI soll das Repository realistisch einschätzen und die
@@ -216,6 +216,16 @@ belegte Kandidatenliste, keine feststehende Wahrheit. Prüfe sie gegen den Code.
 > versionierte Dateien (193 Python-, 94 Testdateien, 26 JavaScript-Dateien,
 > 16 ES-Module, 45 Markdown-Dateien).
 
+> **Nachtrag 08.12.2026 (Backup-Test am festen Anker):** Der Test
+> `test_backup_entfernt_alte_dateien` setzt die mtime des Alt-Backups jetzt
+> relativ zu `JETZT` statt zur Wanduhr. Zuvor kippte er am 08.12.2026 um
+> 02:30 UTC, als die reale Zeit den festen Anker überholte und die Datei
+> dadurch jünger als die Behaltefrist wirkte; `main` war seither rot. Der
+> Produktivcode in `orakel/nexus/nacht.py` war korrekt und bleibt unverändert,
+> die Testzahl bleibt 1.125. Lokal unter Windows gemessen: 18.815 Statements,
+> 79,72 % Coverage, 93,74 % in den vier Kernmodulen, 57.951 Python-Zeilen und
+> 384 versionierte Dateien.
+
 ## 0. Auftrag an die reviewende KI
 
 Lies zuerst dieses Dossier, dann die in Abschnitt 7 genannten Dateien. Bewerte
@@ -381,7 +391,7 @@ Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
 |---|---|
 | Versionierte Dateien (Mess-Commit) | 384 |
 | Python-Dateien | 193 |
-| Python-Zeilen | 57.949 |
+| Python-Zeilen | 57.951 |
 | Testdateien | 94 |
 | JavaScript-Dateien (`.js`) / ES-Module (`.mjs`) | 26 / 16 |
 | CSS / HTML | 10 / 11 (von den 11 HTML-Dateien sind 10 Test-Fixtures unter `tests/fixtures/crawler_site/`; Anwendungscode ist nur `orakel/web/static/index.html`) |
