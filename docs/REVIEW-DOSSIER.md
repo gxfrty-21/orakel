@@ -204,6 +204,18 @@ belegte Kandidatenliste, keine feststehende Wahrheit. Prüfe sie gegen den Code.
 > 45 Markdown-Dateien). Im Linux-CI dieses Pull Requests gemessen:
 > 79,39 % Coverage.
 
+> **Nachtrag 07.12.2026 (Holdout-Protokoll):** Migration 0016 hält jede
+> Öffnung des versiegelten Holdouts in `holdout_zugriffe` fest: Lauf, Symbol,
+> Strategie, Parameter-Hash, Datenfingerabdruck, Zweck, Zeitpunkt, Ergebnis
+> und Grund, auch bei einem Fehler. Die Zeile entsteht mit
+> `validierung_id = NULL` und wird nach dem Speichern gebunden; ist sie nicht
+> schreibbar, gilt der Holdout als nicht belegt. Der Strategie-Bericht nennt
+> die Zahl der Öffnungen getrennt nach Pipeline und Bericht. Lokal unter
+> Windows gemessen: 1.125 bestandene Tests, 18.815 Statements, 79,72 %
+> Coverage, 93,74 % in den vier Kernmodulen, 57.949 Python-Zeilen und 384
+> versionierte Dateien (193 Python-, 94 Testdateien, 26 JavaScript-Dateien,
+> 16 ES-Module, 45 Markdown-Dateien).
+
 ## 0. Auftrag an die reviewende KI
 
 Lies zuerst dieses Dossier, dann die in Abschnitt 7 genannten Dateien. Bewerte
@@ -295,17 +307,17 @@ Statements, nicht Verhalten.
 
 | Kennzahl | Wert |
 |---|---|
-| Tests | **1.109 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
-| Testdateien | 93 |
-| Statements gesamt (`orakel/` + `scripts/`) | 18.696 |
-| Coverage gesamt (Linux/CI) | **79,39 %** |
-| Coverage gesamt (Windows/lokal) | **79,42 %** |
-| Coverage der vier Kernmodule zusammen | **93,45 %** |
+| Tests | **1.125 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
+| Testdateien | 94 |
+| Statements gesamt (`orakel/` + `scripts/`) | 18.815 |
+| Coverage gesamt (Linux/CI) | **79,70 %** |
+| Coverage gesamt (Windows/lokal) | **79,72 %** |
+| Coverage der vier Kernmodule zusammen | **93,74 %** |
 | CI-Untergrenze Kern | 85 % |
 | Skip-/Xfail-Marker in Tests | 0 |
 
-Die Linux-Coverage ist der zuletzt gemessene CI-Stand (79,11 %), der
-Windows-Wert lokal auf dem aktuellen Arbeitsstand (79,39 %). Die kleine
+Die Linux-Coverage ist der zuletzt gemessene CI-Stand (79,70 %), der
+Windows-Wert lokal auf dem aktuellen Arbeitsstand (79,72 %). Die kleine
 Differenz ist plattformbedingt und selbst ein Prüfpunkt; geprüft wird der zur
 Laufzeit passende Wert. Der Coverage-Job dieses Branches misst den Linux-Wert
 neu.
@@ -317,7 +329,7 @@ Kernmodule im Einzelnen:
 | `orakel/kern/paper.py` | 94,3 % | 296 |
 | `orakel/kern/risk.py` | 87,9 % | 99 |
 | `orakel/kern/backtest.py` | 96,8 % | 158 |
-| `orakel/kern/judge.py` | 92,7 % | 287 |
+| `orakel/kern/judge.py` | 93,6 % | 326 |
 
 Niedrige Coverage außerhalb des Kerns (nur Dateien ab 40 Statements):
 
@@ -335,10 +347,10 @@ Niedrige Coverage außerhalb des Kerns (nur Dateien ab 40 Statements):
 | `orakel/watchdog.py` | 54,8 % | 93 | 42 |
 | `orakel/agents.py` | 61,6 % | 268 | 103 |
 | `scripts/soak_startklar.py` | 64,3 % | 115 | 41 |
-| `orakel/pipeline.py` | 66,7 % | 300 | 100 |
 | `orakel/company/handlers.py` | 68,7 % | 246 | 77 |
 | `scripts/soak_monitor.py` | 74,6 % | 276 | 70 |
 | `scripts/transport_client.py` | 76,7 % | 970 | 226 |
+| `orakel/pipeline.py` | 82,8 % | 314 | 54 |
 | `orakel/transport.py` | 85,6 % | 277 | 40 |
 
 Fünf Dateien mit mindestens 40 Statements liegen unter 50 % Coverage.
@@ -367,13 +379,13 @@ Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
 
 | Kennzahl | Wert |
 |---|---|
-| Versionierte Dateien (Mess-Commit) | 380 |
-| Python-Dateien | 191 |
-| Python-Zeilen | 57.233 |
-| Testdateien | 93 |
+| Versionierte Dateien (Mess-Commit) | 384 |
+| Python-Dateien | 193 |
+| Python-Zeilen | 57.949 |
+| Testdateien | 94 |
 | JavaScript-Dateien (`.js`) / ES-Module (`.mjs`) | 26 / 16 |
 | CSS / HTML | 10 / 11 (von den 11 HTML-Dateien sind 10 Test-Fixtures unter `tests/fixtures/crawler_site/`; Anwendungscode ist nur `orakel/web/static/index.html`) |
-| SQL-Migrationen | 30 (15 hoch, 15 zurück) |
+| SQL-Migrationen | 32 (16 hoch, 16 zurück) |
 | Markdown-Dateien (Mess-Commit) | 45 |
 
 Der pytest-Job vergleicht die Zeilen zu Python-, Test- und
@@ -385,10 +397,10 @@ Größte Python-Dateien:
 
 | Datei | Zeilen |
 |---|---:|
-| `orakel/kern/db.py` | 1.764 |
+| `orakel/kern/db.py` | 1.831 |
 | `scripts/transport_client.py` | 1.349 |
+| `orakel/__main__.py` | 1.318 |
 | `scripts/baue_review_paket.py` | 1.312 |
-| `orakel/__main__.py` | 1.311 |
 | `tests/test_data.py` | 1.218 |
 | `orakel/web.py` | 991 |
 | `orakel/company/learning.py` | 907 |
@@ -407,7 +419,7 @@ Längste Funktionen (nur `orakel/`):
 | `create_app()` | 797 | `orakel/web.py:195` |
 | `baue_globe()` | 421 | `orakel/globe.py:266` |
 | `tick()` | 329 | `orakel/kern/paper.py:275` |
-| `lauf()` | 313 | `orakel/pipeline.py:241` |
+| `lauf()` | 324 | `orakel/pipeline.py:242` |
 | `backtest()` | 215 | `orakel/kern/backtest.py:28` |
 | `sicherstellen_daten()` | 179 | `orakel/pipeline.py:41` |
 | `nachtlauf()` | 167 | `orakel/nexus/nacht.py:196` |
@@ -435,7 +447,7 @@ Längste Funktionen (nur `orakel/`):
 
 Diese Bereiche sind nicht perfekt, aber deutlich besser belegt als der Rest:
 
-- **Handelskern:** 93,45 % Coverage, mypy, Architekturvertrag und gezielte
+- **Handelskern:** 93,74 % Coverage, mypy, Architekturvertrag und gezielte
   Tests für Backtest, Richter, Risiko und Paper-Takt.
 - **Datenbankmigrationen:** Anwenden, Teilstände, Rollback, Sicherung und
   Altbestände sind in [MIGRATIONEN.md](MIGRATIONEN.md) und
@@ -633,9 +645,10 @@ auffällig.
 5. `orakel/web.py` und `orakel/web/static/js/` — Oberfläche und Auth.
 6. `orakel/scheduler.py`, `orakel/lauf_queue.py`, `orakel/sekretariat.py` —
    Hintergrundbetrieb.
-7. `orakel/evidenz.py`, [EVIDENZ-SCHEMA.md](EVIDENZ-SCHEMA.md),
-   `orakel/kern/db.py`, `orakel/kern/migrationen.py`,
-   [MIGRATIONEN.md](MIGRATIONEN.md) — Prüfpass, Datenwahrheit und Schema.
+7. `orakel/evidenz.py`, `orakel/holdout.py`,
+   [EVIDENZ-SCHEMA.md](EVIDENZ-SCHEMA.md), `orakel/kern/db.py`,
+   `orakel/kern/migrationen.py`, [MIGRATIONEN.md](MIGRATIONEN.md) —
+   Prüfpass, Holdout-Protokoll, Datenwahrheit und Schema.
 8. [QUALITAET.md](QUALITAET.md), [ROBUSTHEIT.md](ROBUSTHEIT.md),
    [BENCHMARK.md](BENCHMARK.md) — was das Qualitätstor nicht prüft.
 
@@ -667,8 +680,8 @@ Linux/macOS im Projekt:
 git diff --check
 ```
 
-Erwartete Größenordnung auf dieser Maschine: 1.103 Tests in rund 252 s,
-Gesamt-Coverage 79,39 % unter Windows, Kern 93,45 %; der Linux-CI-Wert dieses
+Erwartete Größenordnung auf dieser Maschine: 1.125 Tests in rund 210 s,
+Gesamt-Coverage 79,72 % unter Windows, Kern 93,74 %; der Linux-CI-Wert dieses
 Arbeitsstands wird im Coverage-Job nachgemessen.
 Die Dossier-Prüfung meldet `Dossier-Zahlen OK`; sie vergleicht Testzahl,
 Python-Zeilen, versionierte Dateien und die Strukturzahlen aus Abschnitt 4.3

@@ -595,6 +595,73 @@ class Facts:
         with self.conn() as c:
             return list(c.execute("SELECT * FROM entscheide ORDER BY id DESC LIMIT ?", (limit,)))
 
+    # ---------- Holdout-Protokoll ----------
+    def holdout_zugriff_speichern(
+        self, *, lauf: str, symbol: str, strategie: str, parameter_hash: str,
+        daten_fingerabdruck: str, zweck: str, ergebnis: str, grund: str = "",
+        zeit: str | None = None, validierung_id: int | None = None,
+    ) -> int:
+        """Schreibt genau eine Holdout-Öffnung und liefert ihre ID.
+
+        Die Validierung entsteht erst nach der Öffnung; ihre ID wird deshalb
+        mit ``holdout_zugriff_verknuepfen`` nachgetragen. Ein Fehler hier ist
+        fail-closed: Der Aufrufer wertet den Holdout dann nicht als bestanden.
+        """
+        with self.conn() as c:
+            cur = c.execute(
+                "INSERT INTO holdout_zugriffe(validierung_id,lauf,symbol,strategie,"
+                "parameter_hash,daten_fingerabdruck,zweck,zeit,ergebnis,grund)"
+                " VALUES (?,?,?,?,?,?,?,?,?,?)",
+                (validierung_id, str(lauf), str(symbol), str(strategie),
+                 str(parameter_hash), str(daten_fingerabdruck), str(zweck),
+                 zeit or jetzt(), str(ergebnis), str(grund)),
+            )
+            return int(cur.lastrowid or 0)
+
+    def holdout_zugriff_verknuepfen(self, zugriff_id: int, validierung_id: int) -> bool:
+        """Bindet eine Öffnung an die gespeicherte Validierung."""
+        with self.conn() as c:
+            cur = c.execute(
+                "UPDATE holdout_zugriffe SET validierung_id=? WHERE id=?",
+                (int(validierung_id), int(zugriff_id)),
+            )
+            return cur.rowcount > 0
+
+    def holdout_zugriff_abschliessen(
+        self, zugriff_id: int, ergebnis: str, grund: str,
+    ) -> bool:
+        """Trägt Ergebnis und Grund einer zuvor geöffneten Zeile nach."""
+        with self.conn() as c:
+            cur = c.execute(
+                "UPDATE holdout_zugriffe SET ergebnis=?, grund=? WHERE id=?",
+                (str(ergebnis), str(grund), int(zugriff_id)),
+            )
+            return cur.rowcount > 0
+
+    def holdout_oeffnungen(
+        self, daten_fingerabdruck: str,
+    ) -> dict[tuple[str, str], dict[str, int]]:
+        """Zählt Öffnungen je Symbol und Strategie, getrennt nach Zweck (H4)."""
+        if not daten_fingerabdruck:
+            return {}
+        with self.conn() as c:
+            zeilen = c.execute(
+                "SELECT symbol,strategie,zweck,COUNT(*) AS anzahl"
+                " FROM holdout_zugriffe WHERE daten_fingerabdruck=?"
+                " GROUP BY symbol,strategie,zweck",
+                (str(daten_fingerabdruck),),
+            ).fetchall()
+        zaehler: dict[tuple[str, str], dict[str, int]] = {}
+        for zeile in zeilen:
+            eintrag = zaehler.setdefault(
+                (str(zeile["symbol"]), str(zeile["strategie"])),
+                {"pipeline": 0, "bericht": 0},
+            )
+            zweck = str(zeile["zweck"])
+            if zweck in eintrag:
+                eintrag[zweck] = int(zeile["anzahl"])
+        return zaehler
+
     # ---------- Ereignisse ----------
     def ereignis(self, stufe: str, quelle: str, text: str, *,
                  c: sqlite3.Connection | None = None) -> None:

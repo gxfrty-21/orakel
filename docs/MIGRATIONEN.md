@@ -24,6 +24,7 @@ ausschliesslich beim Start; die Historie steht in der Tabelle
 | `0013_veroeffentlichungstermine.sql` | Veröffentlichungstermine aus offiziellen iCal-Kalendern: Zeitpunkt (UTC), Versuche, Ergebnis der Abfrage zum Termin |
 | `0014_latenz.sql` | Stufen-Latenz: Messungen je Stufe mit UTC-Zeitstempeln, p50/p95; genauer Abrufzeitpunkt der Artikel; Index für die Crawler-Abrufzeit der Kette |
 | `0015_evidenz.sql` | Prüfpass: Datenfingerabdruck, Zeitraum, Kerzenzahl, Config-Hash, Commit und Strategieversion je Validierung; Index auf dem Fingerabdruck |
+| `0016_holdout.sql` | Holdout-Protokoll: jede Öffnung mit Lauf, Symbol, Strategie, Parameter-Hash, Datenfingerabdruck, Zweck, Zeitpunkt, Ergebnis und Grund; Index auf Datenbasis und Validierung |
 | `NNNN_name.down.sql` | Rückweg einer Migration (Pflicht für jeden Downgrade) |
 
 Eine Migration läuft genau einmal. Die Nummer muss vierstellig und eindeutig

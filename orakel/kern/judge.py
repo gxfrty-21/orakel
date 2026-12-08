@@ -14,7 +14,7 @@ Die Validierung ist rollierend:
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, Protocol
 
 import numpy as np
 import pandas as pd
@@ -50,6 +50,9 @@ class Urteil:
     holdout: dict[str, Any] = field(default_factory=dict)
     holdout_ab: str = ""
     holdout_bestanden: bool | None = None
+    # ID der Protokollzeile, damit der Lauf sie nach dem Speichern an die
+    # Validierung binden kann; gehört nicht in den gespeicherten Bericht.
+    holdout_zugriff_id: int | None = None
 
     def als_dict(self) -> dict[str, Any]:
         return {
@@ -467,10 +470,14 @@ def beurteile_walk_forward(
     return u
 
 
-def pruefe_holdout(
+class HoldoutProtokollFehler(RuntimeError):
+    """Die Holdout-Öffnung konnte nicht protokolliert werden (H3)."""
+
+
+def _pruefe_holdout(
     u: Urteil, df: pd.DataFrame, strategie: Strategie, cfg: Config, grenzen: RisikoGrenzen,
 ) -> None:
-    """Öffnet den versiegelten Holdout genau einmal für einen ausgewählten Kandidaten."""
+    """Rechnet den versiegelten Holdout, ohne zu protokollieren."""
     v = cfg["validierung"]
     if not u.parameter:
         u.holdout = {"bestanden": False, "gruende": ["Kein finaler Parameter vorhanden"]}
@@ -545,3 +552,82 @@ def pruefe_holdout(
             f"{oos.get('trades', 0)} Trades)"
         )
     u.urteil = "abgelehnt" if u.gruende else "bestanden"
+
+
+class Protokoll(Protocol):
+    """Was der Richter vom Holdout-Protokoll braucht (H1/H3)."""
+
+    def oeffnen(self, eintrag: dict[str, Any]) -> int: ...
+
+    def abschliessen(self, zugriff_id: int, ergebnis: str, grund: str) -> bool: ...
+
+
+def pruefe_holdout(
+    u: Urteil, df: pd.DataFrame, strategie: Strategie, cfg: Config, grenzen: RisikoGrenzen,
+    *, protokoll: Protokoll,
+) -> None:
+    """Öffnet den versiegelten Holdout genau einmal und protokolliert ihn.
+
+    Die Zeile entsteht **vor** der Rechnung (H1), vorläufig mit
+    ``ergebnis = 'fehler'``; nach der Prüfung trägt ``abschliessen`` das
+    Ergebnis ein. Bricht der Prozess während der Prüfung ab, bleibt die
+    vorläufige Zeile stehen. Scheitert das Schreiben, gilt der Holdout als
+    nicht belegt: Das Urteil wird abgelehnt und ein
+    ``HoldoutProtokollFehler`` gemeldet (H3). Schwellen, Parameter und Auswahl
+    bleiben unverändert (H6).
+    """
+    zugriff = _oeffne(protokoll, u)
+    try:
+        _pruefe_holdout(u, df, strategie, cfg, grenzen)
+    except Exception as exc:
+        u.holdout_bestanden = False
+        u.urteil = "abgelehnt"
+        u.gruende.append(f"Versiegelter Holdout nicht prüfbar: {exc}")
+        _abschliesse(protokoll, zugriff, u, "fehler", str(exc))
+        raise
+
+    ergebnis = "bestanden" if u.holdout_bestanden else "abgelehnt"
+    grund = ""
+    if ergebnis == "abgelehnt":
+        grund = "; ".join(str(g) for g in (u.holdout.get("gruende") or u.gruende))
+    _abschliesse(protokoll, zugriff, u, ergebnis, grund)
+
+
+def _oeffne(protokoll: Protokoll, u: Urteil) -> int:
+    """Legt die Protokollzeile an; ohne Zeilen-ID gilt der Holdout als nicht belegt."""
+    try:
+        zugriff = protokoll.oeffnen({
+            "symbol": u.symbol,
+            "strategie": u.strategie,
+            "parameter": dict(u.parameter or {}),
+        })
+    except Exception as exc:
+        raise _protokoll_fehler(u, exc) from exc
+    if isinstance(zugriff, bool) or not isinstance(zugriff, int) or zugriff <= 0:
+        raise _protokoll_fehler(
+            u, RuntimeError("Protokoll lieferte keine Zeilen-ID"),
+        )
+    u.holdout_zugriff_id = zugriff
+    return zugriff
+
+
+def _abschliesse(
+    protokoll: Protokoll, zugriff: int, u: Urteil, ergebnis: str, grund: str,
+) -> None:
+    """Trägt das Ergebnis nach; ein Fehler macht die Öffnung fail-closed ungültig."""
+    try:
+        geschrieben = protokoll.abschliessen(zugriff, ergebnis, grund)
+    except Exception as exc:
+        raise _protokoll_fehler(u, exc) from exc
+    if not geschrieben:
+        raise _protokoll_fehler(
+            u, RuntimeError("Protokollzeile nicht aktualisiert"),
+        )
+
+
+def _protokoll_fehler(u: Urteil, exc: Exception) -> HoldoutProtokollFehler:
+    """Meldet einen Protokollfehler und wertet den Holdout als nicht belegt."""
+    u.urteil = "abgelehnt"
+    u.holdout_bestanden = False
+    u.gruende.append(f"Holdout-Protokoll nicht schreibbar: {exc}")
+    return HoldoutProtokollFehler(f"Holdout-Protokoll nicht schreibbar: {exc}")

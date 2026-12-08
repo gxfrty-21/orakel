@@ -22,6 +22,9 @@ from typing import Any
 import pandas as pd
 
 from .config import Config, RisikoGrenzen
+from .evidenz import fingerabdruck_aus_df
+from .holdout import HoldoutProtokoll
+from .kern.db import Facts
 from .kern.judge import aufteilung, beurteile_walk_forward, pruefe_holdout
 from .kern.strategies import Strategie, atr, strategien
 
@@ -125,7 +128,10 @@ def _diagnose(df: pd.DataFrame, trades: list[dict[str, Any]]) -> dict[str, Any]:
     }
 
 
-def _eintrag(u: Any, df: pd.DataFrame, strategie: Strategie, cfg: Config) -> dict[str, Any]:
+def _eintrag(
+    u: Any, df: pd.DataFrame, strategie: Strategie, cfg: Config,
+    oeffnungen: dict[str, int] | None = None, fingerabdruck: str = "",
+) -> dict[str, Any]:
     """Ein Kandidat mit Entwicklungs-, Walk-Forward- und Holdout-Zahlen."""
     auf = aufteilung(len(df), cfg)
     dev_n = auf[0] if auf else len(df)
@@ -184,21 +190,47 @@ def _eintrag(u: Any, df: pd.DataFrame, strategie: Strategie, cfg: Config) -> dic
         "zufall_p_wert": p_wert,
         "zufall_p_wert_bonferroni": p_bonferroni,
         "monte_carlo_dd_p95": u.monte_carlo_dd_p95,
+        "daten_fingerabdruck": fingerabdruck,
+        "holdout_oeffnungen": {
+            "pipeline": int((oeffnungen or {}).get("pipeline", 0)),
+            "bericht": int((oeffnungen or {}).get("bericht", 0)),
+        },
     }
 
 
 def erstelle_bericht(
     daten: dict[str, pd.DataFrame], cfg: Config, grenzen: RisikoGrenzen, *,
-    quelle: str, commit: str = "",
+    quelle: str, commit: str = "", db: Facts, lauf: str,
 ) -> dict[str, Any]:
-    """Prüft jede Strategie auf jedem Symbol und liefert den Bericht als Dict."""
-    eintraege: list[dict[str, Any]] = []
+    """Prüft jede Strategie auf jedem Symbol und liefert den Bericht als Dict.
+
+    Jede Holdout-Öffnung wird mit ``zweck='bericht'`` protokolliert. Der
+    Bericht nennt je Datenbasis und Strategie, wie oft der Holdout geöffnet
+    wurde, getrennt nach ``pipeline`` und ``bericht`` (H4).
+    """
+    fingerabdruecke = {
+        symbol: fingerabdruck_aus_df(df, symbol, cfg.richter_zeitrahmen)
+        for symbol, df in daten.items()
+    }
+    protokoll = HoldoutProtokoll(db, lauf, "bericht", fingerabdruecke)
+    roh: list[tuple[Any, pd.DataFrame, Strategie]] = []
     for symbol in sorted(daten):
         df = daten[symbol]
         for strategie in strategien(cfg).values():
             u = beurteile_walk_forward(df, symbol, strategie, cfg, grenzen)
-            pruefe_holdout(u, df, strategie, cfg, grenzen)
-            eintraege.append(_eintrag(u, df, strategie, cfg))
+            pruefe_holdout(u, df, strategie, cfg, grenzen, protokoll=protokoll)
+            roh.append((u, df, strategie))
+
+    zaehler = {
+        symbol: db.holdout_oeffnungen(str(fp.get("daten_fingerabdruck") or ""))
+        for symbol, fp in fingerabdruecke.items()
+    }
+    eintraege = [
+        _eintrag(u, df, strategie, cfg,
+                 zaehler.get(u.symbol, {}).get((u.symbol, strategie.name)),
+                 str(fingerabdruecke.get(u.symbol, {}).get("daten_fingerabdruck") or ""))
+        for u, df, strategie in roh
+    ]
 
     bestanden = [e for e in eintraege if e["urteil"] == "bestanden"]
     benchmark_geschlagen = sum(
@@ -282,6 +314,16 @@ def rendere_markdown(bericht: dict[str, Any]) -> str:
             f"{_prozent(e['holdout'].get('mehrwert_gegen_kaufen_halten_pct'))} | "
             f"{_prozent(e['zufall_p_wert'])} | {_prozent(e['zufall_p_wert_bonferroni'])} | "
             f"{_prozent(e['monte_carlo_dd_p95'])} | {e['urteil']} |"
+        )
+    zeilen += ["", "## Holdout-Öffnungen", "",
+               "| Symbol | Strategie | Datenbasis | Pipeline | Bericht |",
+               "|---|---|---|---:|---:|"]
+    for e in sorted(bericht["kandidaten"], key=lambda x: (x["symbol"], x["strategie"])):
+        o = e.get("holdout_oeffnungen") or {}
+        basis = str(e.get("daten_fingerabdruck") or "")[:12] or "–"
+        zeilen.append(
+            f"| {e['symbol']} | {e['strategie']} | `{basis}` | "
+            f"{int(o.get('pipeline', 0))} | {int(o.get('bericht', 0))} |"
         )
     zeilen += ["", "## Entwicklungsteil (vor dem Holdout)", "",
                "| Symbol | Strategie | Netto % | K&H % | PF | Trades | Gebühren |",

@@ -15,6 +15,7 @@ from .evidenz import (
     Pruefpass, code_commit, config_hash_fuer_lauf, fingerabdruck_aus_df,
     strategie_version,
 )
+from .holdout import HoldoutProtokoll
 from .kern.datenimport import (
     ImportErgebnis, ParallelerImport, frische_text, importiere_datei,
 )
@@ -314,6 +315,9 @@ def lauf(
             roh.setdefault(symbol, []).append((u, strategie))
 
     # Der Holdout wird nur für den besten Walk-Forward-Kandidaten je Symbol geöffnet.
+    # Das Protokoll schreibt jede Öffnung sofort; die Validierungs-ID wird nach
+    # dem Speichern nachgetragen.
+    holdout_protokoll = HoldoutProtokoll(db, lauf_id, "pipeline", fingerabdruecke)
     beste_urteile: dict[str, Any] = {}
     for symbol, kandidaten in roh.items():
         bestanden = [(u, s) for u, s in kandidaten if u.urteil == "bestanden"]
@@ -331,7 +335,8 @@ def lauf(
             ),
         )
         try:
-            pruefe_holdout(bester, daten[symbol], strategie, urteil_cfg, grenzen)
+            pruefe_holdout(bester, daten[symbol], strategie, urteil_cfg, grenzen,
+                           protokoll=holdout_protokoll)
         except Exception as exc:
             bester.urteil = "abgelehnt"
             bester.gruende.append(f"Versiegelter Holdout konnte nicht geprüft werden: {exc}")
@@ -369,6 +374,13 @@ def lauf(
                 zeitrahmen=cfg.richter_zeitrahmen, pruefpass=pruefpass,
             )
             d["validierung_id"] = vid
+            if u.holdout_zugriff_id:
+                try:
+                    holdout_protokoll.verknuepfe(u.holdout_zugriff_id, vid)
+                except Exception as exc:
+                    db.ereignis("fehler", "Richter",
+                                f"{symbol} Holdout-Protokoll: {exc}")
+                    fehler.append(f"{symbol} Holdout-Protokoll: {exc}")
             urteil_liste.append(d)
             if beste_urteile.get(symbol) is u:
                 beste[symbol] = d

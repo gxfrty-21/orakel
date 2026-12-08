@@ -7,6 +7,7 @@ import pytest
 
 from orakel.config import RisikoGrenzen
 from orakel.kern.data import synthetische_kerzen
+from orakel.kern.db import Facts
 from orakel.strategiebericht import (
     erstelle_bericht,
     kaufen_halten_pct,
@@ -16,7 +17,7 @@ from orakel.strategiebericht import (
 
 
 @pytest.fixture(scope="module")
-def bericht():
+def bericht(tmp_path_factory):
     from orakel.config import Config
 
     daten = {
@@ -47,11 +48,13 @@ def bericht():
             "rsi_buy": [30], "rsi_exit": [65], "roc_period": [20],
         },
     }
+    daten["basis"]["db_pfad"] = str(tmp_path_factory.mktemp("bericht") / "orakel.db")
     config = Config(daten, None)
     df = synthetische_kerzen("TEST", kerzen=700, seed=5)
     return erstelle_bericht(
         {"TEST": df}, config, RisikoGrenzen.aus_config(config),
         quelle="synthetisch (Test)", commit="0" * 40,
+        db=Facts(config.db_pfad), lauf="test",
     )
 
 
@@ -72,7 +75,7 @@ def test_strategie_bericht_liest_den_richter_zeitrahmen(cfg, tmp_path, monkeypat
     db.kerzen_speichern_df("TEST", "M15", synthetische_kerzen("TEST", kerzen=700, seed=3))
     aufruf = {}
 
-    def fake_bericht(daten, config, grenzen, *, quelle, commit):
+    def fake_bericht(daten, config, grenzen, *, quelle, commit, db, lauf):
         aufruf["daten"] = daten
         aufruf["config"] = config
         return {"zusammenfassung": {
@@ -107,6 +110,7 @@ def test_bericht_nennt_den_h1_zeitrahmen_in_json_und_markdown(cfg, tmp_path):
     bericht = erstelle_bericht(
         {"TEST": df}, urteil_cfg, RisikoGrenzen.aus_config(urteil_cfg),
         quelle="synthetisch (H1-Test)", commit="0" * 40,
+        db=Facts(cfg.db_pfad), lauf="h1-test",
     )
     assert bericht["zeitrahmen"] == "H1"
 
