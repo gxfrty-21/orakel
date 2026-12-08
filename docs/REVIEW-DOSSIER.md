@@ -461,7 +461,7 @@ Längste Funktionen (nur `orakel/`):
   im jeweiligen Pull Request.
 - Offene GitHub-Issues: **keine** (Stand 05.12.2026).
 - Der aktuelle Messstand liegt auf `main`, dem Stand nach den Merges #376
-  bis #379 (Merge-Commit `cf364d6`); die Check-Runs dazu stehen in den Pull
+  bis #379 (zuletzt `cf364d6`); die Check-Runs dazu stehen in den Pull
   Requests. Der frühere Mess-Commit `67153fb` liegt auf `main`, `f3298d4`
   auf dem Branch `feature/trade-panel-verlauf`.
 
