@@ -229,12 +229,12 @@ belegte Kandidatenliste, keine feststehende Wahrheit. Prüfe sie gegen den Code.
 > **Nachtrag 08.12.2026 (Dossier-Abgleich und Gegenprobe):** Die Abschnitte 3
 > und 4.2 nennen wieder den Stand dieses Branches: sechs mypy-Module,
 > 301 Backtick-Pfade, 1.125 Tests und ein einheitliches Messdatum. Der
-> Backup-Test prüft jetzt beide Seiten der Behaltefrist: ein 30 Tage altes
-> Backup verschwindet, ein zwölf Stunden altes bleibt stehen; beide
-> Zeitstempel hängen an `JETZT`, nicht an der Wanduhr. Lokal unter Windows
-> gemessen: 1.125 bestandene Tests, 18.815 Statements, 79,72 % Coverage,
-> 93,74 % in den vier Kernmodulen, 57.957 Python-Zeilen und 384 versionierte
-> Dateien.
+> Backup-Test prüft jetzt beide Seiten der Behaltefrist: 30 Tage alter und
+> 25 Stunden alter Bestand verschwindet, 23 Stunden alter Bestand bleibt
+> stehen; alle Zeitstempel hängen an `JETZT`, nicht an der Wanduhr. Lokal
+> unter Windows gemessen: 1.125 bestandene Tests, 18.815 Statements, 79,72 %
+> Coverage, 93,74 % in den vier Kernmodulen, 57.956 Python-Zeilen und 384
+> versionierte Dateien.
 
 ## 0. Auftrag an die reviewende KI
 
@@ -308,8 +308,8 @@ Details: [ARCHITEKTUR-KERN.md](ARCHITEKTUR-KERN.md).
 | Betriebssystem | Windows 11 (Build 10.0.26300), AMD64 |
 | Python | 3.12.10 im lokalen `.venv` |
 | CPUs | 14 |
-| Messzeitpunkt | 08.12.2026, Windows lokal auf dem Arbeitsstand dieses Pull Requests; Linux-CI-Wert aus dem Coverage-Job desselben Laufs |
-| Suite | 1.125 Tests, 237,23 s Wanduhrzeit (Lauf mit Coverage) |
+| Messzeitpunkt | 08.12.2026, Windows lokal auf dem Arbeitsstand dieses Pull Requests; Linux-CI-Wert aus dem Coverage-Job dieses Pull Requests |
+| Suite | 1.125 Tests, 258,61 s Wanduhrzeit (Lauf mit Coverage) |
 | Datenbank | SQLite, WAL, ein schreibender Prozess |
 
 Die Laufzeit ist maschinen- und cacheabhängig. Sie ist keine Zusage für CI
@@ -390,7 +390,7 @@ Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
   `holdout.py`) samt deren Kernimporten. Web, Company, Nexus, Scheduler und
   Skripte bleiben außen vor.
 - ruff nutzt eine **Schuldenliste**: 24 `per-file-ignores`-Einträge (19
-  Module in `orakel/`, 4 Soak-Skripte, `tests/**`) sowie 124
+  Module in `orakel/`, 4 Soak-Skripte, `tests/**`) sowie 134
   `noqa`-Kommentare. Neue blinde Fänge außerhalb der Liste lassen die CI
   scheitern; der Altbestand bleibt erlaubt.
 - Es gibt keine Abhängigkeitsprüfung (`pip-audit` oder vergleichbar). Das
@@ -402,7 +402,7 @@ Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
 |---|---|
 | Versionierte Dateien (Mess-Commit) | 384 |
 | Python-Dateien | 193 |
-| Python-Zeilen | 57.957 |
+| Python-Zeilen | 57.956 |
 | Testdateien | 94 |
 | JavaScript-Dateien (`.js`) / ES-Module (`.mjs`) | 26 / 16 |
 | CSS / HTML | 10 / 11 (von den 11 HTML-Dateien sind 10 Test-Fixtures unter `tests/fixtures/crawler_site/`; Anwendungscode ist nur `orakel/web/static/index.html`) |
@@ -573,8 +573,9 @@ Buchung ist schwer zu bemerken und schwer zu reparieren.
 
 ### 6.4 Typ- und Lint-Schulden außerhalb des Kerns
 
-**Befund:** mypy prüft vier Kernmodule. 24 `per-file-ignores` und 124
-`noqa`-Kommentare erlauben breite Fänge und stilles Schlucken im Altbestand.
+**Befund:** mypy prüft sechs Dateien: die vier Kernmodule und die beiden
+Evidenzmodule. 24 `per-file-ignores`-Einträge und 134 `noqa`-Kommentare
+erlauben breite Fänge und stilles Schlucken im Altbestand.
 Das ist bewusst als Schuldenliste dokumentiert, aber es verdeckt Fehler.
 
 **Warum wichtig:** Genau die Module mit schwacher Coverage (Web, Scheduler,

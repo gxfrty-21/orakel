@@ -198,25 +198,24 @@ def test_backup_entfernt_alte_dateien(tmp_path):
 
     ordner = tmp_path / "backups"
     ordner.mkdir()
-    # Beide Zeitstempel hängen am festen JETZT, nicht an der Wanduhr: sonst
-    # kippt der Test, sobald die reale Zeit den Anker überholt. Die Namen
-    # sind Beiwerk; _backup entscheidet allein über die mtime.
-    alt = ordner / "orakel-2026-10-10.db"
-    alt.write_bytes(b"alt")
-    altzeit = (JETZT - timedelta(days=30)).timestamp()
-    os.utime(alt, (altzeit, altzeit))
-    frisch = ordner / "orakel-2026-11-08.db"
-    frisch.write_bytes(b"frisch")
-    frischzeit = (JETZT - timedelta(hours=12)).timestamp()
-    os.utime(frisch, (frischzeit, frischzeit))
+    # Alle Zeitstempel hängen am festen JETZT, nicht an der Wanduhr; sonst
+    # kippt der Test, sobald die reale Zeit den Anker überholt. Die Namen sind
+    # Beiwerk, _backup entscheidet allein über die mtime.
+    alt = ordner / "orakel-alt.db"
+    knapp = ordner / "orakel-knapp.db"
+    frisch = ordner / "orakel-frisch.db"
+    for datei, stunden in ((alt, 30 * 24), (knapp, 25), (frisch, 23)):
+        datei.write_bytes(b"bestand")
+        zeit = (JETZT - timedelta(hours=stunden)).timestamp()
+        os.utime(datei, (zeit, zeit))
 
     ergebnis = _backup(db, ordner, JETZT, behalten_tage=1)
     assert ergebnis["integrity"] == "ok"
     assert ergebnis["erstellt"].startswith("2026-11-09")
-    assert "orakel-2026-10-10.db" in ergebnis["entfernt"]
-    assert not alt.exists()
-    # Gegenprobe: innerhalb der Frist bleibt das Backup stehen.
-    assert "orakel-2026-11-08.db" not in ergebnis["entfernt"]
+    # Die Frist von einem Tag entscheidet, nicht das Alter im Allgemeinen:
+    # 25 Stunden alte Dateien verschwinden, 23 Stunden alte bleiben stehen.
+    assert set(ergebnis["entfernt"]) == {"orakel-alt.db", "orakel-knapp.db"}
+    assert not alt.exists() and not knapp.exists()
     assert frisch.exists()
 
 
