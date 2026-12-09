@@ -145,6 +145,7 @@ def test_alle_schreibenden_routen_verlangen_anmeldung(cfg, monkeypatch):
             assert antwort.json() == {
                 "ok": False,
                 "fehler": "Anmeldung erforderlich",
+                "code": "anmeldung_erforderlich",
             }
             assert antwort.headers["www-authenticate"] == (
                 'Basic realm="Orakel", charset="UTF-8"'

@@ -1,6 +1,6 @@
 # Web-Routen und Zugriff
 
-**Stand:** 30. November 2026. Diese Datei beschreibt die von `orakel/web.py`
+**Stand:** 9. Dezember 2026. Diese Datei beschreibt die von `orakel/web.py`
 und `orakel/transport.py` registrierten Routen. Sie ist die lesbare Quelle für
 das Route-Inventar; `tests/test_web_vertrag.py` prüft, dass jede App-Route hier
 steht und die Zugriffsklassen vollständig sind.
@@ -58,6 +58,33 @@ Herkunftsprüfung liegt außen: Ein schreibender Aufruf mit fremder Herkunft wir
 deshalb auch ohne Login mit **403** abgewiesen, nicht mit **401**. Die
 Vertragstests senden gültige Basic-Daten, damit der 403 eindeutig die Herkunft
 bezeichnet.
+
+## Grenzen und Antwortheader
+
+- **JSON-Bodies:** höchstens 64 KiB (`MAX_JSON_BYTES` in `orakel/web.py`).
+  Die angekündigte Länge prüft die App vor jedem schreibenden Handler außer
+  `/api/daten/import`; eine nicht numerische oder negative Angabe endet mit
+  **400** `koerper_ungueltig`, ein zu großer Wert mit **413**
+  `koerper_zu_gross`. Routen, die JSON lesen, begrenzen zusätzlich den Stream
+  selbst, damit auch ein Body ohne `Content-Length` (chunked) an derselben
+  Grenze stoppt. Eine Route, die den Body nicht liest, verarbeitet ihn auch
+  nicht. Der Transport hat seine eigene Grenze (`ORAKEL_TRANSPORT_MAX_MB`,
+  Standard 5 MB).
+- **Antwortheader:** Jede Antwort trägt `X-Content-Type-Options: nosniff`,
+  `X-Frame-Options: DENY` und `Referrer-Policy: no-referrer`. Alle Antworten
+  unter `/api/` tragen `Cache-Control: no-store`, damit kein Proxy und kein
+  Browser Betriebs- oder Kontodaten zwischenspeichert. Die HTML-Hülle behält
+  `no-cache`, weil sie die versionierten Asset-URLs trägt.
+- **Listenparameter:** `limit` ist bei `/api/vault/suche` und
+  `/api/sitzung/protokolle` auf `1` bis `200` begrenzt; andere Listenrouten
+  klemmen den Wert serverseitig. Ungültige Werte beantwortet FastAPI mit
+  **422**.
+- **Stabile Fehlercodes:** Jede von der App gebaute Fehlerantwort unter
+  `/api/` trägt genau einen `code`, auch die Anmeldung (**401**
+  `anmeldung_erforderlich`) und die Not-Found-Fälle von Läufen, Missionen,
+  Crawler-Läufen und Intel-Aufträgen. Clients reagieren darauf, nicht auf den
+  flüchtigen Text. Die automatischen **422** und **405** von FastAPI nutzen
+  weiterhin `detail`.
 
 ## Lesende Routen
 

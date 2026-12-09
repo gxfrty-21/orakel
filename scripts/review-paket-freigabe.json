@@ -1511,6 +1511,10 @@
       "ziel": "dateien/tests/test_web_vertrag.py"
     },
     {
+      "quelle": "tests/test_web_haertung.py",
+      "ziel": "dateien/tests/test_web_haertung.py"
+    },
+    {
       "quelle": "tests/test_widerspruch_api_pruefung.py",
       "ziel": "dateien/tests/test_widerspruch_api_pruefung.py"
     },
