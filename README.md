@@ -197,6 +197,16 @@ Fehler erhalten einen persistenten exponentiellen Backoff; DB-, RSS- und
 Speichergrenzen pausieren schreibintensive Jobs, statt den Prozess volllaufen
 zu lassen. Jeder Lauf wird in `betrieb_laeufe` protokolliert.
 
+Der Plan enthält ausserdem die tägliche SQLite-Sicherung (`sicherung`). Sie
+nutzt die Online-Backup-API, prüft `PRAGMA integrity_check` und vergleicht die
+Zeilenzahlen mit der laufenden Datenbank. Zwischen Sicherung und Prüfung
+können neue Zeilen entstehen; die Sicherung darf deshalb weniger Zeilen haben,
+aber nie mehr. Sie liegt standardmässig unter `<Datenbankordner>/backups`,
+hält Tagesstände drei Tage und läuft beim ersten Takt sowie danach alle 24
+Stunden. Steuerung in `[betrieb]`: `sicherung_aktiv`, `sicherung_ordner`
+(relativ zur Datenbank), `sicherung_tage`, `sicherung_wochen`. Ergebnis und
+Dauer stehen als Job `sicherung` in `betrieb_laeufe` und in der Betriebsansicht.
+
 ```bash
 python -m orakel betrieb           # Plan, Backoff, Ressourcen, letzte Läufe
 python -m orakel betrieb --json    # vollständige Monitoringdaten
@@ -259,7 +269,7 @@ der erzeugte Rohbericht liegt nach dem Lauf unter
 | Wissenszentrum | Obsidian-Vault mit Frontmatter, Tags, `[[Links]]` |
 | Dashboard | Orakel-Design, 12 Ansichten, Live-Polling, 2D-Agenten-Querschnitt, «Lauf starten» |
 | Cockpit | Bot-Zustand, Kontostand, Gewinn/Verlust (heute, 7 Tage, 1 Monat) und offene Positionen mit letztem Kurs, alles aus SQLite |
-| Dauerbetrieb | persistenter Plan, Backoff, Ressourcenlimits, Jobprotokoll und Betriebsansicht |
+| Dauerbetrieb | persistenter Plan, Backoff, Ressourcenlimits, Jobprotokoll, Betriebsansicht und tägliche SQLite-Sicherung mit Restore-Prüfung |
 
 Der Richter schreibt jede Bewertung mit ihren Trades in die Fakten-DB. Läuft er über unveränderte Kerzen erneut, entsteht kein zweiter Datensatz: gleiche Konfiguration, gleiche Trades und dasselbe Urteil werden erkannt und dem aktuellen Lauf zugeordnet, wobei Erstellungszeitpunkt und Lauf gemeinsam wandern. Ein geändertes Urteil bleibt eine eigene Zeile; die frühere Bewertung wird nicht überschrieben. Sonst würde jede Auswertung dieselben Trades mehrfach zählen, und `trades` wüchse mit jedem Takt.
 

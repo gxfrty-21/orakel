@@ -1,6 +1,9 @@
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+import pytest
 
 from orakel.betrieb import Betrieb, betrieb_health, betrieb_status
 from orakel.kern.data import synthetische_kerzen
@@ -47,7 +50,7 @@ def test_24h_simulation_haelt_das_spider_intervall_ein(cfg):
 
     assert len(aufrufe) == 4
     assert [int((t - START).total_seconds() / 3600) for t in aufrufe] == [0, 6, 12, 18]
-    assert len(db.betrieb_laeufe(20)) == 4
+    assert len([e for e in db.betrieb_laeufe(20) if e["job"] == "spider"]) == 4
 
 
 def test_fehler_backoff_ueberlebt_einen_neustart(cfg):
@@ -70,8 +73,9 @@ def test_fehler_backoff_ueberlebt_einen_neustart(cfg):
     assert spider["backoff_sekunden"] == 60
     assert spider["letzter_fehler"]["art"] == "RuntimeError"
     assert daten["ok"] is False
-    assert len(db.betrieb_laeufe(10)) == 1
-    assert db.betrieb_laeufe(10)[0]["status"] == "fehler"
+    spider_laeufe = [e for e in db.betrieb_laeufe(20) if e["job"] == "spider"]
+    assert len(spider_laeufe) == 1
+    assert spider_laeufe[0]["status"] == "fehler"
 
     # Neuer Prozess, gleiche SQLite-Datei: der Backoff bleibt bestehen.
     uhr.plus(30)
@@ -304,3 +308,51 @@ def test_monitoring_liefert_limits_protokoll_und_aktiven_takt(cfg):
     assert daten["letzte_laeufe"][0]["status"] == "ok"
     assert daten["daten"]["artikel"] == 0
     assert daten["warnungen"] == []
+
+
+def test_betriebsplan_enthaelt_die_taegliche_sicherung(cfg):
+    db = Facts(cfg.db_pfad)
+    betrieb = Betrieb(cfg, db, jetzt_funktion=Uhr())
+
+    job = next(j for j in betrieb.jobs if j.name == "sicherung")
+
+    assert job.titel == "Tägliche SQLite-Sicherung"
+    assert job.intervall_sekunden == 24 * 3600
+    assert job.ressourcen_intensiv is True
+
+
+def test_sicherung_aktiv_false_entfernt_den_job(cfg):
+    cfg = _cfg_mit(cfg, sicherung_aktiv=False)
+    db = Facts(cfg.db_pfad)
+    betrieb = Betrieb(cfg, db, jetzt_funktion=Uhr())
+
+    assert "sicherung" not in {j.name for j in betrieb.jobs}
+
+
+def test_sicherungslauf_legt_backup_an_und_prueft_restore(cfg):
+    db = Facts(cfg.db_pfad)
+    db.ereignis("info", "Test", "Sicherung")
+    betrieb = Betrieb(cfg, db, jetzt_funktion=Uhr())
+    job = next(j for j in betrieb.jobs if j.name == "sicherung")
+
+    ergebnis = job.funktion()
+
+    sicherung = Path(ergebnis["pfad"])
+    assert sicherung.exists()
+    assert sicherung.parent == Path(cfg.db_pfad).parent / "backups"
+    assert ergebnis["integrity"] == "ok"
+    assert ergebnis["restore_ok"] is True
+    assert ergebnis["tabellen"] > 0
+    assert not list(sicherung.parent.glob("*.part"))
+
+
+def test_sicherungsordner_als_datei_ist_ein_fehler(cfg):
+    cfg = _cfg_mit(cfg, sicherung_ordner="blockiert")
+    (Path(cfg.db_pfad).parent / "blockiert").write_text(
+        "kein Ordner", encoding="utf-8")
+    db = Facts(cfg.db_pfad)
+    betrieb = Betrieb(cfg, db, jetzt_funktion=Uhr())
+    job = next(j for j in betrieb.jobs if j.name == "sicherung")
+
+    with pytest.raises(OSError):
+        job.funktion()

@@ -57,8 +57,9 @@ Voraussetzungen:
 3. Railway-/SSH-Zugang für die Tiefen-Samples ist vorhanden.
 4. Unter `/data/backups` liegt ein lesbares SQLite-Backup
    (`orakel-*.db`); der Monitor prüft eine Kopie und die Integrität. Vor dem
-   Start wird es nach dem Vorstart-Ablauf unten erneuert; ein automatisches
-   Tagesbackup gibt es auf dem Zielhost nicht.
+   Start wird es nach dem Vorstart-Ablauf unten erneuert. Zusätzlich legt
+   der Betrieb seit dem Sicherungsjob täglich ein Backup an; die frische
+   Probe vor dem Soak bleibt Pflicht.
 5. Es werden keine Zugangsdaten, Tokens oder personenbezogenen Daten in den
    Bericht übernommen.
 
@@ -85,14 +86,15 @@ Vor dem Start zusätzlich prüfen:
 **Vorstart-Ablauf: Backup erneuern, Integrität und Restore prüfen,
 Startklarheit herstellen**
 
-Auf dem Railway-Zielhost läuft **kein automatisches tägliches SQLite-Backup**.
-Geprüft am 2. Dezember 2026: Es gibt keinen Cron-Daemon (`crontab` fehlt,
-`/etc/cron.d` fehlt, kein Cron-Prozess), keinen systemd-Timer und im
-Railway-Projekt nur den einen Service `orakel`. PID 1 ist
-`python -m orakel ... serve --takt`; der Betriebsplan in `orakel/betrieb.py`
-enthält keinen Backup-Job. Der Nachtlauf mit Backup existiert nur als manueller
-CLI-Aufruf (`python -m orakel.nexus nacht`). Backups entstehen deshalb nur,
-wenn sie ausdrücklich angestossen werden. Vor jedem Soak ist dieser Ablauf zu
+Seit dem Einbau des Sicherungsjobs legt der Betrieb beim ersten Takt und danach
+alle 24 Stunden ein SQLite-Backup an (`sicherung` in `orakel/betrieb.py`,
+Modul `orakel/sicherung.py`). Auf dem Zielhost gibt es weiterhin keinen
+Cron-Daemon und keinen systemd-Timer; der Job läuft im bestehenden
+Takt-Thread. Der Vorstart-Ablauf unten bleibt trotzdem Pflicht: Er erneuert
+den Stand unmittelbar vor dem Soak und prüft Integrität und Restore. Ein
+vorhandenes automatisches Backup ersetzt diese frische Probe nicht. Der
+Nachtlauf mit Backup bleibt zusätzlich als manueller CLI-Aufruf verfügbar
+(`python -m orakel.nexus nacht`). Vor jedem Soak ist dieser Ablauf zu
 wiederholen:
 
 **Kurzweg: alle drei Schritte in einem Lauf**

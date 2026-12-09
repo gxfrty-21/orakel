@@ -1,8 +1,8 @@
 # Review-Dossier Orakel
 
-**Stand:** 8. Dezember 2026, Windows-Messstand und Linux-CI-Coverage auf
-`main` (Merge-Commit `cf364d6` aus PR #379); der Windows-Messlauf entstand
-auf dem Arbeitsstand von PR #379.
+**Stand:** 9. Dezember 2026, Windows-Messstand und Linux-CI-Coverage auf
+`main` (Merge-Commit `cc65143` aus PR #380); der Windows-Messlauf entstand
+auf dem Arbeitsstand dieses Pull Requests.
 **Zweck:** Eine externe KI soll das Repository realistisch einschätzen und die
 schwächsten Bereiche identifizieren. Dieses Dossier liefert dafür Architektur,
 Randbedingungen, gemessene Zahlen, Dateipfade und konkrete Prüfaufträge.
@@ -318,7 +318,7 @@ oder Produktion.
 
 ## 4. Gemessene Fakten
 
-Alle Werte wurden am 08.12.2026 mit den Befehlen aus Abschnitt 8 auf dem
+Alle Werte wurden am 09.12.2026 mit den Befehlen aus Abschnitt 8 auf dem
 Arbeitsstand dieses Pull Requests erhoben. Der Windows-Wert stammt aus dem
 lokalen Lauf mit JUnit- und Coverage-Bericht, der Linux-CI-Wert aus dem
 Coverage-Job dieses Pull Requests. Coverage zählt Statements, nicht Verhalten.
@@ -327,17 +327,17 @@ Coverage-Job dieses Pull Requests. Coverage zählt Statements, nicht Verhalten.
 
 | Kennzahl | Wert |
 |---|---|
-| Tests | **1.125 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
+| Tests | **1.137 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
 | Testdateien | 94 |
-| Statements gesamt (`orakel/` + `scripts/`) | 18.815 |
-| Coverage gesamt (Linux/CI) | **79,70 %** |
-| Coverage gesamt (Windows/lokal) | **79,72 %** |
+| Statements gesamt (`orakel/` + `scripts/`) | 18.890 |
+| Coverage gesamt (Linux/CI) | **79,83 %** |
+| Coverage gesamt (Windows/lokal) | **79,85 %** |
 | Coverage der vier Kernmodule zusammen | **93,74 %** |
 | CI-Untergrenze Kern | 85 % |
 | Skip-/Xfail-Marker in Tests | 0 |
 
-Die Linux-Coverage ist der zuletzt gemessene CI-Stand (79,70 %), der
-Windows-Wert lokal auf dem aktuellen Arbeitsstand (79,72 %). Die kleine
+Die Linux-Coverage ist der zuletzt gemessene CI-Stand (79,83 %), der
+Windows-Wert lokal auf dem aktuellen Arbeitsstand (79,85 %). Die kleine
 Differenz ist plattformbedingt und selbst ein Prüfpunkt; geprüft wird der zur
 Laufzeit passende Wert. Der Coverage-Job dieses Branches misst den Linux-Wert
 neu.
@@ -381,7 +381,7 @@ Fünf Dateien mit mindestens 40 Statements liegen unter 50 % Coverage.
 |---|---|
 | `ruff check .` | **All checks passed** (Exit 0) |
 | `mypy` | **Success: no issues found in 6 source files** (Exit 0) |
-| Doku-Prüfung | **OK**: 45 Dateien inkl. diesem Dossier, 130 relative Links, 10 Ankerlinks, 304 Backtick-Pfade, 12 datierte Dokumente ohne Pfadprüfung, 0 Befunde |
+| Doku-Prüfung | **OK**: 45 Dateien inkl. diesem Dossier, 130 relative Links, 10 Ankerlinks, 305 Backtick-Pfade, 12 datierte Dokumente ohne Pfadprüfung, 0 Befunde |
 | `git diff --check` | Exit 0 |
 
 Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
@@ -401,9 +401,9 @@ Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
 
 | Kennzahl | Wert |
 |---|---|
-| Versionierte Dateien (Mess-Commit) | 384 |
-| Python-Dateien | 193 |
-| Python-Zeilen | 57.957 |
+| Versionierte Dateien (Mess-Commit) | 385 |
+| Python-Dateien | 194 |
+| Python-Zeilen | 58.288 |
 | Testdateien | 94 |
 | JavaScript-Dateien (`.js`) / ES-Module (`.mjs`) | 26 / 16 |
 | CSS / HTML | 10 / 11 (von den 11 HTML-Dateien sind 10 Test-Fixtures unter `tests/fixtures/crawler_site/`; Anwendungscode ist nur `orakel/web/static/index.html`) |
@@ -459,9 +459,9 @@ Längste Funktionen (nur `orakel/`):
 - PR #312 ergänzte die Prüfung deutscher Testzahlen, PR #314 die Messwerte im
   Dossier und PR #315 den Coverage-Bericht im CI; der letzte Check-Lauf steht
   im jeweiligen Pull Request.
-- Offene GitHub-Issues: **keine** (Stand 05.12.2026).
+- Offene GitHub-Issues: **keine** (Stand 09.12.2026).
 - Der aktuelle Messstand liegt auf `main`, dem Stand nach den Merges #376
-  bis #379 (zuletzt `cf364d6`); die Check-Runs dazu stehen in den Pull
+  bis #380 (zuletzt `cc65143`); die Check-Runs dazu stehen in den Pull
   Requests. Der frühere Mess-Commit `67153fb` liegt auf `main`, `f3298d4`
   auf dem Branch `feature/trade-panel-verlauf`.
 

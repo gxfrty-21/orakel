@@ -141,6 +141,14 @@ max_db_mb = 512
 max_rss_mb = 768
 min_freier_speicher_mb = 256
 max_laeufe = 1000
+# Tägliche SQLite-Sicherung: Online-Backup, kurze Aufbewahrung und
+# Integritäts-/Restore-Prüfung. `sicherung_ordner` ist relativ zur Datenbank.
+# Der Job läuft beim ersten Takt und danach alle 24 Stunden; ein Neustart
+# wiederholt ihn nicht vor Ablauf des Intervalls.
+sicherung_aktiv = true
+sicherung_ordner = "backups"
+sicherung_tage = 3
+sicherung_wochen = 0
 
 [unternehmen]
 # Phase 1: Profile, Queue, Policy. Standardmäßig aus, damit der bestehende
