@@ -358,13 +358,13 @@ Coverage-Job dieses Pull Requests. Coverage zählt Statements, nicht Verhalten.
 | Tests | **1.181 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
 | Testdateien | 96 |
 | Statements gesamt (`orakel/` + `scripts/`) | 19.173 |
-| Coverage gesamt (Linux/CI) | **80,63 %** |
+| Coverage gesamt (Linux/CI) | **80,65 %** |
 | Coverage gesamt (Windows/lokal) | **80,68 %** |
 | Coverage der vier Kernmodule zusammen | **93,74 %** |
 | CI-Untergrenze Kern | 85 % |
 | Skip-/Xfail-Marker in Tests | 0 |
 
-Die Linux-Coverage ist der gemessene CI-Stand (80,63 %), der Windows-Wert
+Die Linux-Coverage ist der gemessene CI-Stand (80,65 %), der Windows-Wert
 lokal auf dem aktuellen Arbeitsstand (80,68 %). Die kleine Differenz ist
 plattformbedingt und selbst ein Prüfpunkt; geprüft wird der zur Laufzeit
 passende Wert.
