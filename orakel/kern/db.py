@@ -719,6 +719,89 @@ class Facts:
             )
             return cur.rowcount > 0
 
+    # ---------- Schattenbuch ----------
+    def schatten_kandidat_anlegen(
+        self, *, validierung_id: int, eingefroren_am: str, symbol: str,
+        strategie: str, zeitrahmen: str, parameter: str, parameter_hash: str,
+        strategie_version: str, daten_fingerabdruck: str, daten_bis: str,
+        urteil: str, regeln: str,
+    ) -> int:
+        """Friert einen Schattenkandidaten ein und liefert seine ID."""
+        with self.conn() as c:
+            cur = c.execute(
+                "INSERT INTO schatten_kandidaten(validierung_id,eingefroren_am,"
+                "symbol,strategie,zeitrahmen,parameter,parameter_hash,"
+                "strategie_version,daten_fingerabdruck,daten_bis,urteil,regeln)"
+                " VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+                (int(validierung_id), str(eingefroren_am), str(symbol),
+                 str(strategie), str(zeitrahmen), str(parameter), str(parameter_hash),
+                 str(strategie_version), str(daten_fingerabdruck), str(daten_bis),
+                 str(urteil), str(regeln)),
+            )
+            return int(cur.lastrowid or 0)
+
+    def schatten_kandidat_nach_validierung(
+        self, validierung_id: int,
+    ) -> dict[str, Any] | None:
+        """Der eingefrorene Kandidat zu einer Validierung, falls vorhanden."""
+        with self.conn() as c:
+            zeile = c.execute(
+                "SELECT * FROM schatten_kandidaten WHERE validierung_id=?",
+                (int(validierung_id),),
+            ).fetchone()
+        return None if zeile is None else dict(zeile)
+
+    def schatten_kandidaten(self) -> list[dict[str, Any]]:
+        """Alle eingefrorenen Schattenkandidaten in Einfrierreihenfolge."""
+        with self.conn() as c:
+            return [dict(zeile) for zeile in c.execute(
+                "SELECT * FROM schatten_kandidaten ORDER BY id"
+            )]
+
+    def schatten_kandidat_aktualisieren(
+        self, kandidat_id: int, *, status: str, trades: int,
+        kennzahlen: str, benchmark_pct: float | None, begruendung: str,
+        ausgewertet_am: str | None,
+    ) -> bool:
+        """Trägt Status, Kennzahlen und Benchmark eines Kandidaten nach."""
+        with self.conn() as c:
+            cur = c.execute(
+                "UPDATE schatten_kandidaten SET status=?, trades=?, kennzahlen=?,"
+                " benchmark_pct=?, begruendung=?, ausgewertet_am=? WHERE id=?",
+                (str(status), int(trades), str(kennzahlen), benchmark_pct,
+                 str(begruendung), ausgewertet_am, int(kandidat_id)),
+            )
+            return cur.rowcount > 0
+
+    def schatten_trades_ersetzen(
+        self, kandidat_id: int, trades: Sequence[dict[str, Any]],
+    ) -> int:
+        """Ersetzt die Schatten-Trades eines Kandidaten; bucht nie echte Trades."""
+        with self.conn() as c:
+            c.execute("DELETE FROM schatten_trades WHERE kandidat_id=?",
+                      (int(kandidat_id),))
+            for trade in trades:
+                c.execute(
+                    "INSERT INTO schatten_trades(kandidat_id,quelle,einstieg,"
+                    "ausstieg,stueck,netto,rendite_pct,grund,bars)"
+                    " VALUES (?,?,?,?,?,?,?,?,?)",
+                    (int(kandidat_id), "schatten", str(trade.get("einstieg") or ""),
+                     str(trade.get("ausstieg") or ""), float(trade.get("stueck") or 0.0),
+                     float(trade.get("netto") or 0.0),
+                     float(trade.get("rendite_pct") or 0.0),
+                     str(trade.get("grund") or ""),
+                     int(trade["bars"]) if trade.get("bars") is not None else None),
+                )
+        return len(trades)
+
+    def schatten_trades(self, kandidat_id: int) -> list[dict[str, Any]]:
+        """Schatten-Trades eines Kandidaten in Reihenfolge des Abschlusses."""
+        with self.conn() as c:
+            return [dict(zeile) for zeile in c.execute(
+                "SELECT * FROM schatten_trades WHERE kandidat_id=? ORDER BY id",
+                (int(kandidat_id),),
+            )]
+
     # ---------- Ereignisse ----------
     def ereignis(self, stufe: str, quelle: str, text: str, *,
                  c: sqlite3.Connection | None = None) -> None:

@@ -579,6 +579,14 @@
       "ziel": "dateien/orakel/migrations/0017_paper_nachweis.sql"
     },
     {
+      "quelle": "orakel/migrations/0018_schattenbuch.down.sql",
+      "ziel": "dateien/orakel/migrations/0018_schattenbuch.down.sql"
+    },
+    {
+      "quelle": "orakel/migrations/0018_schattenbuch.sql",
+      "ziel": "dateien/orakel/migrations/0018_schattenbuch.sql"
+    },
+    {
       "quelle": "orakel/migrations/0014_latenz.sql",
       "ziel": "dateien/orakel/migrations/0014_latenz.sql"
     },
@@ -665,6 +673,10 @@
     {
       "quelle": "orakel/paper_nachweis.py",
       "ziel": "dateien/orakel/paper_nachweis.py"
+    },
+    {
+      "quelle": "orakel/schattenbuch.py",
+      "ziel": "dateien/orakel/schattenbuch.py"
     },
     {
       "quelle": "orakel/pipeline.py",
@@ -1409,6 +1421,10 @@
     {
       "quelle": "tests/test_paper_nachweis.py",
       "ziel": "dateien/tests/test_paper_nachweis.py"
+    },
+    {
+      "quelle": "tests/test_schattenbuch.py",
+      "ziel": "dateien/tests/test_schattenbuch.py"
     },
     {
       "quelle": "tests/test_paper_long_short.py",

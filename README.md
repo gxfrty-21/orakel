@@ -1586,6 +1586,19 @@ Stops innerhalb der Kerze, Ausstieg per Signal, Kommission und Slippage, Kontost
 Ein Symbol, das in einem Takt per Stop geschlossen wurde, wird in diesem Takt nicht sofort
 wieder gekauft. Es verlässt keine Order den Rechner.
 
+### Schattenbuch (eingefrorene Kandidaten)
+
+```bash
+python -m orakel schattenbuch            # offene Kandidaten vorwärts auswerten
+python -m orakel schattenbuch --json     # vollständige Ausgabe
+```
+
+Jede im Richter-Lauf bewertete Strategie wird im Urteilszeitpunkt mit
+Parameter, Strategieversion und Datenfingerabdruck eingefroren. Die Auswertung
+nutzt nur Kerzen nach diesem Zeitpunkt, bucht keine Order und schreibt nur die
+Schattentabellen. Das Fenster endet nach 25 Schatten-Trades oder sechs Monaten;
+dann steht auch die Falschnegativrate fest.
+
 ### Paper-Nachweis (vorab registriert)
 
 ```bash

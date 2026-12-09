@@ -26,6 +26,7 @@ ausschliesslich beim Start; die Historie steht in der Tabelle
 | `0015_evidenz.sql` | Prüfpass: Datenfingerabdruck, Zeitraum, Kerzenzahl, Config-Hash, Commit und Strategieversion je Validierung; Index auf dem Fingerabdruck |
 | `0016_holdout.sql` | Holdout-Protokoll: jede Öffnung mit Lauf, Symbol, Strategie, Parameter-Hash, Datenfingerabdruck, Zweck, Zeitpunkt, Ergebnis und Grund; Index auf Datenbasis und Validierung |
 | `0017_paper_nachweis.sql` | Paper-Nachweis: vorab registrierte SPRT-Grenzen je Paper-Schlüssel und Symbol samt LLR, Status, Entscheidung und Begründung; eindeutig je Schlüssel und Symbol |
+| `0018_schattenbuch.sql` | Schattenbuch: eingefrorene Kandidaten je Validierung mit Parameter, Strategieversion, Datenfingerabdruck, Regeln und Vorwärtskennzahlen sowie getrennte Schatten-Trades |
 | `NNNN_name.down.sql` | Rückweg einer Migration (Pflicht für jeden Downgrade) |
 
 Eine Migration läuft genau einmal. Die Nummer muss vierstellig und eindeutig

@@ -3,9 +3,9 @@
 **Stand:** 9. Dezember 2026.
 **Geltung:** Verbindlich für jede gespeicherte Strategie-Bewertung und für die
 Evidenzstufen Holdout-Protokoll, Schattenbuch und Paper-Nachweis. Prüfpass,
-Holdout-Protokoll und Paper-Nachweis sind mit den Migrationen
-`0015_evidenz.sql`, `0016_holdout.sql` und `0017_paper_nachweis.sql` umgesetzt;
-das Schattenbuch ist hier festgelegt, aber noch nicht implementiert.
+Holdout-Protokoll, Schattenbuch und Paper-Nachweis sind mit den Migrationen
+`0015_evidenz.sql`, `0016_holdout.sql`, `0018_schattenbuch.sql` und
+`0017_paper_nachweis.sql` umgesetzt.
 
 ## 1. Zweck
 
@@ -89,19 +89,42 @@ Die Zeile entsteht beim Öffnen **vor** der Rechnung, vorläufig mit
 Prüfung werden `ergebnis` und `grund` gesetzt. Bricht der Prozess während der
 Prüfung ab, bleibt die vorläufige Zeile stehen.
 
-### 3.3 Schattenbuch (noch nicht umgesetzt)
+### 3.3 Schattenbuch (umgesetzt mit `0018_schattenbuch.sql`)
 
-Geplante Tabelle `schatten_trades`:
+Tabelle `schatten_kandidaten`, geschrieben von `orakel/schattenbuch.py`:
 
 | Spalte | Bedeutung |
 |---|---|
-| `validierung_id` | eingefrorener Kandidat |
-| `eingefroren_am` | Urteilszeitpunkt, UTC |
+| `id` | Primärschlüssel |
+| `validierung_id` | eingefrorener Kandidat; eindeutig, ohne Fremdschlüssel |
+| `eingefroren_am` | Urteilszeitpunkt (lokal mit UTC-Offset, wie die übrigen Laufzeiten) |
+| `symbol`, `strategie`, `zeitrahmen` | Gegenstand |
 | `parameter` | Parameter-JSON im Urteilszeitpunkt |
+| `parameter_hash` | SHA-256 über die kanonisch sortierten Parameter |
 | `strategie_version` | Version der eingefrorenen Logik |
 | `daten_fingerabdruck` | Datenbasis des Urteils |
-| `symbol`, `einstieg`, `ausstieg`, `stueck`, `netto`, `rendite_pct`, `grund` | Schatten-Trade |
+| `daten_bis` | letzte Kerze im Urteil |
+| `urteil` | Urteil des Richters, auch bei Ablehnung |
+| `regeln` | JSON der vorab festgelegten Prüfregeln |
+| `status` | `offen`, `weiter` oder `fertig` |
+| `trades`, `kennzahlen`, `benchmark_pct` | Ergebnis der Vorwärtsauswertung |
+| `ausgewertet_am`, `begruendung` | letzter Auswertelauf und Klartext |
+
+Tabelle `schatten_trades`:
+
+| Spalte | Bedeutung |
+|---|---|
+| `id` | Primärschlüssel |
+| `kandidat_id` | Verweis auf den eingefrorenen Kandidaten |
 | `quelle` | immer `schatten`, nie `paper` |
+| `einstieg`, `ausstieg` | Zeitstempel der Schatten-Runde |
+| `stueck`, `netto`, `rendite_pct`, `grund`, `bars` | Ergebnis der Runde |
+
+Die Trennung in zwei Tabellen hält S1 und S2 getrennt: Ein Kandidat existiert
+auch ohne Shadow-Trade, und Shadow-Trades können nie mit echten Trades
+verwechselt werden. `validierung_id` ist eindeutig und hat keinen
+Fremdschlüssel: Der Eintrag bleibt erhalten, wenn die Validierung später
+entfernt wird, so wie beim Holdout-Protokoll.
 
 ### 3.4 Paper-Nachweis (umgesetzt mit `0017_paper_nachweis.sql`)
 
@@ -291,6 +314,38 @@ nachträgliche Parameterwahl berechenbar.
 **S5 — Kein Look-Ahead.** Kein Schatten-Trade verwendet eine Kerze, die zum
 Zeitpunkt seiner Entscheidung noch nicht abgeschlossen war.
 
+### 7.4 Umsetzung
+
+- Einfrieren: `pipeline.lauf` ruft nach dem Speichern jeder Validierung
+  `schattenbuch.friere_ein` auf. Es entsteht ein Eintrag je Validierung, auch
+  bei abgelehntem Urteil (S1). Fehlt der Parameter, wurde die Strategie nicht
+  bewertet; dann entsteht kein Eintrag. Ein Fehler beim Einfrieren bleibt eine
+  Warnung und ändert den Handelslauf nicht.
+- Auswerten: `python -m orakel schattenbuch [--json]`. Der Befehl rechnet alle
+  offenen Kandidaten auf den gespeicherten Kerzen nach `daten_bis` nach. Die
+  Signale dürfen Kerzen davor als Aufwärmphase lesen; Trades beginnen erst
+  strikt nach dem Urteil (S5).
+- Vor jeder Auswertung prüft das Modul die gespeicherte Strategieversion und
+  den Fingerabdruck der Kerzen bis `daten_bis`. Weicht eine davon ab, bleibt
+  der Kandidat `offen` und es entstehen keine Schatten-Trades: Eine geänderte
+  Logik oder Datenbasis würde sonst unter dem alten Nachweis laufen.
+- Fenster: `fertig` nach 25 Schatten-Trades oder sechs Monaten Datenfenster ab
+  `daten_bis`, je nachdem was zuerst erreicht ist. Der Lauf schneidet die
+  Kerzen am 25. Trade beziehungsweise am Sechs-Monats-Ende ab; spätere Kerzen
+  ändern die Kennzahlen nicht. Ein fertiger Kandidat wird nicht neu gerechnet
+  (S3/S4).
+- Falschnegativrate: Anteil der fertigen, abgelehnten Kandidaten mit
+  Profit Factor ≥ 1,15, mindestens 25 Trades und positiver Nettorendite gegen
+  Kaufen und Halten. Ohne fertige abgelehnte Kandidaten bleibt der Wert leer.
+- Grenze: Die Simulation nutzt die aktuellen Kosten- und Risikowerte der
+  Konfiguration; der `config_hash` des Auswertelaufs steht in den Kennzahlen.
+  Eingefroren sind Parameter, Strategieversion und Datenbasis, nicht die
+  Kosten- und Risikowerte.
+- Der Strategie-Bericht legt keine neuen Schattenkandidaten an; seine
+  Kandidaten werden nicht als Validierung gespeichert. In dieser Umsetzung gilt
+  S1 deshalb für die gespeicherten Pipeline-Urteile. Das Schattenbuch bindet an
+  gespeicherte Validierungen.
+
 ## 8. Paper-Nachweis
 
 ### 8.1 Vorab-Registrierung
@@ -383,7 +438,7 @@ Evidenz, kein Handelseingriff.
 | Prüfpass | umgesetzt mit `0015_evidenz.sql` | keine |
 | Holdout-Protokoll | umgesetzt mit `0016_holdout.sql` | Prüfpass (Datenfingerabdruck) |
 | Forschungsregister/Familie | festgelegt in Abschnitt 2, Auswertung offen | Prüfpass |
-| Schattenbuch | festgelegt, nicht umgesetzt | Prüfpass, reale Kerzen |
+| Schattenbuch | umgesetzt mit `0018_schattenbuch.sql` | Prüfpass, reale Kerzen |
 | Paper-Nachweis | umgesetzt mit `0017_paper_nachweis.sql` | Prüfpass, Paper-Trades |
 
 Die Reihenfolge ist bewusst: Ohne Datenfingerabdruck ist keine der späteren
@@ -394,8 +449,9 @@ verwendet.
 ## 10. Prüfbefehle
 
 ```bash
-python -m pytest -q tests/test_evidenz.py tests/test_evidenz_cli.py tests/test_holdout.py tests/test_paper_nachweis.py
+python -m pytest -q tests/test_evidenz.py tests/test_evidenz_cli.py tests/test_holdout.py tests/test_paper_nachweis.py tests/test_schattenbuch.py
 python -m orakel validierung --pruefen 1 --db DB-PFAD
+python -m orakel schattenbuch --db DB-PFAD
 python -m orakel paper-nachweis --db DB-PFAD
 python scripts/pruefe_doku.py
 git diff --check

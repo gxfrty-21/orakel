@@ -1021,6 +1021,58 @@ def cmd_paper_nachweis(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_schattenbuch(args: argparse.Namespace) -> int:
+    """Wertet eingefrorene Schattenkandidaten vorwärts aus."""
+    from .schattenbuch import bewerte_alle, bericht
+
+    cfg = _cfg(args.config)
+    db_pfad = Path(args.db) if args.db else cfg.db_pfad
+    if not db_pfad.is_file():
+        print(f"FEHLER Datenbank nicht gefunden: {db_pfad}", file=sys.stderr)
+        return 2
+    db = Facts(db_pfad)
+    try:
+        bewerte_alle(db, cfg)
+        ergebnis = bericht(db)
+    except (OSError, ValueError, sqlite3.Error) as fehler:
+        print(f"FEHLER Schattenbuch: {fehler}", file=sys.stderr)
+        return 2
+
+    if args.json:
+        print(json.dumps(ergebnis, ensure_ascii=True, indent=2))
+        return 0
+    _utf8_ausgabe()
+    z = ergebnis["zusammenfassung"]
+    print("Schattenbuch - eingefrorene Kandidaten, keine Orderaenderung")
+    print(f"Kandidaten {z['kandidaten']}: offen {z['offen']}, "
+          f"weiter {z['weiter']}, fertig {z['fertig']}")
+    rate = z["falschnegativrate_pct"]
+    print("Falschnegativrate: " + (
+        "noch nicht berechenbar" if rate is None else f"{rate:.1f} %"
+    ))
+    if not ergebnis["kandidaten"]:
+        print("Kein Schattenkandidat eingefroren.")
+        return 0
+    print(f"{'Symbol':<8} {'Strategie':<16} {'Eingefroren':<12} {'Trades':>6} "
+          f"{'PF':>6} {'Rendite':>8} {'Benchmark':>9} {'Status':<7} FN")
+    for kandidat in ergebnis["kandidaten"]:
+        kz = kandidat["kennzahlen"]
+        pf = kz.get("profit_factor")
+        rendite = kz.get("rendite_pct")
+        benchmark = kandidat["benchmark_pct"]
+        fn = kandidat["falschnegativ"]
+        print(f"{kandidat['symbol'][:8]:<8} {kandidat['strategie'][:16]:<16} "
+              f"{kandidat['eingefroren_am'][:10]:<12} {kandidat['trades']:>6} "
+              f"{'-' if pf is None else f'{float(pf):.2f}':>6} "
+              f"{'-' if rendite is None else f'{float(rendite):.2f}':>8} "
+              f"{'-' if benchmark is None else f'{float(benchmark):.2f}':>9} "
+              f"{kandidat['status']:<7} "
+              f"{'ja' if fn else ('nein' if fn is False else '-')}")
+    print("Hinweis: Das Schattenbuch schreibt nur schatten_kandidaten und "
+          "schatten_trades; Orders, Stops und Grenzen bleiben unveraendert.")
+    return 0
+
+
 def cmd_daemon(args: argparse.Namespace) -> int:
     from .betrieb import Betrieb
 
@@ -1379,6 +1431,16 @@ def main(argv: list[str] | None = None) -> int:
     pn.add_argument("--json", action="store_true",
                     help="vollständige Ausgabe als JSON")
     pn.set_defaults(func=cmd_paper_nachweis)
+
+    sb = sub.add_parser(
+        "schattenbuch",
+        help="Eingefrorene Schattenkandidaten vorwärts auswerten",
+    )
+    sb.add_argument("--db", default=None,
+                    help="Datenbank (Standard: config.toml/ORAKEL_DB_PFAD)")
+    sb.add_argument("--json", action="store_true",
+                    help="vollständige Ausgabe als JSON")
+    sb.set_defaults(func=cmd_schattenbuch)
 
     da = sub.add_parser("daemon", help="Dauerbetrieb: Paper-Takt und Mitternachtskonferenz")
     da.add_argument("--mit-spider", action="store_true")
