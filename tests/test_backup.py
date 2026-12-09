@@ -8,6 +8,8 @@ import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -46,6 +48,7 @@ def test_sicherung_ist_integer_und_hat_dieselben_zeilen(tmp_path):
                              jetzt=datetime(2026, 5, 20, 12, tzinfo=timezone.utc))
 
     assert ergebnis["integrity"] == "ok"
+    assert ergebnis["quelle_geaendert"] is False
     sicherung = Path(ergebnis["pfad"])
     assert sicherung.exists()
     assert modul.zeilenzahlen(sicherung, unveraenderlich=True) == modul.zeilenzahlen(db)
@@ -156,3 +159,139 @@ def test_alte_zeitstempel_der_sicherung_bleiben_lesbar(tmp_path):
     ergebnis = modul.sichere(db, tmp_path / "backups", jetzt=gestern)
 
     assert modul.integritaet(Path(ergebnis["pfad"]), unveraenderlich=True) == "ok"
+
+
+def test_taegliche_sicherung_meldet_restore_ok(tmp_path):
+    modul = _modul()
+    db = _db(tmp_path)
+
+    ergebnis = modul.taegliche_sicherung(
+        db, tmp_path / "backups",
+        jetzt=datetime(2026, 5, 20, 12, tzinfo=timezone.utc))
+
+    assert ergebnis["integrity"] == "ok"
+    assert ergebnis["restore_ok"] is True
+    assert ergebnis["abweichungen"] == []
+    assert Path(ergebnis["pfad"]).exists()
+    assert not list((tmp_path / "backups").glob("*.part"))
+
+
+def test_tolerante_restore_probe_erlaubt_neue_zeilen_in_der_quelle(tmp_path):
+    from orakel.kern.db import Facts
+
+    modul = _modul()
+    db = _db(tmp_path)
+    sicherung = Path(modul.sichere(db, tmp_path / "backups")["pfad"])
+    Facts(db).ereignis("info", "Test", "dritte Zeile")
+
+    assert modul.pruefe_restore(db, sicherung)["ok"] is False
+    probe = modul.pruefe_restore(db, sicherung, exakt=False)
+
+    assert probe["ok"] is True
+    assert probe["exakt"] is False
+    assert [a["tabelle"] for a in probe["abweichungen"]] == ["ereignisse"]
+
+
+def test_tolerante_restore_probe_erkennt_mehr_zeilen_im_backup(tmp_path):
+    modul = _modul()
+    db = _db(tmp_path)
+    sicherung = Path(modul.sichere(db, tmp_path / "backups")["pfad"])
+    c = sqlite3.connect(db)
+    c.execute("DELETE FROM ereignisse")
+    c.commit()
+    c.close()
+
+    probe = modul.pruefe_restore(db, sicherung, exakt=False)
+
+    assert probe["ok"] is False
+    assert [a["tabelle"] for a in probe["abweichungen"]] == ["ereignisse"]
+    assert probe["abweichungen"][0]["sicherung"] > probe["abweichungen"][0]["quelle"]
+
+
+def test_aufbewahrung_haelt_die_grenze_ein(tmp_path):
+    modul = _modul()
+    db = _db(tmp_path)
+    ordner = tmp_path / "backups"
+    ordner.mkdir()
+    for tag in ("2026-05-17", "2026-05-18", "2026-05-19", "2026-05-20"):
+        (ordner / f"orakel-{tag}.db").write_bytes(b"alt")
+
+    modul.sichere(db, ordner,
+                  jetzt=datetime(2026, 5, 21, 12, tzinfo=timezone.utc), tage=3)
+
+    assert not (ordner / "orakel-2026-05-17.db").exists()
+    assert (ordner / "orakel-2026-05-18.db").exists()
+    assert (ordner / "orakel-2026-05-21.db").exists()
+
+
+def test_sicherung_achtet_auf_freien_speicher(tmp_path):
+    modul = _modul()
+    db = _db(tmp_path)
+
+    with pytest.raises(RuntimeError, match="Zu wenig freier Speicher"):
+        modul.sichere(db, tmp_path / "backups", reserve_bytes=10**15)
+
+    assert not list((tmp_path / "backups").glob("*.db"))
+
+
+def test_sicherung_ohne_datenbank_legt_keine_leere_datei_an(tmp_path):
+    modul = _modul()
+
+    with pytest.raises(FileNotFoundError):
+        modul.sichere(tmp_path / "fehlt.db", tmp_path / "backups")
+
+    assert not list((tmp_path / "backups").glob("*.db"))
+
+
+def _main(monkeypatch, *argumente: str) -> int:
+    monkeypatch.setattr(sys, "argv", ["pruefe_backup.py", *argumente])
+    return _modul().main()
+
+
+def test_cli_sichert_und_prueft(tmp_path, monkeypatch, capsys):
+    db = _db(tmp_path)
+    ordner = tmp_path / "backups"
+
+    code = _main(monkeypatch, "--db", str(db), "--ordner", str(ordner),
+                 "--tage", "3", "--wochen", "0")
+
+    assert code == 0
+    ausgabe = capsys.readouterr().out
+    assert "Sicherung:" in ausgabe
+    assert "integrity ok" in ausgabe
+    assert list(ordner.glob("orakel-*.db"))
+
+    code = _main(monkeypatch, "--db", str(db), "--ordner", str(ordner),
+                 "--pruefen")
+
+    assert code == 0
+    assert "Restore-Probe:" in capsys.readouterr().out
+
+
+def test_cli_meldet_fehlende_datenbank(tmp_path, monkeypatch, capsys):
+    code = _main(monkeypatch, "--db", str(tmp_path / "fehlt.db"),
+                 "--ordner", str(tmp_path / "backups"))
+
+    assert code == 2
+    assert "Datenbank fehlt" in capsys.readouterr().err
+
+
+def test_cli_meldet_fehlende_sicherung(tmp_path, monkeypatch, capsys):
+    db = _db(tmp_path)
+
+    code = _main(monkeypatch, "--db", str(db),
+                 "--ordner", str(tmp_path / "leer"), "--pruefen")
+
+    assert code == 1
+    assert "keine Sicherung" in capsys.readouterr().err
+
+
+def test_cli_meldet_fehler_beim_sichern(tmp_path, monkeypatch, capsys):
+    db = _db(tmp_path)
+    blockiert = tmp_path / "blockiert"
+    blockiert.write_text("kein Ordner", encoding="utf-8")
+
+    code = _main(monkeypatch, "--db", str(db), "--ordner", str(blockiert))
+
+    assert code == 1
+    assert "FEHLER:" in capsys.readouterr().err

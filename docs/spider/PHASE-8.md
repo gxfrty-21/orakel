@@ -1,6 +1,6 @@
 # Phase 8 — Dauerbetrieb, Zeitplan, Backoff und Monitoring
 
-**Stand:** 10. November 2026
+**Stand:** 10. November 2026 (tägliche Sicherung ergänzt am 9. Dezember 2026)
 **Grundlage:** `orakel/betrieb.py`, `orakel/scheduler.py`, `orakel/db.py`,
 `orakel/web.py`, `orakel/web/static/app.js`, `config.toml`
 
@@ -15,6 +15,8 @@ lief nur einmal beim Start. Phase 8 macht daraus einen persistenten Plan:
 Takt (60 s)
   ├─ paper         jeder Takt
   ├─ konferenz     jeder Takt, führt nur einmal pro Tag wirklich aus
+  ├─ agenda        ab 22:00 einmal pro Tag
+  ├─ sicherung     beim ersten Takt, danach alle 24 h
   ├─ spider        alle 6 h (konfigurierbar), mit Backoff
   ├─ intel         jeder Takt
   ├─ missionen     jeder Takt, max. 5 Aufgaben
@@ -37,6 +39,17 @@ Der Spider wird nicht mehr nur beim Prozessstart ausgelöst. Beim ersten Takt
 ist er fällig, danach nach seinem Intervall. Der Start mit `--mit-spider`
 erzwingt ihn weiterhin sofort.
 
+Die tägliche Sicherung läuft im selben Plan. Sie nutzt die
+SQLite-Online-Backup-API, prüft die Integrität und vergleicht die
+Zeilenzahlen mit der laufenden Datenbank. War die Quelle während der
+Sicherung unverändert, verlangt die Prüfung gleiche Zeilenzahlen. Wurde
+parallel geschrieben, darf die Sicherung weniger Zeilen haben; mehr Zeilen,
+fehlende Tabellen oder zusätzliche Tabellen sind immer ein Fehler. Ablage und
+Aufbewahrung steuern `sicherung_ordner` (relativ zur Datenbank),
+`sicherung_tage` (Standard 3, ältere Tagesstände werden entfernt) und
+`sicherung_wochen` (Standard 0). Mit `sicherung_aktiv = false` entfällt der
+Job.
+
 ## 2. Ressourcenlimits
 
 `[betrieb]` enthält harte Grenzen:
@@ -49,7 +62,7 @@ erzwingt ihn weiterhin sofort.
 | `max_takt_sekunden` | 240 | keine weiteren Jobs im selben Takt starten |
 | `max_laeufe` | 1000 | altes Jobprotokoll wird gekürzt |
 
-Als schreibintensiv gelten Spider und Company-Schicht. Paper, Konferenz,
+Als schreibintensiv gelten Spider, Company-Schicht und die tägliche Sicherung. Paper, Konferenz,
 Intelligence und Missionen laufen weiter, damit der Betrieb nicht wegen einer
 einzelnen Grenze vollständig stehen bleibt. Die Entscheidung wird als
 `uebersprungen` mit Grund protokolliert; es wird kein Erfolg vorgetäuscht.
@@ -138,14 +151,16 @@ Neu in `tests/test_betrieb.py`:
 3. **Ressourcengrenze:** Ein zu großes DB-Limit überspringt den Spider, der
    Job wird als `uebersprungen` protokolliert.
 4. **Monitoring:** Limits, DB-Wert, Taktstatus und Jobhistorie sind vorhanden.
+5. **Tägliche Sicherung:** Der Plan enthält den Job `sicherung`; ein Lauf legt
+   ein geprüftes Backup an, und `sicherung_aktiv = false` entfernt ihn.
 
 API-Smoke-Test mit temporärer SQLite-Datenbank:
 
 ```text
-/api/health  → 200, ok=true, betrieb.jobs=5
-/api/betrieb → Jobs paper/konferenz/spider/intel/missionen,
+/api/health  → 200, ok=true, betrieb.jobs nennt die geplanten Jobs
+/api/betrieb → Jobs paper/konferenz/agenda/sicherung/spider/intel/missionen,
                Limits, Ressourcen, letzte_laeufe
-CLI betrieb  → Takt aus, 5 Jobs, Ressourcen, letzte 24 h
+CLI betrieb  → Takt aus, geplante Jobs, Ressourcen, letzte 24 h
 ```
 
 ## 6. Ehrliche Grenzen

@@ -31,6 +31,7 @@ from .intel import IntelNetz
 from .knowledge import Vault
 from .latenz import uebersicht as latenz_uebersicht
 from .nexus.missionen import Missionen
+from .sicherung import taegliche_sicherung
 
 LOGGER = logging.getLogger(__name__)
 from .kern.paper import tick
@@ -170,6 +171,8 @@ def _kompakte_details(wert: object) -> dict[str, Any]:
         "ausgefuehrt", "erledigt", "retries", "dead_letter", "leases",
         "weiterleitungen", "auftraege", "artikel", "kennung", "dauer_sekunden",
         "tasks_erzeugt", "tasks_verarbeitet", "profile", "tag",
+        "pfad", "bytes", "integrity", "erstellt", "restore_ok", "tabellen",
+        "abweichungen", "exakt",
     }
     out: dict[str, Any] = {}
     for schluessel, wert2 in wert.items():
@@ -257,6 +260,7 @@ class Betrieb:
             self.cfg.abschnitt("unternehmen").get("aktiv", False))
         # Der Crawler läuft im Dauerbetrieb nur, wenn [crawler] aktiv = true.
         crawler_aktiv = bool(self.cfg.abschnitt("crawler").get("aktiv", False))
+        sicherung_aktiv = bool(b.get("sicherung_aktiv", True))
         termine_cfg = self.cfg.abschnitt("termine")
         termine_aktiv = bool(termine_cfg.get("aktiv", False))
 
@@ -315,6 +319,19 @@ class Betrieb:
 
             return CompanyRuntime(self.cfg, self.db).run()
 
+        def sicherung_lauf() -> dict[str, Any]:
+            db_pfad = Path(self.db.pfad)
+            roh = str(b.get("sicherung_ordner") or "").strip()
+            ordner = Path(roh).expanduser() if roh else db_pfad.parent / "backups"
+            if not ordner.is_absolute():
+                ordner = db_pfad.resolve().parent / ordner
+            return taegliche_sicherung(
+                db_pfad, ordner, jetzt=self._jetzt(),
+                tage=_int(b.get("sicherung_tage"), 3, 1),
+                wochen=_int(b.get("sicherung_wochen"), 0, 0),
+                reserve_bytes=int(
+                    self.grenzen.min_freier_speicher_mb * 1024 * 1024))
+
         plan = [
             Job("paper", "Paper-Takt", lambda: tick(self.cfg, self.db),
                 0, _int(b.get("backoff_max_sekunden"), 3600, 60)),
@@ -325,6 +342,14 @@ class Betrieb:
                 lambda: agenda_nachholen(self.cfg, self.db),
                 0, _int(b.get("backoff_max_sekunden"), 3600, 60)),
         ]
+        if sicherung_aktiv:
+            plan.append(Job(
+                "sicherung", "Tägliche SQLite-Sicherung",
+                sicherung_lauf,
+                24 * 3600,
+                _int(b.get("backoff_max_sekunden"), 3600, 60),
+                ressourcen_intensiv=True,
+            ))
         if spider_aktiv:
             plan.append(Job(
                 "spider", "Quellen abrufen",

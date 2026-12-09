@@ -675,6 +675,10 @@
       "ziel": "dateien/orakel/sekretariat.py"
     },
     {
+      "quelle": "orakel/sicherung.py",
+      "ziel": "dateien/orakel/sicherung.py"
+    },
+    {
       "quelle": "orakel/spider.py",
       "ziel": "dateien/orakel/spider.py"
     },
