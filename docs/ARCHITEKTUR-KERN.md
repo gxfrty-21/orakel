@@ -33,6 +33,7 @@ erzwungen:
 | Kern | `orakel/kern/markt.py` | Korrelation und Marktbreite für Risiko/Paper |
 | Basis | `orakel/config.py` | Konfiguration, Risikogrenzen |
 | Auswertung | `orakel/paper_diagnose.py` | Read-only PSR/CUSUM/Bayes-Diagnose aus Paper- und Backtest-Trades |
+| Auswertung | `orakel/paper_nachweis.py` | Vorab registrierter SPRT-Nachweis der Paper-Ergebnisse |
 | Oberfläche | `orakel/web.py`, `orakel/web/` | HTTP-Endpunkte, Templates, Statik |
 | Oberfläche | `orakel/company/`, `orakel/nexus/` | Agenten, Räume, Sitzungen |
 | Betrieb | `orakel/betrieb.py`, `orakel/scheduler.py`, `orakel/watchdog.py` | Takt, Wartung, Wächter |

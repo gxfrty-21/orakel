@@ -5,6 +5,7 @@ import json
 import math
 import os
 import re
+import sqlite3
 import sys
 import time
 from pathlib import Path
@@ -29,6 +30,10 @@ from .kern.datenimport import (
 from .kern.db import Facts, Kerzenkonflikte, jetzt
 from .kern.judge import HoldoutProtokollFehler
 from .paper_diagnose import FENSTER as DIAGNOSE_FENSTER, MIN_TRADES as DIAGNOSE_MIN_TRADES
+from .paper_nachweis import ALPHA_STANDARD as NACHTWEIS_ALPHA
+from .paper_nachweis import BETA_STANDARD as NACHTWEIS_BETA
+from .paper_nachweis import MIN_TRADES as NACHTWEIS_MIN_TRADES
+from .paper_nachweis import SCHEMA as NACHTWEIS_SCHEMA
 from .kern.robustheit import STANDARD_LAEUFE, STANDARD_SEED
 from .knowledge import Vault
 
@@ -930,6 +935,92 @@ def cmd_paper_diagnose(args: argparse.Namespace) -> int:
     return 0
 
 
+def _utf8_ausgabe() -> None:
+    """Umlaute in der Konsole auch unter cp1252 lesbar halten."""
+    try:
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    except (AttributeError, ValueError):
+        pass
+
+
+def cmd_paper_nachweis(args: argparse.Namespace) -> int:
+    """Registriert oder bewertet den vorab festgelegten SPRT-Nachweis."""
+    from .paper_nachweis import bericht, registriere
+
+    cfg = _cfg(args.config)
+    db_pfad = Path(args.db) if args.db else cfg.db_pfad
+    if not db_pfad.is_file():
+        print(f"FEHLER Datenbank nicht gefunden: {db_pfad}", file=sys.stderr)
+        return 2
+    db = Facts(db_pfad)
+
+    if args.registrieren:
+        if (not args.strategie or not args.symbol
+                or args.mindest_effekt is None or args.sigma is None):
+            print(
+                "FEHLER --registrieren braucht --strategie, --symbol, "
+                "--mindest-effekt und --sigma.",
+                file=sys.stderr,
+            )
+            return 1
+        try:
+            eintrag = registriere(
+                db, schluessel=args.strategie, symbol=args.symbol,
+                mindest_effekt=float(args.mindest_effekt),
+                sigma=float(args.sigma), min_trades=int(args.min_trades),
+                alpha=float(args.alpha), beta=float(args.beta),
+            )
+        except (ValueError, sqlite3.Error) as fehler:
+            print(f"FEHLER Registrierung: {fehler}", file=sys.stderr)
+            return 1
+        if args.json:
+            print(json.dumps({"schema": NACHTWEIS_SCHEMA,
+                              "registriert": eintrag},
+                             ensure_ascii=True, indent=2))
+            return 0
+        _utf8_ausgabe()
+        print(f"Paper-Nachweis registriert: {eintrag['strategie']} / "
+              f"{eintrag['symbol']}")
+        print(f"  Grenzen A {eintrag['grenzen']['a']:.4f} / "
+              f"B {eintrag['grenzen']['b']:.4f}; mindestens "
+              f"{eintrag['min_trades']} Trades.")
+        return 0
+
+    try:
+        ergebnis = bericht(db)
+    except (OSError, ValueError, sqlite3.Error) as fehler:
+        print(f"FEHLER Paper-Nachweis: {fehler}", file=sys.stderr)
+        return 2
+    if args.json:
+        print(json.dumps(ergebnis, ensure_ascii=True, indent=2))
+        return 0
+    _utf8_ausgabe()
+    print("Paper-Nachweis (SPRT) - Registrierung vor dem ersten Trade, "
+          "keine Orderaenderung")
+    zeilen = ergebnis["nachweise"]
+    if not zeilen:
+        print("Kein Paper-Nachweis registriert.")
+        print("Registrieren: python -m orakel paper-nachweis --registrieren "
+              "--strategie '<name|parameter>' --symbol SYMBOL "
+              "--mindest-effekt 0.002 --sigma 0.01")
+        return 0
+    print(f"{'Strategie':<20} {'Symbol':<8} {'Trades':>6} {'LLR':>9} "
+          f"{'A':>8} {'B':>8} {'Status':<8} Entscheidung")
+    for zeile in zeilen:
+        grenzen = zeile["grenzen"]
+        a_text = "-" if grenzen is None else f"{grenzen['a']:.4f}"
+        b_text = "-" if grenzen is None else f"{grenzen['b']:.4f}"
+        print(f"{zeile['strategie'][:20]:<20} {zeile['symbol'][:8]:<8} "
+              f"{zeile['trades']:>6} {_diag_zahl(zeile['llr'], 4):>9} "
+              f"{a_text:>8} {b_text:>8} "
+              f"{zeile['status']:<8} {zeile['entscheidung'] or '-'}")
+        if zeile["begruendung"]:
+            print(f"  {zeile['begruendung']}")
+    print("Hinweis: stop beendet die Evidenzphase; Orders und Grenzen "
+          "bleiben unveraendert.")
+    return 0
+
+
 def cmd_daemon(args: argparse.Namespace) -> int:
     from .betrieb import Betrieb
 
@@ -1263,6 +1354,31 @@ def main(argv: list[str] | None = None) -> int:
                     help=f"Mindestzahl Paper-Trades (Standard: {DIAGNOSE_MIN_TRADES})")
     pd.add_argument("--json", action="store_true", help="vollständige Diagnose als JSON")
     pd.set_defaults(func=cmd_paper_diagnose)
+
+    pn = sub.add_parser(
+        "paper-nachweis",
+        help="Vorab registrierter SPRT-Nachweis der Paper-Ergebnisse",
+    )
+    pn.add_argument("--db", default=None,
+                    help="Datenbank (Standard: config.toml/ORAKEL_DB_PFAD)")
+    pn.add_argument("--registrieren", action="store_true",
+                    help="Nachweis vor dem ersten Paper-Trade einfrieren")
+    pn.add_argument("--strategie", default=None,
+                    help="Vollständiger Paper-Schlüssel (Name|Parameter)")
+    pn.add_argument("--symbol", default=None, help="Symbol")
+    pn.add_argument("--mindest-effekt", type=float, default=None,
+                    help="Erwartung je Trade als Dezimalanteil, z. B. 0.002")
+    pn.add_argument("--sigma", type=float, default=None,
+                    help="Streuung der Backtest-Handelsrenditen als Dezimalanteil")
+    pn.add_argument("--min-trades", type=int, default=NACHTWEIS_MIN_TRADES,
+                    help=f"Mindeststichprobe (mindestens {NACHTWEIS_MIN_TRADES})")
+    pn.add_argument("--alpha", type=float, default=NACHTWEIS_ALPHA,
+                    help="Fehler erster Art, einseitig")
+    pn.add_argument("--beta", type=float, default=NACHTWEIS_BETA,
+                    help="Fehler zweiter Art")
+    pn.add_argument("--json", action="store_true",
+                    help="vollständige Ausgabe als JSON")
+    pn.set_defaults(func=cmd_paper_nachweis)
 
     da = sub.add_parser("daemon", help="Dauerbetrieb: Paper-Takt und Mitternachtskonferenz")
     da.add_argument("--mit-spider", action="store_true")
