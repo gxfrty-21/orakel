@@ -1,8 +1,8 @@
 # Review-Dossier Orakel
 
 **Stand:** 8. Dezember 2026, Windows-Messstand und Linux-CI-Coverage auf
-dem Branch dieses Pull Requests; der Windows-Messlauf entstand auf dem
-Arbeitsstand dieses Pull Requests.
+`main` (Merge-Commit `cf364d6` aus PR #379); der Windows-Messlauf entstand
+auf dem Arbeitsstand von PR #379.
 **Zweck:** Eine externe KI soll das Repository realistisch einschätzen und die
 schwächsten Bereiche identifizieren. Dieses Dossier liefert dafür Architektur,
 Randbedingungen, gemessene Zahlen, Dateipfade und konkrete Prüfaufträge.
@@ -460,9 +460,9 @@ Längste Funktionen (nur `orakel/`):
   Dossier und PR #315 den Coverage-Bericht im CI; der letzte Check-Lauf steht
   im jeweiligen Pull Request.
 - Offene GitHub-Issues: **keine** (Stand 05.12.2026).
-- Der aktuelle Messstand liegt auf dem Branch dieses Pull Requests, dem
-  Stand nach den Merges #376 bis #378; die Check-Runs dazu stehen im Pull
-  Request. Der frühere Mess-Commit `67153fb` liegt auf `main`, `f3298d4`
+- Der aktuelle Messstand liegt auf `main`, dem Stand nach den Merges #376
+  bis #379 (zuletzt `cf364d6`); die Check-Runs dazu stehen in den Pull
+  Requests. Der frühere Mess-Commit `67153fb` liegt auf `main`, `f3298d4`
   auf dem Branch `feature/trade-panel-verlauf`.
 
 ## 5. Was belastbar abgesichert ist
