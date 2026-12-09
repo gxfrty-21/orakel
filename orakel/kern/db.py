@@ -662,6 +662,63 @@ class Facts:
                 eintrag[zweck] = int(zeile["anzahl"])
         return zaehler
 
+    # ---------- Paper-Nachweis ----------
+    def paper_nachweis_anlegen(
+        self, *, registriert_am: str, strategie: str, schluessel: str,
+        symbol: str, hypothese: str, alpha: float, beta: float,
+        mindest_effekt: float, min_trades: int, sigma: float,
+        grenzen: dict[str, float], status: str = "unklar",
+    ) -> int:
+        """Legt eine Vorab-Registrierung an und liefert ihre ID."""
+        with self.conn() as c:
+            cur = c.execute(
+                "INSERT INTO paper_nachweis(registriert_am,strategie,schluessel,"
+                "symbol,hypothese,alpha,beta,mindest_effekt,min_trades,sigma,"
+                "grenzen,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+                (str(registriert_am), str(strategie), str(schluessel), str(symbol),
+                 str(hypothese), float(alpha), float(beta), float(mindest_effekt),
+                 int(min_trades), float(sigma),
+                 json.dumps(grenzen, ensure_ascii=False, sort_keys=True), str(status)),
+            )
+            return int(cur.lastrowid or 0)
+
+    def paper_kauf_vorhanden(self, strategie: str, symbol: str) -> bool:
+        """True, wenn für Schlüssel und Symbol bereits ein Paper-Kauf gebucht ist.
+
+        Zählt auch eine noch offene Runde: Die Vorab-Registrierung (N1) muss
+        vor dem ersten Kauf liegen, nicht erst vor dem ersten Verkauf.
+        """
+        with self.conn() as c:
+            zeile = c.execute(
+                "SELECT 1 FROM entscheide WHERE aktion='kaufen' AND genehmigt=1"
+                " AND status LIKE 'ausgeführt (Paper%' AND strategie=? AND symbol=?"
+                " LIMIT 1",
+                (str(strategie), str(symbol)),
+            ).fetchone()
+        return zeile is not None
+
+    def paper_nachweis_liste(self) -> list[dict[str, Any]]:
+        """Alle registrierten Paper-Nachweise in Registrierungsreihenfolge."""
+        with self.conn() as c:
+            return [dict(zeile) for zeile in c.execute(
+                "SELECT * FROM paper_nachweis ORDER BY id"
+            )]
+
+    def paper_nachweis_aktualisieren(
+        self, nachweis_id: int, *, llr: float | None, trades: int,
+        status: str, entscheidung: str, begruendung: str,
+        abgeschlossen_am: str | None,
+    ) -> bool:
+        """Trägt Teststatistik und Ergebnis eines Nachweises nach."""
+        with self.conn() as c:
+            cur = c.execute(
+                "UPDATE paper_nachweis SET llr=?, trades=?, status=?,"
+                " entscheidung=?, begruendung=?, abgeschlossen_am=? WHERE id=?",
+                (llr, int(trades), str(status), str(entscheidung), str(begruendung),
+                 abgeschlossen_am, int(nachweis_id)),
+            )
+            return cur.rowcount > 0
+
     # ---------- Ereignisse ----------
     def ereignis(self, stufe: str, quelle: str, text: str, *,
                  c: sqlite3.Connection | None = None) -> None:

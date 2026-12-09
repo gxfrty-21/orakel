@@ -1,11 +1,11 @@
 # Evidenz-Schema und Abnahmekriterien
 
-**Stand:** 7. Dezember 2026.
+**Stand:** 9. Dezember 2026.
 **Geltung:** Verbindlich für jede gespeicherte Strategie-Bewertung und für die
-Evidenzstufen Holdout-Protokoll, Schattenbuch und Paper-Nachweis. Prüfpass und
-Holdout-Protokoll sind mit den Migrationen `0015_evidenz.sql` und
-`0016_holdout.sql` umgesetzt; Schattenbuch und Paper-Nachweis sind hier
-festgelegt, aber noch nicht implementiert.
+Evidenzstufen Holdout-Protokoll, Schattenbuch und Paper-Nachweis. Prüfpass,
+Holdout-Protokoll und Paper-Nachweis sind mit den Migrationen
+`0015_evidenz.sql`, `0016_holdout.sql` und `0017_paper_nachweis.sql` umgesetzt;
+das Schattenbuch ist hier festgelegt, aber noch nicht implementiert.
 
 ## 1. Zweck
 
@@ -103,22 +103,29 @@ Geplante Tabelle `schatten_trades`:
 | `symbol`, `einstieg`, `ausstieg`, `stueck`, `netto`, `rendite_pct`, `grund` | Schatten-Trade |
 | `quelle` | immer `schatten`, nie `paper` |
 
-### 3.4 Paper-Nachweis (noch nicht umgesetzt)
+### 3.4 Paper-Nachweis (umgesetzt mit `0017_paper_nachweis.sql`)
 
-Geplante Tabelle `paper_nachweis`:
+Tabelle `paper_nachweis`:
 
 | Spalte | Bedeutung |
 |---|---|
 | `id` | Primärschlüssel |
 | `registriert_am` | Zeitpunkt **vor** dem ersten Paper-Trade |
-| `strategie`, `symbol` | Gegenstand |
+| `strategie` | Name vor dem Parameterteil des Schlüssels |
+| `schluessel` | vollständiger Paper-Schlüssel (`name|parameter`) |
+| `symbol` | Gegenstand |
 | `hypothese` | `H0`/`H1` im Klartext |
 | `alpha`, `beta` | Fehlerwahrscheinlichkeiten |
-| `mindest_effekt` | wirtschaftlich relevante Erwartung je Trade |
-| `min_trades` | Mindeststichprobe |
+| `mindest_effekt` | wirtschaftlich relevante Erwartung je Trade als Dezimalanteil |
+| `min_trades` | Mindeststichprobe (mindestens 25) |
 | `sigma` | eingefrorene Streuung der Backtest-Handelsrenditen |
 | `grenzen` | JSON der SPRT-Grenzen `A` und `B` |
-| `teststatistik`, `llr`, `abgeschlossen_am`, `status`, `begruendung` | Ergebnis |
+| `teststatistik` | immer `SPRT` |
+| `llr`, `trades` | Teststatistik und Stichprobe beim Auswerten; bei `stop` eingefroren |
+| `abgeschlossen_am`, `status`, `entscheidung`, `begruendung` | Ergebnis |
+
+`schluessel` und `symbol` sind gemeinsam eindeutig. Damit misst der Nachweis
+eine feste Parameterwahl und nicht nachträglich gemischte Varianten.
 
 ## 4. Datenfingerabdruck, Version 1
 
@@ -298,13 +305,18 @@ Vor dem ersten Paper-Trade einer Strategie werden festgelegt:
 - **Grenzen:** SPRT-Grenzen, die sich aus Alpha, Beta und Mindesteffekt
   ergeben. Der Nachweis verwendet **SPRT**, keinen Bayes-Faktor; damit ist die
   Entscheidungsregel eindeutig.
-- **Mindeststichprobe:** mindestens 25 Paper-Trades oder sechs Monate.
+- **Mindeststichprobe:** mindestens 25 Paper-Trades oder sechs Monate. Für
+  diese Umsetzung ist `min_trades` die einzige Mindeststichprobe; die
+  Sechs-Monats-Untergrenze ist nicht umgesetzt (Abschnitt 8.3).
 
 ### 8.1.1 SPRT-Regel
 
-Je Paper-Trade wird die Nettorendite `x_i` als Anteil des Kontos beim Einstieg
-festgehalten. `mu0 = 0`, `mu1 = mindest_effekt`; `sigma` ist die Streuung der
-Handelsrenditen aus dem Backtest und wird mit der Registrierung eingefroren.
+Je Paper-Trade wird die gespeicherte Nettorendite `x_i` als Anteil des
+Positionswerts festgehalten (dieselbe Skala wie `trades.rendite_pct` im
+Backtest). Der Kontostand beim Einstieg wird nicht gespeichert und deshalb
+nicht geschätzt. `mu0 = 0`, `mu1 = mindest_effekt`; `sigma` ist die Streuung
+der Handelsrenditen aus dem Backtest und wird mit der Registrierung
+eingefroren.
 Die Log-Likelihood-Ratio nach `n` Trades ist
 
 ```text
@@ -349,6 +361,21 @@ verlängert sie bis zur nächsten Grenze, `unklar` verlangt mehr Daten. Vor
 keine Menge und keine Risikogrenze. Ein `stop` ist eine Aussage über die
 Evidenz, kein Handelseingriff.
 
+### 8.3 Umsetzung
+
+- Registrierung: `python -m orakel paper-nachweis --registrieren --strategie
+  'name|parameter' --symbol SYMBOL --mindest-effekt 0.002 --sigma 0.01`.
+  `mindest-effekt` und `sigma` sind Dezimalanteile der Handelsrendite;
+  `min_trades` ist mindestens 25, `alpha` und `beta` sind überschreibbar.
+- Auswertung: `python -m orakel paper-nachweis [--json]`. Der Befehl bewertet
+  alle Registrierungen und schreibt `llr`, `status`, `entscheidung`,
+  `begruendung` und bei `stop` zusätzlich `abgeschlossen_am` in
+  `paper_nachweis`. Sonst schreibt er nichts.
+- Eine Registrierung wird abgelehnt, wenn für denselben Schlüssel und dasselbe
+  Symbol schon ein Nachweis oder schon ein Paper-Trade existiert (N1).
+- Die Sechs-Monats-Untergrenze aus Abschnitt 8.1 ist nicht umgesetzt; die
+  Mindeststichprobe ist `min_trades`.
+
 ## 9. Umsetzungsstand und Reihenfolge
 
 | Stufe | Stand | Abhängigkeit |
@@ -357,7 +384,7 @@ Evidenz, kein Handelseingriff.
 | Holdout-Protokoll | umgesetzt mit `0016_holdout.sql` | Prüfpass (Datenfingerabdruck) |
 | Forschungsregister/Familie | festgelegt in Abschnitt 2, Auswertung offen | Prüfpass |
 | Schattenbuch | festgelegt, nicht umgesetzt | Prüfpass, reale Kerzen |
-| Paper-Nachweis | festgelegt, nicht umgesetzt | Prüfpass, Paper-Trades |
+| Paper-Nachweis | umgesetzt mit `0017_paper_nachweis.sql` | Prüfpass, Paper-Trades |
 
 Die Reihenfolge ist bewusst: Ohne Datenfingerabdruck ist keine der späteren
 Stufen an eine konkrete Datenbasis gebunden. Das Holdout-Protokoll folgt
@@ -367,8 +394,9 @@ verwendet.
 ## 10. Prüfbefehle
 
 ```bash
-python -m pytest -q tests/test_evidenz.py tests/test_evidenz_cli.py tests/test_holdout.py
+python -m pytest -q tests/test_evidenz.py tests/test_evidenz_cli.py tests/test_holdout.py tests/test_paper_nachweis.py
 python -m orakel validierung --pruefen 1 --db DB-PFAD
+python -m orakel paper-nachweis --db DB-PFAD
 python scripts/pruefe_doku.py
 git diff --check
 ```

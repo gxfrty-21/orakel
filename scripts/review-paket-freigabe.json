@@ -571,6 +571,14 @@
       "ziel": "dateien/orakel/migrations/0016_holdout.sql"
     },
     {
+      "quelle": "orakel/migrations/0017_paper_nachweis.down.sql",
+      "ziel": "dateien/orakel/migrations/0017_paper_nachweis.down.sql"
+    },
+    {
+      "quelle": "orakel/migrations/0017_paper_nachweis.sql",
+      "ziel": "dateien/orakel/migrations/0017_paper_nachweis.sql"
+    },
+    {
       "quelle": "orakel/migrations/0014_latenz.sql",
       "ziel": "dateien/orakel/migrations/0014_latenz.sql"
     },
@@ -653,6 +661,10 @@
     {
       "quelle": "orakel/paper_diagnose.py",
       "ziel": "dateien/orakel/paper_diagnose.py"
+    },
+    {
+      "quelle": "orakel/paper_nachweis.py",
+      "ziel": "dateien/orakel/paper_nachweis.py"
     },
     {
       "quelle": "orakel/pipeline.py",
@@ -1393,6 +1405,10 @@
     {
       "quelle": "tests/test_paper_diagnose.py",
       "ziel": "dateien/tests/test_paper_diagnose.py"
+    },
+    {
+      "quelle": "tests/test_paper_nachweis.py",
+      "ziel": "dateien/tests/test_paper_nachweis.py"
     },
     {
       "quelle": "tests/test_paper_long_short.py",

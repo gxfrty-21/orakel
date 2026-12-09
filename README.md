@@ -1586,6 +1586,21 @@ Stops innerhalb der Kerze, Ausstieg per Signal, Kommission und Slippage, Kontost
 Ein Symbol, das in einem Takt per Stop geschlossen wurde, wird in diesem Takt nicht sofort
 wieder gekauft. Es verlässt keine Order den Rechner.
 
+### Paper-Nachweis (vorab registriert)
+
+```bash
+python -m orakel paper-nachweis --registrieren --strategie 'name|parameter' \
+  --symbol SYMBOL --mindest-effekt 0.002 --sigma 0.01
+python -m orakel paper-nachweis            # Status und LLR
+python -m orakel paper-nachweis --json     # vollständige Ausgabe
+```
+
+Der Nachweis friert Alpha, Beta, Mindesteffekt, Mindeststichprobe, `sigma` und
+die SPRT-Grenzen ein, **bevor** der erste Paper-Trade gebucht ist. Eine spätere
+Registrierung lehnt der Befehl ab. Die Auswertung liest nur gespeicherte
+Paper-Trades und schreibt nur die Evidenztabelle; sie ändert keine Order,
+keinen Stop, keine Menge und keine Risikogrenze.
+
 ### Read-only Paper-Diagnose
 
 ```bash
