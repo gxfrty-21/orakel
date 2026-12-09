@@ -41,12 +41,14 @@ erzwingt ihn weiterhin sofort.
 
 Die tägliche Sicherung läuft im selben Plan. Sie nutzt die
 SQLite-Online-Backup-API, prüft die Integrität und vergleicht die
-Zeilenzahlen mit der laufenden Datenbank. Im Betrieb darf die Sicherung
-weniger Zeilen haben, weil zwischen Sicherung und Prüfung neue Zeilen
-entstehen können; mehr Zeilen, fehlende Tabellen oder zusätzliche Tabellen
-sind ein Fehler. Ablage und Aufbewahrung steuern `sicherung_ordner` (relativ
-zur Datenbank), `sicherung_tage` (Standard 3) und `sicherung_wochen`
-(Standard 0). Mit `sicherung_aktiv = false` entfällt der Job.
+Zeilenzahlen mit der laufenden Datenbank. War die Quelle während der
+Sicherung unverändert, verlangt die Prüfung gleiche Zeilenzahlen. Wurde
+parallel geschrieben, darf die Sicherung weniger Zeilen haben; mehr Zeilen,
+fehlende Tabellen oder zusätzliche Tabellen sind immer ein Fehler. Ablage und
+Aufbewahrung steuern `sicherung_ordner` (relativ zur Datenbank),
+`sicherung_tage` (Standard 3, ältere Tagesstände werden entfernt) und
+`sicherung_wochen` (Standard 0). Mit `sicherung_aktiv = false` entfällt der
+Job.
 
 ## 2. Ressourcenlimits
 

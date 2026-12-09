@@ -328,7 +328,9 @@ class Betrieb:
             return taegliche_sicherung(
                 db_pfad, ordner, jetzt=self._jetzt(),
                 tage=_int(b.get("sicherung_tage"), 3, 1),
-                wochen=_int(b.get("sicherung_wochen"), 0, 0))
+                wochen=_int(b.get("sicherung_wochen"), 0, 0),
+                reserve_bytes=int(
+                    self.grenzen.min_freier_speicher_mb * 1024 * 1024))
 
         plan = [
             Job("paper", "Paper-Takt", lambda: tick(self.cfg, self.db),

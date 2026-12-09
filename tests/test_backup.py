@@ -48,6 +48,7 @@ def test_sicherung_ist_integer_und_hat_dieselben_zeilen(tmp_path):
                              jetzt=datetime(2026, 5, 20, 12, tzinfo=timezone.utc))
 
     assert ergebnis["integrity"] == "ok"
+    assert ergebnis["quelle_geaendert"] is False
     sicherung = Path(ergebnis["pfad"])
     assert sicherung.exists()
     assert modul.zeilenzahlen(sicherung, unveraenderlich=True) == modul.zeilenzahlen(db)
@@ -205,6 +206,32 @@ def test_tolerante_restore_probe_erkennt_mehr_zeilen_im_backup(tmp_path):
     assert probe["ok"] is False
     assert [a["tabelle"] for a in probe["abweichungen"]] == ["ereignisse"]
     assert probe["abweichungen"][0]["sicherung"] > probe["abweichungen"][0]["quelle"]
+
+
+def test_aufbewahrung_haelt_die_grenze_ein(tmp_path):
+    modul = _modul()
+    db = _db(tmp_path)
+    ordner = tmp_path / "backups"
+    ordner.mkdir()
+    for tag in ("2026-05-17", "2026-05-18", "2026-05-19", "2026-05-20"):
+        (ordner / f"orakel-{tag}.db").write_bytes(b"alt")
+
+    modul.sichere(db, ordner,
+                  jetzt=datetime(2026, 5, 21, 12, tzinfo=timezone.utc), tage=3)
+
+    assert not (ordner / "orakel-2026-05-17.db").exists()
+    assert (ordner / "orakel-2026-05-18.db").exists()
+    assert (ordner / "orakel-2026-05-21.db").exists()
+
+
+def test_sicherung_achtet_auf_freien_speicher(tmp_path):
+    modul = _modul()
+    db = _db(tmp_path)
+
+    with pytest.raises(RuntimeError, match="Zu wenig freier Speicher"):
+        modul.sichere(db, tmp_path / "backups", reserve_bytes=10**15)
+
+    assert not list((tmp_path / "backups").glob("*.db"))
 
 
 def test_sicherung_ohne_datenbank_legt_keine_leere_datei_an(tmp_path):

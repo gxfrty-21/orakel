@@ -199,10 +199,11 @@ zu lassen. Jeder Lauf wird in `betrieb_laeufe` protokolliert.
 
 Der Plan enthält ausserdem die tägliche SQLite-Sicherung (`sicherung`). Sie
 nutzt die Online-Backup-API, prüft `PRAGMA integrity_check` und vergleicht die
-Zeilenzahlen mit der laufenden Datenbank. Zwischen Sicherung und Prüfung
-können neue Zeilen entstehen; die Sicherung darf deshalb weniger Zeilen haben,
-aber nie mehr. Sie liegt standardmässig unter `<Datenbankordner>/backups`,
-hält Tagesstände drei Tage und läuft beim ersten Takt sowie danach alle 24
+Zeilenzahlen mit der laufenden Datenbank. War die Quelle während der Sicherung
+unverändert, verlangt die Prüfung gleiche Zeilenzahlen. Wurde parallel
+geschrieben, darf die Sicherung weniger Zeilen haben, aber nie mehr. Sie liegt
+standardmässig unter `<Datenbankordner>/backups`, entfernt Tagesstände, die
+älter als drei Tage sind, und läuft beim ersten Takt sowie danach alle 24
 Stunden. Steuerung in `[betrieb]`: `sicherung_aktiv`, `sicherung_ordner`
 (relativ zur Datenbank), `sicherung_tage`, `sicherung_wochen`. Ergebnis und
 Dauer stehen als Job `sicherung` in `betrieb_laeufe` und in der Betriebsansicht.

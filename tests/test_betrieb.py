@@ -346,6 +346,27 @@ def test_sicherungslauf_legt_backup_an_und_prueft_restore(cfg):
     assert not list(sicherung.parent.glob("*.part"))
 
 
+def test_sicherung_laeuft_im_takt_und_wartet_das_intervall_ab(cfg):
+    cfg._d["spider"]["aktiv"] = False
+    db = Facts(cfg.db_pfad)
+    uhr = Uhr()
+    betrieb = Betrieb(cfg, db, jetzt_funktion=uhr)
+
+    antwort = betrieb.takt()
+
+    assert antwort["sicherung"]["restore_ok"] is True
+
+    uhr.plus(23 * 3600)
+    betrieb.takt()
+    laeufe = [e for e in db.betrieb_laeufe(50) if e["job"] == "sicherung"]
+    assert len(laeufe) == 1
+
+    uhr.plus(1 * 3600)
+    betrieb.takt()
+    laeufe = [e for e in db.betrieb_laeufe(50) if e["job"] == "sicherung"]
+    assert len(laeufe) == 2
+
+
 def test_sicherungsordner_als_datei_ist_ein_fehler(cfg):
     cfg = _cfg_mit(cfg, sicherung_ordner="blockiert")
     (Path(cfg.db_pfad).parent / "blockiert").write_text(

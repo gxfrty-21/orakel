@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import os
 import re
+import shutil
 import sqlite3
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
@@ -79,6 +80,17 @@ def integritaet(pfad: Path, *, unveraenderlich: bool = False) -> str:
         c.close()
 
 
+def _dateigroesse(pfad: Path) -> int:
+    """DB plus WAL/SHM; eine wachsende WAL ist Teil des Platzbedarfs."""
+    gesamt = 0
+    for datei in (pfad, Path(f"{pfad}-wal"), Path(f"{pfad}-shm")):
+        try:
+            gesamt += datei.stat().st_size
+        except OSError:
+            pass
+    return gesamt
+
+
 def _tagesdatum(name: str) -> date | None:
     treffer = _TAGESNAME.match(name)
     if treffer is None:
@@ -116,7 +128,8 @@ def _raeume_wochenstaende(ordner: Path, wochen: int) -> list[str]:
 
 
 def sichere(db_pfad: Path, ordner: Path, *, jetzt: datetime | None = None,
-            tage: int = 7, wochen: int = 4) -> dict[str, Any]:
+            tage: int = 7, wochen: int = 4,
+            reserve_bytes: int = 0) -> dict[str, Any]:
     """Legt einen Tagesstand an, sonntags zusätzlich einen Wochenstand.
 
     Geschrieben wird zuerst eine ``.part``-Datei. Erst nach bestandener
@@ -133,14 +146,24 @@ def sichere(db_pfad: Path, ordner: Path, *, jetzt: datetime | None = None,
         raise ValueError("wochen darf nicht negativ sein")
     jetzt = jetzt or datetime.now(timezone.utc)
     ordner.mkdir(parents=True, exist_ok=True)
+    frei = shutil.disk_usage(ordner).free
+    bedarf = _dateigroesse(db_pfad) + max(0, int(reserve_bytes))
+    if frei < bedarf:
+        raise RuntimeError(
+            f"Zu wenig freier Speicher für die Sicherung: {frei} Bytes frei, "
+            f"benötigt {bedarf} Bytes")
     ziel = ordner / f"{TAGES_PRAEFIX}{jetzt:%Y-%m-%d}.db"
     teil = ziel.with_name(ziel.name + ".part")
     teil.unlink(missing_ok=True)
 
     quelle = _verbinde(db_pfad)
     kopie = sqlite3.connect(teil)
+    quelle_geaendert = False
     try:
+        vorher = int(quelle.execute("PRAGMA data_version").fetchone()[0])
         quelle.backup(kopie)
+        nachher = int(quelle.execute("PRAGMA data_version").fetchone()[0])
+        quelle_geaendert = nachher != vorher
     except Exception:
         teil.unlink(missing_ok=True)
         raise
@@ -160,14 +183,20 @@ def sichere(db_pfad: Path, ordner: Path, *, jetzt: datetime | None = None,
     entfernt: list[str] = []
     if jetzt.weekday() == 6 and wochen > 0:  # Sonntag
         woche = ordner / f"{WOCHEN_PRAEFIX}{jetzt:%G-%V}.db"
-        woche.write_bytes(ziel.read_bytes())
+        shutil.copyfile(ziel, woche)
+        pruefung_woche = integritaet(woche, unveraenderlich=True)
+        if pruefung_woche != "ok":
+            woche.unlink(missing_ok=True)
+            raise RuntimeError(
+                f"Wochenstand {woche.name} ist nicht integer: {pruefung_woche}")
         entfernt.extend(_raeume_wochenstaende(ordner, wochen))
     entfernt.extend(_raeume_tagesstaende(ordner, ziel, jetzt, tage))
 
     return {"pfad": str(ziel), "bytes": ziel.stat().st_size,
             "integrity": pruefung,
             "erstellt": jetzt.isoformat(timespec="seconds"),
-            "entfernt": entfernt}
+            "entfernt": entfernt,
+            "quelle_geaendert": quelle_geaendert}
 
 
 def pruefe_restore(db_pfad: Path, backup_pfad: Path, *,
@@ -214,15 +243,18 @@ def pruefe_restore(db_pfad: Path, backup_pfad: Path, *,
 
 def taegliche_sicherung(db_pfad: Path, ordner: Path, *,
                         jetzt: datetime | None = None, tage: int = 3,
-                        wochen: int = 0) -> dict[str, Any]:
+                        wochen: int = 0, reserve_bytes: int = 0) -> dict[str, Any]:
     """Sichert, prüft die Integrität und führt eine Restore-Probe aus.
 
-    Die Restore-Probe ist im Betrieb tolerant gegenüber Zeilen, die nach der
-    Sicherung entstehen. Ein Fehler lässt die Sicherung liegen; der nächste
+    War die Quelle während der Sicherung unverändert, verlangt die Probe
+    gleiche Zeilenzahlen. Wurde parallel geschrieben, darf die Sicherung
+    weniger Zeilen haben. Ein Fehler lässt die Sicherung liegen; der nächste
     Lauf überschreibt sie denselben Tag und prüft erneut.
     """
-    ergebnis = sichere(db_pfad, ordner, jetzt=jetzt, tage=tage, wochen=wochen)
-    probe = pruefe_restore(db_pfad, Path(ergebnis["pfad"]), exakt=False)
+    ergebnis = sichere(db_pfad, ordner, jetzt=jetzt, tage=tage, wochen=wochen,
+                       reserve_bytes=reserve_bytes)
+    probe = pruefe_restore(db_pfad, Path(ergebnis["pfad"]),
+                           exakt=not ergebnis["quelle_geaendert"])
     if not probe["ok"]:
         teile = []
         if probe["integrity"] != "ok":

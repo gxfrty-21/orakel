@@ -327,17 +327,17 @@ Coverage-Job dieses Pull Requests. Coverage zählt Statements, nicht Verhalten.
 
 | Kennzahl | Wert |
 |---|---|
-| Tests | **1.137 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
+| Tests | **1.140 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
 | Testdateien | 94 |
-| Statements gesamt (`orakel/` + `scripts/`) | 18.890 |
-| Coverage gesamt (Linux/CI) | **79,83 %** |
-| Coverage gesamt (Windows/lokal) | **79,85 %** |
+| Statements gesamt (`orakel/` + `scripts/`) | 18.911 |
+| Coverage gesamt (Linux/CI) | **80,37 %** |
+| Coverage gesamt (Windows/lokal) | **80,39 %** |
 | Coverage der vier Kernmodule zusammen | **93,74 %** |
 | CI-Untergrenze Kern | 85 % |
 | Skip-/Xfail-Marker in Tests | 0 |
 
-Die Linux-Coverage ist der zuletzt gemessene CI-Stand (79,83 %), der
-Windows-Wert lokal auf dem aktuellen Arbeitsstand (79,85 %). Die kleine
+Die Linux-Coverage ist der zuletzt gemessene CI-Stand (80,37 %), der
+Windows-Wert lokal auf dem aktuellen Arbeitsstand (80,39 %). Die kleine
 Differenz ist plattformbedingt und selbst ein Prüfpunkt; geprüft wird der zur
 Laufzeit passende Wert. Der Coverage-Job dieses Branches misst den Linux-Wert
 neu.
@@ -403,7 +403,7 @@ Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
 |---|---|
 | Versionierte Dateien (Mess-Commit) | 385 |
 | Python-Dateien | 194 |
-| Python-Zeilen | 58.288 |
+| Python-Zeilen | 58.370 |
 | Testdateien | 94 |
 | JavaScript-Dateien (`.js`) / ES-Module (`.mjs`) | 26 / 16 |
 | CSS / HTML | 10 / 11 (von den 11 HTML-Dateien sind 10 Test-Fixtures unter `tests/fixtures/crawler_site/`; Anwendungscode ist nur `orakel/web/static/index.html`) |
