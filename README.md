@@ -1611,9 +1611,10 @@ python -m orakel schattenbuch            # offene Kandidaten vorwärts auswerten
 python -m orakel schattenbuch --json     # vollständige Ausgabe
 ```
 
-Jede im Richter-Lauf bewertete Strategie mit gewähltem Parameter wird im
-Urteilszeitpunkt mit Parameter, Strategieversion und Datenfingerabdruck
-eingefroren; der Strategie-Bericht legt keine Kandidaten an. Die Auswertung
+Jede im Richter-Lauf bewertete Strategie wird im Urteilszeitpunkt mit
+Parameter, Strategieversion und Datenfingerabdruck eingefroren. Ohne gewählten
+Parameter entsteht ein Eintrag mit Status `ohne_parameter`, der nicht vorwärts
+ausgewertet wird; der Strategie-Bericht legt keine Kandidaten an. Die Auswertung
 nutzt nur Kerzen nach diesem Zeitpunkt, bucht keine Order und schreibt nur die
 Schattentabellen. Das Fenster endet nach 25 Schatten-Trades oder sechs Monaten;
 dann steht auch die Falschnegativrate fest.

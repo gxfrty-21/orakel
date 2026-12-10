@@ -106,21 +106,35 @@ def test_zweites_einfrieren_aendert_den_zeitpunkt_nicht(cfg, kerzen):
     assert json.loads(zeilen[0]["parameter"]) == PARAMETER
 
 
-def test_ohne_parameter_kein_eintrag(cfg, kerzen):
+def test_ohne_parameter_erhaelt_eintrag_ohne_auswertung(cfg, kerzen):
     db = Facts(cfg.db_pfad)
+    db.kerzen_speichern_df(SYMBOL, RAHMEN, kerzen)
     vid = db.validierung_speichern(
-        SYMBOL, "test", "", {}, "zu wenig Daten", "Teststrategie",
-        {"gruende": []}, lauf="L1",
+        SYMBOL, "test", "test|kein_parameter", {}, "zu wenig Daten",
+        "Teststrategie", {"gruende": []}, lauf="L1", zeitrahmen=RAHMEN,
     )
 
-    assert sb.friere_ein(
+    kid = sb.friere_ein(
         db, validierung_id=vid, symbol=SYMBOL, strategie="test",
         parameter={}, urteil="zu wenig Daten",
         pruefpass={"daten_fingerabdruck": "a" * 64,
                    "daten_bis": _bis(kerzen, 400),
                    "strategie_version": "v1"},
-    ) is None
-    assert db.schatten_kandidaten() == []
+        zeitrahmen=RAHMEN,
+    )
+
+    assert kid
+    zeile = db.schatten_kandidat_nach_validierung(vid)
+    assert zeile["status"] == "ohne_parameter"
+    assert json.loads(zeile["parameter"]) == {}
+    assert zeile["urteil"] == "zu wenig Daten"
+    bewertet = sb.bewerte_kandidat(
+        db, zeile, cfg, RisikoGrenzen.aus_config(cfg),
+        strategie=_teststrategie(),
+    )
+    assert bewertet["status"] == "ohne_parameter"
+    assert bewertet["trades"] == 0
+    assert db.schatten_trades(kid) == []
 
 
 def test_unvollstaendiger_pruefpass_wird_abgelehnt(cfg, kerzen):
@@ -388,6 +402,188 @@ def test_pipeline_friert_jede_bewertete_strategie_ein(
     assert zeilen[0]["daten_bis"]
     assert zeilen[0]["strategie_version"]
     assert zeilen[0]["urteil"] == "bestanden"
+
+
+def test_bericht_zaehlt_ohne_parameter_getrennt(cfg, kerzen):
+    db = Facts(cfg.db_pfad)
+    _kandidat(db, kerzen)
+    vid = db.validierung_speichern(
+        SYMBOL, "test", "test|kein_parameter", {}, "zu wenig Daten",
+        "Teststrategie", {"gruende": []}, lauf="L1", zeitrahmen=RAHMEN,
+    )
+    sb.friere_ein(
+        db, validierung_id=vid, symbol=SYMBOL, strategie="test",
+        parameter={}, urteil="zu wenig Daten",
+        pruefpass={"daten_fingerabdruck": "a" * 64,
+                   "daten_bis": _bis(kerzen, 400),
+                   "strategie_version": "v1"},
+    )
+
+    bericht = sb.bericht(db)
+
+    assert bericht["zusammenfassung"]["ohne_parameter"] == 1
+    assert bericht["zusammenfassung"]["offen"] == 1
+    ohne = [k for k in bericht["kandidaten"] if k["status"] == "ohne_parameter"]
+    assert len(ohne) == 1
+    assert ohne[0]["falschnegativ"] is None
+
+
+def test_kaputter_parameter_bleibt_offen(cfg, kerzen):
+    db, kandidat, grenzen = _lage(cfg, kerzen)
+    with db.conn() as c:
+        c.execute("UPDATE schatten_kandidaten SET parameter='kaputt' WHERE id=?",
+                  (kandidat["id"],))
+    kandidat = db.schatten_kandidat_nach_validierung(kandidat["validierung_id"])
+
+    zeile = sb.bewerte_kandidat(db, kandidat, cfg, grenzen,
+                                strategie=_teststrategie())
+
+    assert zeile["status"] == "offen"
+    assert "nicht lesbar" in zeile["begruendung"]
+    assert db.schatten_trades(kandidat["id"]) == []
+
+
+def test_offener_kandidat_ohne_parameter_wird_markiert(cfg, kerzen):
+    db = Facts(cfg.db_pfad)
+    db.kerzen_speichern_df(SYMBOL, RAHMEN, kerzen)
+    kid = db.schatten_kandidat_anlegen(
+        validierung_id=7, eingefroren_am="2026-01-01T00:00:00+00:00",
+        symbol=SYMBOL, strategie="test", zeitrahmen=RAHMEN,
+        parameter="{}", parameter_hash="h", strategie_version="v1",
+        daten_fingerabdruck="a" * 64, daten_bis=_bis(kerzen, 400),
+        urteil="zu wenig Daten", regeln=json.dumps(sb.regeln()),
+    )
+    zeile = db.schatten_kandidat_nach_validierung(7)
+
+    bewertet = sb.bewerte_kandidat(
+        db, zeile, cfg, RisikoGrenzen.aus_config(cfg),
+        strategie=_teststrategie(),
+    )
+
+    assert bewertet["status"] == "ohne_parameter"
+    assert bewertet["ausgewertet_am"] is None
+    assert db.schatten_trades(kid) == []
+
+
+def test_pipeline_friert_auch_ohne_parameter_ein(
+    cfg, kerzen, monkeypatch, tmp_path,
+):
+    """S1: auch ein Urteil vor der Parameterwahl erhält einen Eintrag."""
+    from orakel import pipeline
+    from orakel.kern.strategies import strategien
+
+    db = Facts(cfg.db_pfad)
+    db.kerzen_speichern_df(SYMBOL, RAHMEN, kerzen)
+    gewaehlte = strategien(cfg)["ema_cross"]
+    gesehen: dict = {}
+
+    class StubUrteil:
+        urteil = "zu wenig Daten"
+        symbol = SYMBOL
+        strategie = gewaehlte.name
+        beschreibung = gewaehlte.beschreibung
+        schluessel = "ema_cross|kein_parameter"
+        parameter: dict = {}
+        trades: list = []
+        gruende: list = []
+        erfuellt: list = []
+        out_of_sample: dict = {}
+        holdout: dict = {}
+        holdout_zugriff_id = None
+        gesamt: dict = {}
+        walk_forward_bestanden = 0.0
+
+        def als_dict(self):
+            return {"symbol": self.symbol, "strategie": self.strategie,
+                    "beschreibung": self.beschreibung, "zeitrahmen": RAHMEN,
+                    "schluessel": self.schluessel, "parameter": self.parameter,
+                    "holdout": self.holdout, "out_of_sample": self.out_of_sample,
+                    "gruende": self.gruende, "trades": []}
+
+    def merke(*_args, **kwargs):
+        gesehen.update(kwargs)
+        return 1
+
+    monkeypatch.setattr(pipeline, "load_config", lambda pfad="config.toml": cfg)
+    monkeypatch.setattr(pipeline, "sicherstellen_daten",
+                        lambda *a, **k: ([SYMBOL], "synthetisch"))
+    monkeypatch.setattr(pipeline, "strategien",
+                        lambda *a, **k: {gewaehlte.name: gewaehlte})
+    monkeypatch.setattr(pipeline, "beurteile_walk_forward",
+                        lambda *a, **k: StubUrteil())
+    monkeypatch.setattr(pipeline.schattenbuch, "friere_ein", merke)
+
+    pipeline.lauf(bericht_pfad=str(tmp_path / "dashboard.json"),
+                  mit_agenten=False, mit_konferenz=False, mit_spider=False)
+
+    assert gesehen["parameter"] == {}
+    assert gesehen["urteil"] == "zu wenig Daten"
+
+
+def test_migration_0019_erhaelt_bestehende_kandidaten_und_trades(tmp_path):
+    from orakel.kern import migrationen
+
+    pfad = tmp_path / "stand18.db"
+    migrationen.anwenden(pfad, bis=18)
+    with sqlite3.connect(pfad) as c:
+        c.execute(
+            "INSERT INTO schatten_kandidaten(validierung_id,eingefroren_am,"
+            "symbol,strategie,zeitrahmen,parameter,parameter_hash,"
+            "strategie_version,daten_fingerabdruck,daten_bis,urteil,regeln,"
+            "status,trades,kennzahlen,benchmark_pct,ausgewertet_am,begruendung)"
+            " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            (1, "2026-01-01T00:00:00+00:00", SYMBOL, "test", RAHMEN,
+             '{"x": 1}', "h", "v1", "a", "2026-01-01 00:00:00", "fertig",
+             "{}", "fertig", 25, "{}", 1.5,
+             "2026-02-01T00:00:00+00:00", "ok"),
+        )
+        c.execute(
+            "INSERT INTO schatten_trades(kandidat_id,quelle,einstieg,ausstieg,"
+            "stueck,netto,rendite_pct,grund,bars)"
+            " VALUES (?,?,?,?,?,?,?,?,?)",
+            (1, "schatten", "2026-01-02 00:00:00", "2026-01-02 01:00:00",
+             1.0, 2.0, 1.0, "Signal", 4),
+        )
+
+    ergebnis = migrationen.anwenden(pfad)
+
+    assert 19 in ergebnis["angewendet"]
+    with sqlite3.connect(pfad) as c:
+        kandidat = c.execute(
+            "SELECT id, status, trades, parameter FROM schatten_kandidaten"
+        ).fetchone()
+        assert kandidat == (1, "fertig", 25, '{"x": 1}')
+        trade = c.execute(
+            "SELECT kandidat_id, quelle FROM schatten_trades"
+        ).fetchone()
+        assert trade == (1, "schatten")
+        assert c.execute(
+            "SELECT seq FROM sqlite_sequence WHERE name='schatten_kandidaten'"
+        ).fetchone()[0] == 1
+
+
+def test_migration_0019_erlaubt_ohne_parameter_und_rollt_zurueck(cfg):
+    from orakel.kern import migrationen
+
+    db = Facts(cfg.db_pfad)
+    kid = db.schatten_kandidat_anlegen(
+        validierung_id=1, eingefroren_am="2026-01-01T00:00:00+00:00",
+        symbol=SYMBOL, strategie="test", zeitrahmen=RAHMEN,
+        parameter="{}", parameter_hash="h", strategie_version="v1",
+        daten_fingerabdruck="a" * 64, daten_bis="2026-01-01 00:00:00",
+        urteil="zu wenig Daten", regeln=json.dumps(sb.regeln()),
+        status="ohne_parameter",
+    )
+    assert kid > 0
+    assert db.schatten_kandidat_nach_validierung(1)["status"] == "ohne_parameter"
+
+    nummern = [m.nummer for m in migrationen.dateien()]
+    assert 19 in nummern
+
+    ergebnis = migrationen.zurueckrollen(cfg.db_pfad, bis=18)
+
+    assert 19 in ergebnis["zurueckgerollt"]
+    assert db.schatten_kandidat_nach_validierung(1)["status"] == "offen"
 
 
 def test_migration_0018_entfernt_die_tabellen_bei_downgrade(cfg):

@@ -2,8 +2,10 @@
 
 Die Regeln stehen in ``docs/EVIDENZ-SCHEMA.md``, Abschnitt 7. Jede im
 Richter-Lauf bewertete Strategie erhält beim Speichern der Validierung einen
-Eintrag mit Parameter, Strategieversion und Datenfingerabdruck. Die Auswertung
-verwendet ausschliesslich Kerzen **nach** dem Urteilszeitpunkt und schreibt nur
+Eintrag mit Parameter, Strategieversion und Datenfingerabdruck. Ohne gewählten
+Parameter entsteht der Eintrag mit Status ``ohne_parameter``; er wird nie
+vorwärts ausgewertet. Die Auswertung verwendet ausschliesslich Kerzen **nach**
+dem Urteilszeitpunkt und schreibt nur
 in ``schatten_kandidaten`` und ``schatten_trades``. Sie bucht nie eine Order,
 gibt nichts an das Risiko und schreibt nie in ``trades``, ``entscheide`` oder
 ``auswahl`` (S2).
@@ -33,6 +35,7 @@ from .kern.strategies import Strategie, strategien
 MIN_TRADES = 25
 PF_SCHWELLE = 1.15
 FENSTER_MONATE = 6
+STATUS_OHNE_PARAMETER = "ohne_parameter"
 SCHEMA = "schattenbuch.v1"
 
 
@@ -163,7 +166,7 @@ def friere_ein(
 
     ``parameter`` ist die tatsächlich gewählte Parameterkombination. Ohne
     gewählten Parameter, etwa bei einem Urteil vor der Parameterwahl, entsteht
-    kein Eintrag.
+    ein Eintrag mit Status ``ohne_parameter``; er wird nie vorwärts ausgewertet.
     Eine zweite Bewertung derselben Validierung ändert den ersten Eintrag
     nicht: Der Einfrierzeitpunkt bleibt der frühere.
     """
@@ -174,8 +177,7 @@ def friere_ein(
     if vorhanden is not None:
         return int(vorhanden["id"])
     parameter = dict(parameter or {})
-    if not parameter:
-        return None
+    status = STATUS_OHNE_PARAMETER if not parameter else "offen"
     if not symbol or not strategie:
         raise ValueError("symbol und strategie fehlen")
     fingerabdruck = str(pruefpass.get("daten_fingerabdruck") or "")
@@ -199,6 +201,7 @@ def friere_ein(
         daten_bis=daten_bis,
         urteil=str(urteil),
         regeln=_regeln_text(),
+        status=status,
     )
 
 
@@ -222,15 +225,16 @@ def bewerte_kandidat(
     """Rechnet einen Kandidaten auf den Kerzen nach seinem Urteil nach.
 
     Ein ``fertig``-Kandidat wird nicht neu gerechnet: Das Fenster und seine
-    Kennzahlen stehen fest (S3/S4). Die Schatten-Trades werden bei jeder
-    Auswertung ersetzt; sie werden nie als echte Trades gebucht (S2).
+    Kennzahlen stehen fest (S3/S4). Ein ``ohne_parameter``-Kandidat wird nie
+    gerechnet. Die Schatten-Trades werden bei jeder Auswertung ersetzt; sie
+    werden nie als echte Trades gebucht (S2).
     """
     aktuell = db.schatten_kandidat_nach_validierung(
         int(kandidat.get("validierung_id") or 0)
     )
     if aktuell is not None:
         kandidat = aktuell
-    if kandidat.get("status") == "fertig":
+    if kandidat.get("status") in ("fertig", STATUS_OHNE_PARAMETER):
         return _zeile(kandidat)
     symbol = str(kandidat.get("symbol") or "")
     zeitrahmen = str(kandidat.get("zeitrahmen") or "M15")
@@ -238,10 +242,16 @@ def bewerte_kandidat(
     try:
         parameter = json.loads(str(kandidat.get("parameter") or "{}"))
     except (TypeError, ValueError):
-        parameter = {}
-    if not isinstance(parameter, dict) or not parameter:
         return _aktualisiere(db, kandidat, "offen", [], None, None,
                              "Parameter nicht lesbar; keine Auswertung.")
+    if not isinstance(parameter, dict):
+        return _aktualisiere(db, kandidat, "offen", [], None, None,
+                             "Parameter nicht lesbar; keine Auswertung.")
+    if not parameter:
+        return _ohne_parameter(
+            db, kandidat,
+            "Ohne gewählten Parameter; keine Vorwärtsauswertung.",
+        )
 
     df = df_aus_db(db.kerzen(symbol, zeitrahmen))
     index = _zeit_index(df, str(kandidat.get("daten_bis") or ""))
@@ -312,6 +322,32 @@ def bewerte_kandidat(
     )
     return _aktualisiere(db, kandidat, status, trades, kennzahlen, benchmark,
                          begruendung)
+
+
+def _ohne_parameter(
+    db: Facts, kandidat: dict[str, Any], begruendung: str,
+) -> dict[str, Any]:
+    """Markiert einen Kandidaten ohne Parameter; er wird nie ausgewertet."""
+    neu = {
+        **kandidat,
+        "status": STATUS_OHNE_PARAMETER,
+        "trades": 0,
+        "kennzahlen": "{}",
+        "benchmark_pct": None,
+        "ausgewertet_am": None,
+        "begruendung": begruendung,
+    }
+    db.schatten_trades_ersetzen(int(kandidat["id"]), [])
+    db.schatten_kandidat_aktualisieren(
+        int(kandidat["id"]),
+        status=STATUS_OHNE_PARAMETER,
+        trades=0,
+        kennzahlen="{}",
+        benchmark_pct=None,
+        begruendung=begruendung,
+        ausgewertet_am=None,
+    )
+    return _zeile(neu)
 
 
 def _aktualisiere(
@@ -426,12 +462,16 @@ def bericht(db: Facts) -> dict[str, Any]:
             "Vorwärtsauswertung eingefrorener Kandidaten. Keine Order, kein Stop, "
             "keine Menge, keine Auswahl und keine Risikogrenze wird geändert. Die "
             "Prüfregeln standen vor dem ersten Schatten-Trade fest; ein fertiger "
-            "Kandidat wird nicht neu gerechnet."
+            "Kandidat wird nicht neu gerechnet. Ein Kandidat ohne gewählten "
+            "Parameter wird nicht vorwärts ausgewertet."
         ),
         "regeln": regeln(),
         "zusammenfassung": {
             "kandidaten": len(kandidaten),
             "offen": sum(1 for k in kandidaten if k["status"] == "offen"),
+            "ohne_parameter": sum(
+                1 for k in kandidaten if k["status"] == STATUS_OHNE_PARAMETER
+            ),
             "weiter": sum(1 for k in kandidaten if k["status"] == "weiter"),
             "fertig": sum(1 for k in kandidaten if k["status"] == "fertig"),
             "abgelehnt_fertig": len(abgelehnt_fertig),

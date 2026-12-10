@@ -5,8 +5,9 @@
 Evidenzstufen Holdout-Protokoll, Schattenbuch und Paper-Nachweis. Prüfpass,
 Holdout-Protokoll und Paper-Nachweis sind mit den Migrationen
 `0015_evidenz.sql`, `0016_holdout.sql` und `0017_paper_nachweis.sql` umgesetzt.
-Das Schattenbuch ist mit `0018_schattenbuch.sql` **teilweise** umgesetzt: S1
-gilt nur für gespeicherte Pipeline-Urteile mit gewähltem Parameter
+Das Schattenbuch ist mit `0018_schattenbuch.sql` und
+`0019_schattenbuch_ohne_parameter.sql` **teilweise** umgesetzt: S1 gilt für
+alle gespeicherten Pipeline-Urteile, auch ohne gewählten Parameter
 (Abschnitt 7.4). Das Forschungsregister/Familie ist als Auswertung der
 gespeicherten Validierungen umgesetzt (Abschnitt 2.1); es braucht keine eigene
 Tabelle.
@@ -123,7 +124,8 @@ Die Zeile entsteht beim Öffnen **vor** der Rechnung, vorläufig mit
 Prüfung werden `ergebnis` und `grund` gesetzt. Bricht der Prozess während der
 Prüfung ab, bleibt die vorläufige Zeile stehen.
 
-### 3.3 Schattenbuch (teilweise umgesetzt mit `0018_schattenbuch.sql`)
+### 3.3 Schattenbuch (teilweise umgesetzt mit `0018_schattenbuch.sql`
+und `0019_schattenbuch_ohne_parameter.sql`)
 
 Tabelle `schatten_kandidaten`, geschrieben von `orakel/schattenbuch.py`:
 
@@ -140,7 +142,7 @@ Tabelle `schatten_kandidaten`, geschrieben von `orakel/schattenbuch.py`:
 | `daten_bis` | letzte Kerze im Urteil |
 | `urteil` | Urteil des Richters, auch bei Ablehnung |
 | `regeln` | JSON der vorab festgelegten Prüfregeln |
-| `status` | `offen`, `weiter` oder `fertig` |
+| `status` | `offen`, `weiter`, `fertig` oder `ohne_parameter` (Urteil ohne gewählten Parameter; keine Vorwärtsauswertung) |
 | `trades`, `kennzahlen`, `benchmark_pct` | Ergebnis der Vorwärtsauswertung |
 | `ausgewertet_am`, `begruendung` | letzter Auswertelauf und Klartext |
 
@@ -313,12 +315,13 @@ Parameter und keine Auswahl. Es macht Öffnungen nur sichtbar.
 
 ## 7. Schattenbuch
 
-**Stand: teilweise umgesetzt.** `0018_schattenbuch.sql` und
-`orakel/schattenbuch.py` decken S2 bis S5 für gespeicherte Pipeline-Urteile ab.
-S1 (jeder Kandidat) gilt nur dort und nur mit gewähltem Parameter: Der
-Strategie-Bericht speichert keine Validierungen und legt deshalb keine
-Schattenkandidaten an; ein Urteil vor der Parameterwahl erhält ebenfalls keinen
-Eintrag (Abschnitt 7.4).
+**Stand: teilweise umgesetzt.** `0018_schattenbuch.sql`,
+`0019_schattenbuch_ohne_parameter.sql` und `orakel/schattenbuch.py` decken S2
+bis S5 für gespeicherte Pipeline-Urteile ab. S1 (jeder Kandidat) gilt für alle
+gespeicherten Pipeline-Urteile: Auch ein Urteil vor der Parameterwahl erhält
+einen Eintrag, dann ohne Vorwärtsauswertung. Der Strategie-Bericht speichert
+keine Validierungen und legt deshalb keine Schattenkandidaten an
+(Abschnitt 7.4).
 
 ### 7.1 Einfrierzeitpunkt
 
@@ -358,11 +361,12 @@ Zeitpunkt seiner Entscheidung noch nicht abgeschlossen war.
 ### 7.4 Umsetzung (Stand: teilweise)
 
 - Einfrieren: `pipeline.lauf` ruft nach dem Speichern jeder Validierung
-  `schattenbuch.friere_ein` auf. Es entsteht ein Eintrag je Validierung mit
-  gewähltem Parameter, auch bei abgelehntem Urteil. Ein Urteil, das schon vor
-  der Parameterwahl abgelehnt wurde, ist bewertet, erhält aber keinen Eintrag;
-  dort ist S1 nicht erfüllt. Ein Fehler beim Einfrieren bleibt eine Warnung und
-  ändert den Handelslauf nicht.
+  `schattenbuch.friere_ein` auf. Es entsteht ein Eintrag je gespeicherter
+  Validierung, auch bei abgelehntem Urteil. Ein Urteil ohne gewählten
+  Parameter, etwa «zu wenig Daten», erhält einen Eintrag mit Status
+  `ohne_parameter`; er wird nie vorwärts ausgewertet und zählt nicht in die
+  Falschnegativrate. Ein Fehler beim Einfrieren bleibt eine Warnung und ändert
+  den Handelslauf nicht.
 - Auswerten: `python -m orakel schattenbuch [--json]`. Der Befehl rechnet alle
   offenen Kandidaten auf den gespeicherten Kerzen nach `daten_bis` nach. Die
   Signale dürfen Kerzen davor als Aufwärmphase lesen; Trades beginnen erst
@@ -384,10 +388,11 @@ Zeitpunkt seiner Entscheidung noch nicht abgeschlossen war.
   Eingefroren sind Parameter, Strategieversion und Datenbasis, nicht die
   Kosten- und Risikowerte.
 - Der Strategie-Bericht legt keine neuen Schattenkandidaten an; seine
-  Kandidaten werden nicht als Validierung gespeichert. In dieser Umsetzung gilt
-  S1 deshalb nur für gespeicherte Pipeline-Urteile mit gewähltem Parameter. Das
-  Schattenbuch bindet an gespeicherte Validierungen; §7 ist damit teilweise
-  umgesetzt.
+  Kandidaten werden nicht als Validierung gespeichert. S1 gilt deshalb für alle
+  gespeicherten Pipeline-Urteile, aber nicht für die Kandidaten des Berichts.
+  Das Schattenbuch bindet an gespeicherte Validierungen; §7 ist damit
+  teilweise umgesetzt. Der Bericht bleibt bei `schattenbuch.v1`: Status und
+  Zählung `ohne_parameter` sind additive Felder.
 
 ## 8. Paper-Nachweis
 
@@ -481,7 +486,7 @@ Evidenz, kein Handelseingriff.
 | Prüfpass | umgesetzt mit `0015_evidenz.sql` | keine |
 | Holdout-Protokoll | umgesetzt mit `0016_holdout.sql` | Prüfpass (Datenfingerabdruck) |
 | Forschungsregister/Familie | umgesetzt mit `python -m orakel familie` (Auswertung aus `validierungen`, keine eigene Tabelle) | Prüfpass |
-| Schattenbuch | teilweise umgesetzt mit `0018_schattenbuch.sql`; S1 nur für Pipeline-Urteile mit Parameter | Prüfpass, reale Kerzen |
+| Schattenbuch | teilweise umgesetzt mit `0018_schattenbuch.sql` und `0019_schattenbuch_ohne_parameter.sql`; S1 für alle gespeicherten Pipeline-Urteile, Berichtskandidaten nicht eingefroren | Prüfpass, reale Kerzen |
 | Paper-Nachweis | umgesetzt mit `0017_paper_nachweis.sql` | Prüfpass, Paper-Trades |
 
 Die Reihenfolge ist bewusst: Ohne Datenfingerabdruck ist keine der späteren

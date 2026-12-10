@@ -27,6 +27,7 @@ ausschliesslich beim Start; die Historie steht in der Tabelle
 | `0016_holdout.sql` | Holdout-Protokoll: jede Öffnung mit Lauf, Symbol, Strategie, Parameter-Hash, Datenfingerabdruck, Zweck, Zeitpunkt, Ergebnis und Grund; Index auf Datenbasis und Validierung |
 | `0017_paper_nachweis.sql` | Paper-Nachweis: vorab registrierte SPRT-Grenzen je Paper-Schlüssel und Symbol samt LLR, Status, Entscheidung und Begründung; eindeutig je Schlüssel und Symbol |
 | `0018_schattenbuch.sql` | Schattenbuch: eingefrorene Kandidaten je Validierung mit Parameter, Strategieversion, Datenfingerabdruck, Regeln und Vorwärtskennzahlen sowie getrennte Schatten-Trades |
+| `0019_schattenbuch_ohne_parameter.sql` | Schattenbuch: Status `ohne_parameter` für Urteile ohne gewählten Parameter; die Kandidatentabelle wird dafür neu aufgebaut, IDs und Trades bleiben erhalten |
 | `NNNN_name.down.sql` | Rückweg einer Migration (Pflicht für jeden Downgrade) |
 
 Eine Migration läuft genau einmal. Die Nummer muss vierstellig und eindeutig

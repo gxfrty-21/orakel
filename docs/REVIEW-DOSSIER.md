@@ -1,8 +1,8 @@
 # Review-Dossier Orakel
 
 **Stand:** 10. Dezember 2026, Windows-Messstand auf dem Arbeitsstand dieses
-Pull Requests; `main` steht auf `20447eb` (Merge-Commit aus PR #385). Die
-Linux-Coverage ist im Coverage-Job von PR #386 gemessen.
+Pull Requests; `main` steht auf `d1cbc33` (Merge-Commit aus PR #386). Die
+Linux-Coverage ist im Coverage-Job von PR #387 gemessen.
 **Zweck:** Eine externe KI soll das Repository realistisch einschätzen und die
 schwächsten Bereiche identifizieren. Dieses Dossier liefert dafür Architektur,
 Randbedingungen, gemessene Zahlen, Dateipfade und konkrete Prüfaufträge.
@@ -299,6 +299,20 @@ belegte Kandidatenliste, keine feststehende Wahrheit. Prüfe sie gegen den Code.
 > gewählten Parameter zählen nicht als Kandidat. Im Linux-CI gemessen:
 > 80,81 % Coverage.
 
+> **Nachtrag 10.12.2026 (Schattenbuch S1 ohne Parameter):** Migration
+> `0019_schattenbuch_ohne_parameter.sql` und `orakel/schattenbuch.py` frieren
+> auch ein Urteil ohne gewählten Parameter ein. Der Eintrag steht auf
+> `ohne_parameter`, wird nie vorwärts ausgewertet und zählt nicht in die
+> Falschnegativrate; `pipeline.lauf` ruft `friere_ein` deshalb für jede
+> gespeicherte Validierung auf. Die Migration baut die Kandidatentabelle neu
+> auf, weil SQLite den CHECK nicht ändern kann; IDs und Schatten-Trades bleiben
+> erhalten, der Rückweg setzt `ohne_parameter` auf `offen`. Keine Order, kein
+> Stop, keine Menge und keine Risikogrenze ändert sich. Lokal unter Windows
+> gemessen: 1.219 bestandene Tests, 19.585 Statements, 80,88 % Coverage,
+> 93,74 % in den vier Kernmodulen, 61.237 Python-Zeilen und 398 versionierte
+> Dateien (201 Python-, 98 Testdateien). Im Linux-CI gemessen: 80,85 %
+> Coverage.
+
 ## 0. Auftrag an die reviewende KI
 
 Lies zuerst dieses Dossier, dann die in Abschnitt 7 genannten Dateien. Bewerte
@@ -383,23 +397,23 @@ oder Produktion.
 Alle Werte wurden am 10.12.2026 mit den Befehlen aus Abschnitt 8 auf dem
 Arbeitsstand dieses Pull Requests erhoben. Der Windows-Wert stammt aus dem
 lokalen Lauf mit JUnit- und Coverage-Bericht; der Linux-Wert aus dem
-Coverage-Job von PR #386. Coverage zählt Statements, nicht Verhalten.
+Coverage-Job von PR #387. Coverage zählt Statements, nicht Verhalten.
 
 ### 4.1 Tests und Coverage
 
 | Kennzahl | Wert |
 |---|---|
-| Tests | **1.213 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
+| Tests | **1.219 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
 | Testdateien | 98 |
-| Statements gesamt (`orakel/` + `scripts/`) | 19.579 |
-| Coverage gesamt (Linux/CI) | **80,81 %** |
-| Coverage gesamt (Windows/lokal) | **80,84 %** |
+| Statements gesamt (`orakel/` + `scripts/`) | 19.585 |
+| Coverage gesamt (Linux/CI) | **80,85 %** |
+| Coverage gesamt (Windows/lokal) | **80,88 %** |
 | Coverage der vier Kernmodule zusammen | **93,74 %** |
 | CI-Untergrenze Kern | 85 % |
 | Skip-/Xfail-Marker in Tests | 0 |
 
-Die Linux-Coverage ist im CI gemessen (80,81 %, Coverage-Job von PR #386),
-der Windows-Wert lokal auf dem aktuellen Arbeitsstand (80,84 %). Die kleine
+Die Linux-Coverage ist im CI gemessen (80,85 %, Coverage-Job von PR #387),
+der Windows-Wert lokal auf dem aktuellen Arbeitsstand (80,88 %). Die kleine
 Differenz ist plattformbedingt und selbst ein Prüfpunkt; geprüft wird der zur
 Laufzeit passende Wert.
 
@@ -442,7 +456,7 @@ Drei Dateien mit mindestens 40 Statements liegen unter 50 % Coverage.
 |---|---|
 | `ruff check .` | **All checks passed** (Exit 0) |
 | `mypy` | **Success: no issues found in 6 source files** (Exit 0) |
-| Doku-Prüfung | **OK**: 45 Dateien inkl. diesem Dossier, 131 relative Links, 10 Ankerlinks, 315 Backtick-Pfade, 12 datierte Dokumente ohne Pfadprüfung, 0 Befunde |
+| Doku-Prüfung | **OK**: 45 Dateien inkl. diesem Dossier, 131 relative Links, 10 Ankerlinks, 316 Backtick-Pfade, 12 datierte Dokumente ohne Pfadprüfung, 0 Befunde |
 | `git diff --check` | Exit 0 |
 
 Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
@@ -462,13 +476,13 @@ Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
 
 | Kennzahl | Wert |
 |---|---|
-| Versionierte Dateien (Mess-Commit) | 396 |
+| Versionierte Dateien (Mess-Commit) | 398 |
 | Python-Dateien | 201 |
-| Python-Zeilen | 60.994 |
+| Python-Zeilen | 61.237 |
 | Testdateien | 98 |
 | JavaScript-Dateien (`.js`) / ES-Module (`.mjs`) | 26 / 16 |
 | CSS / HTML | 10 / 11 (von den 11 HTML-Dateien sind 10 Test-Fixtures unter `tests/fixtures/crawler_site/`; Anwendungscode ist nur `orakel/web/static/index.html`) |
-| SQL-Migrationen | 36 (18 hoch, 18 zurück) |
+| SQL-Migrationen | 38 (19 hoch, 19 zurück) |
 | Markdown-Dateien (Mess-Commit) | 45 |
 
 Der pytest-Job vergleicht die Zeilen zu Python-, Test- und
@@ -480,9 +494,9 @@ Größte Python-Dateien:
 
 | Datei | Zeilen |
 |---|---:|
-| `orakel/kern/db.py` | 1.971 |
+| `orakel/kern/db.py` | 1.977 |
 | `scripts/transport_client.py` | 1.349 |
-| `orakel/__main__.py` | 1.554 |
+| `orakel/__main__.py` | 1.556 |
 | `scripts/baue_review_paket.py` | 1.312 |
 | `tests/test_data.py` | 1.218 |
 | `orakel/web.py` | 1.088 |
@@ -502,7 +516,7 @@ Längste Funktionen (nur `orakel/`):
 | `create_app()` | 797 | `orakel/web.py:195` |
 | `baue_globe()` | 421 | `orakel/globe.py:266` |
 | `tick()` | 329 | `orakel/kern/paper.py:275` |
-| `lauf()` | 324 | `orakel/pipeline.py:242` |
+| `lauf()` | 341 | `orakel/pipeline.py:243` |
 | `backtest()` | 215 | `orakel/kern/backtest.py:28` |
 | `sicherstellen_daten()` | 179 | `orakel/pipeline.py:41` |
 | `nachtlauf()` | 167 | `orakel/nexus/nacht.py:196` |
@@ -520,9 +534,9 @@ Längste Funktionen (nur `orakel/`):
 - PR #312 ergänzte die Prüfung deutscher Testzahlen, PR #314 die Messwerte im
   Dossier und PR #315 den Coverage-Bericht im CI; der letzte Check-Lauf steht
   im jeweiligen Pull Request.
-- Offene GitHub-Issues: **keine** (Stand 10.12.2026).
+- Offene GitHub-Issues: **eines** (#383, Stand 10.12.2026).
 - Der aktuelle Messstand liegt auf `main`, dem Stand nach den Merges #379
-  bis #385 (zuletzt `20447eb`); die Check-Runs dazu stehen in den Pull
+  bis #386 (zuletzt `d1cbc33`); die Check-Runs dazu stehen in den Pull
   Requests. Der frühere Mess-Commit `67153fb` liegt auf `main`, `f3298d4`
   auf dem Branch `feature/trade-panel-verlauf`.
 
@@ -764,9 +778,9 @@ Linux/macOS im Projekt:
 git diff --check
 ```
 
-Erwartete Größenordnung auf dieser Maschine: 1.213 Tests in rund 266 s,
-Gesamt-Coverage 80,84 % unter Windows, Kern 93,74 %; der Linux-CI-Wert dieses
-Arbeitsstands wird im Coverage-Job nachgemessen.
+Erwartete Größenordnung auf dieser Maschine: 1.219 Tests in rund 290 s,
+Gesamt-Coverage 80,88 % unter Windows, Kern 93,74 %; im Linux-CI gemessen:
+80,85 %.
 Die Dossier-Prüfung meldet `Dossier-Zahlen OK`; sie vergleicht Testzahl,
 Python-Zeilen, versionierte Dateien und die Strukturzahlen aus Abschnitt 4.3
 (Python-, Test- und JavaScript-Dateien). Abweichungen sind möglich und selbst
@@ -787,8 +801,8 @@ Diese Punkte konnte oder sollte dieses Dossier nicht belegen:
   Evidenz, nicht Rentabilität. Der Strategie-Nachweis ist ein eigenes,
   offenes Ziel ([ARCHITEKTUR-KERN.md](ARCHITEKTUR-KERN.md), Abschnitt
   „Feature-Stopp“).
-- **Keine echte Issue-Historie:** Es gibt derzeit keine offenen Issues; das
-  ist kein Beweis für Fehlerfreiheit.
+- **Keine echte Issue-Historie:** Es gibt derzeit ein offenes Issue (#383);
+  das ist kein Beweis für Fehlerfreiheit.
 
 ## 10. Was nicht als Schwäche zählt
 
