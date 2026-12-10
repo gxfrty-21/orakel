@@ -1,11 +1,12 @@
 # Evidenz-Schema und Abnahmekriterien
 
-**Stand:** 9. Dezember 2026.
+**Stand:** 10. Dezember 2026.
 **Geltung:** Verbindlich für jede gespeicherte Strategie-Bewertung und für die
 Evidenzstufen Holdout-Protokoll, Schattenbuch und Paper-Nachweis. Prüfpass,
-Holdout-Protokoll, Schattenbuch und Paper-Nachweis sind mit den Migrationen
-`0015_evidenz.sql`, `0016_holdout.sql`, `0018_schattenbuch.sql` und
-`0017_paper_nachweis.sql` umgesetzt.
+Holdout-Protokoll und Paper-Nachweis sind mit den Migrationen
+`0015_evidenz.sql`, `0016_holdout.sql` und `0017_paper_nachweis.sql` umgesetzt.
+Das Schattenbuch ist mit `0018_schattenbuch.sql` **teilweise** umgesetzt: S1
+gilt nur für gespeicherte Pipeline-Urteile (Abschnitt 7.4).
 
 ## 1. Zweck
 
@@ -89,7 +90,7 @@ Die Zeile entsteht beim Öffnen **vor** der Rechnung, vorläufig mit
 Prüfung werden `ergebnis` und `grund` gesetzt. Bricht der Prozess während der
 Prüfung ab, bleibt die vorläufige Zeile stehen.
 
-### 3.3 Schattenbuch (umgesetzt mit `0018_schattenbuch.sql`)
+### 3.3 Schattenbuch (teilweise umgesetzt mit `0018_schattenbuch.sql`)
 
 Tabelle `schatten_kandidaten`, geschrieben von `orakel/schattenbuch.py`:
 
@@ -279,6 +280,11 @@ Parameter und keine Auswahl. Es macht Öffnungen nur sichtbar.
 
 ## 7. Schattenbuch
 
+**Stand: teilweise umgesetzt.** `0018_schattenbuch.sql` und
+`orakel/schattenbuch.py` decken S2 bis S5 für gespeicherte Pipeline-Urteile ab.
+S1 (jeder Kandidat) gilt nur dort: Der Strategie-Bericht speichert keine
+Validierungen und legt deshalb keine Schattenkandidaten an (Abschnitt 7.4).
+
 ### 7.1 Einfrierzeitpunkt
 
 Parameter, Strategieversion und Datenfingerabdruck werden **im Moment des
@@ -314,7 +320,7 @@ nachträgliche Parameterwahl berechenbar.
 **S5 — Kein Look-Ahead.** Kein Schatten-Trade verwendet eine Kerze, die zum
 Zeitpunkt seiner Entscheidung noch nicht abgeschlossen war.
 
-### 7.4 Umsetzung
+### 7.4 Umsetzung (Stand: teilweise)
 
 - Einfrieren: `pipeline.lauf` ruft nach dem Speichern jeder Validierung
   `schattenbuch.friere_ein` auf. Es entsteht ein Eintrag je Validierung, auch
@@ -343,8 +349,8 @@ Zeitpunkt seiner Entscheidung noch nicht abgeschlossen war.
   Kosten- und Risikowerte.
 - Der Strategie-Bericht legt keine neuen Schattenkandidaten an; seine
   Kandidaten werden nicht als Validierung gespeichert. In dieser Umsetzung gilt
-  S1 deshalb für die gespeicherten Pipeline-Urteile. Das Schattenbuch bindet an
-  gespeicherte Validierungen.
+  S1 deshalb nur für die gespeicherten Pipeline-Urteile. Das Schattenbuch
+  bindet an gespeicherte Validierungen; §7 ist damit teilweise umgesetzt.
 
 ## 8. Paper-Nachweis
 
@@ -438,7 +444,7 @@ Evidenz, kein Handelseingriff.
 | Prüfpass | umgesetzt mit `0015_evidenz.sql` | keine |
 | Holdout-Protokoll | umgesetzt mit `0016_holdout.sql` | Prüfpass (Datenfingerabdruck) |
 | Forschungsregister/Familie | festgelegt in Abschnitt 2, Auswertung offen | Prüfpass |
-| Schattenbuch | umgesetzt mit `0018_schattenbuch.sql` | Prüfpass, reale Kerzen |
+| Schattenbuch | teilweise umgesetzt mit `0018_schattenbuch.sql`; S1 nur für Pipeline-Urteile | Prüfpass, reale Kerzen |
 | Paper-Nachweis | umgesetzt mit `0017_paper_nachweis.sql` | Prüfpass, Paper-Trades |
 
 Die Reihenfolge ist bewusst: Ohne Datenfingerabdruck ist keine der späteren

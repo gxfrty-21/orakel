@@ -265,14 +265,17 @@ belegte Kandidatenliste, keine feststehende Wahrheit. Prüfe sie gegen den Code.
 > Dateien (197 Python-, 96 Testdateien). Der Linux-CI-Wert wird im
 > Coverage-Job dieses Pull Requests gemessen.
 
-> **Nachtrag 09.12.2026 (Schattenbuch):** Migration `0018_schattenbuch.sql` und
-> `orakel/schattenbuch.py` setzen §7 um: Jede bewertete Pipeline-Strategie wird
-> im Urteilszeitpunkt mit Parameter, Strategieversion und Datenfingerabdruck
-> eingefroren. Die Vorwärtsauswertung nutzt nur Kerzen nach dem Urteil, schreibt
-> nur die Schattentabellen und bucht keine Order. Das Fenster endet nach 25
-> Schatten-Trades oder sechs Monaten; dann steht die Falschnegativrate fest. Der
-> Strategie-Bericht legt keine Kandidaten an, und die Simulation nutzt die
-> aktuellen Kosten- und Risikowerte (als Grenze dokumentiert). Lokal unter
+> **Nachtrag 09.12.2026 (Schattenbuch, teilweise umgesetzt):** Migration
+> `0018_schattenbuch.sql` und `orakel/schattenbuch.py` setzen §7 teilweise um:
+> Jede im Richter-Lauf bewertete Strategie wird im Urteilszeitpunkt mit
+> Parameter, Strategieversion und Datenfingerabdruck eingefroren. Die
+> Vorwärtsauswertung nutzt nur Kerzen nach dem Urteil, schreibt nur die
+> Schattentabellen und bucht keine Order. Das Fenster endet nach 25
+> Schatten-Trades oder sechs Monaten; dann steht die Falschnegativrate fest.
+> **S1 gilt nur für gespeicherte Pipeline-Urteile:** Der Strategie-Bericht legt
+> keine Kandidaten an, und die Simulation nutzt die aktuellen Kosten- und
+> Risikowerte (als Grenze dokumentiert). §7 ist damit nicht vollständig
+> umgesetzt. Lokal unter
 > Windows gemessen: 1.198 bestandene Tests, 19.454 Statements, 80,75 % Coverage,
 > 93,74 % in den vier Kernmodulen, 60.418 Python-Zeilen und 394 versionierte
 > Dateien (199 Python-, 97 Testdateien). Der Linux-CI-Wert wird im Coverage-Job
@@ -421,7 +424,7 @@ Drei Dateien mit mindestens 40 Statements liegen unter 50 % Coverage.
 |---|---|
 | `ruff check .` | **All checks passed** (Exit 0) |
 | `mypy` | **Success: no issues found in 6 source files** (Exit 0) |
-| Doku-Prüfung | **OK**: 45 Dateien inkl. diesem Dossier, 131 relative Links, 10 Ankerlinks, 312 Backtick-Pfade, 12 datierte Dokumente ohne Pfadprüfung, 0 Befunde |
+| Doku-Prüfung | **OK**: 45 Dateien inkl. diesem Dossier, 131 relative Links, 10 Ankerlinks, 313 Backtick-Pfade, 12 datierte Dokumente ohne Pfadprüfung, 0 Befunde |
 | `git diff --check` | Exit 0 |
 
 Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
