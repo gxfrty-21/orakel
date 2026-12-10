@@ -46,7 +46,7 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .sp{flex:1}
 
 .toggle{border:1px solid var(--line2);background:var(--panel2);border-radius:4px;padding:4px 10px;font-family:var(--mono);font-size:12px;color:var(--muted);
-  transition-property:scale;transition-duration:150ms;transition-timing-function:ease-out}
+  transition:scale 150ms ease-out;position:relative}
 
 .toggle.main{color:var(--accent);border-color:var(--accent)}
 
@@ -54,20 +54,17 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 
 .toggle:active:not(:disabled){scale:.96}
 
-@media (min-width:1200px){
-  /* Dichte Kopfzeile: eine unsichtbare Fläche vergrössert den Treffer der Aktion,
-     ohne das Layout zu verändern. Erst ab 1200 px, weil die Kopfzeile darunter umbricht. */
-  .top .toggle{position:relative}
-  .top .toggle::after{content:"";position:absolute;inset:-9px -6px}
+@media (prefers-reduced-motion:reduce){
+  .toggle{transition:none}
+  .toggle:active:not(:disabled){scale:1}
 }
 
 @media (min-width:621px){
-  /* Isolierte Aktionen in Ansichts-Köpfen haben keine interaktiven Nachbarn
-     direkt darüber oder darunter. Die Fläche wächst nur vertikal, damit nichts
-     überlappt; mobil gelten bereits 44 px. */
-  .head>.toggle,.betrieb-head>.toggle,.si-refresh,#vaultReset{position:relative}
-  .head>.toggle::after,.betrieb-head>.toggle::after,.si-refresh::after,
-  #vaultReset::after{content:"";position:absolute;inset:-7px 0}
+  /* Eine unsichtbare Fläche vergrössert isolierte Aktionen vertikal auf 44 px.
+     Horizontal bleibt sie am Button, damit Trefferflächen nicht überlappen;
+     mobil gelten bereits eigene 44-px-Regeln. */
+  :is(.top .toggle,.head>.toggle,.betrieb-head>.toggle,.si-refresh,#vaultReset)::after{
+    content:"";position:absolute;inset:-10px 0}
 }
 
 .banner{grid-column:1/-1;padding:8px 16px;font-size:13px;border-bottom:1px solid var(--line)}
@@ -176,9 +173,9 @@ h3{text-wrap:balance}
 .cpKachel .v{font-family:var(--mono);font-size:26px;font-variant-numeric:tabular-nums;line-height:1.2;overflow-wrap:anywhere;display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 8px}
 .cpKachel .v small{font-size:14px}
 .cpKachel .n{font-size:12px;color:var(--dim);overflow-wrap:anywhere}
-.cpDot{display:inline-block;width:12px;height:12px;margin:-2px 8px 0 0;border-radius:50%;vertical-align:middle}
+.cpDot{display:inline-block;width:12px;height:12px;margin-right:8px;border-radius:50%;vertical-align:3px}
 
-.cpBot .v{display:block}
+.cpBot .v{display:block;padding-left:20px;text-indent:-20px}
 .cpBot.cp-g{border-color:color-mix(in srgb,var(--good) 45%,var(--line))}
 .cpBot.cp-w{border-color:color-mix(in srgb,var(--amber) 55%,var(--line))}
 .cpBot.cp-r{border-color:color-mix(in srgb,var(--bad) 60%,var(--line))}
@@ -322,7 +319,7 @@ button.li:hover{background:var(--panel2)}
 
 .tbl{width:100%;border-collapse:collapse;font-size:13px}
 
-.tbl th{text-align:left;font-weight:400;color:var(--dim);font-size:12px;padding:8px 14px;border-bottom:1px solid var(--line);white-space:nowrap;font-variant-numeric:tabular-nums}
+.tbl th{text-align:left;font-weight:400;color:var(--dim);font-size:12px;padding:8px 14px;border-bottom:1px solid var(--line);white-space:nowrap}
 
 .tbl td{padding:7px 14px;border-bottom:1px solid var(--line);white-space:nowrap;font-variant-numeric:tabular-nums}
 
