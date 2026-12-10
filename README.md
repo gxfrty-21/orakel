@@ -39,6 +39,9 @@ python -m venv .venv
 .venv/bin/python -m orakel unternehmen
 ```
 
+Alle Befehle und Optionen stehen in [docs/CLI-REFERENZ.md](docs/CLI-REFERENZ.md);
+`python -m orakel --help` zeigt dieselbe Liste direkt aus dem Parser.
+
 ### Lange Läufe
 
 «Lauf starten» blockiert nicht mehr. `POST /api/lauf` legt nur einen Auftrag an
@@ -156,7 +159,8 @@ wiederfinden. Clients prüfen deshalb `code`, nicht den Text.
 Fertige Docker-Konfiguration mit Caddy (automatisches TLS), HTTP-Basic-Login und
 persistentem SQLite-Speicher im `/data`-Volume (Standardpfad
 `/data/orakel.db`, per `ORAKEL_DB_PFAD` überschreibbar): siehe
-[DEPLOY.md](DEPLOY.md).
+[DEPLOY.md](DEPLOY.md). Die vollständige Liste der Umgebungsvariablen steht in
+[docs/UMGEBUNG.md](docs/UMGEBUNG.md).
 
 Der Container bindet `0.0.0.0`; `ORAKEL_AUTH_USER` und `ORAKEL_AUTH_PASS`
 sind deshalb **Pflicht**. Fehlen sie, bricht der Containerstart mit
@@ -705,6 +709,25 @@ Windows-Client und der Task-Scheduler stehen; die manuelle Windows-Abnahme steht
 - Der Richter ist fest verdrahtet; keine KI ändert seine Regeln.
 - Jede Zahl im Dashboard stammt aus SQLite — nichts wird geschätzt oder erfunden.
 
+## Aktueller Messstand
+
+Die folgenden Zahlen stehen zusätzlich im [Review-Dossier](docs/REVIEW-DOSSIER.md).
+`scripts/pruefe_doku_drift.py` vergleicht beide Tabellen; eine Abweichung ist
+Drift und wird mit Datei und Zeile gemeldet.
+
+| Kennzahl | Wert |
+|---|---|
+| Tests | **1.259 bestanden** |
+| Python-Zeilen | 63.607 |
+| Statements gesamt (`orakel/` + `scripts/`) | 20.275 |
+| Coverage gesamt (Linux/CI) | **81,00 %** |
+| Coverage gesamt (Windows/lokal) | **81,11 %** |
+| Coverage der vier Kernmodule zusammen | **93,74 %** |
+| Versionierte Dateien (Mess-Commit) | 410 |
+| Python-Dateien | 207 |
+| Testdateien | 101 |
+| JavaScript-Dateien (`.js`) / ES-Module (`.mjs`) | 26 / 16 |
+
 ## Qualitätstor
 
 Drei eigene CI-Jobs prüfen den Code: `ruff` (blinde Fänge `BLE001`, stille
@@ -713,6 +736,24 @@ Fehlerschlucker `S110`, Sicherheitsregeln `S`), `mypy` für den Handelskern
 Untergrenze von 85 % für dieselben vier Module. Regeln, Ausnahmen für den
 Altbestand und die lokalen Befehle stehen in
 [docs/QUALITAET.md](docs/QUALITAET.md).
+
+## Abhängigkeits-Audit
+
+`python scripts/pruefe_abhaengigkeiten.py` prüft die **installierten**
+Python-Abhängigkeiten mit `pip-audit` gegen bekannte Sicherheitslücken. Der
+Befehl ändert nichts und macht keine Upgrades. Exit 0 heißt sauber, Exit 1
+bedeutet mindestens einen Fund; ein fehlendes Prüfwerkzeug endet mit Exit 2.
+Lokal einmalig installieren:
+
+```bash
+python -m pip install pip-audit==2.10.1
+python scripts/pruefe_abhaengigkeiten.py
+```
+
+Der eigene CI-Job `Abhängigkeits-Audit` läuft mit `continue-on-error`; ein Fund
+ist als fehlgeschlagener Job sichtbar, blockiert aber die bestehenden Checks
+nicht. Der Bericht nennt den Fund und die Entscheidung, ob ein reines
+Patch-Update ohne Verhaltensänderung sofort erfolgt oder offen bleibt.
 
 ## Reproduzierbare Synthetik-Messung
 
@@ -811,6 +852,26 @@ das Prüfskript geändert wurden; andernfalls wird er übersprungen. Zusätzlich
 verlangt der Lauf, dass `README.md` die Schutz-Dokumentation
 [docs/pr-schutz.md](docs/pr-schutz.md) verlinkt; sonst schlägt er fehl, damit
 die Datei nicht unbemerkt verwaist.
+
+### Doku-Drift gegen den Code
+
+`python scripts/pruefe_doku_drift.py` vergleicht die Dokumentation mit dem
+Code: CLI-Befehle und Optionen in [docs/CLI-REFERENZ.md](docs/CLI-REFERENZ.md),
+die `python -m orakel`-Beispiele in dieser Datei, API-Routen und Methoden in
+[docs/WEB-ROUTEN.md](docs/WEB-ROUTEN.md), die Umgebungsvariablen in
+[docs/UMGEBUNG.md](docs/UMGEBUNG.md) sowie die Kopfzahlen im Dossier und in
+der Tabelle «Aktueller Messstand». Jeder Befund nennt Datei und Zeile; Exit 1
+heißt Drift. Der eigene CI-Job `Doku-Drift` startet zuerst den Negativtest:
+
+```bash
+python scripts/pruefe_doku_drift.py --negativtest
+python scripts/pruefe_doku_drift.py
+```
+
+Der Negativtest arbeitet nur mit erfundenen Prüfdaten im Speicher und muss
+eine fehlende Option, einen unbekannten Befehl, eine fehlende und eine
+unbekannte Route, eine fehlende und eine unbekannte Umgebungsvariable sowie
+eine abweichende README-Zahl erkennen.
 
 ### Schutz von `main`
 

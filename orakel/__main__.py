@@ -1327,7 +1327,7 @@ def _normalisiere_server_versatz(argv: list[str]) -> list[str]:
     return ergebnis
 
 
-def main(argv: list[str] | None = None) -> int:
+def baue_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="orakel", description="Orakel Trading-Engine (Paper only)")
     p.add_argument("--config", default="config.toml")
     sub = p.add_subparsers(dest="befehl", required=True)
@@ -1548,6 +1548,11 @@ def main(argv: list[str] | None = None) -> int:
                     help="Rückrollen wirklich ausführen")
     mi.set_defaults(func=cmd_migration)
 
+    return p
+
+
+def main(argv: list[str] | None = None) -> int:
+    p = baue_parser()
     werte = sys.argv[1:] if argv is None else argv
     args = p.parse_args(_normalisiere_server_versatz(list(werte)))
     return int(args.func(args))

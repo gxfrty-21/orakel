@@ -438,7 +438,7 @@ Details: [ARCHITEKTUR-KERN.md](ARCHITEKTUR-KERN.md).
 | Python | 3.12.10 im lokalen `.venv` |
 | CPUs | 14 |
 | Messzeitpunkt | 10.12.2026, Windows lokal und Linux im Coverage-Job von PR #390 gemessen |
-| Suite | 1.248 Tests, 280,22 s Wanduhrzeit (Lauf mit Coverage) |
+| Suite | 1.259 Tests, 264,70 s Wanduhrzeit (Lauf mit Coverage) |
 | Datenbank | SQLite, WAL, ein schreibender Prozess |
 
 Die Laufzeit ist maschinen- und cacheabhängig. Sie ist keine Zusage für CI
@@ -455,17 +455,17 @@ Coverage-Job von PR #390. Coverage zählt Statements, nicht Verhalten.
 
 | Kennzahl | Wert |
 |---|---|
-| Tests | **1.248 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
-| Testdateien | 99 |
-| Statements gesamt (`orakel/` + `scripts/`) | 19.853 |
+| Tests | **1.259 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
+| Testdateien | 101 |
+| Statements gesamt (`orakel/` + `scripts/`) | 20.275 |
 | Coverage gesamt (Linux/CI) | **81,00 %** |
-| Coverage gesamt (Windows/lokal) | **81,02 %** |
+| Coverage gesamt (Windows/lokal) | **81,11 %** |
 | Coverage der vier Kernmodule zusammen | **93,74 %** |
 | CI-Untergrenze Kern | 85 % |
 | Skip-/Xfail-Marker in Tests | 0 |
 
 Die Linux-Coverage ist im CI gemessen (81,00 %, Coverage-Job von PR #390),
-der Windows-Wert lokal auf dem aktuellen Arbeitsstand (81,02 %). Die kleine
+der Windows-Wert lokal auf dem aktuellen Arbeitsstand (81,11 %). Die kleine
 Differenz ist plattformbedingt und selbst ein Prüfpunkt; geprüft wird der zur
 Laufzeit passende Wert.
 
@@ -508,7 +508,9 @@ Drei Dateien mit mindestens 40 Statements liegen unter 50 % Coverage.
 |---|---|
 | `ruff check .` | **All checks passed** (Exit 0) |
 | `mypy` | **Success: no issues found in 7 source files** (Exit 0) |
-| Doku-Prüfung | **OK**: 45 Dateien inkl. diesem Dossier, 131 relative Links, 10 Ankerlinks, 321 Backtick-Pfade, 12 datierte Dokumente ohne Pfadprüfung, 0 Befunde |
+| Doku-Prüfung | **OK**: 47 Dateien inkl. diesem Dossier, 137 relative Links, 10 Ankerlinks, 330 Backtick-Pfade, 12 datierte Dokumente ohne Pfadprüfung, 0 Befunde |
+| Doku-Drift | **OK**: CLI, API-Routen, Umgebungsvariablen und Kopfzahlen stimmen überein |
+| `pip-audit` | **No known vulnerabilities found** (Exit 0) |
 | `git diff --check` | Exit 0 |
 
 Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
@@ -521,17 +523,18 @@ Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
   Module in `orakel/`, 4 Soak-Skripte, `tests/**`) sowie 134
   `noqa`-Kommentare. Neue blinde Fänge außerhalb der Liste lassen die CI
   scheitern; der Altbestand bleibt erlaubt.
-- Es gibt keine Abhängigkeitsprüfung (`pip-audit` oder vergleichbar). Das
-  steht selbst in [QUALITAET.md](QUALITAET.md).
+- Die Abhängigkeitsprüfung ist ein eigener, nicht blockierender CI-Job
+  (`pip-audit` mit `continue-on-error`); sie ändert keine Pakete. Das lokale
+  Qualitätstor bleibt davon getrennt, siehe [QUALITAET.md](QUALITAET.md).
 
 ### 4.3 Struktur und Größe
 
 | Kennzahl | Wert |
 |---|---|
-| Versionierte Dateien (Mess-Commit) | 404 |
-| Python-Dateien | 203 |
-| Python-Zeilen | 62.750 |
-| Testdateien | 99 |
+| Versionierte Dateien (Mess-Commit) | 410 |
+| Python-Dateien | 207 |
+| Python-Zeilen | 63.607 |
+| Testdateien | 101 |
 | JavaScript-Dateien (`.js`) / ES-Module (`.mjs`) | 26 / 16 |
 | CSS / HTML | 10 / 11 (von den 11 HTML-Dateien sind 10 Test-Fixtures unter `tests/fixtures/crawler_site/`; Anwendungscode ist nur `orakel/web/static/index.html`) |
 | SQL-Migrationen | 42 (21 hoch, 21 zurück) |

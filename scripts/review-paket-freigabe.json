@@ -115,6 +115,10 @@
       "ziel": "dateien/docs/PERFORMANCE-SLO.md"
     },
     {
+      "quelle": "docs/CLI-REFERENZ.md",
+      "ziel": "dateien/docs/CLI-REFERENZ.md"
+    },
+    {
       "quelle": "docs/QUALITAET.md",
       "ziel": "dateien/docs/QUALITAET.md"
     },
@@ -133,6 +137,10 @@
     {
       "quelle": "docs/TRANSPORT-WINDOWS.md",
       "ziel": "dateien/docs/TRANSPORT-WINDOWS.md"
+    },
+    {
+      "quelle": "docs/UMGEBUNG.md",
+      "ziel": "dateien/docs/UMGEBUNG.md"
     },
     {
       "quelle": "docs/WEB-ROUTEN.md",
@@ -1051,8 +1059,16 @@
       "ziel": "dateien/scripts/pruefe_backup.py"
     },
     {
+      "quelle": "scripts/pruefe_abhaengigkeiten.py",
+      "ziel": "dateien/scripts/pruefe_abhaengigkeiten.py"
+    },
+    {
       "quelle": "scripts/pruefe_doku.py",
       "ziel": "dateien/scripts/pruefe_doku.py"
+    },
+    {
+      "quelle": "scripts/pruefe_doku_drift.py",
+      "ziel": "dateien/scripts/pruefe_doku_drift.py"
     },
     {
       "quelle": "scripts/pruefe_dossier_zahlen.py",
@@ -1477,6 +1493,14 @@
     {
       "quelle": "tests/test_pipeline.py",
       "ziel": "dateien/tests/test_pipeline.py"
+    },
+    {
+      "quelle": "tests/test_pruefe_abhaengigkeiten.py",
+      "ziel": "dateien/tests/test_pruefe_abhaengigkeiten.py"
+    },
+    {
+      "quelle": "tests/test_pruefe_doku_drift.py",
+      "ziel": "dateien/tests/test_pruefe_doku_drift.py"
     },
     {
       "quelle": "tests/test_pruefe_dossier_zahlen.py",
