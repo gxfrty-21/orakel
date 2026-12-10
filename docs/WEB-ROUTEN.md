@@ -121,7 +121,7 @@ bezeichnet.
 | `GET` | `/api/nexus/kalibrierung` | Betreiber | Basic | – | Kalibrierungsstatus |
 | `GET` | `/api/betrieb` | Betreiber | Basic | – | Betriebsplan, Ressourcen, Jobs und Stufen-Latenz |
 | `GET` | `/api/health` | Öffentlich | – | – | Öffentlicher Health-Check für Container und Uptime |
-| `GET` | `/api/lauf/{lauf_id}` | Betreiber | Basic | – | Status eines Hintergrundlaufs |
+| `GET` | `/api/lauf/{lauf_id}` | Betreiber | Basic | – | Status eines Hintergrundlaufs (`offen`, `aktiv`, `fertig`, `fehler`) |
 
 ## Schreibende Routen
 
@@ -146,7 +146,7 @@ Inventar vorbeigeht.
 | `POST` | `/api/nexus/mission` | Betreiber | Basic | Origin/Referer | Mission anlegen |
 | `POST` | `/api/nexus/mission/{kennung}/lauf` | Betreiber | Basic | Origin/Referer | Mission weiterarbeiten |
 | `POST` | `/api/nexus/prognose` | Betreiber | Basic | Origin/Referer | Prognose anlegen |
-| `POST` | `/api/lauf` | Betreiber | Basic | Origin/Referer | Hintergrundlauf einreihen |
+| `POST` | `/api/lauf` | Betreiber | Basic | Origin/Referer | Hintergrundlauf einreihen; bei offenem/aktivem Lauf **409** mit dessen ID |
 | `POST` | `/api/paper` | Betreiber | Basic | Origin/Referer | Paper-Takt auslösen |
 | `POST` | `/api/spider` | Betreiber | Basic | Origin/Referer | Spider-Lauf und Intel-Verarbeitung auslösen |
 | `POST` | `/api/intel/auftrag` | Betreiber | Basic | Origin/Referer | Forschungsauftrag ändern |
