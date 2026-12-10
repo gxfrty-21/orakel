@@ -363,8 +363,8 @@ belegte Kandidatenliste, keine feststehende Wahrheit. Prüfe sie gegen den Code.
 > ändert sich. Lokal unter Windows gemessen: 1.255 bestandene Tests, 20.138
 > Statements, 80,89 % Coverage, 93,74 % in den vier Kernmodulen, 63.417
 > Python-Zeilen und 407 versionierte Dateien (206 Python-, 100 Testdateien).
-> Der zuletzt im Linux-CI gemessene Wert liegt bei 81,00 %; der neue Wert
-> folgt aus dem Coverage-Job dieses Pull Requests.
+> Der Linux-CI-Wert aus dem Coverage-Job dieses Pull Requests liegt bei
+> 80,84 %.
 
 ## 0. Auftrag an die reviewende KI
 
@@ -438,7 +438,7 @@ Details: [ARCHITEKTUR-KERN.md](ARCHITEKTUR-KERN.md).
 | Betriebssystem | Windows 11 (Build 10.0.26300), AMD64 |
 | Python | 3.12.10 im lokalen `.venv` |
 | CPUs | 14 |
-| Messzeitpunkt | 10.12.2026, Windows lokal und Linux im Coverage-Job von PR #390 gemessen |
+| Messzeitpunkt | 10.12.2026, Windows lokal und Linux im Coverage-Job dieses PRs gemessen |
 | Suite | 1.255 Tests, 288,34 s Wanduhrzeit (Lauf mit Coverage) |
 | Datenbank | SQLite, WAL, ein schreibender Prozess |
 
@@ -450,7 +450,7 @@ oder Produktion.
 Alle Werte wurden am 10.12.2026 mit den Befehlen aus Abschnitt 8 auf dem
 Arbeitsstand dieses Pull Requests erhoben. Der Windows-Wert stammt aus dem
 lokalen Lauf mit JUnit- und Coverage-Bericht; der Linux-Wert aus dem
-Coverage-Job von PR #390. Coverage zählt Statements, nicht Verhalten.
+Coverage-Job dieses PRs. Coverage zählt Statements, nicht Verhalten.
 
 ### 4.1 Tests und Coverage
 
@@ -459,17 +459,16 @@ Coverage-Job von PR #390. Coverage zählt Statements, nicht Verhalten.
 | Tests | **1.255 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
 | Testdateien | 100 |
 | Statements gesamt (`orakel/` + `scripts/`) | 20.138 |
-| Coverage gesamt (Linux/CI) | **81,00 %** |
+| Coverage gesamt (Linux/CI) | **80,84 %** |
 | Coverage gesamt (Windows/lokal) | **80,89 %** |
 | Coverage der vier Kernmodule zusammen | **93,74 %** |
 | CI-Untergrenze Kern | 85 % |
 | Skip-/Xfail-Marker in Tests | 0 |
 
-Der zuletzt gemessene Linux-Wert stammt aus PR #390 (81,00 %); der neue Wert
-folgt aus dem Coverage-Job dieses Pull Requests. Der Windows-Wert ist lokal
-auf dem aktuellen Arbeitsstand gemessen (80,89 %). Die kleine Differenz ist
-plattformbedingt und selbst ein Prüfpunkt; geprüft wird der zur Laufzeit
-passende Wert.
+Der Linux-Wert ist im Coverage-Job dieses Pull Requests gemessen (80,84 %),
+der Windows-Wert lokal auf dem aktuellen Arbeitsstand (80,89 %). Die kleine
+Differenz ist plattformbedingt und selbst ein Prüfpunkt; geprüft wird der zur
+Laufzeit passende Wert.
 
 Kernmodule im Einzelnen:
 
