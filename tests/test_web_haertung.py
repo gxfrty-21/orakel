@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import asyncio
+import logging
+import re
 
 import pytest
 from fastapi.testclient import TestClient
@@ -128,7 +130,9 @@ def test_limit_ist_serverseitig_begrenzt(cfg, monkeypatch, pfad, limit):
 
     antwort = client.get(pfad, params={"limit": limit}, auth=AUTH)
 
-    assert antwort.status_code == 422
+    assert antwort.status_code == 400
+    assert antwort.json()["code"] == "eingabe"
+    assert "input" not in antwort.text
 
 
 @pytest.mark.parametrize("pfad", ["/api/vault/suche", "/api/sitzung/protokolle"])
@@ -173,3 +177,187 @@ def test_kaputter_json_koerper_bleibt_400(cfg, monkeypatch):
 
     assert antwort.status_code == 400
     assert antwort.json()["ok"] is False
+
+
+def test_csp_request_id_und_static_bleiben_ladbar(cfg, monkeypatch):
+    client = _client(cfg, monkeypatch)
+
+    for pfad, auth, status in (
+        ("/", AUTH, 200),
+        ("/api/health", None, 200),
+        ("/api/report", None, 401),
+    ):
+        antwort = client.get(pfad, auth=auth)
+        assert antwort.status_code == status, pfad
+        csp = antwort.headers["content-security-policy"]
+        assert "default-src 'self'" in csp
+        assert "script-src 'self'" in csp
+        assert "unsafe-eval" not in csp
+        assert "frame-ancestors 'none'" in csp
+        assert "https://fonts.googleapis.com" in csp
+        assert "https://fonts.gstatic.com" in csp
+        kennung = antwort.headers["x-request-id"]
+        assert len(kennung) == 32
+        int(kennung, 16)
+
+    for pfad in ("/static/style.css", "/static/js/main.js",
+                 "/static/ship-gross.js"):
+        assert client.get(pfad, auth=AUTH).status_code == 200, pfad
+
+    kennungen = {
+        client.get("/api/health").headers["x-request-id"] for _ in range(3)
+    }
+    assert len(kennungen) == 3
+
+
+def test_index_hat_keine_inline_skripte():
+    text = (web.STATIC / "index.html").read_text(encoding="utf-8")
+
+    for inhalt in re.findall(r"<script\b[^>]*>(.*?)</script>", text, re.S):
+        assert inhalt.strip() == ""
+
+
+def test_sicherheitskoepfe_auch_auf_fehler(cfg, monkeypatch):
+    client = _client(cfg, monkeypatch)
+
+    for antwort in (
+        client.get("/api/report"),
+        client.get("/api/vault/suche", params={"limit": "0"}, auth=AUTH),
+        client.get("/api/nexus/mission/gibtsnicht", auth=AUTH),
+    ):
+        assert antwort.headers["x-content-type-options"] == "nosniff"
+        assert antwort.headers["x-frame-options"] == "DENY"
+        assert antwort.headers["referrer-policy"] == "no-referrer"
+        assert antwort.headers["content-security-policy"]
+        assert antwort.headers["x-request-id"]
+        assert antwort.headers["cache-control"] == "no-store"
+
+
+def test_interner_fehler_bleibt_anonym_und_traegt_request_id(
+    cfg, monkeypatch, caplog
+):
+    client = _client(cfg, monkeypatch)
+
+    def kaputt(*_args, **_kwargs):
+        raise RuntimeError("C:\\geheim\\orakel.db SELECT * FROM konten")
+
+    monkeypatch.setattr(web, "_bericht", kaputt)
+    with caplog.at_level(logging.ERROR):
+        antwort = client.get("/api/report", auth=AUTH)
+
+    assert antwort.status_code == 500
+    daten = antwort.json()
+    assert daten["ok"] is False
+    assert daten["fehler"] == "Interner Fehler"
+    assert daten["code"] == "interner_fehler"
+    assert daten["request_id"] == antwort.headers["x-request-id"]
+    assert "geheim" not in antwort.text
+    assert "SELECT" not in antwort.text
+    assert antwort.headers["x-request-id"] == daten["request_id"]
+    assert antwort.headers["content-security-policy"]
+    assert "geheim" in caplog.text
+
+
+def test_not_found_gibt_die_kennung_nicht_zurueck(cfg, monkeypatch):
+    client = _client(cfg, monkeypatch)
+
+    antwort = client.get("/api/nexus/mission/gibtsnicht", auth=AUTH)
+
+    assert antwort.status_code == 404
+    assert antwort.json()["code"] == "nexus_mission_not_found"
+    assert "gibtsnicht" not in antwort.text
+
+
+def test_health_bleibt_offen_und_liefert_ok_commit_und_betrieb(cfg, monkeypatch):
+    client = _client(cfg, monkeypatch)
+
+    daten = client.get("/api/health").json()
+
+    assert daten["ok"] is True
+    assert "commit" in daten
+    assert "status" in daten["betrieb"]
+
+
+def test_sekretariat_chat_nutzt_die_vorhandene_antwort(cfg, monkeypatch):
+    with _client(cfg, monkeypatch) as client:
+        antwort = client.post("/api/sekretariat/chat",
+                              json={"sekretaer": "S1", "text": "Wie ist der Status?"},
+                              auth=AUTH)
+
+    assert antwort.status_code == 200, antwort.text
+    daten = antwort.json()
+    assert daten["ok"] is True
+    assert daten["antwort"].startswith("Mira:")
+    assert daten["verlauf"][-1]["frage"] == "Wie ist der Status?"
+    assert daten["verlauf"][-1]["sekretaer"] == "S1"
+
+
+@pytest.mark.parametrize("methode,pfad,params", [
+    ("GET", "/api/company/tasks", {"limit": "0"}),
+    ("GET", "/api/company/messages", {"limit": "501"}),
+    ("GET", "/api/company/agents/A1/memories", {"limit": "0"}),
+    ("GET", "/api/sitzung/protokolle", {"sortierung": "quatsch"}),
+    ("GET", "/api/sitzung/protokolle", {"von": "2026-1-1"}),
+    ("GET", "/api/vault/suche", {"entscheid": "quatsch"}),
+    ("GET", "/api/vault/suche", {"suche": "x" * 201}),
+    ("GET", "/api/nexus/claims", {"limit": "0"}),
+    ("GET", "/api/nexus/missionen", {"limit": "101"}),
+    ("GET", "/api/nexus/graph", {"zeitraum": "quatsch"}),
+    ("GET", "/api/nexus/raum", {"zeitraum": "quatsch"}),
+    ("GET", "/api/globe", {"zeitraum": "quatsch"}),
+    ("POST", "/api/lauf", {"modus": "quatsch"}),
+    ("GET", "/api/lauf/0", {}),
+    ("GET", "/api/spider/crawler", {"lauf": "0"}),
+    ("GET", "/api/spider/crawler/text", {"seite": "0"}),
+    ("GET", "/api/nexus/mission/" + "x" * 65, {}),
+    ("POST", "/api/nexus/mission/x/lauf", {"max_tasks": "0"}),
+])
+def test_ungueltige_query_parameter_werden_400(
+    cfg, monkeypatch, methode, pfad, params
+):
+    client = _client(cfg, monkeypatch)
+
+    antwort = client.request(methode, pfad, params=params, auth=AUTH)
+
+    assert antwort.status_code == 400, (pfad, antwort.text)
+    assert antwort.json()["ok"] is False
+    assert "input" not in antwort.text
+    assert "Traceback" not in antwort.text
+    assert antwort.headers["x-request-id"]
+
+
+@pytest.mark.parametrize("pfad,payload", [
+    ("/api/company/agents/A1/memories", {"key": "x"}),
+    ("/api/company/agents/A1/memories", {"key": 5, "value": 1}),
+    ("/api/company/messages", {"from_agent": "A1", "to_agent": "A2",
+                                "subject": "x", "body": ["x"]}),
+    ("/api/company/messages", {"from_agent": "A1", "to_agent": "A2",
+                                "subject": "x", "body": "y",
+                                "kind": "quatsch"}),
+    ("/api/company/messages/1/ack", {"agent_id": 5}),
+    ("/api/sekretariat/chat", {"sekretaer": "mira", "text": 5}),
+    ("/api/sitzung/stimme", {"index": "0", "entscheid": "annehmen"}),
+    ("/api/sitzung/stimme", {"index": 0, "entscheid": "quatsch"}),
+    ("/api/sitzung/ueberstimmen", {"index": 0, "entscheid": "annehmen",
+                                      "begruendung": 5}),
+    ("/api/nexus/mission", {"titel": "Test", "auftrag": "x" * 4001,
+                             "prioritaet": "mittel"}),
+    ("/api/nexus/mission", {"titel": "Test", "auftrag": "Ein langer Auftrag",
+                             "prioritaet": "quatsch"}),
+    ("/api/nexus/prognose", {"aussage": "EURUSD steigt",
+                              "erwartung": "steigt", "symbol": "EURUSD",
+                              "konfidenz": 2}),
+    ("/api/nexus/prognose", {"aussage": "EURUSD steigt",
+                              "erwartung": "quatsch", "symbol": "EURUSD"}),
+    ("/api/intel/auftrag", {"kennung": "AU-1", "status": "quatsch"}),
+    ("/api/intel/auftrag", {"kennung": 5, "status": "offen"}),
+])
+def test_ungueltige_json_koerper_werden_400(cfg, monkeypatch, pfad, payload):
+    client = _client(cfg, monkeypatch)
+
+    antwort = client.post(pfad, json=payload, auth=AUTH)
+
+    assert antwort.status_code == 400, (pfad, antwort.text)
+    assert antwort.json()["ok"] is False
+    assert antwort.json()["fehler"]
+    assert "Traceback" not in antwort.text
