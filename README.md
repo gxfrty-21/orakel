@@ -1639,6 +1639,23 @@ ersten Paper-Trade vergangen sind. Die Auswertung liest nur gespeicherte
 Paper-Trades und schreibt nur die Evidenztabelle; sie ändert keine Order,
 keinen Stop, keine Menge und keine Risikogrenze.
 
+### Automatische Evidenz-Auswertung
+
+Im Dauerbetrieb hängt der Job `evidenz` im bestehenden Takt. Sobald die
+Pipeline den Daten- und Validierungsteil eines Laufs abgeschlossen und
+`letzter_lauf_id` gesetzt hat, wertet er einmalig das Schattenbuch vorwärts
+aus, prüft die registrierten Paper-Nachweise und liest das Familienregister.
+Den Fortschritt merkt er sich in `evidenz_letzte_lauf_id`; derselbe Datenlauf
+wird nicht erneut ausgewertet. Der Job schreibt nur `schatten_kandidaten`,
+`schatten_trades` und `paper_nachweis` sowie die beiden Zustandsschlüssel; das
+Familienregister liest nur. Fehler eines Auswertungsteils werden als
+Betriebsfehler protokolliert, der Marker bleibt stehen und der Takt
+wiederholt den Job mit Backoff. Fehler einzelner Schattenkandidaten stehen
+als Warnung in `ereignisse` und blockieren den Marker nicht. Intervall und
+Ressourcenschutz stehen unter `[betrieb]` (`evidenz_intervall_minuten`). Der
+Job läuft synchron; ein langer Schatten-Backtest kann den nächsten Takt
+verzögern.
+
 ### Read-only Paper-Diagnose
 
 ```bash

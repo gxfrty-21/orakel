@@ -130,6 +130,9 @@ sekretariat_termin_tage = 7
 sekretariat_alt_stunden = 1
 unternehmen_intervall_minuten = 60
 crawler_intervall_minuten = 60      # Crawler-Lauf in die Tiefe, wenn [crawler] aktiv = true
+# Evidenz-Auswertung (Schattenbuch, Paper-Nachweis, Familienregister). Der Job
+# prüft in diesem Abstand, wertet aber höchstens einmal je neuem Datenlauf aus.
+evidenz_intervall_minuten = 15
 max_missionen_pro_takt = 5
 backoff_basis_sekunden = 60
 backoff_max_sekunden = 3600

@@ -173,6 +173,8 @@ def _kompakte_details(wert: object) -> dict[str, Any]:
         "tasks_erzeugt", "tasks_verarbeitet", "profile", "tag",
         "pfad", "bytes", "integrity", "erstellt", "restore_ok", "tabellen",
         "abweichungen", "exakt",
+        "grund", "datenlauf", "schatten_kandidaten", "schatten_trades",
+        "paper_nachweise", "familien",
     }
     out: dict[str, Any] = {}
     for schluessel, wert2 in wert.items():
@@ -314,6 +316,11 @@ class Betrieb:
 
             return stuendlicher_lauf(dict(self.cfg.abschnitt("crawler")), self.db)
 
+        def evidenz_lauf() -> dict[str, Any]:
+            from .evidenz_takt import auswerten
+
+            return auswerten(self.db, self.cfg)
+
         def unternehmen_lauf() -> dict[str, Any]:
             from .company.runtime import CompanyRuntime
 
@@ -342,6 +349,15 @@ class Betrieb:
                 lambda: agenda_nachholen(self.cfg, self.db),
                 0, _int(b.get("backoff_max_sekunden"), 3600, 60)),
         ]
+        # Die Evidenz-Auswertung hängt am Datenlauf-Marker der Pipeline und
+        # läuft deshalb höchstens einmal je Lauf. Sie steht nach den Kernjobs
+        # und vor den optionalen Schwerjobs, damit sie das Taktbudget erhält.
+        plan.append(Job(
+            "evidenz", "Evidenz auswerten", evidenz_lauf,
+            _int(b.get("evidenz_intervall_minuten"), 15, 1) * 60,
+            _int(b.get("backoff_max_sekunden"), 3600, 60),
+            ressourcen_intensiv=True,
+        ))
         if sicherung_aktiv:
             plan.append(Job(
                 "sicherung", "Tägliche SQLite-Sicherung",

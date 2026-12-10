@@ -343,6 +343,23 @@ belegte Kandidatenliste, keine feststehende Wahrheit. Prüfe sie gegen den Code.
 > Python-Zeilen und 402 versionierte Dateien (201 Python-, 98 Testdateien).
 > Im Linux-CI gemessen: 80,87 % Coverage.
 
+> **Nachtrag 10.12.2026 (Automatischer Evidenzlauf):** Der Betriebsjob
+> `evidenz` (`orakel/evidenz_takt.py`) hängt im bestehenden Takt und wertet
+> höchstens einmal je Datenlauf das Schattenbuch vorwärts aus, prüft die
+> Paper-Nachweise und liest das Familienregister. Maßgeblich ist
+> `letzter_lauf_id`; `evidenz_letzte_lauf_id` verhindert die doppelte
+> Auswertung. Geschrieben werden nur `schatten_kandidaten`,
+> `schatten_trades` und `paper_nachweis` sowie zwei Zustandsschlüssel; das
+> Familienregister liest nur. Fehler eines Auswertungsteils werden gesammelt,
+> als Betriebsfehler protokolliert und mit Backoff wiederholt; der Marker
+> bleibt dabei stehen. Fehler einzelner Schattenkandidaten protokolliert das
+> Schattenbuch als Warnung; sie blockieren den Marker nicht.
+> Keine Order, kein Stop, keine Menge, keine Auswahl und keine Risikogrenze
+> ändert sich. Lokal unter Windows gemessen: 1.240 bestandene Tests, 19.750
+> Statements, 80,97 % Coverage, 93,74 % in den vier Kernmodulen, 62.282
+> Python-Zeilen und 404 versionierte Dateien (203 Python-, 99 Testdateien).
+> Der Linux-CI-Wert wird im Coverage-Job dieses Pull Requests gemessen.
+
 ## 0. Auftrag an die reviewende KI
 
 Lies zuerst dieses Dossier, dann die in Abschnitt 7 genannten Dateien. Bewerte
@@ -416,7 +433,7 @@ Details: [ARCHITEKTUR-KERN.md](ARCHITEKTUR-KERN.md).
 | Python | 3.12.10 im lokalen `.venv` |
 | CPUs | 14 |
 | Messzeitpunkt | 10.12.2026, Windows lokal und Linux im Coverage-Job von PR #389 gemessen |
-| Suite | 1.233 Tests, 307,20 s Wanduhrzeit (Lauf mit Coverage) |
+| Suite | 1.240 Tests, 465,26 s Wanduhrzeit (Lauf mit Coverage) |
 | Datenbank | SQLite, WAL, ein schreibender Prozess |
 
 Die Laufzeit ist maschinen- und cacheabhängig. Sie ist keine Zusage für CI
@@ -433,11 +450,11 @@ Coverage-Job von PR #389. Coverage zählt Statements, nicht Verhalten.
 
 | Kennzahl | Wert |
 |---|---|
-| Tests | **1.233 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
-| Testdateien | 98 |
-| Statements gesamt (`orakel/` + `scripts/`) | 19.706 |
+| Tests | **1.240 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
+| Testdateien | 99 |
+| Statements gesamt (`orakel/` + `scripts/`) | 19.750 |
 | Coverage gesamt (Linux/CI) | **80,87 %** |
-| Coverage gesamt (Windows/lokal) | **80,90 %** |
+| Coverage gesamt (Windows/lokal) | **80,97 %** |
 | Coverage der vier Kernmodule zusammen | **93,74 %** |
 | CI-Untergrenze Kern | 85 % |
 | Skip-/Xfail-Marker in Tests | 0 |
@@ -485,16 +502,16 @@ Drei Dateien mit mindestens 40 Statements liegen unter 50 % Coverage.
 | Prüfung | Ergebnis |
 |---|---|
 | `ruff check .` | **All checks passed** (Exit 0) |
-| `mypy` | **Success: no issues found in 6 source files** (Exit 0) |
-| Doku-Prüfung | **OK**: 45 Dateien inkl. diesem Dossier, 131 relative Links, 10 Ankerlinks, 317 Backtick-Pfade, 12 datierte Dokumente ohne Pfadprüfung, 0 Befunde |
+| `mypy` | **Success: no issues found in 7 source files** (Exit 0) |
+| Doku-Prüfung | **OK**: 45 Dateien inkl. diesem Dossier, 131 relative Links, 10 Ankerlinks, 321 Backtick-Pfade, 12 datierte Dokumente ohne Pfadprüfung, 0 Befunde |
 | `git diff --check` | Exit 0 |
 
 Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
 
 - mypy prüft nur die vier entscheidenden Kernmodule (`paper.py`, `risk.py`,
-  `backtest.py`, `judge.py`) und die beiden Evidenzmodule (`evidenz.py`,
-  `holdout.py`) samt deren Kernimporten. Web, Company, Nexus, Scheduler und
-  Skripte bleiben außen vor.
+  `backtest.py`, `judge.py`) und die drei Evidenzmodule (`evidenz.py`,
+  `holdout.py`, `evidenz_takt.py`) samt deren Kernimporten. Web, Company,
+  Nexus, Scheduler und Skripte bleiben außen vor.
 - ruff nutzt eine **Schuldenliste**: 24 `per-file-ignores`-Einträge (19
   Module in `orakel/`, 4 Soak-Skripte, `tests/**`) sowie 134
   `noqa`-Kommentare. Neue blinde Fänge außerhalb der Liste lassen die CI
@@ -506,10 +523,10 @@ Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
 
 | Kennzahl | Wert |
 |---|---|
-| Versionierte Dateien (Mess-Commit) | 402 |
-| Python-Dateien | 201 |
-| Python-Zeilen | 61.903 |
-| Testdateien | 98 |
+| Versionierte Dateien (Mess-Commit) | 404 |
+| Python-Dateien | 203 |
+| Python-Zeilen | 62.282 |
+| Testdateien | 99 |
 | JavaScript-Dateien (`.js`) / ES-Module (`.mjs`) | 26 / 16 |
 | CSS / HTML | 10 / 11 (von den 11 HTML-Dateien sind 10 Test-Fixtures unter `tests/fixtures/crawler_site/`; Anwendungscode ist nur `orakel/web/static/index.html`) |
 | SQL-Migrationen | 42 (21 hoch, 21 zurück) |
@@ -774,7 +791,7 @@ auffällig.
 5. `orakel/web.py` und `orakel/web/static/js/` — Oberfläche und Auth.
 6. `orakel/scheduler.py`, `orakel/lauf_queue.py`, `orakel/sekretariat.py` —
    Hintergrundbetrieb.
-7. `orakel/evidenz.py`, `orakel/holdout.py`,
+7. `orakel/evidenz.py`, `orakel/holdout.py`, `orakel/evidenz_takt.py`,
    [EVIDENZ-SCHEMA.md](EVIDENZ-SCHEMA.md), `orakel/kern/db.py`,
    `orakel/kern/migrationen.py`, [MIGRATIONEN.md](MIGRATIONEN.md) —
    Prüfpass, Holdout-Protokoll, Datenwahrheit und Schema.
@@ -809,7 +826,7 @@ Linux/macOS im Projekt:
 git diff --check
 ```
 
-Erwartete Größenordnung auf dieser Maschine: 1.233 Tests in rund 307 s,
+Erwartete Größenordnung auf dieser Maschine: 1.240 Tests in rund 465 s,
 Gesamt-Coverage 80,90 % unter Windows, Kern 93,74 %; im Linux-CI gemessen:
 80,87 %.
 Die Dossier-Prüfung meldet `Dossier-Zahlen OK`; sie vergleicht Testzahl,
