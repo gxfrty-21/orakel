@@ -192,6 +192,42 @@ Tabelle `paper_nachweis`:
 `schluessel` und `symbol` sind gemeinsam eindeutig. Damit misst der Nachweis
 eine feste Parameterwahl und nicht nachträglich gemischte Varianten.
 
+### 3.5 Automatischer Evidenzlauf
+
+Der Betriebsjob `evidenz` (`orakel/evidenz_takt.py`) hängt im bestehenden
+Takt und läuft höchstens einmal je Datenlauf. Maßgeblich ist
+`zustand.letzter_lauf_id`, den `pipeline.lauf` kurz vor dem Agenten- und
+Berichtsteil setzt; der Job wertet damit den Daten- und Validierungsteil aus,
+nicht den Abschluss des gesamten Laufs. Ist der Wert gleich
+`zustand.evidenz_letzte_lauf_id`, endet der Job ohne Auswertung. Sonst führt
+er nacheinander aus:
+
+- `schattenbuch.bewerte_alle`,
+- `paper_nachweis.bericht`,
+- `familie.bericht`.
+
+Geschrieben werden nur `schatten_kandidaten`, `schatten_trades` und
+`paper_nachweis` sowie `evidenz_letzte_lauf_id` und
+`evidenz_letzte_auswertung` in `zustand`; das Familienregister liest nur.
+Fehler eines Auswertungsteils werden gesammelt: Der Marker wird nicht gesetzt,
+der Job scheitert und der Betrieb wiederholt ihn mit Backoff. Fehler einzelner
+Schattenkandidaten protokolliert `bewerte_alle` als Warnung in `ereignisse`;
+sie blockieren den Marker nicht. Der Job ist `ressourcen_intensiv` und wird bei
+Datenbank-, RSS- oder Speichergrenze übersprungen. Das Intervall
+`[betrieb] evidenz_intervall_minuten` bestimmt nur den nächsten Prüfzeitpunkt,
+nicht die Auswertungshäufigkeit. Der Job prüft jede Minute und wartet
+höchstens `[betrieb] evidenz_warte_sekunden` auf die Auswertung. Ist sie dann
+nicht fertig, läuft sie in einem Hintergrundfaden weiter; das Ergebnis steht
+bei der nächsten Prüfung bereit. So blockiert ein langer Schatten-Backtest den
+Paper-Takt nicht; höchstens ein Evidenzlauf läuft je Prozess. Je Aufruf gelten
+`[betrieb] evidenz_max_sekunden` und `evidenz_max_kandidaten`: Der Job prüft
+höchstens so viele offene Schattenkandidaten und endet nach dem Zeitbudget.
+Den Rest holt die nächste Prüfung nach; `evidenz_letzte_lauf_id` wird erst nach
+einem vollständigen Durchgang gesetzt. Die Grenze greift zwischen zwei
+Kandidaten. Der Job steht nach den Kernjobs und vor den optionalen
+Schwerjobs. Keine Order, kein Stop, keine Menge, keine Auswahl und keine
+Risikogrenze ändert sich.
+
 ## 4. Datenfingerabdruck, Version 1
 
 Der Fingerabdruck ist deterministisch und plattformunabhängig:
@@ -518,6 +554,7 @@ Evidenz, kein Handelseingriff.
 | Forschungsregister/Familie | umgesetzt mit `python -m orakel familie` (Auswertung aus `validierungen`, keine eigene Tabelle) | Prüfpass |
 | Schattenbuch | umgesetzt mit `0018_schattenbuch.sql`, `0019_schattenbuch_ohne_parameter.sql` und `0020_schattenbuch_bericht.sql`; S1 für Pipeline- und Berichtskandidaten; Simulation nutzt aktuelle Kosten-/Risikowerte | Prüfpass, reale Kerzen |
 | Paper-Nachweis | umgesetzt mit `0017_paper_nachweis.sql` und `0021_paper_nachweis_min_monate.sql`; Mindeststichprobe `min_trades` und sechs Monate ab dem ersten Paper-Trade | Prüfpass, Paper-Trades |
+| Automatischer Evidenzlauf | umgesetzt im Betriebsjob `evidenz` (`orakel/evidenz_takt.py`); höchstens einmal je `letzter_lauf_id`, im Hintergrund mit Zeit- und Mengenbudget | Prüfpass, Schattenbuch, Paper-Trades |
 
 Die Reihenfolge ist bewusst: Ohne Datenfingerabdruck ist keine der späteren
 Stufen an eine konkrete Datenbasis gebunden. Das Holdout-Protokoll folgt
@@ -527,7 +564,7 @@ verwendet.
 ## 10. Prüfbefehle
 
 ```bash
-python -m pytest -q tests/test_evidenz.py tests/test_evidenz_cli.py tests/test_holdout.py tests/test_paper_nachweis.py tests/test_schattenbuch.py tests/test_familie.py
+python -m pytest -q tests/test_evidenz.py tests/test_evidenz_cli.py tests/test_holdout.py tests/test_paper_nachweis.py tests/test_schattenbuch.py tests/test_familie.py tests/test_evidenz_takt.py
 python -m orakel validierung --pruefen 1 --db DB-PFAD
 python -m orakel familie --db DB-PFAD
 python -m orakel schattenbuch --db DB-PFAD

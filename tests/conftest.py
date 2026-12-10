@@ -49,6 +49,9 @@ def cfg(tmp_path: Path) -> Config:
             "min_freier_speicher_mb": 128, "max_laeufe": 1000,
             "sicherung_aktiv": True, "sicherung_ordner": "backups",
             "sicherung_tage": 3, "sicherung_wochen": 0,
+            # Tests warten auf den Evidenzlauf, statt ihn im Hintergrund zu lassen.
+            "evidenz_intervall_minuten": 1, "evidenz_warte_sekunden": 30,
+            "evidenz_max_sekunden": 20, "evidenz_max_kandidaten": 10,
         },
         "spider": {
             "aktiv": True, "max_artikel_pro_lauf": 5, "max_notizen_pro_lauf": 3,

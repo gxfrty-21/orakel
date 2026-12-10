@@ -19,8 +19,10 @@ mindestens 25 Schatten-Trades oder sechs Monate Datenfenster, Profit-Factor
 from __future__ import annotations
 
 import json
+import time
+from dataclasses import dataclass
 from datetime import datetime
-from typing import Any
+from typing import Any, Callable
 
 import pandas as pd
 
@@ -432,20 +434,99 @@ def _aktualisiere(
     return _zeile(neu)
 
 
-def bewerte_alle(db: Facts, cfg: Config) -> list[dict[str, Any]]:
-    """Bewertet alle offenen Kandidaten; ein Fehler stoppt die anderen nicht."""
+@dataclass(frozen=True, slots=True)
+class Schattenlauf:
+    """Ergebnis eines Auswertungslaufs über Schattenkandidaten.
+
+    ``gesamt`` zählt alle eingefrorenen Kandidaten mit ihren gespeicherten
+    Trades, ``rest`` die in diesem Lauf nicht mehr geprüften offenen
+    Kandidaten. ``rest == 0`` bedeutet: der Durchgang ist vollständig.
+    """
+
+    zeilen: list[dict[str, Any]]
+    gesamt: int
+    trades: int
+    rest: int
+
+    @property
+    def vollstaendig(self) -> bool:
+        return self.rest == 0
+
+
+def _bewerte_reihe(
+    db: Facts, cfg: Config, kandidaten: list[dict[str, Any]], *,
+    frist_sekunden: float | None, max_kandidaten: int | None,
+    uhr: Callable[[], float],
+) -> tuple[list[dict[str, Any]], int]:
+    """Bewertet eine Reihe und hält zwischen zwei Kandidaten das Budget ein."""
     grenzen = RisikoGrenzen.aus_config(cfg)
-    ergebnisse: list[dict[str, Any]] = []
-    for kandidat in db.schatten_kandidaten():
+    zeilen: list[dict[str, Any]] = []
+    rest = len(kandidaten)
+    beginn = uhr()
+    for kandidat in kandidaten:
+        if max_kandidaten is not None and len(zeilen) >= max_kandidaten:
+            break
+        # Mindestens ein Kandidat je Aufruf: Ein aufgebrauchtes Budget soll
+        # den Fortschritt über die Takte hinweg nicht ganz anhalten.
+        if (frist_sekunden is not None and zeilen
+                and uhr() - beginn >= frist_sekunden):
+            break
         try:
-            ergebnisse.append(bewerte_kandidat(db, kandidat, cfg, grenzen))
-        except Exception as exc:  # noqa: BLE001 - ein Kandidat darf die Auswertung nicht stoppen
+            zeilen.append(bewerte_kandidat(db, kandidat, cfg, grenzen))
+        except Exception as exc:  # noqa: BLE001 - ein Kandidat darf den Lauf nicht stoppen
             db.ereignis(
                 "warnung", "Schattenbuch",
                 f"Kandidat {kandidat.get('id')}: {exc}",
             )
-            ergebnisse.append(_zeile(kandidat))
-    return ergebnisse
+            zeilen.append(_zeile(kandidat))
+        rest -= 1
+    return zeilen, rest
+
+
+def bewerte_alle(db: Facts, cfg: Config) -> list[dict[str, Any]]:
+    """Bewertet alle Kandidaten; ein Fehler stoppt die anderen nicht."""
+    zeilen, _rest = _bewerte_reihe(
+        db, cfg, db.schatten_kandidaten(), frist_sekunden=None,
+        max_kandidaten=None, uhr=time.monotonic,
+    )
+    return zeilen
+
+
+def bewerte_offene(
+    db: Facts, cfg: Config, *,
+    frist_sekunden: float | None = None,
+    max_kandidaten: int | None = None,
+    uhr: Callable[[], float] | None = None,
+) -> Schattenlauf:
+    """Bewertet offene Kandidaten mit Zeit- und Mengenbudget.
+
+    ``fertig``- und ``ohne_parameter``-Kandidaten stehen fest und werden
+    übersprungen. Die übrigen laufen in der Reihenfolge der ältesten
+    Auswertung, damit bei knappem Budget über die Takte hinweg jede Auswahl
+    drankommt. Die Frist greift zwischen zwei Kandidaten; ein bereits
+    laufender Backtest wird nicht unterbrochen. Mindestens ein Kandidat wird
+    je Aufruf bewertet.
+    """
+    alle = db.schatten_kandidaten()
+    offene = [
+        kandidat for kandidat in alle
+        if str(kandidat.get("status") or "")
+        not in ("fertig", STATUS_OHNE_PARAMETER)
+    ]
+    offene.sort(key=lambda k: (str(k.get("ausgewertet_am") or ""), int(k["id"])))
+    menge = None if max_kandidaten is None else max(1, int(max_kandidaten))
+    frist = None if frist_sekunden is None else max(0.0, float(frist_sekunden))
+    zeilen, rest = _bewerte_reihe(
+        db, cfg, offene, frist_sekunden=frist, max_kandidaten=menge,
+        uhr=uhr or time.monotonic,
+    )
+    # Nach dem Lauf neu lesen: Die aktualisierten Trade-Zahlen stehen in der
+    # Datenbank, und die Summe soll den ganzen Bestand abdecken, nicht nur den
+    # gerade geprüften Teil.
+    trades = sum(int(k.get("trades") or 0) for k in db.schatten_kandidaten())
+    return Schattenlauf(
+        zeilen=zeilen, gesamt=len(alle), trades=trades, rest=rest,
+    )
 
 
 def _zeile(kandidat: dict[str, Any]) -> dict[str, Any]:
