@@ -8,6 +8,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from orakel import web
+from orakel.kern.db import Facts
 
 AUTH = ("orakel", "geheim")
 
@@ -361,3 +362,59 @@ def test_ungueltige_json_koerper_werden_400(cfg, monkeypatch, pfad, payload):
     assert antwort.json()["ok"] is False
     assert antwort.json()["fehler"]
     assert "Traceback" not in antwort.text
+
+
+def test_intel_fehler_bleibt_neutral_und_im_serverlog(cfg, monkeypatch, caplog):
+    class ErfolgreicherSpider:
+        def __init__(self, *_args, **_kwargs):
+            pass
+
+        def lauf(self):
+            return {"neue_ids": [], "artikel": 0}
+
+    class KaputtesIntel:
+        def __init__(self, *_args, **_kwargs):
+            pass
+
+        def verarbeite(self, _ids):
+            raise RuntimeError("C:\\geheim\\orakel.db SELECT * FROM konten")
+
+        def lernschleife(self):
+            return {}
+
+    monkeypatch.setattr(web, "Spider", ErfolgreicherSpider)
+    monkeypatch.setattr(web, "IntelNetz", KaputtesIntel)
+    client = _client(cfg, monkeypatch)
+
+    with caplog.at_level(logging.ERROR, logger="orakel.web"):
+        antwort = client.post("/api/spider", auth=AUTH)
+        bericht = client.get("/api/report", auth=AUTH)
+
+    assert antwort.status_code == 200, antwort.text
+    assert antwort.json()["intel_fehler"] == (
+        "Intelligence konnte nicht aktualisiert werden"
+    )
+    for text in (antwort.text, bericht.text):
+        assert "geheim" not in text
+        assert "SELECT" not in text
+        assert "Traceback" not in text
+    assert "geheim" in caplog.text
+
+
+def test_alte_mission_fehler_werden_neutral_ausgeliefert(cfg, monkeypatch):
+    db = Facts(cfg.db_pfad)
+    db.zustand_setzen("sekretariat_sitzung", {
+        "status": "offen", "themen": [],
+        "entscheide": [{"index": 0, "thema": "Test",
+                         "mission_fehler": "RuntimeError: C:\\geheim\\orakel.db SELECT"}],
+    })
+    client = _client(cfg, monkeypatch)
+
+    antwort = client.get("/api/sitzung", auth=AUTH)
+
+    assert antwort.status_code == 200, antwort.text
+    assert antwort.json()["entscheide"][0]["mission_fehler"] == (
+        "Mission konnte nicht angelegt werden"
+    )
+    assert "geheim" not in antwort.text
+    assert "SELECT" not in antwort.text

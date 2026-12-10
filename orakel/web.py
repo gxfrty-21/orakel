@@ -1278,8 +1278,10 @@ def create_app(cfg_pfad: str = "config.toml", takt: bool = False,
             netz = IntelNetz(cfg, db, Vault(cfg.vault_ordner))
             ergebnis["intel"] = {**netz.verarbeite(ergebnis.get("neue_ids") or []),
                                  **netz.lernschleife()}
-        except Exception as exc:
-            db.ereignis("fehler", "Intel", f"Intelligence über API fehlgeschlagen: {exc}")
+        except Exception:
+            LOGGER.exception("Intelligence über API fehlgeschlagen")
+            db.ereignis("fehler", "Intel", "Intelligence über API fehlgeschlagen")
+            ergebnis["intel_fehler"] = "Intelligence konnte nicht aktualisiert werden"
         return JSONResponse({"ok": True, **ergebnis})
 
     @app.post("/api/intel/auftrag")

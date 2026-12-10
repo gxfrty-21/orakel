@@ -110,7 +110,10 @@ bezeichnet.
   `interner_fehler`, dem generischen Text `Interner Fehler` und einer
   Request-ID; Stacktrace, Pfade, SQL und Konfigwerte bleiben ausschließlich
   im Serverlog. Auch außerhalb des Debug-Modus gibt es keinen Stacktrace im
-  HTTP-Body. Clients reagieren auf `code`, nicht auf den flüchtigen Text.
+  HTTP-Body. Das gilt auch für gespeicherte Fehlerfelder: `/api/sitzung`
+  liefert `mission_fehler` nur neutral, und `/api/spider` meldet einen
+  fehlgeschlagenen Intel-Schritt als `intel_fehler` ohne Exception-Text.
+  Clients reagieren auf `code`, nicht auf den flüchtigen Text.
 
 ## Lesende Routen
 
