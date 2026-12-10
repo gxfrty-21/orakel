@@ -547,11 +547,11 @@ Größte Python-Dateien:
 | Datei | Zeilen |
 |---|---:|
 | `orakel/kern/db.py` | 2.009 |
+| `orakel/__main__.py` | 1.644 |
 | `scripts/transport_client.py` | 1.349 |
-| `orakel/__main__.py` | 1.557 |
 | `scripts/baue_review_paket.py` | 1.312 |
 | `tests/test_data.py` | 1.218 |
-| `orakel/web.py` | 1.088 |
+| `orakel/web.py` | 1.103 |
 | `tests/test_schattenbuch.py` | 909 |
 | `orakel/company/learning.py` | 907 |
 | `tests/test_company.py` | 811 |
@@ -565,7 +565,7 @@ Längste Funktionen (nur `orakel/`):
 
 | Funktion | Zeilen | Ort |
 |---|---:|---|
-| `create_app()` | 797 | `orakel/web.py:195` |
+| `create_app()` | 850 | `orakel/web.py:254` |
 | `baue_globe()` | 421 | `orakel/globe.py:266` |
 | `tick()` | 329 | `orakel/kern/paper.py:275` |
 | `lauf()` | 341 | `orakel/pipeline.py:243` |
@@ -652,8 +652,8 @@ Blöcken — und damit zu falschen Kennzahlen.
 
 ### 6.2 Web-/UI-Schicht — große Fläche, wenig direkte Tests
 
-**Befund:** `orakel/web.py` hat 1.088 Zeilen, 634 Statements und 60,3 %
-Coverage. `create_app()` ist mit 835 Zeilen die längste Funktion im Projekt.
+**Befund:** `orakel/web.py` hat 1.103 Zeilen, 642 Statements und 60,4 %
+Coverage. `create_app()` ist mit 850 Zeilen die längste Funktion im Projekt.
 Die UI-Tests laufen mit Chromium/CDP; echte Safari-/iPad-Hardware ist laut
 [IPHONE-SAFARI-CHECKLISTE.md](raumschiff/IPHONE-SAFARI-CHECKLISTE.md) weiterhin
 manuell offen.
@@ -723,8 +723,8 @@ dort später und teurer gefunden.
 
 ### 6.5 Hotspots und Kopplung
 
-**Befund:** `orakel/kern/db.py` hat 1.971 Zeilen, `transport_client.py` 1.349,
-`web.py` 1.088. Die längsten Funktionen liegen bei 835, 421 und 329 Zeilen.
+**Befund:** `orakel/kern/db.py` hat 2.009 Zeilen, `transport_client.py` 1.349,
+`web.py` 1.103. Die längsten Funktionen liegen bei 850, 421 und 341 Zeilen.
 Große Dateien sind nicht automatisch schlecht, erschweren aber Review,
 Testisolation und sichere Änderungen.
 
