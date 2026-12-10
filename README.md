@@ -1652,9 +1652,13 @@ Familienregister liest nur. Fehler eines Auswertungsteils werden als
 Betriebsfehler protokolliert, der Marker bleibt stehen und der Takt
 wiederholt den Job mit Backoff. Fehler einzelner Schattenkandidaten stehen
 als Warnung in `ereignisse` und blockieren den Marker nicht. Intervall und
-Ressourcenschutz stehen unter `[betrieb]` (`evidenz_intervall_minuten`). Der
-Job läuft synchron; ein langer Schatten-Backtest kann den nächsten Takt
-verzögern.
+Ressourcenschutz stehen unter `[betrieb]` (`evidenz_intervall_minuten`). Je
+Aufruf gelten zusätzlich `evidenz_max_sekunden` und
+`evidenz_max_kandidaten`: Der Job prüft höchstens so viele offene
+Schattenkandidaten und endet nach dem Zeitbudget. Den Rest holt der nächste
+Takt nach; `evidenz_letzte_lauf_id` wird erst nach einem vollständigen
+Durchgang gesetzt. So bleibt die Taktrunde begrenzt. Ein einzelner laufender
+Backtest wird nicht unterbrochen; die Grenze greift zwischen zwei Kandidaten.
 
 ### Read-only Paper-Diagnose
 

@@ -753,6 +753,115 @@ def test_migration_0019_erhaelt_bestehende_kandidaten_und_trades(tmp_path):
         ).fetchone()[0] == 1
 
 
+def _reihung(db: Facts, nummer: int, *, status: str = "offen",
+             ausgewertet_am: str | None = None) -> int:
+    kid = db.schatten_kandidat_anlegen(
+        validierung_id=nummer, eingefroren_am="2026-01-01T00:00:00+00:00",
+        symbol=SYMBOL, strategie="test", zeitrahmen=RAHMEN,
+        parameter=json.dumps(PARAMETER), parameter_hash=f"h{nummer}",
+        strategie_version="v1", daten_fingerabdruck="a" * 64,
+        daten_bis="2026-01-01 00:00:00", urteil="abgelehnt",
+        regeln=json.dumps(sb.regeln()), status=status,
+    )
+    if ausgewertet_am:
+        db.schatten_kandidat_aktualisieren(
+            kid, status=status, trades=0, kennzahlen="{}", benchmark_pct=None,
+            begruendung="", ausgewertet_am=ausgewertet_am,
+        )
+    return kid
+
+
+def test_bewerte_offene_haelt_budget_ein_und_rotiert(cfg, monkeypatch):
+    db = Facts(cfg.db_pfad)
+    ids = [_reihung(db, nummer) for nummer in (1, 2, 3)]
+    gesehen: list[int] = []
+    uhr = [0.0]
+
+    def langsam(_db, kandidat, _cfg, _grenzen):
+        gesehen.append(int(kandidat["id"]))
+        _db.schatten_kandidat_aktualisieren(
+            int(kandidat["id"]), status="weiter", trades=0, kennzahlen="{}",
+            benchmark_pct=None, begruendung="Test",
+            ausgewertet_am=f"2026-01-01T00:00:{len(gesehen):02d}+00:00",
+        )
+        uhr[0] += 10.0
+        return {"id": kandidat["id"], "trades": 0}
+
+    monkeypatch.setattr(sb, "bewerte_kandidat", langsam)
+
+    # Start bei 0 s: der erste Kandidat nach 10 s, der zweite bei 20 s, dann
+    # greift die Frist von 15 s. Der dritte bleibt offen.
+    erst = sb.bewerte_offene(db, cfg, frist_sekunden=15, uhr=lambda: uhr[0])
+
+    assert gesehen == ids[:2]
+    assert erst.gesamt == 3
+    assert erst.rest == 1
+    assert erst.abgebrochen is True
+    assert erst.vollstaendig is False
+
+    # Die ältesten Auswertungen stehen vorn; der übersprungene Kandidat folgt.
+    uhr[0] = 0.0
+    zweit = sb.bewerte_offene(db, cfg, max_kandidaten=1)
+
+    assert gesehen == [ids[0], ids[1], ids[2]]
+    assert zweit.rest == 2
+    assert zweit.abgebrochen is True
+
+
+def test_bewerte_offene_ueberspringt_feste_zustaende(cfg, monkeypatch):
+    db = Facts(cfg.db_pfad)
+    _reihung(db, 1, status="fertig")
+    _reihung(db, 2, status="ohne_parameter")
+    offen = _reihung(db, 3)
+    gerufen: list[int] = []
+
+    monkeypatch.setattr(
+        sb, "bewerte_kandidat",
+        lambda _db, kandidat, _cfg, _g: gerufen.append(int(kandidat["id"]))
+        or {"id": kandidat["id"], "trades": 4})
+
+    lauf = sb.bewerte_offene(db, cfg)
+
+    assert gerufen == [offen]
+    assert lauf.gesamt == 3
+    assert lauf.rest == 0
+    assert lauf.vollstaendig is True
+    assert lauf.abgebrochen is False
+
+
+def test_bewerte_offene_prueft_mindestens_einen_kandidaten(cfg, monkeypatch):
+    db = Facts(cfg.db_pfad)
+    offen = _reihung(db, 1)
+    gerufen: list[int] = []
+
+    monkeypatch.setattr(
+        sb, "bewerte_kandidat",
+        lambda _db, kandidat, _cfg, _g: gerufen.append(int(kandidat["id"]))
+        or {"id": kandidat["id"], "trades": 0})
+
+    lauf = sb.bewerte_offene(db, cfg, frist_sekunden=0, uhr=lambda: 100.0)
+
+    assert gerufen == [offen]
+    assert lauf.rest == 0
+    assert lauf.vollstaendig is True
+
+
+def test_bewerte_alle_bleibt_ohne_budget(cfg, monkeypatch):
+    db = Facts(cfg.db_pfad)
+    ids = [_reihung(db, nummer) for nummer in (1, 2)]
+    gerufen: list[int] = []
+
+    monkeypatch.setattr(
+        sb, "bewerte_kandidat",
+        lambda _db, kandidat, _cfg, _g: gerufen.append(int(kandidat["id"]))
+        or {"id": kandidat["id"], "trades": 0})
+
+    zeilen = sb.bewerte_alle(db, cfg)
+
+    assert gerufen == ids
+    assert len(zeilen) == 2
+
+
 def test_migration_0019_erlaubt_ohne_parameter_und_rollt_zurueck(cfg):
     from orakel.kern import migrationen
 

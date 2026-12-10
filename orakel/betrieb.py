@@ -173,8 +173,8 @@ def _kompakte_details(wert: object) -> dict[str, Any]:
         "tasks_erzeugt", "tasks_verarbeitet", "profile", "tag",
         "pfad", "bytes", "integrity", "erstellt", "restore_ok", "tabellen",
         "abweichungen", "exakt",
-        "grund", "datenlauf", "schatten_kandidaten", "schatten_trades",
-        "paper_nachweise", "familien",
+        "grund", "datenlauf", "vollstaendig", "schatten_kandidaten",
+        "schatten_offen", "schatten_trades", "paper_nachweise", "familien",
     }
     out: dict[str, Any] = {}
     for schluessel, wert2 in wert.items():

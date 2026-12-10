@@ -31,13 +31,17 @@ def _fakes(
     gerufen: list[str],
     *,
     kandidaten: list[dict[str, Any]] | None = None,
+    rest: int = 0,
     nachweise: list[dict[str, Any]] | None = None,
     familien: int = 0,
 ) -> None:
     """Ersetzt alle drei Auswertungsteile und protokolliert ihre Reihenfolge."""
+    zeilen = [] if kandidaten is None else kandidaten
     monkeypatch.setattr(
-        evidenz_takt, "bewerte_alle",
-        _fake(gerufen, "schatten", [] if kandidaten is None else kandidaten))
+        evidenz_takt, "bewerte_offene",
+        _fake(gerufen, "schatten",
+              sb.Schattenlauf(zeilen=zeilen, gesamt=len(zeilen), rest=rest,
+                              abgebrochen=rest > 0)))
     monkeypatch.setattr(
         evidenz_takt, "paper_bericht",
         _fake(gerufen, "paper",
@@ -132,14 +136,15 @@ def test_neuer_datenlauf_wertet_alle_drei_teile_aus(cfg, monkeypatch):
     ergebnis = evidenz_takt.auswerten(db, cfg)
 
     assert gerufen == ["schatten", "paper", "familie"]
-    assert ergebnis == {
-        "ausgefuehrt": True,
-        "datenlauf": "L1",
-        "schatten_kandidaten": 2,
-        "schatten_trades": 3,
-        "paper_nachweise": 1,
-        "familien": 2,
-    }
+    assert ergebnis["ausgefuehrt"] is True
+    assert ergebnis["datenlauf"] == "L1"
+    assert ergebnis["vollstaendig"] is True
+    assert ergebnis["schatten_kandidaten"] == 2
+    assert ergebnis["schatten_offen"] == 0
+    assert ergebnis["schatten_trades"] == 3
+    assert ergebnis["paper_nachweise"] == 1
+    assert ergebnis["familien"] == 2
+    assert "grund" not in ergebnis
     assert db.zustand(evidenz_takt.MARKER) == "L1"
     assert db.zustand(evidenz_takt.LETZTE)
 
@@ -174,7 +179,7 @@ def test_fehler_werden_gesammelt_und_der_marker_bleibt_stehen(cfg, monkeypatch):
         return funktion
 
     monkeypatch.setattr(
-        evidenz_takt, "bewerte_alle", kaputt("Schattenbuch"))
+        evidenz_takt, "bewerte_offene", kaputt("Schattenbuch"))
     monkeypatch.setattr(
         evidenz_takt, "paper_bericht", kaputt("Paper-Nachweis"))
     monkeypatch.setattr(
@@ -206,6 +211,7 @@ def test_leere_evidenz_wird_ohne_fehler_ausgewertet(cfg):
     ergebnis = evidenz_takt.auswerten(db, cfg)
 
     assert ergebnis["ausgefuehrt"] is True
+    assert ergebnis["vollstaendig"] is True
     assert ergebnis["schatten_kandidaten"] == 0
     assert ergebnis["schatten_trades"] == 0
     assert ergebnis["paper_nachweise"] == 0
@@ -243,6 +249,7 @@ def test_echter_kandidat_und_paper_nachweis_schreiben_nur_evidenz(
     ergebnis = evidenz_takt.auswerten(db, cfg)
 
     assert ergebnis["ausgefuehrt"] is True
+    assert ergebnis["vollstaendig"] is True
     assert ergebnis["schatten_kandidaten"] == 1
     assert ergebnis["paper_nachweise"] == 1
     kandidat = db.schatten_kandidaten()[0]
@@ -273,3 +280,53 @@ def test_betrieb_plant_evidenz_vor_den_schwerjobs(cfg, monkeypatch):
 
     assert ergebnis["ausgefuehrt"] is True
     assert gerufen == ["schatten", "paper", "familie"]
+
+
+def test_budget_haelt_den_marker_offen_bis_zum_vollstaendigen_lauf(cfg, monkeypatch):
+    db = Facts(cfg.db_pfad)
+    cfg._d["betrieb"]["evidenz_max_sekunden"] = 7
+    cfg._d["betrieb"]["evidenz_max_kandidaten"] = 3
+    db.zustand_setzen("letzter_lauf_id", "L1")
+    aufrufe: list[dict[str, Any]] = []
+
+    def lauf(*_args, **kwargs):
+        aufrufe.append(kwargs)
+        rest = 2 if len(aufrufe) == 1 else 0
+        return sb.Schattenlauf(
+            zeilen=[{"id": 1, "trades": 1}], gesamt=5, rest=rest,
+            abgebrochen=rest > 0)
+
+    monkeypatch.setattr(evidenz_takt, "bewerte_offene", lauf)
+    monkeypatch.setattr(
+        evidenz_takt, "paper_bericht", lambda _db: {"nachweise": []})
+    monkeypatch.setattr(
+        evidenz_takt, "familie_bericht",
+        lambda _db: {"zusammenfassung": {"familien": 0}})
+
+    erst = evidenz_takt.auswerten(db, cfg)
+
+    assert erst["vollstaendig"] is False
+    assert erst["schatten_offen"] == 2
+    assert erst["schatten_kandidaten"] == 5
+    assert "Budget" in erst["grund"]
+    assert db.zustand(evidenz_takt.MARKER) is None
+    assert aufrufe[0]["frist_sekunden"] == 7.0
+    assert aufrufe[0]["max_kandidaten"] == 3
+
+    # Der nächste Takt setzt fort; erst der vollständige Durchgang setzt den Marker.
+    zweit = evidenz_takt.auswerten(db, cfg)
+
+    assert zweit["vollstaendig"] is True
+    assert "grund" not in zweit
+    assert db.zustand(evidenz_takt.MARKER) == "L1"
+    assert len(aufrufe) == 2
+
+
+def test_standardbudget_und_ungueltige_werte(cfg):
+    assert evidenz_takt._budget(cfg) == (
+        evidenz_takt.MAX_SEKUNDEN, evidenz_takt.MAX_KANDIDATEN)
+
+    cfg._d["betrieb"].update(
+        evidenz_max_sekunden="kaputt", evidenz_max_kandidaten=0)
+
+    assert evidenz_takt._budget(cfg) == (evidenz_takt.MAX_SEKUNDEN, 1)
