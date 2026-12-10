@@ -783,15 +783,15 @@ async function pruefePositionen(browser) {
       `Belegter Lauf meldet ${lern.quellen?.trades} statt 134 Backtest-Trades`);
     pruefe(index.cacheControl === 'no-cache',
       `HTML-Einstieg ist ohne «Cache-Control: no-cache»: «${index.cacheControl || 'fehlt'}»`);
-    pruefe(style.includes('raumschiff.css?v=116'),
-      'style.css importiert nicht die erwartete raumschiff.css?v=116');
+    pruefe(style.includes('raumschiff.css?v=117'),
+      'style.css importiert nicht die erwartete raumschiff.css?v=117');
     await ladeStrategien(page, opts.urlPositionen, api.length);
     const ressourcen = seitenRessourcen.join('\n');
     // Bei einer Erhöhung der Cache-Buster diese Erwartungen mitziehen: Der Test
     // prüft die gelieferte Kette exakt, nicht nur irgendeine Versionszahl.
     const erwarteteAssets = [
-      [/\/static\/style\.css\?v=139(?![0-9])/, 'style.css?v=139'],
-      [/\/static\/css\/raumschiff\.css\?v=116(?![0-9])/, 'raumschiff.css?v=116'],
+      [/\/static\/style\.css\?v=142(?![0-9])/, 'style.css?v=142'],
+      [/\/static\/css\/raumschiff\.css\?v=117(?![0-9])/, 'raumschiff.css?v=117'],
       [/\/static\/js\/main\.js\?v=48(?![0-9])/, 'main.js?v=48'],
       [/\/static\/js\/ansichten\/strategien\.js\?v=9(?![0-9])/, 'strategien.js?v=9'],
       [/\/static\/js\/ansichten\/lernen\.js\?v=6(?![0-9])/, 'lernen.js?v=6'],
