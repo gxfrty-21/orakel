@@ -162,7 +162,8 @@ def friere_ein(
     """Friert eine bewertete Strategie im Urteilszeitpunkt ein (S1).
 
     ``parameter`` ist die tatsächlich gewählte Parameterkombination. Ohne
-    Parameter wurde die Strategie nicht bewertet; dann entsteht kein Eintrag.
+    gewählten Parameter, etwa bei einem Urteil vor der Parameterwahl, entsteht
+    kein Eintrag.
     Eine zweite Bewertung derselben Validierung ändert den ersten Eintrag
     nicht: Der Einfrierzeitpunkt bleibt der frühere.
     """

@@ -375,7 +375,9 @@ def lauf(
                 zeitrahmen=cfg.richter_zeitrahmen, pruefpass=pruefpass,
             )
             d["validierung_id"] = vid
-            # S1: Jede bewertete Strategie wird im Urteilszeitpunkt eingefroren.
+            # S1: Jede bewertete Strategie mit gewähltem Parameter wird im
+            # Urteilszeitpunkt eingefroren; ein Urteil vor der Parameterwahl
+            # erhält keinen Eintrag.
             # Ein Fehler hier darf den Handelslauf nicht ändern; er bleibt eine
             # Warnung und das Schattenbuch meldet den Kandidaten als fehlend.
             if u.parameter:

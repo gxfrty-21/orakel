@@ -1,7 +1,7 @@
 -- Schattenbuch, Migration 18.
--- Jede im Richter-Lauf bewertete Strategie erhaelt einen eingefrorenen
--- Schattenkandidaten: Parameter, Strategieversion und Datenbasis stehen im
--- Urteilszeitpunkt fest. Die Auswertung nutzt nur Kerzen nach diesem Zeitpunkt
+-- Jede im Richter-Lauf bewertete Strategie mit gewaehltem Parameter erhaelt
+-- einen eingefrorenen Schattenkandidaten: Parameter, Strategieversion und
+-- Datenbasis stehen im Urteilszeitpunkt fest. Die Auswertung nutzt nur Kerzen nach diesem Zeitpunkt
 -- und schreibt ausschliesslich in die Schattentabellen. Es aendert keine Order,
 -- keinen Stop, keine Menge, keine Auswahl und keine Risikogrenze. Die Regeln
 -- stehen in docs/EVIDENZ-SCHEMA.md, Abschnitt 7.

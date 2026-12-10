@@ -265,19 +265,21 @@ belegte Kandidatenliste, keine feststehende Wahrheit. Prüfe sie gegen den Code.
 > Dateien (197 Python-, 96 Testdateien). Der Linux-CI-Wert wird im
 > Coverage-Job dieses Pull Requests gemessen.
 
-> **Nachtrag 09.12.2026 (Schattenbuch, teilweise umgesetzt):** Migration
+> **Nachtrag 09.12.2026 (Schattenbuch, teilweise umgesetzt; Stand korrigiert
+> am 10.12.2026):** Migration
 > `0018_schattenbuch.sql` und `orakel/schattenbuch.py` setzen §7 teilweise um:
 > Jede im Richter-Lauf bewertete Strategie wird im Urteilszeitpunkt mit
 > Parameter, Strategieversion und Datenfingerabdruck eingefroren. Die
 > Vorwärtsauswertung nutzt nur Kerzen nach dem Urteil, schreibt nur die
 > Schattentabellen und bucht keine Order. Das Fenster endet nach 25
 > Schatten-Trades oder sechs Monaten; dann steht die Falschnegativrate fest.
-> **S1 gilt nur für gespeicherte Pipeline-Urteile:** Der Strategie-Bericht legt
-> keine Kandidaten an, und die Simulation nutzt die aktuellen Kosten- und
-> Risikowerte (als Grenze dokumentiert). §7 ist damit nicht vollständig
-> umgesetzt. Lokal unter
+> **S1 gilt nur für gespeicherte Pipeline-Urteile mit gewähltem Parameter:**
+> Der Strategie-Bericht legt keine Kandidaten an, und ein Urteil vor der
+> Parameterwahl erhält keinen Eintrag. Die Simulation nutzt die aktuellen
+> Kosten- und Risikowerte (als Grenze dokumentiert). §7 ist damit nicht
+> vollständig umgesetzt. Lokal unter
 > Windows gemessen: 1.198 bestandene Tests, 19.454 Statements, 80,75 % Coverage,
-> 93,74 % in den vier Kernmodulen, 60.418 Python-Zeilen und 394 versionierte
+> 93,74 % in den vier Kernmodulen, 60.421 Python-Zeilen und 394 versionierte
 > Dateien (199 Python-, 97 Testdateien). Der Linux-CI-Wert wird im Coverage-Job
 > dieses Pull Requests gemessen.
 
@@ -446,7 +448,7 @@ Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
 |---|---|
 | Versionierte Dateien (Mess-Commit) | 394 |
 | Python-Dateien | 199 |
-| Python-Zeilen | 60.418 |
+| Python-Zeilen | 60.421 |
 | Testdateien | 97 |
 | JavaScript-Dateien (`.js`) / ES-Module (`.mjs`) | 26 / 16 |
 | CSS / HTML | 10 / 11 (von den 11 HTML-Dateien sind 10 Test-Fixtures unter `tests/fixtures/crawler_site/`; Anwendungscode ist nur `orakel/web/static/index.html`) |
