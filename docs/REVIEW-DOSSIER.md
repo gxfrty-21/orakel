@@ -363,8 +363,7 @@ belegte Kandidatenliste, keine feststehende Wahrheit. Prüfe sie gegen den Code.
 > ändert sich. Lokal unter Windows gemessen: 1.288 bestandene Tests, 19.983
 > Statements, 81,29 % Coverage, 93,74 % in den vier Kernmodulen, 63.201
 > Python-Zeilen und 404 versionierte Dateien (203 Python-, 99 Testdateien).
-> Der zuletzt im Linux-CI gemessene Wert liegt bei 81,00 %; der neue Wert
-> folgt aus dem Coverage-Job dieses Pull Requests.
+> Im Linux-CI dieses Pull Requests gemessen: 81,26 % Coverage.
 
 ## 0. Auftrag an die reviewende KI
 
@@ -438,7 +437,7 @@ Details: [ARCHITEKTUR-KERN.md](ARCHITEKTUR-KERN.md).
 | Betriebssystem | Windows 11 (Build 10.0.26300), AMD64 |
 | Python | 3.12.10 im lokalen `.venv` |
 | CPUs | 14 |
-| Messzeitpunkt | 10.12.2026, Windows lokal gemessen; Linux-Wert aus PR #390, neuer Lauf folgt |
+| Messzeitpunkt | 10.12.2026, Windows lokal und Linux im Coverage-Job von PR #392 gemessen |
 | Suite | 1.288 Tests, 286,04 s Wanduhrzeit (Lauf mit Coverage) |
 | Datenbank | SQLite, WAL, ein schreibender Prozess |
 
@@ -459,17 +458,16 @@ Coverage-Job von PR #390. Coverage zählt Statements, nicht Verhalten.
 | Tests | **1.288 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
 | Testdateien | 99 |
 | Statements gesamt (`orakel/` + `scripts/`) | 19.983 |
-| Coverage gesamt (Linux/CI) | **81,00 %** |
+| Coverage gesamt (Linux/CI) | **81,26 %** |
 | Coverage gesamt (Windows/lokal) | **81,29 %** |
 | Coverage der vier Kernmodule zusammen | **93,74 %** |
 | CI-Untergrenze Kern | 85 % |
 | Skip-/Xfail-Marker in Tests | 0 |
 
-Der zuletzt gemessene Linux-Wert stammt aus dem Coverage-Job von PR #390
-(81,00 %); der neue Wert folgt aus dem Coverage-Job dieses Pull Requests. Der
-Windows-Wert ist lokal auf dem aktuellen Arbeitsstand gemessen (81,29 %). Die
-kleine Differenz ist plattformbedingt und selbst ein Prüfpunkt; geprüft wird
-der zur Laufzeit passende Wert.
+Die Linux-Coverage ist im Coverage-Job von PR #392 gemessen (81,26 %), der
+Windows-Wert lokal auf dem aktuellen Arbeitsstand (81,29 %). Die kleine
+Differenz ist plattformbedingt und selbst ein Prüfpunkt; geprüft wird der zur
+Laufzeit passende Wert.
 
 Kernmodule im Einzelnen:
 
