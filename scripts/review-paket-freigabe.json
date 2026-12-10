@@ -363,6 +363,10 @@
       "ziel": "dateien/orakel/evidenz.py"
     },
     {
+      "quelle": "orakel/familie.py",
+      "ziel": "dateien/orakel/familie.py"
+    },
+    {
       "quelle": "orakel/holdout.py",
       "ziel": "dateien/orakel/holdout.py"
     },
@@ -1301,6 +1305,10 @@
     {
       "quelle": "tests/test_evidenz.py",
       "ziel": "dateien/tests/test_evidenz.py"
+    },
+    {
+      "quelle": "tests/test_familie.py",
+      "ziel": "dateien/tests/test_familie.py"
     },
     {
       "quelle": "tests/test_evidenz_cli.py",

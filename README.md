@@ -1586,6 +1586,24 @@ Stops innerhalb der Kerze, Ausstieg per Signal, Kommission und Slippage, Kontost
 Ein Symbol, das in einem Takt per Stop geschlossen wurde, wird in diesem Takt nicht sofort
 wieder gekauft. Es verlässt keine Order den Rechner.
 
+### Familienregister (Forschung)
+
+```bash
+python -m orakel familie            # Familien aus gespeicherten Validierungen
+python -m orakel familie --json     # vollständige Ausgabe
+```
+
+Eine Familie ist Symbol × Zeitrahmen × Datenzeitraum. Der Befehl zählt je
+Familie die Validierungen mit vollständigem Prüfpass, die Kandidaten mit
+gemähltem Parameter, die Strategien und die Urteile. Er nennt den höchsten
+Profit Factor des Walk-Forward-Testteils mit seinem Kandidaten. Familien mit
+mehreren Datenfingerabdrücken werden gezählt, aber nicht gerankt. Das Register
+liest nur
+`validierungen`; es schreibt keine Zeile in `validierungen`, `trades`,
+`entscheide` oder `auswahl` und ändert keine Order, keine Auswahl und keine
+Grenze. Zeilen ohne vollständigen Prüfpass oder ohne Zeitrahmen werden
+übersprungen und separat gezählt.
+
 ### Schattenbuch (eingefrorene Kandidaten)
 
 ```bash

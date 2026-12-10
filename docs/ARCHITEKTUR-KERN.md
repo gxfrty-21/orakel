@@ -32,6 +32,7 @@ erzwungen:
 | Kern | `orakel/kern/migrationen.py` | Nummerierte Migrationen, Backup, Downgrade |
 | Kern | `orakel/kern/markt.py` | Korrelation und Marktbreite für Risiko/Paper |
 | Basis | `orakel/config.py` | Konfiguration, Risikogrenzen |
+| Auswertung | `orakel/familie.py` | Familien aus gespeicherten Validierungen (Symbol × Zeitrahmen × Zeitraum), nur lesend |
 | Auswertung | `orakel/paper_diagnose.py` | Read-only PSR/CUSUM/Bayes-Diagnose aus Paper- und Backtest-Trades |
 | Auswertung | `orakel/paper_nachweis.py` | Vorab registrierter SPRT-Nachweis der Paper-Ergebnisse |
 | Auswertung | `orakel/schattenbuch.py` | Eingefrorene Kandidaten und Vorwärtsauswertung ohne Order |
