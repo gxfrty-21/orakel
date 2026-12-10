@@ -358,7 +358,7 @@ belegte Kandidatenliste, keine feststehende Wahrheit. Prüfe sie gegen den Code.
 > ändert sich. Lokal unter Windows gemessen: 1.240 bestandene Tests, 19.750
 > Statements, 80,97 % Coverage, 93,74 % in den vier Kernmodulen, 62.282
 > Python-Zeilen und 404 versionierte Dateien (203 Python-, 99 Testdateien).
-> Der Linux-CI-Wert wird im Coverage-Job dieses Pull Requests gemessen.
+> Im Linux-CI gemessen: 80,94 % Coverage.
 
 ## 0. Auftrag an die reviewende KI
 
@@ -432,7 +432,7 @@ Details: [ARCHITEKTUR-KERN.md](ARCHITEKTUR-KERN.md).
 | Betriebssystem | Windows 11 (Build 10.0.26300), AMD64 |
 | Python | 3.12.10 im lokalen `.venv` |
 | CPUs | 14 |
-| Messzeitpunkt | 10.12.2026, Windows lokal und Linux im Coverage-Job von PR #389 gemessen |
+| Messzeitpunkt | 10.12.2026, Windows lokal und Linux im Coverage-Job von PR #390 gemessen |
 | Suite | 1.240 Tests, 465,26 s Wanduhrzeit (Lauf mit Coverage) |
 | Datenbank | SQLite, WAL, ein schreibender Prozess |
 
@@ -444,7 +444,7 @@ oder Produktion.
 Alle Werte wurden am 10.12.2026 mit den Befehlen aus Abschnitt 8 auf dem
 Arbeitsstand dieses Pull Requests erhoben. Der Windows-Wert stammt aus dem
 lokalen Lauf mit JUnit- und Coverage-Bericht; der Linux-Wert aus dem
-Coverage-Job von PR #389. Coverage zählt Statements, nicht Verhalten.
+Coverage-Job von PR #390. Coverage zählt Statements, nicht Verhalten.
 
 ### 4.1 Tests und Coverage
 
@@ -453,14 +453,14 @@ Coverage-Job von PR #389. Coverage zählt Statements, nicht Verhalten.
 | Tests | **1.240 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
 | Testdateien | 99 |
 | Statements gesamt (`orakel/` + `scripts/`) | 19.750 |
-| Coverage gesamt (Linux/CI) | **80,87 %** |
+| Coverage gesamt (Linux/CI) | **80,94 %** |
 | Coverage gesamt (Windows/lokal) | **80,97 %** |
 | Coverage der vier Kernmodule zusammen | **93,74 %** |
 | CI-Untergrenze Kern | 85 % |
 | Skip-/Xfail-Marker in Tests | 0 |
 
-Die Linux-Coverage ist im CI gemessen (80,87 %, Coverage-Job von PR #389),
-der Windows-Wert lokal auf dem aktuellen Arbeitsstand (80,90 %). Die kleine
+Die Linux-Coverage ist im CI gemessen (80,94 %, Coverage-Job von PR #390),
+der Windows-Wert lokal auf dem aktuellen Arbeitsstand (80,97 %). Die kleine
 Differenz ist plattformbedingt und selbst ein Prüfpunkt; geprüft wird der zur
 Laufzeit passende Wert.
 
