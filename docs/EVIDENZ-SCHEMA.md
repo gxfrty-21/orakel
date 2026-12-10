@@ -53,7 +53,8 @@ Eine Familie ist Symbol × Zeitrahmen × Datenzeitraum (`daten_von` bis
 `daten_bis`). Die Auswertung zählt je Familie:
 
 - Validierungen mit vollständigem Prüfpass (Abschnitt 3.1),
-- verschiedene Kandidaten (`schluessel`) und Strategien,
+- verschiedene Kandidaten (`schluessel`) mit gewähltem Parameter und
+  Strategien,
 - Urteile (`bestanden`, `abgelehnt`, `sonstige`),
 - verschiedene Datenfingerabdrücke, Config-Hashes und Strategieversionen,
 - den höchsten Profit Factor mit seinem Kandidaten.
@@ -64,6 +65,11 @@ keine neue Schwelle. Zeilen ohne vollständigen Prüfpass oder ohne Zeitrahmen
 zählen als übersprungen. Die Auswertung schreibt keine Zeile in
 `validierungen`, `trades`, `entscheide` oder `auswahl`: keine Order, keine
 Änderung an der Auswahl und keine Risikogrenze.
+
+Eine Familie mit mehreren Datenfingerabdrücken ist `gemischt`: Sie wird
+gezählt, aber nicht gerankt, weil verschiedene Datenbasen nicht vergleichbar
+sind. Zeilen ohne gewählten Parameter zählen als `ohne_parameter` und nicht
+als Kandidat.
 
 Das Register macht sichtbar, wie viele Parameterkombinationen auf derselben
 Datenbasis geprüft wurden. Es ersetzt keine Mehrfachtest-Korrektur; die

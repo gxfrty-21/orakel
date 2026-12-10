@@ -74,7 +74,7 @@ def _kennzahlen(bericht: dict[str, Any]) -> tuple[float | None, float | None, in
 
 
 def _familie(zeile: Any) -> dict[str, Any]:
-    """Schluessel und Zeitrahmen einer belegten Zeile; ``None`` ohne Zeitrahmen."""
+    """Schluessel und Zeitrahmen einer belegten Zeile; ``{}`` ohne Zeitrahmen."""
     daten = _json(zeile["bericht"])
     zeitrahmen = str(daten.get("zeitrahmen") or "").strip().upper()
     if not zeitrahmen:
@@ -89,7 +89,7 @@ def _familie(zeile: Any) -> dict[str, Any]:
 
 def _kandidat(zeile: Any, parameter: dict[str, Any], pf: float | None,
               rendite: float | None, trades: int | None) -> dict[str, Any] | None:
-    if pf is None:
+    if pf is None or not parameter:
         return None
     return {
         "validierung_id": int(zeile["id"]),
@@ -121,7 +121,8 @@ def _neu(schluessel: dict[str, Any]) -> dict[str, Any]:
 
 
 def _ausgabe(roh: dict[str, Any]) -> dict[str, Any]:
-    top = roh["_top"]
+    gemischt = len(roh["_fingerabdruecke"]) > 1
+    top = None if gemischt else roh["_top"]
     kandidat = None if top is None else top[1]
     return {
         "symbol": roh["symbol"],
@@ -138,6 +139,7 @@ def _ausgabe(roh: dict[str, Any]) -> dict[str, Any]:
         "daten_fingerabdruecke": len(roh["_fingerabdruecke"]),
         "config_hashes": len(roh["_konfigurationen"]),
         "strategie_versionen": len(roh["_versionen"]),
+        "gemischt": gemischt,
         "hoechster_profit_factor": None if kandidat is None else kandidat["profit_factor"],
         "top_kandidat": kandidat,
     }
@@ -149,7 +151,10 @@ def bericht(db: Facts) -> dict[str, Any]:
     Die Ausgabe beschreibt nur. Sie waehlt nichts aus, setzt keine Schwelle und
     schreibt keine Zeile. ``top_kandidat`` ist der Kandidat mit dem hoechsten
     Profit Factor; bei Gleichstand entscheidet die hoehere Rendite, dann die
-    fruehere Validierung.
+    fruehere Validierung. Hat eine Familie mehrere Datenfingerabdruecke, ist sie
+    ``gemischt`` und wird nicht gerankt: Verschiedene Datenbasen sind nicht
+    vergleichbar. Kandidaten ohne gewaehlten Parameter zaehlen nicht als
+    Parameterkombination und werden nie ``top_kandidat``.
     """
     familien: dict[tuple[str, str, str, str], dict[str, Any]] = {}
     ohne_pruefpass = 0
@@ -176,9 +181,13 @@ def bericht(db: Facts) -> dict[str, Any]:
         schluessel_text = str(zeile["schluessel"] or "").strip()
         if not parameter:
             eintrag["ohne_parameter"] += 1
-        eintrag["_kandidaten"].add(
-            (schluessel_text or f"{strategie}|kein_parameter", strategie)
-        )
+        else:
+            parameter_text = json.dumps(
+                parameter, sort_keys=True, ensure_ascii=False
+            )
+            eintrag["_kandidaten"].add(
+                (schluessel_text or f"{strategie}|{parameter_text}", strategie)
+            )
 
         urteil = str(zeile["urteil"] or "").strip()
         if urteil == "bestanden":
@@ -211,7 +220,10 @@ def bericht(db: Facts) -> dict[str, Any]:
         "validierungen": sum(f["validierungen"] for f in ausgabe),
         "bestanden": sum(f["bestanden"] for f in ausgabe),
         "abgelehnt": sum(f["abgelehnt"] for f in ausgabe),
+        "sonstige": sum(f["sonstige"] for f in ausgabe),
+        "ohne_parameter": sum(f["ohne_parameter"] for f in ausgabe),
         "familien_mit_bestanden": sum(1 for f in ausgabe if f["bestanden"]),
+        "gemischte_familien": sum(1 for f in ausgabe if f["gemischt"]),
         "ohne_pruefpass": ohne_pruefpass,
         "ohne_zeitrahmen": ohne_zeitrahmen,
     }

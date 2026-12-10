@@ -1030,9 +1030,8 @@ def cmd_familie(args: argparse.Namespace) -> int:
     if not db_pfad.is_file():
         print(f"FEHLER Datenbank nicht gefunden: {db_pfad}", file=sys.stderr)
         return 2
-    db = Facts(db_pfad)
     try:
-        ergebnis = bericht(db)
+        ergebnis = bericht(Facts(db_pfad))
     except (OSError, ValueError, sqlite3.Error) as fehler:
         print(f"FEHLER Familienregister: {fehler}", file=sys.stderr)
         return 2
@@ -1045,22 +1044,26 @@ def cmd_familie(args: argparse.Namespace) -> int:
     print("Familienregister - Auswertung aus gespeicherten Validierungen, "
           "keine Orderaenderung")
     print(f"Familien {z['familien']}: {z['validierungen']} Validierungen, "
-          f"{z['bestanden']} bestanden, {z['abgelehnt']} abgelehnt; "
-          f"ohne Pruefpass {z['ohne_pruefpass']}, "
+          f"{z['bestanden']} bestanden, {z['abgelehnt']} abgelehnt, "
+          f"{z['sonstige']} sonstige; ohne Pruefpass {z['ohne_pruefpass']}, "
           f"ohne Zeitrahmen {z['ohne_zeitrahmen']}")
     if not ergebnis["familien"]:
         print("Keine belegte Familie in der Datenbank.")
         return 0
     print(f"{'Symbol':<8} {'TF':<4} {'Daten von':<19} {'bis':<19} {'Kand.':>6} "
-          f"{'Strat.':>6} {'OK':>4} {'Abw.':>5} {'max PF':>7}")
+          f"{'Strat.':>6} {'OK':>4} {'Abw.':>5} {'Sonst.':>6} {'o.P.':>4} "
+          f"{'Mix':<4} {'max PF':>7}")
     for familie in ergebnis["familien"]:
         pf = familie["hoechster_profit_factor"]
         print(f"{familie['symbol'][:8]:<8} {familie['zeitrahmen'][:4]:<4} "
               f"{familie['daten_von'][:19]:<19} {familie['daten_bis'][:19]:<19} "
               f"{familie['kandidaten']:>6} {familie['strategien']:>6} "
               f"{familie['bestanden']:>4} {familie['abgelehnt']:>5} "
+              f"{familie['sonstige']:>6} {familie['ohne_parameter']:>4} "
+              f"{'ja' if familie['gemischt'] else '-':<4} "
               f"{'-' if pf is None else f'{pf:.2f}':>7}")
-    print("Hinweis: Eine Familie ist Symbol x Zeitrahmen x Datenzeitraum. Die "
+    print("Hinweis: Eine Familie ist Symbol x Zeitrahmen x Datenzeitraum. Mix ja "
+          "= mehrere Datenfingerabdruecke; dann bleibt max PF leer. Die "
           "Auswertung liest nur validierungen; Orders, Auswahl und Grenzen "
           "bleiben unveraendert.")
     return 0

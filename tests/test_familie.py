@@ -73,14 +73,17 @@ def test_zaehlt_kandidaten_strategien_und_urteile(cfg):
     f = ergebnis["familien"][0]
 
     assert f["validierungen"] == 4
-    assert f["kandidaten"] == 3
+    assert f["kandidaten"] == 2
     assert f["strategien"] == 2
     assert f["bestanden"] == 1
     assert f["abgelehnt"] == 2
     assert f["sonstige"] == 1
     assert f["ohne_parameter"] == 1
+    assert f["top_kandidat"]["parameter"]
     assert ergebnis["zusammenfassung"]["bestanden"] == 1
     assert ergebnis["zusammenfassung"]["abgelehnt"] == 2
+    assert ergebnis["zusammenfassung"]["sonstige"] == 1
+    assert ergebnis["zusammenfassung"]["ohne_parameter"] == 1
 
 
 def test_ohne_pruefpass_und_ohne_zeitrahmen_werden_uebersprungen(cfg):
@@ -139,6 +142,19 @@ def test_ohne_out_of_sample_gilt_gesamt(cfg):
     assert f["top_kandidat"]["trades"] == 40
 
 
+def test_kaputtes_parameter_json_zaehlt_als_ohne_parameter(cfg):
+    db = Facts(cfg.db_pfad)
+    vid = _speichern(db, schluessel="s1|x=1")
+    with db.conn() as c:
+        c.execute("UPDATE validierungen SET parameter='[1]' WHERE id=?", (vid,))
+
+    f = familie.bericht(db)["familien"][0]
+
+    assert f["ohne_parameter"] == 1
+    assert f["kandidaten"] == 0
+    assert f["top_kandidat"] is None
+
+
 def test_ohne_parameter_bleibt_der_top_kandidat_leer(cfg):
     db = Facts(cfg.db_pfad)
     _speichern(db, schluessel="", parameter={}, bericht={"out_of_sample": {}})
@@ -181,31 +197,43 @@ def test_zaehlt_fingerabdruecke_konfigurationen_und_versionen(cfg):
     assert f["strategie_versionen"] == 2
 
 
+def test_gemischte_datenbasis_wird_nicht_gerankt(cfg):
+    db = Facts(cfg.db_pfad)
+    _speichern(db, schluessel="s1|x=1")
+    _speichern(db, schluessel="s1|x=2", parameter={"x": 2},
+               fingerabdruck="b" * 64)
+
+    ergebnis = familie.bericht(db)
+    f = ergebnis["familien"][0]
+
+    assert f["gemischt"] is True
+    assert f["hoechster_profit_factor"] is None
+    assert f["top_kandidat"] is None
+    assert ergebnis["zusammenfassung"]["gemischte_familien"] == 1
+
+
+def _bestand(db: Facts) -> dict:
+    with db.conn() as c:
+        return {
+            "validierungen": c.execute("SELECT COUNT(*) FROM validierungen").fetchone()[0],
+            "trades": c.execute("SELECT COUNT(*) FROM trades").fetchone()[0],
+            "entscheide": c.execute("SELECT COUNT(*) FROM entscheide").fetchone()[0],
+            "auswahl": c.execute("SELECT COUNT(*) FROM auswahl").fetchone()[0],
+            "tabellen": tuple(sorted(
+                z["name"] for z in c.execute(
+                    "SELECT name FROM sqlite_master WHERE type='table'")
+            )),
+        }
+
+
 def test_register_schreibt_nichts(cfg):
     db = Facts(cfg.db_pfad)
     _speichern(db, schluessel="s1|x=1")
-    with db.conn() as c:
-        vorher = {
-            "validierungen": c.execute("SELECT COUNT(*) FROM validierungen").fetchone()[0],
-            "trades": c.execute("SELECT COUNT(*) FROM trades").fetchone()[0],
-            "tabellen": tuple(sorted(
-                z["name"] for z in c.execute(
-                    "SELECT name FROM sqlite_master WHERE type='table'")
-            )),
-        }
+    vorher = _bestand(db)
 
     familie.bericht(db)
 
-    with db.conn() as c:
-        nachher = {
-            "validierungen": c.execute("SELECT COUNT(*) FROM validierungen").fetchone()[0],
-            "trades": c.execute("SELECT COUNT(*) FROM trades").fetchone()[0],
-            "tabellen": tuple(sorted(
-                z["name"] for z in c.execute(
-                    "SELECT name FROM sqlite_master WHERE type='table'")
-            )),
-        }
-    assert nachher == vorher
+    assert _bestand(db) == vorher
 
 
 def test_cli_json_und_tabelle(cfg, capsys):
@@ -231,6 +259,18 @@ def test_cli_json_und_tabelle(cfg, capsys):
     assert "keine Orderaenderung" in ausgabe
     assert "max PF" in ausgabe
     assert "\ufffd" not in ausgabe
+
+
+def test_cli_leere_datenbank(cfg, capsys):
+    Facts(cfg.db_pfad)
+    from orakel.__main__ import main
+
+    code = main([
+        "--config", "config.toml", "familie", "--db", str(cfg.db_pfad),
+    ])
+
+    assert code == 0
+    assert "Keine belegte Familie" in capsys.readouterr().out
 
 
 def test_cli_meldet_fehlende_datenbank(cfg, capsys, tmp_path):
