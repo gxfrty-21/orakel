@@ -22,11 +22,12 @@ from typing import Any
 import pandas as pd
 
 from .config import Config, RisikoGrenzen
-from .evidenz import fingerabdruck_aus_df
+from .evidenz import fingerabdruck_aus_df, strategie_version
 from .holdout import HoldoutProtokoll
 from .kern.db import Facts
 from .kern.judge import aufteilung, beurteile_walk_forward, pruefe_holdout
 from .kern.strategies import Strategie, atr, strategien
+from .schattenbuch import friere_im_bericht
 
 SCHEMA = "strategie-bericht.v1"
 
@@ -206,19 +207,44 @@ def erstelle_bericht(
 
     Jede Holdout-Öffnung wird mit ``zweck='bericht'`` protokolliert. Der
     Bericht nennt je Datenbasis und Strategie, wie oft der Holdout geöffnet
-    wurde, getrennt nach ``pipeline`` und ``bericht`` (H4).
+    wurde, getrennt nach ``pipeline`` und ``bericht`` (H4). Jeder Kandidat
+    wird ohne Validierung im Schattenbuch eingefroren; ein Fehler dabei bleibt
+    eine Warnung und wird als ``schattenfehler`` gezählt.
     """
     fingerabdruecke = {
         symbol: fingerabdruck_aus_df(df, symbol, cfg.richter_zeitrahmen)
         for symbol, df in daten.items()
     }
     protokoll = HoldoutProtokoll(db, lauf, "bericht", fingerabdruecke)
+    schatten_ok = 0
+    schatten_fehler = 0
     roh: list[tuple[Any, pd.DataFrame, Strategie]] = []
     for symbol in sorted(daten):
         df = daten[symbol]
         for strategie in strategien(cfg).values():
             u = beurteile_walk_forward(df, symbol, strategie, cfg, grenzen)
             pruefe_holdout(u, df, strategie, cfg, grenzen, protokoll=protokoll)
+            fp = fingerabdruecke[symbol]
+            try:
+                friere_im_bericht(
+                    db, symbol=symbol, strategie=strategie.name,
+                    parameter=u.parameter, urteil=u.urteil,
+                    pruefpass={
+                        "daten_fingerabdruck": str(
+                            fp.get("daten_fingerabdruck") or ""
+                        ),
+                        "daten_bis": str(fp.get("daten_bis") or ""),
+                        "strategie_version": strategie_version(strategie),
+                    },
+                    zeitrahmen=cfg.richter_zeitrahmen,
+                )
+                schatten_ok += 1
+            except Exception as exc:  # noqa: BLE001 - Bericht bleibt lesbar
+                db.ereignis(
+                    "warnung", "Schattenbuch",
+                    f"Bericht {symbol} {strategie.name}: {exc}",
+                )
+                schatten_fehler += 1
             roh.append((u, df, strategie))
 
     zaehler = {
@@ -258,6 +284,8 @@ def erstelle_bericht(
             "strategien": sorted({e["strategie"] for e in eintraege}),
             "parameterkombinationen": sum(e["parameterkombinationen"] for e in eintraege),
             "holdout_benchmark_geschlagen": benchmark_geschlagen,
+            "schattenkandidaten": schatten_ok,
+            "schattenfehler": schatten_fehler,
         },
         "kandidaten": eintraege,
     }
@@ -286,6 +314,8 @@ def rendere_markdown(bericht: dict[str, Any]) -> str:
         f"Parameterkombinationen. Bestanden: **{z['bestanden']}**, abgelehnt: "
         f"**{z['abgelehnt']}**, ohne ausreichende Daten: **{z['ohne_ausreichende_daten']}**. "
         f"Holdout-Benchmark geschlagen: **{z.get('holdout_benchmark_geschlagen', 0)}**.",
+        f"Schattenbuch: **{z.get('schattenkandidaten', 0)}** Kandidaten "
+        f"eingefroren, **{z.get('schattenfehler', 0)}** Fehler.",
         "",
         "## Walk-Forward und versiegelter Holdout",
         "",

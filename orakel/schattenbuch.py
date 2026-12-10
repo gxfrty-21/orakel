@@ -4,8 +4,9 @@ Die Regeln stehen in ``docs/EVIDENZ-SCHEMA.md``, Abschnitt 7. Jede im
 Richter-Lauf bewertete Strategie erhält beim Speichern der Validierung einen
 Eintrag mit Parameter, Strategieversion und Datenfingerabdruck. Ohne gewählten
 Parameter entsteht der Eintrag mit Status ``ohne_parameter``; er wird nie
-vorwärts ausgewertet. Die Auswertung verwendet ausschliesslich Kerzen **nach**
-dem Urteilszeitpunkt und schreibt nur
+vorwärts ausgewertet. Der Strategie-Bericht friert seine Kandidaten ebenfalls
+ein, ohne eine Validierung zu speichern. Die Auswertung verwendet
+ausschliesslich Kerzen **nach** dem Urteilszeitpunkt und schreibt nur
 in ``schatten_kandidaten`` und ``schatten_trades``. Sie bucht nie eine Order,
 gibt nichts an das Risiko und schreibt nie in ``trades``, ``entscheide`` oder
 ``auswahl`` (S2).
@@ -157,29 +158,8 @@ def _index_von_ts(df: pd.DataFrame, text: Any) -> int | None:
     return int(treffer[0]) if len(treffer) else None
 
 
-def friere_ein(
-    db: Facts, *, validierung_id: int, symbol: str, strategie: str,
-    parameter: dict[str, Any], urteil: str, pruefpass: dict[str, Any],
-    zeitrahmen: str = "M15",
-) -> int | None:
-    """Friert eine bewertete Strategie im Urteilszeitpunkt ein (S1).
-
-    ``parameter`` ist die tatsächlich gewählte Parameterkombination. Ohne
-    gewählten Parameter, etwa bei einem Urteil vor der Parameterwahl, entsteht
-    ein Eintrag mit Status ``ohne_parameter``; er wird nie vorwärts ausgewertet.
-    Eine zweite Bewertung derselben Validierung ändert den ersten Eintrag
-    nicht: Der Einfrierzeitpunkt bleibt der frühere.
-    """
-    vid = int(validierung_id)
-    if vid <= 0:
-        raise ValueError("validierung_id fehlt")
-    vorhanden = db.schatten_kandidat_nach_validierung(vid)
-    if vorhanden is not None:
-        return int(vorhanden["id"])
-    parameter = dict(parameter or {})
-    status = STATUS_OHNE_PARAMETER if not parameter else "offen"
-    if not symbol or not strategie:
-        raise ValueError("symbol und strategie fehlen")
+def _beleg(pruefpass: dict[str, Any]) -> tuple[str, str, str]:
+    """Fingerabdruck, Datenstand und Strategieversion aus dem Prüfpass."""
     fingerabdruck = str(pruefpass.get("daten_fingerabdruck") or "")
     daten_bis = str(pruefpass.get("daten_bis") or "")
     version = str(pruefpass.get("strategie_version") or "")
@@ -188,8 +168,23 @@ def friere_ein(
             "Prüfpass unvollständig: Fingerabdruck, Datenstand und "
             "Strategieversion müssen vorliegen"
         )
+    return fingerabdruck, daten_bis, version
+
+
+def _friere(
+    db: Facts, *, validierung_id: int | None, herkunft: str, symbol: str,
+    strategie: str, parameter: dict[str, Any], urteil: str,
+    pruefpass: dict[str, Any], zeitrahmen: str,
+) -> int:
+    """Legt einen Schattenkandidaten an; der Aufrufer prüft die Identität."""
+    parameter = dict(parameter or {})
+    if not symbol or not strategie:
+        raise ValueError("symbol und strategie fehlen")
+    fingerabdruck, daten_bis, version = _beleg(pruefpass)
+    status = STATUS_OHNE_PARAMETER if not parameter else "offen"
     return db.schatten_kandidat_anlegen(
-        validierung_id=vid,
+        validierung_id=validierung_id,
+        herkunft=herkunft,
         eingefroren_am=jetzt(),
         symbol=str(symbol),
         strategie=str(strategie),
@@ -202,6 +197,75 @@ def friere_ein(
         urteil=str(urteil),
         regeln=_regeln_text(),
         status=status,
+    )
+
+
+def friere_ein(
+    db: Facts, *, validierung_id: int, symbol: str, strategie: str,
+    parameter: dict[str, Any], urteil: str, pruefpass: dict[str, Any],
+    zeitrahmen: str = "M15",
+) -> int | None:
+    """Friert eine bewertete Strategie im Urteilszeitpunkt ein (S1).
+
+    ``parameter`` ist die tatsächlich gewählte Parameterkombination. Ohne
+    gewählten Parameter, etwa bei einem Urteil vor der Parameterwahl, entsteht
+    ein Eintrag mit Status ``ohne_parameter``; er wird nie vorwärts ausgewertet.
+    Eine zweite Bewertung derselben Validierung ändert den ersten Eintrag
+    nicht: Der Einfrierzeitpunkt bleibt der frühere. Eine spätere Validierung
+    mit derselben Daten- und Logikbasis verknüpft nur einen vorhandenen
+    Berichtskandidaten, statt einen zweiten Eintrag anzulegen.
+    """
+    vid = int(validierung_id)
+    if vid <= 0:
+        raise ValueError("validierung_id fehlt")
+    vorhanden = db.schatten_kandidat_nach_validierung(vid)
+    if vorhanden is not None:
+        return int(vorhanden["id"])
+    if not symbol or not strategie:
+        raise ValueError("symbol und strategie fehlen")
+    parameter = dict(parameter or {})
+    fingerabdruck, _daten_bis, version = _beleg(pruefpass)
+    treffer = db.schatten_kandidat_nach_schluessel(
+        str(symbol), str(strategie), fingerabdruck,
+        parameter_hash(parameter), version,
+    )
+    if treffer is not None:
+        if (treffer.get("herkunft") == "bericht"
+                and treffer.get("validierung_id") is None):
+            db.schatten_kandidat_verknuepfen(int(treffer["id"]), vid)
+        return int(treffer["id"])
+    return _friere(
+        db, validierung_id=vid, herkunft="pipeline", symbol=symbol,
+        strategie=strategie, parameter=parameter, urteil=urteil,
+        pruefpass=pruefpass, zeitrahmen=zeitrahmen,
+    )
+
+
+def friere_im_bericht(
+    db: Facts, *, symbol: str, strategie: str, parameter: dict[str, Any],
+    urteil: str, pruefpass: dict[str, Any], zeitrahmen: str = "M15",
+) -> int | None:
+    """Friert einen Kandidaten des Strategie-Berichts ohne Validierung ein.
+
+    Der Bericht speichert keine Validierung. Der Kandidat wird über Symbol,
+    Strategie, Datenfingerabdruck, Parameter-Hash und Strategieversion
+    identifiziert; ein zweiter Lauf auf derselben Basis erzeugt keinen neuen
+    Eintrag. Der erste Einfrierzeitpunkt und das erste Urteil bleiben stehen.
+    """
+    if not symbol or not strategie:
+        raise ValueError("symbol und strategie fehlen")
+    parameter = dict(parameter or {})
+    fingerabdruck, _daten_bis, version = _beleg(pruefpass)
+    vorhanden = db.schatten_kandidat_nach_schluessel(
+        str(symbol), str(strategie), fingerabdruck,
+        parameter_hash(parameter), version,
+    )
+    if vorhanden is not None:
+        return int(vorhanden["id"])
+    return _friere(
+        db, validierung_id=None, herkunft="bericht", symbol=symbol,
+        strategie=strategie, parameter=parameter, urteil=urteil,
+        pruefpass=pruefpass, zeitrahmen=zeitrahmen,
     )
 
 
@@ -416,9 +480,11 @@ def _zeile(kandidat: dict[str, Any]) -> dict[str, Any]:
             and benchmark is not None and rendite is not None
             and float(rendite) > float(benchmark)
         )
+    vid = kandidat.get("validierung_id")
     return {
         "id": int(kandidat["id"]),
-        "validierung_id": int(kandidat.get("validierung_id") or 0),
+        "validierung_id": None if vid is None else int(vid),
+        "herkunft": str(kandidat.get("herkunft") or "pipeline"),
         "eingefroren_am": str(kandidat.get("eingefroren_am") or ""),
         "symbol": str(kandidat.get("symbol") or ""),
         "strategie": str(kandidat.get("strategie") or ""),
@@ -463,7 +529,8 @@ def bericht(db: Facts) -> dict[str, Any]:
             "keine Menge, keine Auswahl und keine Risikogrenze wird geändert. Die "
             "Prüfregeln standen vor dem ersten Schatten-Trade fest; ein fertiger "
             "Kandidat wird nicht neu gerechnet. Ein Kandidat ohne gewählten "
-            "Parameter wird nicht vorwärts ausgewertet."
+            "Parameter wird nicht vorwärts ausgewertet. Kandidaten des "
+            "Strategie-Berichts haben keine Validierung."
         ),
         "regeln": regeln(),
         "zusammenfassung": {
@@ -471,6 +538,12 @@ def bericht(db: Facts) -> dict[str, Any]:
             "offen": sum(1 for k in kandidaten if k["status"] == "offen"),
             "ohne_parameter": sum(
                 1 for k in kandidaten if k["status"] == STATUS_OHNE_PARAMETER
+            ),
+            "pipeline_kandidaten": sum(
+                1 for k in kandidaten if k["herkunft"] == "pipeline"
+            ),
+            "bericht_kandidaten": sum(
+                1 for k in kandidaten if k["herkunft"] == "bericht"
             ),
             "weiter": sum(1 for k in kandidaten if k["status"] == "weiter"),
             "fertig": sum(1 for k in kandidaten if k["status"] == "fertig"),

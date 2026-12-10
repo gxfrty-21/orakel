@@ -404,6 +404,130 @@ def test_pipeline_friert_jede_bewertete_strategie_ein(
     assert zeilen[0]["urteil"] == "bestanden"
 
 
+def test_bericht_kandidat_ohne_validierung_und_verknuepfung(cfg, kerzen):
+    db = Facts(cfg.db_pfad)
+    db.kerzen_speichern_df(SYMBOL, RAHMEN, kerzen)
+    version = strategie_version(_teststrategie())
+    pruefpass = {"daten_fingerabdruck": _fingerabdruck(kerzen),
+                 "daten_bis": _bis(kerzen, 400),
+                 "strategie_version": version}
+
+    kid = sb.friere_im_bericht(
+        db, symbol=SYMBOL, strategie="test", parameter=PARAMETER,
+        urteil="bestanden", pruefpass=pruefpass, zeitrahmen=RAHMEN,
+    )
+
+    zeile = db.schatten_kandidaten()[0]
+    assert kid == zeile["id"]
+    assert zeile["validierung_id"] is None
+    assert zeile["herkunft"] == "bericht"
+    assert zeile["status"] == "offen"
+    assert json.loads(zeile["parameter"]) == PARAMETER
+
+    wieder = sb.friere_im_bericht(
+        db, symbol=SYMBOL, strategie="test", parameter=PARAMETER,
+        urteil="abgelehnt", pruefpass=pruefpass, zeitrahmen=RAHMEN,
+    )
+    assert wieder == kid
+    assert len(db.schatten_kandidaten()) == 1
+    assert db.schatten_kandidaten()[0]["urteil"] == "bestanden"
+
+    vid = db.validierung_speichern(
+        SYMBOL, "test", SCHLUESSEL, PARAMETER, "abgelehnt", "Teststrategie",
+        {"gruende": []}, lauf="L1", zeitrahmen=RAHMEN,
+    )
+    verknuepft = sb.friere_ein(
+        db, validierung_id=vid, symbol=SYMBOL, strategie="test",
+        parameter=PARAMETER, urteil="abgelehnt", pruefpass=pruefpass,
+        zeitrahmen=RAHMEN,
+    )
+
+    assert verknuepft == kid
+    zeile = db.schatten_kandidat_nach_validierung(vid)
+    assert zeile["validierung_id"] == vid
+    assert zeile["herkunft"] == "bericht"
+    assert zeile["urteil"] == "bestanden"
+    assert len(db.schatten_kandidaten()) == 1
+
+
+def test_bericht_kandidat_wird_vorwaerts_ausgewertet(cfg, kerzen):
+    db = Facts(cfg.db_pfad)
+    db.kerzen_speichern_df(SYMBOL, RAHMEN, kerzen)
+    kid = sb.friere_im_bericht(
+        db, symbol=SYMBOL, strategie="test", parameter=PARAMETER,
+        urteil="abgelehnt",
+        pruefpass={"daten_fingerabdruck": _fingerabdruck(kerzen),
+                   "daten_bis": _bis(kerzen, 400),
+                   "strategie_version": strategie_version(_teststrategie())},
+        zeitrahmen=RAHMEN,
+    )
+    kandidat = db.schatten_kandidaten()[0]
+
+    zeile = sb.bewerte_kandidat(
+        db, kandidat, cfg, RisikoGrenzen.aus_config(cfg),
+        strategie=_teststrategie(),
+    )
+
+    assert zeile["trades"] == 25
+    assert zeile["status"] == "fertig"
+    assert zeile["validierung_id"] is None
+    assert zeile["herkunft"] == "bericht"
+    assert db.schatten_trades(kid)
+
+
+def test_bericht_zaehlt_quellen(cfg, kerzen):
+    db = Facts(cfg.db_pfad)
+    _kandidat(db, kerzen)
+    sb.friere_im_bericht(
+        db, symbol=SYMBOL, strategie="test", parameter={"x": 2},
+        urteil="bestanden",
+        pruefpass={"daten_fingerabdruck": "b" * 64,
+                   "daten_bis": _bis(kerzen, 400),
+                   "strategie_version": "v2"},
+        zeitrahmen=RAHMEN,
+    )
+
+    bericht = sb.bericht(db)
+
+    assert bericht["zusammenfassung"]["pipeline_kandidaten"] == 1
+    assert bericht["zusammenfassung"]["bericht_kandidaten"] == 1
+    assert bericht["kandidaten"][1]["validierung_id"] is None
+    assert bericht["kandidaten"][1]["herkunft"] == "bericht"
+
+
+def test_erstes_urteil_entscheidet_ueber_falschnegativ(cfg, kerzen):
+    db = Facts(cfg.db_pfad)
+    db.kerzen_speichern_df(SYMBOL, RAHMEN, kerzen)
+    pruefpass = {"daten_fingerabdruck": _fingerabdruck(kerzen),
+                 "daten_bis": _bis(kerzen, 400),
+                 "strategie_version": strategie_version(_teststrategie())}
+    kid = sb.friere_im_bericht(
+        db, symbol=SYMBOL, strategie="test", parameter=PARAMETER,
+        urteil="bestanden", pruefpass=pruefpass, zeitrahmen=RAHMEN,
+    )
+    vid = db.validierung_speichern(
+        SYMBOL, "test", SCHLUESSEL, PARAMETER, "abgelehnt", "Teststrategie",
+        {"gruende": []}, lauf="L1", zeitrahmen=RAHMEN,
+    )
+    sb.friere_ein(
+        db, validierung_id=vid, symbol=SYMBOL, strategie="test",
+        parameter=PARAMETER, urteil="abgelehnt", pruefpass=pruefpass,
+        zeitrahmen=RAHMEN,
+    )
+    kennzahlen = {"profit_factor": 2.0, "rendite_pct": 5.0, "trades": 25}
+    db.schatten_kandidat_aktualisieren(
+        kid, status="fertig", trades=25,
+        kennzahlen=json.dumps(kennzahlen), benchmark_pct=1.0,
+        begruendung="fertig", ausgewertet_am=jetzt(),
+    )
+
+    bericht = sb.bericht(db)
+
+    assert db.schatten_kandidaten()[0]["urteil"] == "bestanden"
+    assert bericht["zusammenfassung"]["abgelehnt_fertig"] == 0
+    assert bericht["zusammenfassung"]["falschnegativrate_pct"] is None
+
+
 def test_bericht_zaehlt_ohne_parameter_getrennt(cfg, kerzen):
     db = Facts(cfg.db_pfad)
     _kandidat(db, kerzen)
@@ -518,6 +642,73 @@ def test_pipeline_friert_auch_ohne_parameter_ein(
 
     assert gesehen["parameter"] == {}
     assert gesehen["urteil"] == "zu wenig Daten"
+
+
+def test_migration_0020_erhaelt_pipeline_und_entfernt_bericht_bei_downgrade(
+    tmp_path,
+):
+    from orakel.kern import migrationen
+
+    pfad = tmp_path / "stand19.db"
+    migrationen.anwenden(pfad, bis=19)
+    with sqlite3.connect(pfad) as c:
+        c.execute(
+            "INSERT INTO schatten_kandidaten(validierung_id,eingefroren_am,"
+            "symbol,strategie,zeitrahmen,parameter,parameter_hash,"
+            "strategie_version,daten_fingerabdruck,daten_bis,urteil,regeln,"
+            "status,trades,kennzahlen,benchmark_pct,ausgewertet_am,begruendung)"
+            " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            (1, "2026-01-01T00:00:00+00:00", SYMBOL, "test", RAHMEN,
+             '{"x": 1}', "h", "v1", "a", "2026-01-01 00:00:00", "fertig",
+             "{}", "fertig", 25, "{}", 1.5,
+             "2026-02-01T00:00:00+00:00", "ok"),
+        )
+        c.execute(
+            "INSERT INTO schatten_trades(kandidat_id,quelle,einstieg,ausstieg,"
+            "stueck,netto,rendite_pct,grund,bars)"
+            " VALUES (?,?,?,?,?,?,?,?,?)",
+            (1, "schatten", "2026-01-02 00:00:00", "2026-01-02 01:00:00",
+             1.0, 2.0, 1.0, "Signal", 4),
+        )
+
+    assert migrationen.anwenden(pfad)["angewendet"] == [20]
+    with sqlite3.connect(pfad) as c:
+        assert c.execute(
+            "SELECT herkunft FROM schatten_kandidaten"
+        ).fetchone()[0] == "pipeline"
+        c.execute(
+            "INSERT INTO schatten_kandidaten(validierung_id,herkunft,"
+            "eingefroren_am,symbol,strategie,zeitrahmen,parameter,"
+            "parameter_hash,strategie_version,daten_fingerabdruck,daten_bis,"
+            "urteil,regeln,status,trades,kennzahlen,benchmark_pct,"
+            "ausgewertet_am,begruendung)"
+            " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            (None, "bericht", "2026-01-01T00:00:00+00:00", SYMBOL, "test",
+             RAHMEN, "{}", "h2", "v1", "b", "2026-01-01 00:00:00",
+             "abgelehnt", "{}", "offen", 0, "{}", None, None, ""),
+        )
+        c.execute(
+            "INSERT INTO schatten_trades(kandidat_id,quelle,einstieg,ausstieg,"
+            "stueck,netto,rendite_pct,grund,bars)"
+            " VALUES (?,?,?,?,?,?,?,?,?)",
+            (2, "schatten", "2026-01-02 00:00:00", "2026-01-02 01:00:00",
+             1.0, 2.0, 1.0, "Signal", 4),
+        )
+
+    ergebnis = migrationen.zurueckrollen(pfad, bis=19)
+
+    assert 20 in ergebnis["zurueckgerollt"]
+    with sqlite3.connect(pfad) as c:
+        assert c.execute(
+            "SELECT COUNT(*) FROM schatten_kandidaten"
+        ).fetchone()[0] == 1
+        zeile = c.execute(
+            "SELECT validierung_id, status FROM schatten_kandidaten"
+        ).fetchone()
+        assert zeile == (1, "fertig")
+        assert c.execute(
+            "SELECT COUNT(*) FROM schatten_trades"
+        ).fetchone()[0] == 1
 
 
 def test_migration_0019_erhaelt_bestehende_kandidaten_und_trades(tmp_path):

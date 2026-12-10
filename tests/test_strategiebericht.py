@@ -119,6 +119,34 @@ def test_bericht_nennt_den_h1_zeitrahmen_in_json_und_markdown(cfg, tmp_path):
     assert "Zeitrahmen: **H1**" in md_pfad.read_text(encoding="utf-8")
 
 
+def test_bericht_friert_kandidaten_ohne_validierung_ein(cfg):
+    db = Facts(cfg.db_pfad)
+    df = synthetische_kerzen("TEST", kerzen=700, seed=7)
+    db.kerzen_speichern_df("TEST", "M15", df)
+
+    bericht = erstelle_bericht(
+        {"TEST": df}, cfg, RisikoGrenzen.aus_config(cfg),
+        quelle="Test", commit="0" * 40, db=db, lauf="L1",
+    )
+
+    kandidaten = db.schatten_kandidaten()
+    assert len(kandidaten) == len(bericht["kandidaten"]) == 5
+    assert all(k["validierung_id"] is None for k in kandidaten)
+    assert all(k["herkunft"] == "bericht" for k in kandidaten)
+    assert bericht["zusammenfassung"]["schattenkandidaten"] == 5
+    assert bericht["zusammenfassung"]["schattenfehler"] == 0
+    with db.conn() as c:
+        assert c.execute("SELECT COUNT(*) FROM validierungen").fetchone()[0] == 0
+
+    zweit = erstelle_bericht(
+        {"TEST": df}, cfg, RisikoGrenzen.aus_config(cfg),
+        quelle="Test", commit="0" * 40, db=db, lauf="L2",
+    )
+
+    assert len(db.schatten_kandidaten()) == 5
+    assert zweit["zusammenfassung"]["schattenkandidaten"] == 5
+
+
 def test_kaufen_halten_rechnet_ueber_den_zeitraum():
     df = pd.DataFrame({"ts": ["a", "b", "c"], "close": [100.0, 110.0, 120.0]})
 
@@ -162,6 +190,7 @@ def test_markdown_nennt_vergleich_und_einordnung(bericht):
     assert "Kaufen" not in text or "K&H" in text
     assert "Bonferroni" in text
     assert "keine Marktaussage" in text
+    assert "Schattenbuch" in text
     for eintrag in bericht["kandidaten"]:
         assert eintrag["strategie"] in text
 
