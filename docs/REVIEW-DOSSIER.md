@@ -555,7 +555,7 @@ Größte Python-Dateien:
 | `tests/test_schattenbuch.py` | 909 |
 | `orakel/company/learning.py` | 907 |
 | `tests/test_company.py` | 811 |
-| `orakel/sekretariat.py` | 783 |
+| `orakel/sekretariat.py` | 792 |
 | `tests/test_review_paket.py` | 768 |
 
 Die beiden Paketskripte haben 1.312 (`scripts/baue_review_paket.py`) und
