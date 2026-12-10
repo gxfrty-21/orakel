@@ -1,7 +1,7 @@
 # Review-Dossier Orakel
 
 **Stand:** 10. Dezember 2026, Windows-Messstand auf dem Arbeitsstand dieses
-Pull Requests; `main` steht auf `63dcacf` (Merge-Commit aus PR #388). Die
+Pull Requests; `main` steht auf `d33a7ff` (Merge-Commit aus PR #390). Die
 Linux-Coverage ist im Coverage-Job von PR #389 gemessen.
 **Zweck:** Eine externe KI soll das Repository realistisch einschätzen und die
 schwächsten Bereiche identifizieren. Dieses Dossier liefert dafür Architektur,
@@ -437,7 +437,7 @@ Details: [ARCHITEKTUR-KERN.md](ARCHITEKTUR-KERN.md).
 | Betriebssystem | Windows 11 (Build 10.0.26300), AMD64 |
 | Python | 3.12.10 im lokalen `.venv` |
 | CPUs | 14 |
-| Messzeitpunkt | 10.12.2026, Windows lokal und Linux im Coverage-Job von PR #390 gemessen |
+| Messzeitpunkt | 10.12.2026, Windows lokal und Linux im Coverage-Job von PR #394 gemessen |
 | Suite | 1.259 Tests, 264,70 s Wanduhrzeit (Lauf mit Coverage) |
 | Datenbank | SQLite, WAL, ein schreibender Prozess |
 
@@ -449,7 +449,7 @@ oder Produktion.
 Alle Werte wurden am 10.12.2026 mit den Befehlen aus Abschnitt 8 auf dem
 Arbeitsstand dieses Pull Requests erhoben. Der Windows-Wert stammt aus dem
 lokalen Lauf mit JUnit- und Coverage-Bericht; der Linux-Wert aus dem
-Coverage-Job von PR #390. Coverage zählt Statements, nicht Verhalten.
+Coverage-Job von PR #394. Coverage zählt Statements, nicht Verhalten.
 
 ### 4.1 Tests und Coverage
 
@@ -458,13 +458,13 @@ Coverage-Job von PR #390. Coverage zählt Statements, nicht Verhalten.
 | Tests | **1.259 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
 | Testdateien | 101 |
 | Statements gesamt (`orakel/` + `scripts/`) | 20.275 |
-| Coverage gesamt (Linux/CI) | **81,00 %** |
+| Coverage gesamt (Linux/CI) | **81,09 %** |
 | Coverage gesamt (Windows/lokal) | **81,11 %** |
 | Coverage der vier Kernmodule zusammen | **93,74 %** |
 | CI-Untergrenze Kern | 85 % |
 | Skip-/Xfail-Marker in Tests | 0 |
 
-Die Linux-Coverage ist im CI gemessen (81,00 %, Coverage-Job von PR #390),
+Die Linux-Coverage ist im CI gemessen (81,09 %, Coverage-Job von PR #394),
 der Windows-Wert lokal auf dem aktuellen Arbeitsstand (81,11 %). Die kleine
 Differenz ist plattformbedingt und selbst ein Prüfpunkt; geprüft wird der zur
 Laufzeit passende Wert.
