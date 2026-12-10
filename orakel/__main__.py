@@ -1021,6 +1021,51 @@ def cmd_paper_nachweis(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_familie(args: argparse.Namespace) -> int:
+    """Wertet die Familien aus den gespeicherten Validierungen aus."""
+    from .familie import bericht
+
+    cfg = _cfg(args.config)
+    db_pfad = Path(args.db) if args.db else cfg.db_pfad
+    if not db_pfad.is_file():
+        print(f"FEHLER Datenbank nicht gefunden: {db_pfad}", file=sys.stderr)
+        return 2
+    db = Facts(db_pfad)
+    try:
+        ergebnis = bericht(db)
+    except (OSError, ValueError, sqlite3.Error) as fehler:
+        print(f"FEHLER Familienregister: {fehler}", file=sys.stderr)
+        return 2
+
+    if args.json:
+        print(json.dumps(ergebnis, ensure_ascii=True, indent=2))
+        return 0
+    _utf8_ausgabe()
+    z = ergebnis["zusammenfassung"]
+    print("Familienregister - Auswertung aus gespeicherten Validierungen, "
+          "keine Orderaenderung")
+    print(f"Familien {z['familien']}: {z['validierungen']} Validierungen, "
+          f"{z['bestanden']} bestanden, {z['abgelehnt']} abgelehnt; "
+          f"ohne Pruefpass {z['ohne_pruefpass']}, "
+          f"ohne Zeitrahmen {z['ohne_zeitrahmen']}")
+    if not ergebnis["familien"]:
+        print("Keine belegte Familie in der Datenbank.")
+        return 0
+    print(f"{'Symbol':<8} {'TF':<4} {'Daten von':<19} {'bis':<19} {'Kand.':>6} "
+          f"{'Strat.':>6} {'OK':>4} {'Abw.':>5} {'max PF':>7}")
+    for familie in ergebnis["familien"]:
+        pf = familie["hoechster_profit_factor"]
+        print(f"{familie['symbol'][:8]:<8} {familie['zeitrahmen'][:4]:<4} "
+              f"{familie['daten_von'][:19]:<19} {familie['daten_bis'][:19]:<19} "
+              f"{familie['kandidaten']:>6} {familie['strategien']:>6} "
+              f"{familie['bestanden']:>4} {familie['abgelehnt']:>5} "
+              f"{'-' if pf is None else f'{pf:.2f}':>7}")
+    print("Hinweis: Eine Familie ist Symbol x Zeitrahmen x Datenzeitraum. Die "
+          "Auswertung liest nur validierungen; Orders, Auswahl und Grenzen "
+          "bleiben unveraendert.")
+    return 0
+
+
 def cmd_schattenbuch(args: argparse.Namespace) -> int:
     """Wertet eingefrorene Schattenkandidaten vorwärts aus."""
     from .schattenbuch import bewerte_alle, bericht
@@ -1431,6 +1476,16 @@ def main(argv: list[str] | None = None) -> int:
     pn.add_argument("--json", action="store_true",
                     help="vollständige Ausgabe als JSON")
     pn.set_defaults(func=cmd_paper_nachweis)
+
+    fa = sub.add_parser(
+        "familie",
+        help="Familien aus gespeicherten Validierungen auswerten",
+    )
+    fa.add_argument("--db", default=None,
+                    help="Datenbank (Standard: config.toml/ORAKEL_DB_PFAD)")
+    fa.add_argument("--json", action="store_true",
+                    help="vollständige Ausgabe als JSON")
+    fa.set_defaults(func=cmd_familie)
 
     sb = sub.add_parser(
         "schattenbuch",

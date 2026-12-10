@@ -1,8 +1,8 @@
 # Review-Dossier Orakel
 
-**Stand:** 9. Dezember 2026, Windows-Messstand und Linux-CI-Coverage auf
-`main` (Merge-Commit `21ac614` aus PR #384); der Windows-Messlauf entstand
-auf dem Arbeitsstand dieses Pull Requests.
+**Stand:** 10. Dezember 2026, Windows-Messstand auf dem Arbeitsstand dieses
+Pull Requests; `main` steht auf `20447eb` (Merge-Commit aus PR #385). Der
+Linux-CI-Wert wird im Coverage-Job dieses Pull Requests gemessen.
 **Zweck:** Eine externe KI soll das Repository realistisch einschätzen und die
 schwächsten Bereiche identifizieren. Dieses Dossier liefert dafür Architektur,
 Randbedingungen, gemessene Zahlen, Dateipfade und konkrete Prüfaufträge.
@@ -283,6 +283,20 @@ belegte Kandidatenliste, keine feststehende Wahrheit. Prüfe sie gegen den Code.
 > Dateien (199 Python-, 97 Testdateien). Der Linux-CI-Wert wird im Coverage-Job
 > dieses Pull Requests gemessen.
 
+> **Nachtrag 10.12.2026 (Familienregister):** `orakel/familie.py` wertet
+> `validierungen` familienweise aus: Symbol × Zeitrahmen × Datenzeitraum. Es
+> zählt belegte Zeilen mit vollständigem Prüfpass, Kandidaten, Strategien,
+> Urteile sowie die Vielfalt von Datenfingerabdrücken, Config-Hashes und
+> Strategieversionen; dazu nennt es den höchsten Profit Factor des
+> Walk-Forward-Teils mit seinem Kandidaten. `python -m orakel familie` liest
+> nur und schreibt keine Zeile in `validierungen`, `trades`, `entscheide` oder
+> `auswahl`. Zeilen ohne Prüfpass oder Zeitrahmen werden übersprungen und
+> separat gezählt; das Register ersetzt keine Mehrfachtest-Korrektur. Lokal
+> unter Windows gemessen: 1.210 bestandene Tests, 19.578 Statements, 80,83 %
+> Coverage, 93,74 % in den vier Kernmodulen, 60.939 Python-Zeilen und 396
+> versionierte Dateien (201 Python-, 98 Testdateien). Der Linux-CI-Wert wird
+> im Coverage-Job dieses Pull Requests gemessen.
+
 ## 0. Auftrag an die reviewende KI
 
 Lies zuerst dieses Dossier, dann die in Abschnitt 7 genannten Dateien. Bewerte
@@ -355,8 +369,8 @@ Details: [ARCHITEKTUR-KERN.md](ARCHITEKTUR-KERN.md).
 | Betriebssystem | Windows 11 (Build 10.0.26300), AMD64 |
 | Python | 3.12.10 im lokalen `.venv` |
 | CPUs | 14 |
-| Messzeitpunkt | 09.12.2026, Windows lokal auf dem Arbeitsstand dieses Pull Requests; Linux-CI-Wert aus dem Coverage-Job dieses Pull Requests |
-| Suite | 1.198 Tests, 254,07 s Wanduhrzeit (Lauf mit Coverage) |
+| Messzeitpunkt | 10.12.2026, Windows lokal auf dem Arbeitsstand dieses Pull Requests; Linux-CI-Wert wird im Coverage-Job dieses Pull Requests gemessen |
+| Suite | 1.210 Tests, 269,58 s Wanduhrzeit (Lauf mit Coverage) |
 | Datenbank | SQLite, WAL, ein schreibender Prozess |
 
 Die Laufzeit ist maschinen- und cacheabhängig. Sie ist keine Zusage für CI
@@ -364,28 +378,30 @@ oder Produktion.
 
 ## 4. Gemessene Fakten
 
-Alle Werte wurden am 09.12.2026 mit den Befehlen aus Abschnitt 8 auf dem
+Alle Werte wurden am 10.12.2026 mit den Befehlen aus Abschnitt 8 auf dem
 Arbeitsstand dieses Pull Requests erhoben. Der Windows-Wert stammt aus dem
-lokalen Lauf mit JUnit- und Coverage-Bericht, der Linux-CI-Wert aus dem
-Coverage-Job dieses Pull Requests. Coverage zählt Statements, nicht Verhalten.
+lokalen Lauf mit JUnit- und Coverage-Bericht; der Linux-Wert wird im
+Coverage-Job dieses Pull Requests gemessen. Coverage zählt Statements, nicht
+Verhalten.
 
 ### 4.1 Tests und Coverage
 
 | Kennzahl | Wert |
 |---|---|
-| Tests | **1.198 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
-| Testdateien | 97 |
-| Statements gesamt (`orakel/` + `scripts/`) | 19.454 |
-| Coverage gesamt (Linux/CI) | **80,73 %** |
-| Coverage gesamt (Windows/lokal) | **80,75 %** |
+| Tests | **1.210 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
+| Testdateien | 98 |
+| Statements gesamt (`orakel/` + `scripts/`) | 19.578 |
+| Coverage gesamt (Linux/CI) | **80,73 %** (letzter Stand; neuer Wert aus dem CI dieses PR) |
+| Coverage gesamt (Windows/lokal) | **80,83 %** |
 | Coverage der vier Kernmodule zusammen | **93,74 %** |
 | CI-Untergrenze Kern | 85 % |
 | Skip-/Xfail-Marker in Tests | 0 |
 
-Die Linux-Coverage ist der gemessene CI-Stand (80,73 %), der Windows-Wert
-lokal auf dem aktuellen Arbeitsstand (80,75 %). Die kleine Differenz ist
-plattformbedingt und selbst ein Prüfpunkt; geprüft wird der zur Laufzeit
-passende Wert.
+Die Linux-Coverage steht noch auf dem letzten gemessenen CI-Stand (80,73 %);
+der neue Wert wird im Coverage-Job dieses Pull Requests gemessen. Der
+Windows-Wert ist lokal auf dem aktuellen Arbeitsstand gemessen (80,83 %). Die
+kleine Differenz ist plattformbedingt und selbst ein Prüfpunkt; geprüft wird
+der zur Laufzeit passende Wert.
 
 Kernmodule im Einzelnen:
 
@@ -426,7 +442,7 @@ Drei Dateien mit mindestens 40 Statements liegen unter 50 % Coverage.
 |---|---|
 | `ruff check .` | **All checks passed** (Exit 0) |
 | `mypy` | **Success: no issues found in 6 source files** (Exit 0) |
-| Doku-Prüfung | **OK**: 45 Dateien inkl. diesem Dossier, 131 relative Links, 10 Ankerlinks, 313 Backtick-Pfade, 12 datierte Dokumente ohne Pfadprüfung, 0 Befunde |
+| Doku-Prüfung | **OK**: 45 Dateien inkl. diesem Dossier, 131 relative Links, 10 Ankerlinks, 315 Backtick-Pfade, 12 datierte Dokumente ohne Pfadprüfung, 0 Befunde |
 | `git diff --check` | Exit 0 |
 
 Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
@@ -446,10 +462,10 @@ Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
 
 | Kennzahl | Wert |
 |---|---|
-| Versionierte Dateien (Mess-Commit) | 394 |
-| Python-Dateien | 199 |
-| Python-Zeilen | 60.421 |
-| Testdateien | 97 |
+| Versionierte Dateien (Mess-Commit) | 396 |
+| Python-Dateien | 201 |
+| Python-Zeilen | 60.939 |
+| Testdateien | 98 |
 | JavaScript-Dateien (`.js`) / ES-Module (`.mjs`) | 26 / 16 |
 | CSS / HTML | 10 / 11 (von den 11 HTML-Dateien sind 10 Test-Fixtures unter `tests/fixtures/crawler_site/`; Anwendungscode ist nur `orakel/web/static/index.html`) |
 | SQL-Migrationen | 36 (18 hoch, 18 zurück) |
@@ -466,7 +482,7 @@ Größte Python-Dateien:
 |---|---:|
 | `orakel/kern/db.py` | 1.971 |
 | `scripts/transport_client.py` | 1.349 |
-| `orakel/__main__.py` | 1.496 |
+| `orakel/__main__.py` | 1.551 |
 | `scripts/baue_review_paket.py` | 1.312 |
 | `tests/test_data.py` | 1.218 |
 | `orakel/web.py` | 1.088 |
@@ -504,9 +520,9 @@ Längste Funktionen (nur `orakel/`):
 - PR #312 ergänzte die Prüfung deutscher Testzahlen, PR #314 die Messwerte im
   Dossier und PR #315 den Coverage-Bericht im CI; der letzte Check-Lauf steht
   im jeweiligen Pull Request.
-- Offene GitHub-Issues: **keine** (Stand 09.12.2026).
+- Offene GitHub-Issues: **keine** (Stand 10.12.2026).
 - Der aktuelle Messstand liegt auf `main`, dem Stand nach den Merges #379
-  bis #384 (zuletzt `21ac614`); die Check-Runs dazu stehen in den Pull
+  bis #385 (zuletzt `20447eb`); die Check-Runs dazu stehen in den Pull
   Requests. Der frühere Mess-Commit `67153fb` liegt auf `main`, `f3298d4`
   auf dem Branch `feature/trade-panel-verlauf`.
 
@@ -748,8 +764,8 @@ Linux/macOS im Projekt:
 git diff --check
 ```
 
-Erwartete Größenordnung auf dieser Maschine: 1.198 Tests in rund 254 s,
-Gesamt-Coverage 80,75 % unter Windows, Kern 93,74 %; der Linux-CI-Wert dieses
+Erwartete Größenordnung auf dieser Maschine: 1.210 Tests in rund 270 s,
+Gesamt-Coverage 80,83 % unter Windows, Kern 93,74 %; der Linux-CI-Wert dieses
 Arbeitsstands wird im Coverage-Job nachgemessen.
 Die Dossier-Prüfung meldet `Dossier-Zahlen OK`; sie vergleicht Testzahl,
 Python-Zeilen, versionierte Dateien und die Strukturzahlen aus Abschnitt 4.3

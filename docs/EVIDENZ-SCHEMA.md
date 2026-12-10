@@ -7,7 +7,9 @@ Holdout-Protokoll und Paper-Nachweis sind mit den Migrationen
 `0015_evidenz.sql`, `0016_holdout.sql` und `0017_paper_nachweis.sql` umgesetzt.
 Das Schattenbuch ist mit `0018_schattenbuch.sql` **teilweise** umgesetzt: S1
 gilt nur für gespeicherte Pipeline-Urteile mit gewähltem Parameter
-(Abschnitt 7.4).
+(Abschnitt 7.4). Das Forschungsregister/Familie ist als Auswertung der
+gespeicherten Validierungen umgesetzt (Abschnitt 2.1); es braucht keine eigene
+Tabelle.
 
 ## 1. Zweck
 
@@ -43,6 +45,29 @@ nicht `order_freigabe`.
   sind. Keine Order, keine Auswahlwirkung.
 - **Paper-Nachweis:** vorab registrierte sequenzielle Prüfung der tatsächlichen
   Paper-Ergebnisse mit kontrollierter Fehlerwahrscheinlichkeit.
+
+### 2.1 Familienregister
+
+`python -m orakel familie [--json]` wertet `validierungen` familienweise aus.
+Eine Familie ist Symbol × Zeitrahmen × Datenzeitraum (`daten_von` bis
+`daten_bis`). Die Auswertung zählt je Familie:
+
+- Validierungen mit vollständigem Prüfpass (Abschnitt 3.1),
+- verschiedene Kandidaten (`schluessel`) und Strategien,
+- Urteile (`bestanden`, `abgelehnt`, `sonstige`),
+- verschiedene Datenfingerabdrücke, Config-Hashes und Strategieversionen,
+- den höchsten Profit Factor mit seinem Kandidaten.
+
+Der Profit Factor stammt aus dem Walk-Forward-Testteil (`out_of_sample`);
+fehlt dieser ganz, aus `gesamt`. Er ist eine Beschreibung, keine Auswahl und
+keine neue Schwelle. Zeilen ohne vollständigen Prüfpass oder ohne Zeitrahmen
+zählen als übersprungen. Die Auswertung schreibt keine Zeile in
+`validierungen`, `trades`, `entscheide` oder `auswahl`: keine Order, keine
+Änderung an der Auswahl und keine Risikogrenze.
+
+Das Register macht sichtbar, wie viele Parameterkombinationen auf derselben
+Datenbasis geprüft wurden. Es ersetzt keine Mehrfachtest-Korrektur; die
+Prüfschwellen bleiben unverändert.
 
 ## 3. Datenmodell
 
@@ -449,7 +474,7 @@ Evidenz, kein Handelseingriff.
 |---|---|---|
 | Prüfpass | umgesetzt mit `0015_evidenz.sql` | keine |
 | Holdout-Protokoll | umgesetzt mit `0016_holdout.sql` | Prüfpass (Datenfingerabdruck) |
-| Forschungsregister/Familie | festgelegt in Abschnitt 2, Auswertung offen | Prüfpass |
+| Forschungsregister/Familie | umgesetzt mit `python -m orakel familie` (Auswertung aus `validierungen`, keine eigene Tabelle) | Prüfpass |
 | Schattenbuch | teilweise umgesetzt mit `0018_schattenbuch.sql`; S1 nur für Pipeline-Urteile mit Parameter | Prüfpass, reale Kerzen |
 | Paper-Nachweis | umgesetzt mit `0017_paper_nachweis.sql` | Prüfpass, Paper-Trades |
 
@@ -461,8 +486,9 @@ verwendet.
 ## 10. Prüfbefehle
 
 ```bash
-python -m pytest -q tests/test_evidenz.py tests/test_evidenz_cli.py tests/test_holdout.py tests/test_paper_nachweis.py tests/test_schattenbuch.py
+python -m pytest -q tests/test_evidenz.py tests/test_evidenz_cli.py tests/test_holdout.py tests/test_paper_nachweis.py tests/test_schattenbuch.py tests/test_familie.py
 python -m orakel validierung --pruefen 1 --db DB-PFAD
+python -m orakel familie --db DB-PFAD
 python -m orakel schattenbuch --db DB-PFAD
 python -m orakel paper-nachweis --db DB-PFAD
 python scripts/pruefe_doku.py
