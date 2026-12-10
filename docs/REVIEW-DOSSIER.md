@@ -2,7 +2,7 @@
 
 **Stand:** 10. Dezember 2026, Windows-Messstand auf dem Arbeitsstand dieses
 Pull Requests; `main` steht auf `dd4fc0e` (Merge-Commit aus PR #387). Die
-Linux-Coverage wird im Coverage-Job dieses Pull Requests gemessen.
+Linux-Coverage ist im Coverage-Job von PR #388 gemessen.
 **Zweck:** Eine externe KI soll das Repository realistisch einschätzen und die
 schwächsten Bereiche identifizieren. Dieses Dossier liefert dafür Architektur,
 Randbedingungen, gemessene Zahlen, Dateipfade und konkrete Prüfaufträge.
@@ -325,8 +325,7 @@ belegte Kandidatenliste, keine feststehende Wahrheit. Prüfe sie gegen den Code.
 > Risikogrenze ändert sich. Lokal unter Windows gemessen: 1.225 bestandene
 > Tests, 19.627 Statements, 80,89 % Coverage, 93,74 % in den vier
 > Kernmodulen, 61.592 Python-Zeilen und 400 versionierte Dateien (201
-> Python-, 98 Testdateien). Der Linux-CI-Wert wird im Coverage-Job dieses
-> Pull Requests gemessen.
+> Python-, 98 Testdateien). Im Linux-CI gemessen: 80,87 % Coverage.
 
 ## 0. Auftrag an die reviewende KI
 
@@ -412,7 +411,7 @@ oder Produktion.
 Alle Werte wurden am 10.12.2026 mit den Befehlen aus Abschnitt 8 auf dem
 Arbeitsstand dieses Pull Requests erhoben. Der Windows-Wert stammt aus dem
 lokalen Lauf mit JUnit- und Coverage-Bericht; der Linux-Wert aus dem
-Coverage-Job von PR #387. Coverage zählt Statements, nicht Verhalten.
+Coverage-Job von PR #388. Coverage zählt Statements, nicht Verhalten.
 
 ### 4.1 Tests und Coverage
 
@@ -421,17 +420,16 @@ Coverage-Job von PR #387. Coverage zählt Statements, nicht Verhalten.
 | Tests | **1.225 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
 | Testdateien | 98 |
 | Statements gesamt (`orakel/` + `scripts/`) | 19.627 |
-| Coverage gesamt (Linux/CI) | **80,85 %** |
+| Coverage gesamt (Linux/CI) | **80,87 %** |
 | Coverage gesamt (Windows/lokal) | **80,89 %** |
 | Coverage der vier Kernmodule zusammen | **93,74 %** |
 | CI-Untergrenze Kern | 85 % |
 | Skip-/Xfail-Marker in Tests | 0 |
 
-Der Windows-Wert ist lokal auf dem aktuellen Arbeitsstand gemessen (80,89 %);
-die Linux-Coverage wird im Coverage-Job dieses Pull Requests gemessen, bis
-dahin steht der Wert aus PR #387 (80,85 %). Die kleine Differenz ist
-plattformbedingt und selbst ein Prüfpunkt; geprüft wird der zur Laufzeit
-passende Wert.
+Die Linux-Coverage ist im CI gemessen (80,87 %, Coverage-Job von PR #388),
+der Windows-Wert lokal auf dem aktuellen Arbeitsstand (80,89 %). Die kleine
+Differenz ist plattformbedingt und selbst ein Prüfpunkt; geprüft wird der zur
+Laufzeit passende Wert.
 
 Kernmodule im Einzelnen:
 
@@ -795,8 +793,8 @@ git diff --check
 ```
 
 Erwartete Größenordnung auf dieser Maschine: 1.225 Tests in rund 293 s,
-Gesamt-Coverage 80,89 % unter Windows, Kern 93,74 %; der Linux-CI-Wert dieses
-Arbeitsstands wird im Coverage-Job nachgemessen.
+Gesamt-Coverage 80,89 % unter Windows, Kern 93,74 %; im Linux-CI gemessen:
+80,87 %.
 Die Dossier-Prüfung meldet `Dossier-Zahlen OK`; sie vergleicht Testzahl,
 Python-Zeilen, versionierte Dateien und die Strukturzahlen aus Abschnitt 4.3
 (Python-, Test- und JavaScript-Dateien). Abweichungen sind möglich und selbst
