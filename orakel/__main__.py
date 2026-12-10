@@ -1093,7 +1093,8 @@ def cmd_schattenbuch(args: argparse.Namespace) -> int:
     z = ergebnis["zusammenfassung"]
     print("Schattenbuch - eingefrorene Kandidaten, keine Orderaenderung")
     print(f"Kandidaten {z['kandidaten']}: offen {z['offen']}, "
-          f"weiter {z['weiter']}, fertig {z['fertig']}")
+          f"weiter {z['weiter']}, fertig {z['fertig']}, "
+          f"ohne Parameter {z['ohne_parameter']}")
     rate = z["falschnegativrate_pct"]
     print("Falschnegativrate: " + (
         "noch nicht berechenbar" if rate is None else f"{rate:.1f} %"
@@ -1102,7 +1103,7 @@ def cmd_schattenbuch(args: argparse.Namespace) -> int:
         print("Kein Schattenkandidat eingefroren.")
         return 0
     print(f"{'Symbol':<8} {'Strategie':<16} {'Eingefroren':<12} {'Trades':>6} "
-          f"{'PF':>6} {'Rendite':>8} {'Benchmark':>9} {'Status':<7} FN")
+          f"{'PF':>6} {'Rendite':>8} {'Benchmark':>9} {'Status':<16} FN")
     for kandidat in ergebnis["kandidaten"]:
         kz = kandidat["kennzahlen"]
         pf = kz.get("profit_factor")
@@ -1114,10 +1115,11 @@ def cmd_schattenbuch(args: argparse.Namespace) -> int:
               f"{'-' if pf is None else f'{float(pf):.2f}':>6} "
               f"{'-' if rendite is None else f'{float(rendite):.2f}':>8} "
               f"{'-' if benchmark is None else f'{float(benchmark):.2f}':>9} "
-              f"{kandidat['status']:<7} "
+              f"{kandidat['status']:<16} "
               f"{'ja' if fn else ('nein' if fn is False else '-')}")
     print("Hinweis: Das Schattenbuch schreibt nur schatten_kandidaten und "
-          "schatten_trades; Orders, Stops und Grenzen bleiben unveraendert.")
+          "schatten_trades; Orders, Stops und Grenzen bleiben unveraendert. "
+          "Kandidaten ohne Parameter werden nicht vorwaerts ausgewertet.")
     return 0
 
 

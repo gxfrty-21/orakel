@@ -724,19 +724,25 @@ class Facts:
         self, *, validierung_id: int, eingefroren_am: str, symbol: str,
         strategie: str, zeitrahmen: str, parameter: str, parameter_hash: str,
         strategie_version: str, daten_fingerabdruck: str, daten_bis: str,
-        urteil: str, regeln: str,
+        urteil: str, regeln: str, status: str = "offen",
     ) -> int:
-        """Friert einen Schattenkandidaten ein und liefert seine ID."""
+        """Friert einen Schattenkandidaten ein und liefert seine ID.
+
+        Für ein Urteil ohne gewählten Parameter setzt der Aufrufer
+        ``status='ohne_parameter'``; der Kandidat wird dann nie vorwärts
+        ausgewertet.
+        """
         with self.conn() as c:
             cur = c.execute(
                 "INSERT INTO schatten_kandidaten(validierung_id,eingefroren_am,"
                 "symbol,strategie,zeitrahmen,parameter,parameter_hash,"
-                "strategie_version,daten_fingerabdruck,daten_bis,urteil,regeln)"
-                " VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+                "strategie_version,daten_fingerabdruck,daten_bis,urteil,regeln,"
+                "status)"
+                " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
                 (int(validierung_id), str(eingefroren_am), str(symbol),
                  str(strategie), str(zeitrahmen), str(parameter), str(parameter_hash),
                  str(strategie_version), str(daten_fingerabdruck), str(daten_bis),
-                 str(urteil), str(regeln)),
+                 str(urteil), str(regeln), str(status)),
             )
             return int(cur.lastrowid or 0)
 

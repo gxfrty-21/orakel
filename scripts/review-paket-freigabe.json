@@ -591,6 +591,14 @@
       "ziel": "dateien/orakel/migrations/0018_schattenbuch.sql"
     },
     {
+      "quelle": "orakel/migrations/0019_schattenbuch_ohne_parameter.down.sql",
+      "ziel": "dateien/orakel/migrations/0019_schattenbuch_ohne_parameter.down.sql"
+    },
+    {
+      "quelle": "orakel/migrations/0019_schattenbuch_ohne_parameter.sql",
+      "ziel": "dateien/orakel/migrations/0019_schattenbuch_ohne_parameter.sql"
+    },
+    {
       "quelle": "orakel/migrations/0014_latenz.sql",
       "ziel": "dateien/orakel/migrations/0014_latenz.sql"
     },
