@@ -438,15 +438,15 @@ def _aktualisiere(
 class Schattenlauf:
     """Ergebnis eines Auswertungslaufs über Schattenkandidaten.
 
-    ``gesamt`` zählt alle eingefrorenen Kandidaten, ``rest`` die in diesem
-    Lauf nicht mehr geprüften offenen Kandidaten. ``abgebrochen`` sagt, ob
-    Zeit- oder Mengenbudget gegriffen hat.
+    ``gesamt`` zählt alle eingefrorenen Kandidaten mit ihren gespeicherten
+    Trades, ``rest`` die in diesem Lauf nicht mehr geprüften offenen
+    Kandidaten. ``rest == 0`` bedeutet: der Durchgang ist vollständig.
     """
 
     zeilen: list[dict[str, Any]]
     gesamt: int
+    trades: int
     rest: int
-    abgebrochen: bool
 
     @property
     def vollstaendig(self) -> bool:
@@ -457,22 +457,19 @@ def _bewerte_reihe(
     db: Facts, cfg: Config, kandidaten: list[dict[str, Any]], *,
     frist_sekunden: float | None, max_kandidaten: int | None,
     uhr: Callable[[], float],
-) -> tuple[list[dict[str, Any]], int, bool]:
+) -> tuple[list[dict[str, Any]], int]:
     """Bewertet eine Reihe und hält zwischen zwei Kandidaten das Budget ein."""
     grenzen = RisikoGrenzen.aus_config(cfg)
     zeilen: list[dict[str, Any]] = []
     rest = len(kandidaten)
-    abgebrochen = False
     beginn = uhr()
     for kandidat in kandidaten:
         if max_kandidaten is not None and len(zeilen) >= max_kandidaten:
-            abgebrochen = True
             break
         # Mindestens ein Kandidat je Aufruf: Ein aufgebrauchtes Budget soll
         # den Fortschritt über die Takte hinweg nicht ganz anhalten.
         if (frist_sekunden is not None and zeilen
                 and uhr() - beginn >= frist_sekunden):
-            abgebrochen = True
             break
         try:
             zeilen.append(bewerte_kandidat(db, kandidat, cfg, grenzen))
@@ -483,12 +480,12 @@ def _bewerte_reihe(
             )
             zeilen.append(_zeile(kandidat))
         rest -= 1
-    return zeilen, rest, abgebrochen
+    return zeilen, rest
 
 
 def bewerte_alle(db: Facts, cfg: Config) -> list[dict[str, Any]]:
     """Bewertet alle Kandidaten; ein Fehler stoppt die anderen nicht."""
-    zeilen, _rest, _abgebrochen = _bewerte_reihe(
+    zeilen, _rest = _bewerte_reihe(
         db, cfg, db.schatten_kandidaten(), frist_sekunden=None,
         max_kandidaten=None, uhr=time.monotonic,
     )
@@ -519,12 +516,16 @@ def bewerte_offene(
     offene.sort(key=lambda k: (str(k.get("ausgewertet_am") or ""), int(k["id"])))
     menge = None if max_kandidaten is None else max(1, int(max_kandidaten))
     frist = None if frist_sekunden is None else max(0.0, float(frist_sekunden))
-    zeilen, rest, abgebrochen = _bewerte_reihe(
+    zeilen, rest = _bewerte_reihe(
         db, cfg, offene, frist_sekunden=frist, max_kandidaten=menge,
         uhr=uhr or time.monotonic,
     )
+    # Nach dem Lauf neu lesen: Die aktualisierten Trade-Zahlen stehen in der
+    # Datenbank, und die Summe soll den ganzen Bestand abdecken, nicht nur den
+    # gerade geprüften Teil.
+    trades = sum(int(k.get("trades") or 0) for k in db.schatten_kandidaten())
     return Schattenlauf(
-        zeilen=zeilen, gesamt=len(alle), rest=rest, abgebrochen=abgebrochen,
+        zeilen=zeilen, gesamt=len(alle), trades=trades, rest=rest,
     )
 
 

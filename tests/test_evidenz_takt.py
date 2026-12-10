@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import threading
 from typing import Any
 
 import numpy as np
@@ -9,13 +10,22 @@ import pytest
 from orakel import evidenz_takt
 from orakel import paper_nachweis as pn
 from orakel import schattenbuch as sb
-from orakel.betrieb import Betrieb
+from orakel.betrieb import Betrieb, _kompakte_details
 from orakel.evidenz import fingerabdruck_aus_df, strategie_version
 from orakel.kern.db import Facts
 from orakel.kern.strategies import Strategie
 
 SYMBOL = "TEST"
 RAHMEN = "M15"
+
+
+@pytest.fixture(autouse=True)
+def _hintergrund_aufraeumen():
+    yield
+    lauf = evidenz_takt._LAEUFT
+    evidenz_takt._LAEUFT = None
+    if lauf is not None:
+        lauf.faden.join(10)
 
 
 def _fake(gerufen: list[str], name: str, wert: Any):
@@ -37,11 +47,12 @@ def _fakes(
 ) -> None:
     """Ersetzt alle drei Auswertungsteile und protokolliert ihre Reihenfolge."""
     zeilen = [] if kandidaten is None else kandidaten
+    trades = sum(int(k.get("trades") or 0) for k in zeilen)
     monkeypatch.setattr(
         evidenz_takt, "bewerte_offene",
         _fake(gerufen, "schatten",
-              sb.Schattenlauf(zeilen=zeilen, gesamt=len(zeilen), rest=rest,
-                              abgebrochen=rest > 0)))
+              sb.Schattenlauf(zeilen=zeilen, gesamt=len(zeilen), trades=trades,
+                              rest=rest)))
     monkeypatch.setattr(
         evidenz_takt, "paper_bericht",
         _fake(gerufen, "paper",
@@ -83,15 +94,18 @@ def _teststrategie() -> Strategie:
     return Strategie("test", "Teststrategie", 0, rechner)
 
 
-def _kandidat(db: Facts, kerzen: pd.DataFrame) -> Strategie:
+def _kandidat(
+    db: Facts, kerzen: pd.DataFrame, *,
+    parameter: dict | None = None, schluessel: str = "test|x=1",
+) -> Strategie:
     """Legt eine echte Validierung und einen eingefrorenen Kandidaten an."""
     strategie = _teststrategie()
-    parameter = {"x": 1}
+    parameter = {"x": 1} if parameter is None else parameter
     vorlauf = kerzen.iloc[:401].reset_index(drop=True)
     fingerabdruck = str(
         fingerabdruck_aus_df(vorlauf, SYMBOL, RAHMEN)["daten_fingerabdruck"])
     vid = db.validierung_speichern(
-        SYMBOL, "test", "test|x=1", parameter, "abgelehnt", "Teststrategie",
+        SYMBOL, "test", schluessel, parameter, "abgelehnt", "Teststrategie",
         {"gruende": []}, lauf="L1", zeitrahmen=RAHMEN,
     )
     kid = sb.friere_ein(
@@ -259,6 +273,72 @@ def test_echter_kandidat_und_paper_nachweis_schreiben_nur_evidenz(
     assert _trading_inhalt(db) == vorher
 
 
+def test_zwei_aufrufe_teilen_sich_die_kandidaten(cfg, kerzen, monkeypatch):
+    """Ein Teil-Durchgang setzt den Marker nicht; der nächste prüft den Rest."""
+    db = Facts(cfg.db_pfad)
+    db.kerzen_speichern_df(SYMBOL, RAHMEN, kerzen)
+    strategie = _kandidat(db, kerzen)
+    _kandidat(db, kerzen, parameter={"x": 2}, schluessel="test|x=2")
+    monkeypatch.setattr(
+        sb, "strategien", lambda *_args, **_kwargs: {"test": strategie})
+    cfg._d["betrieb"]["evidenz_max_kandidaten"] = 1
+    db.zustand_setzen("letzter_lauf_id", "L1")
+
+    erst = evidenz_takt.auswerten(db, cfg)
+
+    assert erst["ausgefuehrt"] is True
+    assert erst["vollstaendig"] is False
+    assert erst["schatten_offen"] == 1
+    assert erst["schatten_kandidaten"] == 2
+    assert "Budget" in erst["grund"]
+    assert db.zustand(evidenz_takt.MARKER) is None
+
+    zweit = evidenz_takt.auswerten(db, cfg)
+
+    assert zweit["vollstaendig"] is True
+    assert zweit["schatten_offen"] == 0
+    assert zweit["schatten_trades"] == 50
+    assert db.zustand(evidenz_takt.MARKER) == "L1"
+    assert db.zustand(evidenz_takt.LETZTE)
+
+
+def test_langer_backtest_kehrt_in_den_takt_zurueck(cfg, monkeypatch):
+    """Ein laufender Backtest blockiert den Takt nur bis zum Wartezeitlimit."""
+    db = Facts(cfg.db_pfad)
+    db.zustand_setzen("letzter_lauf_id", "L1")
+    cfg._d["betrieb"]["evidenz_warte_sekunden"] = 0.05
+    frei = threading.Event()
+
+    def langsam(*_args, **_kwargs):
+        frei.wait(10)
+        return sb.Schattenlauf(zeilen=[], gesamt=0, trades=0, rest=0)
+
+    monkeypatch.setattr(evidenz_takt, "bewerte_offene", langsam)
+    monkeypatch.setattr(
+        evidenz_takt, "paper_bericht", lambda _db: {"nachweise": []})
+    monkeypatch.setattr(
+        evidenz_takt, "familie_bericht",
+        lambda _db: {"zusammenfassung": {"familien": 0}})
+
+    erst = evidenz_takt.auswerten(db, cfg)
+
+    assert erst["ausgefuehrt"] is False
+    assert erst["hintergrund"] is True
+    assert db.zustand(evidenz_takt.MARKER) is None
+
+    # Der Lauf beendet sich im Hintergrund; das Ergebnis kommt beim nächsten Mal.
+    frei.set()
+    lauf = evidenz_takt._LAEUFT
+    assert lauf is not None
+    lauf.faden.join(10)
+
+    zweit = evidenz_takt.auswerten(db, cfg)
+
+    assert zweit["ausgefuehrt"] is True
+    assert zweit["vollstaendig"] is True
+    assert db.zustand(evidenz_takt.MARKER) == "L1"
+
+
 def test_betrieb_plant_evidenz_vor_den_schwerjobs(cfg, monkeypatch):
     db = Facts(cfg.db_pfad)
     jobs = Betrieb(cfg, db)._job_liste(None)
@@ -269,17 +349,21 @@ def test_betrieb_plant_evidenz_vor_den_schwerjobs(cfg, monkeypatch):
     assert namen.index("evidenz") < namen.index("spider")
     evidenz = jobs[namen.index("evidenz")]
     assert evidenz.titel == "Evidenz auswerten"
-    assert evidenz.intervall_sekunden == 900
+    assert evidenz.intervall_sekunden == 60
     assert evidenz.ressourcen_intensiv is True
 
     db.zustand_setzen("letzter_lauf_id", "L1")
     gerufen: list[str] = []
-    _fakes(monkeypatch, gerufen)
+    _fakes(monkeypatch, gerufen, kandidaten=[{"id": 1, "trades": 3}])
 
     ergebnis = evidenz.funktion()
 
     assert ergebnis["ausgefuehrt"] is True
     assert gerufen == ["schatten", "paper", "familie"]
+    details = _kompakte_details(ergebnis)
+    assert details["vollstaendig"] is True
+    assert details["schatten_offen"] == 0
+    assert details["schatten_trades"] == 3
 
 
 def test_budget_haelt_den_marker_offen_bis_zum_vollstaendigen_lauf(cfg, monkeypatch):
@@ -293,8 +377,7 @@ def test_budget_haelt_den_marker_offen_bis_zum_vollstaendigen_lauf(cfg, monkeypa
         aufrufe.append(kwargs)
         rest = 2 if len(aufrufe) == 1 else 0
         return sb.Schattenlauf(
-            zeilen=[{"id": 1, "trades": 1}], gesamt=5, rest=rest,
-            abgebrochen=rest > 0)
+            zeilen=[{"id": 1, "trades": 1}], gesamt=5, trades=9, rest=rest)
 
     monkeypatch.setattr(evidenz_takt, "bewerte_offene", lauf)
     monkeypatch.setattr(
@@ -308,6 +391,7 @@ def test_budget_haelt_den_marker_offen_bis_zum_vollstaendigen_lauf(cfg, monkeypa
     assert erst["vollstaendig"] is False
     assert erst["schatten_offen"] == 2
     assert erst["schatten_kandidaten"] == 5
+    assert erst["schatten_trades"] == 9
     assert "Budget" in erst["grund"]
     assert db.zustand(evidenz_takt.MARKER) is None
     assert aufrufe[0]["frist_sekunden"] == 7.0
@@ -325,6 +409,7 @@ def test_budget_haelt_den_marker_offen_bis_zum_vollstaendigen_lauf(cfg, monkeypa
 def test_standardbudget_und_ungueltige_werte(cfg):
     assert evidenz_takt._budget(cfg) == (
         evidenz_takt.MAX_SEKUNDEN, evidenz_takt.MAX_KANDIDATEN)
+    assert evidenz_takt._wartezeit(cfg) == 30
 
     cfg._d["betrieb"].update(
         evidenz_max_sekunden="kaputt", evidenz_max_kandidaten=0)

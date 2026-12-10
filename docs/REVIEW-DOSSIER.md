@@ -353,14 +353,15 @@ belegte Kandidatenliste, keine feststehende Wahrheit. Prüfe sie gegen den Code.
 > Familienregister liest nur. Fehler eines Auswertungsteils werden gesammelt,
 > als Betriebsfehler protokolliert und mit Backoff wiederholt; der Marker
 > bleibt dabei stehen. Fehler einzelner Schattenkandidaten protokolliert das
-> Schattenbuch als Warnung; sie blockieren den Marker nicht. Zeit- und
-> Mengenbudget (`evidenz_max_sekunden`, `evidenz_max_kandidaten`) begrenzen
-> den Aufruf; erst ein vollständiger Durchgang setzt den Marker, den Rest holt
-> der nächste Takt nach. Ein einzelner laufender Backtest wird nicht
-> unterbrochen.
+> Schattenbuch als Warnung; sie blockieren den Marker nicht. Der Takt wartet
+> höchstens `evidenz_warte_sekunden`; danach läuft die Auswertung im
+> Hintergrund weiter und das Ergebnis steht bei der nächsten Prüfung bereit.
+> Zeit- und Mengenbudget (`evidenz_max_sekunden`, `evidenz_max_kandidaten`)
+> begrenzen den Aufruf; erst ein vollständiger Durchgang setzt den Marker, den
+> Rest holt die nächste Prüfung nach.
 > Keine Order, kein Stop, keine Menge, keine Auswahl und keine Risikogrenze
-> ändert sich. Lokal unter Windows gemessen: 1.246 bestandene Tests, 19.803
-> Statements, 81,01 % Coverage, 93,74 % in den vier Kernmodulen, 62.569
+> ändert sich. Lokal unter Windows gemessen: 1.248 bestandene Tests, 19.853
+> Statements, 81,02 % Coverage, 93,74 % in den vier Kernmodulen, 62.750
 > Python-Zeilen und 404 versionierte Dateien (203 Python-, 99 Testdateien).
 > Im Linux-CI gemessen: 80,98 % Coverage.
 
@@ -437,7 +438,7 @@ Details: [ARCHITEKTUR-KERN.md](ARCHITEKTUR-KERN.md).
 | Python | 3.12.10 im lokalen `.venv` |
 | CPUs | 14 |
 | Messzeitpunkt | 10.12.2026, Windows lokal und Linux im Coverage-Job von PR #390 gemessen |
-| Suite | 1.246 Tests, 290,89 s Wanduhrzeit (Lauf mit Coverage) |
+| Suite | 1.248 Tests, 280,22 s Wanduhrzeit (Lauf mit Coverage) |
 | Datenbank | SQLite, WAL, ein schreibender Prozess |
 
 Die Laufzeit ist maschinen- und cacheabhängig. Sie ist keine Zusage für CI
@@ -454,17 +455,17 @@ Coverage-Job von PR #390. Coverage zählt Statements, nicht Verhalten.
 
 | Kennzahl | Wert |
 |---|---|
-| Tests | **1.246 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
+| Tests | **1.248 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
 | Testdateien | 99 |
-| Statements gesamt (`orakel/` + `scripts/`) | 19.803 |
+| Statements gesamt (`orakel/` + `scripts/`) | 19.853 |
 | Coverage gesamt (Linux/CI) | **80,98 %** |
-| Coverage gesamt (Windows/lokal) | **81,01 %** |
+| Coverage gesamt (Windows/lokal) | **81,02 %** |
 | Coverage der vier Kernmodule zusammen | **93,74 %** |
 | CI-Untergrenze Kern | 85 % |
 | Skip-/Xfail-Marker in Tests | 0 |
 
 Die Linux-Coverage ist im CI gemessen (80,98 %, Coverage-Job von PR #390),
-der Windows-Wert lokal auf dem aktuellen Arbeitsstand (81,01 %). Die kleine
+der Windows-Wert lokal auf dem aktuellen Arbeitsstand (81,02 %). Die kleine
 Differenz ist plattformbedingt und selbst ein Prüfpunkt; geprüft wird der zur
 Laufzeit passende Wert.
 
@@ -529,7 +530,7 @@ Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
 |---|---|
 | Versionierte Dateien (Mess-Commit) | 404 |
 | Python-Dateien | 203 |
-| Python-Zeilen | 62.569 |
+| Python-Zeilen | 62.750 |
 | Testdateien | 99 |
 | JavaScript-Dateien (`.js`) / ES-Module (`.mjs`) | 26 / 16 |
 | CSS / HTML | 10 / 11 (von den 11 HTML-Dateien sind 10 Test-Fixtures unter `tests/fixtures/crawler_site/`; Anwendungscode ist nur `orakel/web/static/index.html`) |
@@ -551,7 +552,7 @@ Größte Python-Dateien:
 | `scripts/baue_review_paket.py` | 1.312 |
 | `tests/test_data.py` | 1.218 |
 | `orakel/web.py` | 1.088 |
-| `tests/test_schattenbuch.py` | 911 |
+| `tests/test_schattenbuch.py` | 909 |
 | `orakel/company/learning.py` | 907 |
 | `tests/test_company.py` | 811 |
 | `orakel/sekretariat.py` | 783 |

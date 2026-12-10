@@ -1648,17 +1648,21 @@ aus, prüft die registrierten Paper-Nachweise und liest das Familienregister.
 Den Fortschritt merkt er sich in `evidenz_letzte_lauf_id`; derselbe Datenlauf
 wird nicht erneut ausgewertet. Der Job schreibt nur `schatten_kandidaten`,
 `schatten_trades` und `paper_nachweis` sowie die beiden Zustandsschlüssel; das
-Familienregister liest nur. Fehler eines Auswertungsteils werden als
-Betriebsfehler protokolliert, der Marker bleibt stehen und der Takt
-wiederholt den Job mit Backoff. Fehler einzelner Schattenkandidaten stehen
+Familienregister liest nur. Fehler eines Auswertungsteils werden bei der
+nächsten Prüfung als Betriebsfehler protokolliert, der Marker bleibt stehen
+und der Takt wiederholt den Job mit Backoff. Fehler einzelner Schattenkandidaten stehen
 als Warnung in `ereignisse` und blockieren den Marker nicht. Intervall und
-Ressourcenschutz stehen unter `[betrieb]` (`evidenz_intervall_minuten`). Je
-Aufruf gelten zusätzlich `evidenz_max_sekunden` und
-`evidenz_max_kandidaten`: Der Job prüft höchstens so viele offene
-Schattenkandidaten und endet nach dem Zeitbudget. Den Rest holt der nächste
-Takt nach; `evidenz_letzte_lauf_id` wird erst nach einem vollständigen
-Durchgang gesetzt. So bleibt die Taktrunde begrenzt. Ein einzelner laufender
-Backtest wird nicht unterbrochen; die Grenze greift zwischen zwei Kandidaten.
+Ressourcenschutz stehen unter `[betrieb]` (`evidenz_intervall_minuten`,
+`evidenz_warte_sekunden`, `evidenz_max_sekunden`,
+`evidenz_max_kandidaten`). Der Job prüft jede Minute und wartet höchstens
+`evidenz_warte_sekunden` auf die Auswertung; danach läuft sie im Hintergrund
+weiter und das Ergebnis steht bei der nächsten Prüfung bereit. Ein langer
+Schatten-Backtest blockiert den Paper-Takt damit nicht. Die Schattenauswertung
+prüft höchstens `evidenz_max_kandidaten` und endet nach
+`evidenz_max_sekunden`; `evidenz_letzte_lauf_id` wird erst nach einem
+vollständigen Durchgang gesetzt, den Rest holt die nächste Prüfung nach. Die
+Grenze greift zwischen zwei Kandidaten, und höchstens ein Evidenzlauf läuft je
+Prozess.
 
 ### Read-only Paper-Diagnose
 

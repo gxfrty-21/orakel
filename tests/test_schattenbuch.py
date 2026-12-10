@@ -796,7 +796,6 @@ def test_bewerte_offene_haelt_budget_ein_und_rotiert(cfg, monkeypatch):
     assert gesehen == ids[:2]
     assert erst.gesamt == 3
     assert erst.rest == 1
-    assert erst.abgebrochen is True
     assert erst.vollstaendig is False
 
     # Die ältesten Auswertungen stehen vorn; der übersprungene Kandidat folgt.
@@ -805,7 +804,7 @@ def test_bewerte_offene_haelt_budget_ein_und_rotiert(cfg, monkeypatch):
 
     assert gesehen == [ids[0], ids[1], ids[2]]
     assert zweit.rest == 2
-    assert zweit.abgebrochen is True
+    assert zweit.vollstaendig is False
 
 
 def test_bewerte_offene_ueberspringt_feste_zustaende(cfg, monkeypatch):
@@ -826,7 +825,6 @@ def test_bewerte_offene_ueberspringt_feste_zustaende(cfg, monkeypatch):
     assert lauf.gesamt == 3
     assert lauf.rest == 0
     assert lauf.vollstaendig is True
-    assert lauf.abgebrochen is False
 
 
 def test_bewerte_offene_prueft_mindestens_einen_kandidaten(cfg, monkeypatch):

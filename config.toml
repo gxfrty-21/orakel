@@ -131,12 +131,14 @@ sekretariat_alt_stunden = 1
 unternehmen_intervall_minuten = 60
 crawler_intervall_minuten = 60      # Crawler-Lauf in die Tiefe, wenn [crawler] aktiv = true
 # Evidenz-Auswertung (Schattenbuch, Paper-Nachweis, Familienregister). Der Job
-# prüft in diesem Abstand, wertet aber höchstens einmal je neuem Datenlauf aus.
-evidenz_intervall_minuten = 15
-# Zeit- und Mengenbudget je Takt: Der Job prüft höchstens so viele offene
-# Kandidaten und endet nach dieser Zeit. Den Rest holt der nächste Takt nach;
-# der Lauf-Marker wird erst nach einem vollständigen Durchgang gesetzt. Ein
-# einzelner laufender Backtest wird nicht unterbrochen.
+# prüft jede Minute, wertet aber höchstens einmal je neuem Datenlauf aus. Ist
+# die Auswertung nach evidenz_warte_sekunden nicht fertig, läuft sie im
+# Hintergrund weiter; das Ergebnis steht bei der nächsten Prüfung bereit.
+# Zeit- und Mengenbudget begrenzen die Schattenauswertung je Aufruf: Den Rest
+# holt die nächste Prüfung nach, der Lauf-Marker wird erst nach einem
+# vollständigen Durchgang gesetzt.
+evidenz_intervall_minuten = 1
+evidenz_warte_sekunden = 2
 evidenz_max_sekunden = 20
 evidenz_max_kandidaten = 10
 max_missionen_pro_takt = 5

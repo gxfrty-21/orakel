@@ -215,14 +215,18 @@ Schattenkandidaten protokolliert `bewerte_alle` als Warnung in `ereignisse`;
 sie blockieren den Marker nicht. Der Job ist `ressourcen_intensiv` und wird bei
 Datenbank-, RSS- oder Speichergrenze übersprungen. Das Intervall
 `[betrieb] evidenz_intervall_minuten` bestimmt nur den nächsten Prüfzeitpunkt,
-nicht die Auswertungshäufigkeit. Je Aufruf gelten
+nicht die Auswertungshäufigkeit. Der Job prüft jede Minute und wartet
+höchstens `[betrieb] evidenz_warte_sekunden` auf die Auswertung. Ist sie dann
+nicht fertig, läuft sie in einem Hintergrundfaden weiter; das Ergebnis steht
+bei der nächsten Prüfung bereit. So blockiert ein langer Schatten-Backtest den
+Paper-Takt nicht; höchstens ein Evidenzlauf läuft je Prozess. Je Aufruf gelten
 `[betrieb] evidenz_max_sekunden` und `evidenz_max_kandidaten`: Der Job prüft
 höchstens so viele offene Schattenkandidaten und endet nach dem Zeitbudget.
-Den Rest holt der nächste Takt nach; `evidenz_letzte_lauf_id` wird erst nach
+Den Rest holt die nächste Prüfung nach; `evidenz_letzte_lauf_id` wird erst nach
 einem vollständigen Durchgang gesetzt. Die Grenze greift zwischen zwei
-Kandidaten; ein einzelner laufender Backtest wird nicht unterbrochen. Der Job
-steht nach den Kernjobs und vor den optionalen Schwerjobs. Keine Order, kein
-Stop, keine Menge, keine Auswahl und keine Risikogrenze ändert sich.
+Kandidaten. Der Job steht nach den Kernjobs und vor den optionalen
+Schwerjobs. Keine Order, kein Stop, keine Menge, keine Auswahl und keine
+Risikogrenze ändert sich.
 
 ## 4. Datenfingerabdruck, Version 1
 
@@ -550,7 +554,7 @@ Evidenz, kein Handelseingriff.
 | Forschungsregister/Familie | umgesetzt mit `python -m orakel familie` (Auswertung aus `validierungen`, keine eigene Tabelle) | Prüfpass |
 | Schattenbuch | umgesetzt mit `0018_schattenbuch.sql`, `0019_schattenbuch_ohne_parameter.sql` und `0020_schattenbuch_bericht.sql`; S1 für Pipeline- und Berichtskandidaten; Simulation nutzt aktuelle Kosten-/Risikowerte | Prüfpass, reale Kerzen |
 | Paper-Nachweis | umgesetzt mit `0017_paper_nachweis.sql` und `0021_paper_nachweis_min_monate.sql`; Mindeststichprobe `min_trades` und sechs Monate ab dem ersten Paper-Trade | Prüfpass, Paper-Trades |
-| Automatischer Evidenzlauf | umgesetzt im Betriebsjob `evidenz` (`orakel/evidenz_takt.py`); höchstens einmal je `letzter_lauf_id`, mit Zeit- und Mengenbudget je Takt | Prüfpass, Schattenbuch, Paper-Trades |
+| Automatischer Evidenzlauf | umgesetzt im Betriebsjob `evidenz` (`orakel/evidenz_takt.py`); höchstens einmal je `letzter_lauf_id`, im Hintergrund mit Zeit- und Mengenbudget | Prüfpass, Schattenbuch, Paper-Trades |
 
 Die Reihenfolge ist bewusst: Ohne Datenfingerabdruck ist keine der späteren
 Stufen an eine konkrete Datenbasis gebunden. Das Holdout-Protokoll folgt
