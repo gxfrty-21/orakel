@@ -10,6 +10,7 @@ from typing import Any
 import pandas as pd
 
 from . import agents as agenten
+from . import schattenbuch
 from .config import Config, RisikoGrenzen, load_config
 from .evidenz import (
     Pruefpass, code_commit, config_hash_fuer_lauf, fingerabdruck_aus_df,
@@ -374,6 +375,24 @@ def lauf(
                 zeitrahmen=cfg.richter_zeitrahmen, pruefpass=pruefpass,
             )
             d["validierung_id"] = vid
+            # S1: Jede bewertete Strategie mit gewähltem Parameter wird im
+            # Urteilszeitpunkt eingefroren; ein Urteil vor der Parameterwahl
+            # erhält keinen Eintrag.
+            # Ein Fehler hier darf den Handelslauf nicht ändern; er bleibt eine
+            # Warnung und das Schattenbuch meldet den Kandidaten als fehlend.
+            if u.parameter:
+                try:
+                    schattenbuch.friere_ein(
+                        db, validierung_id=vid, symbol=symbol,
+                        strategie=strategie.name, parameter=u.parameter,
+                        urteil=u.urteil, pruefpass=pruefpass,
+                        zeitrahmen=cfg.richter_zeitrahmen,
+                    )
+                except Exception as exc:  # noqa: BLE001 - Schattenbuch ist beobachtend
+                    db.ereignis(
+                        "warnung", "Schattenbuch",
+                        f"{symbol} {strategie.name}: {exc}",
+                    )
             if u.holdout_zugriff_id:
                 try:
                     holdout_protokoll.verknuepfe(u.holdout_zugriff_id, vid)
