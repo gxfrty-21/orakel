@@ -551,7 +551,7 @@ Größte Python-Dateien:
 |---|---:|
 | `orakel/kern/db.py` | 2.009 |
 | `scripts/transport_client.py` | 1.349 |
-| `orakel/__main__.py` | 1.557 |
+| `orakel/__main__.py` | 1.562 |
 | `scripts/baue_review_paket.py` | 1.312 |
 | `tests/test_data.py` | 1.218 |
 | `orakel/web.py` | 1.088 |
