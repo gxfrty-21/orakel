@@ -28,6 +28,7 @@ ausschliesslich beim Start; die Historie steht in der Tabelle
 | `0017_paper_nachweis.sql` | Paper-Nachweis: vorab registrierte SPRT-Grenzen je Paper-Schlüssel und Symbol samt LLR, Status, Entscheidung und Begründung; eindeutig je Schlüssel und Symbol |
 | `0018_schattenbuch.sql` | Schattenbuch: eingefrorene Kandidaten je Validierung mit Parameter, Strategieversion, Datenfingerabdruck, Regeln und Vorwärtskennzahlen sowie getrennte Schatten-Trades |
 | `0019_schattenbuch_ohne_parameter.sql` | Schattenbuch: Status `ohne_parameter` für Urteile ohne gewählten Parameter; die Kandidatentabelle wird dafür neu aufgebaut, IDs und Trades bleiben erhalten |
+| `0020_schattenbuch_bericht.sql` | Schattenbuch: Kandidaten des Strategie-Berichts ohne Validierung (`validierung_id = NULL`, `herkunft = 'bericht'`), Identität je Datenbasis, Parameter und Strategieversion |
 | `NNNN_name.down.sql` | Rückweg einer Migration (Pflicht für jeden Downgrade) |
 
 Eine Migration läuft genau einmal. Die Nummer muss vierstellig und eindeutig

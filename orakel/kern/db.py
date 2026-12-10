@@ -721,25 +721,29 @@ class Facts:
 
     # ---------- Schattenbuch ----------
     def schatten_kandidat_anlegen(
-        self, *, validierung_id: int, eingefroren_am: str, symbol: str,
+        self, *, validierung_id: int | None, eingefroren_am: str, symbol: str,
         strategie: str, zeitrahmen: str, parameter: str, parameter_hash: str,
         strategie_version: str, daten_fingerabdruck: str, daten_bis: str,
         urteil: str, regeln: str, status: str = "offen",
+        herkunft: str = "pipeline",
     ) -> int:
         """Friert einen Schattenkandidaten ein und liefert seine ID.
 
+        ``validierung_id=None`` und ``herkunft='bericht'`` kennzeichnen einen
+        Kandidaten des Strategie-Berichts, der keine Validierung speichert.
         Für ein Urteil ohne gewählten Parameter setzt der Aufrufer
         ``status='ohne_parameter'``; der Kandidat wird dann nie vorwärts
         ausgewertet.
         """
         with self.conn() as c:
             cur = c.execute(
-                "INSERT INTO schatten_kandidaten(validierung_id,eingefroren_am,"
-                "symbol,strategie,zeitrahmen,parameter,parameter_hash,"
-                "strategie_version,daten_fingerabdruck,daten_bis,urteil,regeln,"
-                "status)"
-                " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
-                (int(validierung_id), str(eingefroren_am), str(symbol),
+                "INSERT INTO schatten_kandidaten(validierung_id,herkunft,"
+                "eingefroren_am,symbol,strategie,zeitrahmen,parameter,"
+                "parameter_hash,strategie_version,daten_fingerabdruck,daten_bis,"
+                "urteil,regeln,status)"
+                " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                (None if validierung_id is None else int(validierung_id),
+                 str(herkunft), str(eingefroren_am), str(symbol),
                  str(strategie), str(zeitrahmen), str(parameter), str(parameter_hash),
                  str(strategie_version), str(daten_fingerabdruck), str(daten_bis),
                  str(urteil), str(regeln), str(status)),
@@ -756,6 +760,34 @@ class Facts:
                 (int(validierung_id),),
             ).fetchone()
         return None if zeile is None else dict(zeile)
+
+    def schatten_kandidat_nach_schluessel(
+        self, symbol: str, strategie: str, daten_fingerabdruck: str,
+        parameter_hash: str, strategie_version: str,
+    ) -> dict[str, Any] | None:
+        """Der erste Kandidat mit derselben Daten- und Logikbasis."""
+        with self.conn() as c:
+            zeile = c.execute(
+                "SELECT * FROM schatten_kandidaten WHERE symbol=?"
+                " AND strategie=? AND daten_fingerabdruck=?"
+                " AND parameter_hash=? AND strategie_version=?"
+                " ORDER BY id LIMIT 1",
+                (str(symbol), str(strategie), str(daten_fingerabdruck),
+                 str(parameter_hash), str(strategie_version)),
+            ).fetchone()
+        return None if zeile is None else dict(zeile)
+
+    def schatten_kandidat_verknuepfen(
+        self, kandidat_id: int, validierung_id: int,
+    ) -> bool:
+        """Verknüpft eine Berichtszeile mit einer späteren Validierung."""
+        with self.conn() as c:
+            cur = c.execute(
+                "UPDATE schatten_kandidaten SET validierung_id=?"
+                " WHERE id=? AND validierung_id IS NULL",
+                (int(validierung_id), int(kandidat_id)),
+            )
+            return cur.rowcount > 0
 
     def schatten_kandidaten(self) -> list[dict[str, Any]]:
         """Alle eingefrorenen Schattenkandidaten in Einfrierreihenfolge."""
