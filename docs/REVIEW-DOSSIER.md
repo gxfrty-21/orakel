@@ -1,8 +1,8 @@
 # Review-Dossier Orakel
 
 **Stand:** 10. Dezember 2026, Windows-Messstand auf dem Arbeitsstand dieses
-Pull Requests; `main` steht auf `20447eb` (Merge-Commit aus PR #385). Der
-Linux-CI-Wert wird im Coverage-Job dieses Pull Requests gemessen.
+Pull Requests; `main` steht auf `20447eb` (Merge-Commit aus PR #385). Die
+Linux-Coverage ist im Coverage-Job von PR #386 gemessen.
 **Zweck:** Eine externe KI soll das Repository realistisch einschätzen und die
 schwächsten Bereiche identifizieren. Dieses Dossier liefert dafür Architektur,
 Randbedingungen, gemessene Zahlen, Dateipfade und konkrete Prüfaufträge.
@@ -296,8 +296,8 @@ belegte Kandidatenliste, keine feststehende Wahrheit. Prüfe sie gegen den Code.
 > Coverage, 93,74 % in den vier Kernmodulen, 60.994 Python-Zeilen und 396
 > versionierte Dateien (201 Python-, 98 Testdateien). Familien mit mehreren
 > Datenfingerabdrücken werden gezählt, aber nicht gerankt; Zeilen ohne
-> gewählten Parameter zählen nicht als Kandidat. Der Linux-CI-Wert wird im
-> Coverage-Job dieses Pull Requests gemessen.
+> gewählten Parameter zählen nicht als Kandidat. Im Linux-CI gemessen:
+> 80,81 % Coverage.
 
 ## 0. Auftrag an die reviewende KI
 
@@ -371,7 +371,7 @@ Details: [ARCHITEKTUR-KERN.md](ARCHITEKTUR-KERN.md).
 | Betriebssystem | Windows 11 (Build 10.0.26300), AMD64 |
 | Python | 3.12.10 im lokalen `.venv` |
 | CPUs | 14 |
-| Messzeitpunkt | 10.12.2026, Windows lokal auf dem Arbeitsstand dieses Pull Requests; Linux-CI-Wert wird im Coverage-Job dieses Pull Requests gemessen |
+| Messzeitpunkt | 10.12.2026, Windows lokal auf dem Arbeitsstand dieses Pull Requests; Linux-CI-Wert im Coverage-Job von PR #386 gemessen |
 | Suite | 1.213 Tests, 266,49 s Wanduhrzeit (Lauf mit Coverage) |
 | Datenbank | SQLite, WAL, ein schreibender Prozess |
 
@@ -382,9 +382,8 @@ oder Produktion.
 
 Alle Werte wurden am 10.12.2026 mit den Befehlen aus Abschnitt 8 auf dem
 Arbeitsstand dieses Pull Requests erhoben. Der Windows-Wert stammt aus dem
-lokalen Lauf mit JUnit- und Coverage-Bericht; der Linux-Wert wird im
-Coverage-Job dieses Pull Requests gemessen. Coverage zählt Statements, nicht
-Verhalten.
+lokalen Lauf mit JUnit- und Coverage-Bericht; der Linux-Wert aus dem
+Coverage-Job von PR #386. Coverage zählt Statements, nicht Verhalten.
 
 ### 4.1 Tests und Coverage
 
@@ -393,17 +392,16 @@ Verhalten.
 | Tests | **1.213 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
 | Testdateien | 98 |
 | Statements gesamt (`orakel/` + `scripts/`) | 19.579 |
-| Coverage gesamt (Linux/CI) | **80,73 %** (letzter Stand; neuer Wert aus dem CI dieses PR) |
+| Coverage gesamt (Linux/CI) | **80,81 %** |
 | Coverage gesamt (Windows/lokal) | **80,84 %** |
 | Coverage der vier Kernmodule zusammen | **93,74 %** |
 | CI-Untergrenze Kern | 85 % |
 | Skip-/Xfail-Marker in Tests | 0 |
 
-Die Linux-Coverage steht noch auf dem letzten gemessenen CI-Stand (80,73 %);
-der neue Wert wird im Coverage-Job dieses Pull Requests gemessen. Der
-Windows-Wert ist lokal auf dem aktuellen Arbeitsstand gemessen (80,84 %). Die
-kleine Differenz ist plattformbedingt und selbst ein Prüfpunkt; geprüft wird
-der zur Laufzeit passende Wert.
+Die Linux-Coverage ist im CI gemessen (80,81 %, Coverage-Job von PR #386),
+der Windows-Wert lokal auf dem aktuellen Arbeitsstand (80,84 %). Die kleine
+Differenz ist plattformbedingt und selbst ein Prüfpunkt; geprüft wird der zur
+Laufzeit passende Wert.
 
 Kernmodule im Einzelnen:
 
