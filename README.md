@@ -278,7 +278,7 @@ Seit dem Walk-Forward-Umbau prüft der Richter je Strategie und Symbol genau ein
 
 Seit Migration 0015 trägt jede vom Richter neu gespeicherte Bewertung einen **Prüfpass**: Datenfingerabdruck, Zeitraum, Kerzenzahl, Config-Hash, Commit und Strategieversion. Er wird beim Speichern geschrieben und mit `python -m orakel validierung --pruefen <id>` rein lesend nachgerechnet; eine veränderte oder gelöschte Kerze im Zeitraum liefert Exitcode 1. Der Lesebefehl öffnet die Datenbank mit `mode=ro` und wendet keine Migration an. Regeln, Feldnamen und Abnahmekriterien stehen in [docs/EVIDENZ-SCHEMA.md](docs/EVIDENZ-SCHEMA.md). Bestandszeilen und Seed-/Fixture-Zeilen ohne Prüfpass gelten ausdrücklich nicht als belegt.
 
-Das **Holdout-Protokoll** (Migration 0016) hält seit Dezember 2026 jede Öffnung des versiegelten Holdouts in `holdout_zugriffe` fest: Lauf, Symbol, Strategie, Parameter-Hash, Datenfingerabdruck, Zweck, Zeitpunkt und Ergebnis, auch wenn die Prüfung mit einem Fehler endet. Die Zeile entsteht beim Öffnen mit `validierung_id = NULL` und vorläufig `ergebnis = 'fehler'`, wird nach der Prüfung abgeschlossen und nach dem Speichern an die Validierung gebunden; ist sie nicht schreibbar, gilt der Holdout als nicht belegt. Der Strategie-Bericht nennt die Zahl der Öffnungen getrennt nach Pipeline und Bericht.
+Das **Holdout-Protokoll** (Migration 0016) hält seit Dezember 2026 jede Öffnung des versiegelten Holdouts in `holdout_zugriffe` fest: Lauf, Symbol, Strategie, Parameter-Hash, Datenfingerabdruck, Zweck, Zeitpunkt und Ergebnis, auch wenn die Prüfung mit einem Fehler endet. Die Zeile entsteht beim Öffnen mit `validierung_id = NULL` und vorläufig `ergebnis = 'fehler'`, wird nach der Prüfung abgeschlossen und nach dem Speichern an die Validierung gebunden; ist sie nicht schreibbar, gilt der Holdout als nicht belegt. Der Strategie-Bericht nennt die Zahl der Öffnungen getrennt nach Pipeline und Bericht. Der **Holdout-Bericht** (`python -m orakel holdout --bericht --db <pfad>`, auch `GET /api/holdout/bericht`) zählt die Öffnungen je Familie und warnt ab fünf Öffnungen; er blockiert nichts.
 
 Im Seed besteht keine Strategie: alle acht Kandidaten sind abgelehnt, die Auswahl ist leer. Die Ansichten sind darauf vorbereitet und verlangen keine gewählte Strategie. Die Übersicht nennt «0 ausgewählt» und «Keine Strategie ausgewählt»; die Strategien-Ansicht schreibt «Der Richter hat keine Strategie freigegeben. Deshalb wird nicht gehandelt.»; das Lab listet die acht abgelehnten Kandidaten mit Begründung, Kennzahlen und Kurve, und ein leerer Filter (etwa «Bestanden») erklärt im Detail, warum dort nichts steht; die Labor-Abteilung des Raumschiffs und der Betrieb zeigen weiterhin ihre Agenten und Jobs aus SQLite. Fehlende Grundlagen bleiben leer — es werden keine Kurven, Kennzahlen oder Auswahlen ergänzt. Der Seed ist ein Ein-Lauf-Stand: Er enthält nur die Zeilen des Laufs vom 26.11.; Ereignisse, Konferenzprotokolle, Agentenläufe, Konto, Paper-Tick sowie Spider- und Intel-Daten älterer Läufe entfernt `orakel-seed --ein-lauf` beim Neuaufbau. Die Konferenz-Ansicht zeigt deshalb «Noch keine Konferenz abgehalten», die Ereignisliste nur den Abschluss des letzten Laufs. Den aus dem Seed reproduzierbaren Strategie-Befund hält [docs/STRATEGIE-BEFUND.md](docs/STRATEGIE-BEFUND.md) fest.
 
@@ -1603,6 +1603,23 @@ liest nur
 `entscheide` oder `auswahl` und ändert keine Order, keine Auswahl und keine
 Grenze. Zeilen ohne vollständigen Prüfpass oder ohne Zeitrahmen werden
 übersprungen und separat gezählt.
+
+### Holdout-Bericht (nur lesend)
+
+```bash
+python -m orakel holdout --bericht --db /pfad/orakel.db
+python -m orakel holdout --bericht --db /pfad/orakel.db --json
+```
+
+Der Bericht zählt die Holdout-Öffnungen je Familie (Symbol × Zeitrahmen ×
+Datenzeitraum), getrennt nach Pipeline und Bericht. Er nennt die Zahl der
+verschiedenen Kandidaten, die Datenfingerabdrücke, den Zeitraum und die letzte
+Öffnung. Ab fünf Öffnungen je Familie warnt er; die Warnung blockiert nichts
+und ist keine Mehrfachtest-Korrektur. Öffnungen ohne belegte Familie stehen
+separat mit Fingerabdruck; dort fehlt der Zeitraum. Der Befehl öffnet die
+Datenbank mit `mode=ro`, wendet keine Migration an und ändert keine Order,
+keine Auswahl und keine Grenze. Fehlt das Evidenz-Schema, endet er mit
+Exitcode 2.
 
 ### Schattenbuch (eingefrorene Kandidaten)
 

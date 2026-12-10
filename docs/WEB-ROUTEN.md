@@ -1,6 +1,6 @@
 # Web-Routen und Zugriff
 
-**Stand:** 9. Dezember 2026. Diese Datei beschreibt die von `orakel/web.py`
+**Stand:** 10. Dezember 2026. Diese Datei beschreibt die von `orakel/web.py`
 und `orakel/transport.py` registrierten Routen. Sie ist die lesbare Quelle für
 das Route-Inventar; `tests/test_web_vertrag.py` prüft, dass jede App-Route hier
 steht und die Zugriffsklassen vollständig sind.
@@ -92,6 +92,7 @@ bezeichnet.
 |---|---|---|---|---|---|
 | `GET` | `/` | Betreiber | Basic | – | Dashboard-HTML |
 | `GET` | `/api/report` | Betreiber | Basic | – | Gesamtbericht für das Dashboard |
+| `GET` | `/api/holdout/bericht` | Betreiber | Basic | – | Holdout-Öffnungen je Familie (nur lesend) |
 | `GET` | `/api/spider/crawler` | Betreiber | Basic | – | Netz-Snapshot eines Crawler-Laufs (Seiten, Kanten, Zähler, offene Freigaben) |
 | `GET` | `/api/spider/crawler/text` | Betreiber | Basic | – | Haupttext einer gecrawlten Seite mit Zitatstellen für den Textlauf |
 | `GET` | `/api/company/overview` | Betreiber | Basic | – | Company-Kennzahlen, Agentenstatus, offene Aufgaben |

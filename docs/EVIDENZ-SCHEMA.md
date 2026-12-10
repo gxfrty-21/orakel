@@ -355,6 +355,35 @@ diese noch referenziert wird.
 **H6 — Unveränderte Gates.** Das Protokoll ändert keine Schwelle, keinen
 Parameter und keine Auswahl. Es macht Öffnungen nur sichtbar.
 
+### 6.2 Bericht je Familie (nur lesend)
+
+`python -m orakel holdout --bericht --db DB-PFAD` und
+`GET /api/holdout/bericht` zählen die Zeilen aus `holdout_zugriffe` je Familie
+(Symbol × Zeitrahmen × Datenzeitraum, Abschnitt 2). Je Familie nennt der
+Bericht:
+
+- `oeffnungen`: Anzahl der Holdout-Öffnungen, getrennt nach `pipeline` und
+  `bericht`;
+- `kandidaten`: verschiedene Strategie-Parameter-Kombinationen. Je Öffnung
+  prüft das Protokoll genau einen Kandidaten (H1); `wiederholte_oeffnungen`
+  zählt Öffnungen desselben Kandidaten;
+- `daten_fingerabdruecke`, `daten_von`, `daten_bis`: die Datenbasis;
+- `letzte_oeffnung`: Zeitpunkt der jüngsten Öffnung.
+
+Ab `WARNUNG_AB_OEFFNUNGEN = 5` Öffnungen setzt der Bericht `warnung = true`
+und einen Text. Die Schwelle ist nur eine Anzeige; sie blockiert keine Prüfung,
+ändert keine Auswahl und korrigiert nicht für Mehrfachtests.
+
+Eine Öffnung wird über `validierung_id` oder, wenn diese fehlt, über Symbol
+und Datenfingerabdruck einer belegten Familie zugeordnet. Ohne belegte Familie
+bleibt die Öffnung unter `ohne_familie` mit Fingerabdruck sichtbar; dann fehlt
+der Zeitraum, weil `holdout_zugriffe` ihn nicht speichert. Der Bericht schreibt
+keine Zeile in `validierungen`, `holdout_zugriffe`, `trades`, `entscheide` oder
+`auswahl`. Er öffnet die Datenbank mit `mode=ro` und wendet keine Migration an.
+Fehlen `validierungen` oder `holdout_zugriffe` (Evidenz-Schema vor 0015/0016),
+endet der CLI-Befehl mit Exitcode 2; `GET /api/holdout/bericht` antwortet mit
+HTTP 503 `holdout_nicht_lesbar`. Beide lassen die Datei unverändert.
+
 ## 7. Schattenbuch
 
 **Stand: umgesetzt.** `0018_schattenbuch.sql`,
@@ -551,6 +580,7 @@ Evidenz, kein Handelseingriff.
 |---|---|---|
 | Prüfpass | umgesetzt mit `0015_evidenz.sql` | keine |
 | Holdout-Protokoll | umgesetzt mit `0016_holdout.sql` | Prüfpass (Datenfingerabdruck) |
+| Holdout-Bericht | umgesetzt mit `python -m orakel holdout --bericht` (Auswertung aus `holdout_zugriffe` und `validierungen`, keine eigene Tabelle) | Holdout-Protokoll |
 | Forschungsregister/Familie | umgesetzt mit `python -m orakel familie` (Auswertung aus `validierungen`, keine eigene Tabelle) | Prüfpass |
 | Schattenbuch | umgesetzt mit `0018_schattenbuch.sql`, `0019_schattenbuch_ohne_parameter.sql` und `0020_schattenbuch_bericht.sql`; S1 für Pipeline- und Berichtskandidaten; Simulation nutzt aktuelle Kosten-/Risikowerte | Prüfpass, reale Kerzen |
 | Paper-Nachweis | umgesetzt mit `0017_paper_nachweis.sql` und `0021_paper_nachweis_min_monate.sql`; Mindeststichprobe `min_trades` und sechs Monate ab dem ersten Paper-Trade | Prüfpass, Paper-Trades |
@@ -567,6 +597,7 @@ verwendet.
 python -m pytest -q tests/test_evidenz.py tests/test_evidenz_cli.py tests/test_holdout.py tests/test_paper_nachweis.py tests/test_schattenbuch.py tests/test_familie.py tests/test_evidenz_takt.py
 python -m orakel validierung --pruefen 1 --db DB-PFAD
 python -m orakel familie --db DB-PFAD
+python -m orakel holdout --bericht --db DB-PFAD
 python -m orakel schattenbuch --db DB-PFAD
 python -m orakel paper-nachweis --db DB-PFAD
 python scripts/pruefe_doku.py
