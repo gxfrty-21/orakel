@@ -1632,7 +1632,10 @@ python -m orakel paper-nachweis --json     # vollständige Ausgabe
 
 Der Nachweis friert Alpha, Beta, Mindesteffekt, Mindeststichprobe, `sigma` und
 die SPRT-Grenzen ein, **bevor** der erste Paper-Trade gebucht ist. Eine spätere
-Registrierung lehnt der Befehl ab. Die Auswertung liest nur gespeicherte
+Registrierung lehnt der Befehl ab. Ein `stop` ist erst zulässig, wenn
+mindestens `min_trades` Paper-Trades vorliegen und sechs Monate seit dem
+ersten Paper-Trade vergangen sind. Die Auswertung liest nur gespeicherte
+
 Paper-Trades und schreibt nur die Evidenztabelle; sie ändert keine Order,
 keinen Stop, keine Menge und keine Risikogrenze.
 

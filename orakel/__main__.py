@@ -983,7 +983,8 @@ def cmd_paper_nachweis(args: argparse.Namespace) -> int:
               f"{eintrag['symbol']}")
         print(f"  Grenzen A {eintrag['grenzen']['a']:.4f} / "
               f"B {eintrag['grenzen']['b']:.4f}; mindestens "
-              f"{eintrag['min_trades']} Trades.")
+              f"{eintrag['min_trades']} Trades und sechs Monate ab dem "
+              "ersten Paper-Trade.")
         return 0
 
     try:

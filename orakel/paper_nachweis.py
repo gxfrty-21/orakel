@@ -17,16 +17,23 @@ from __future__ import annotations
 
 import json
 import math
+from datetime import datetime
 from typing import Any, Sequence
 
+from .evidenz import monate_spaeter
 from .kern.db import Facts, jetzt
-from .paper_diagnose import paper_trades
+from .paper_diagnose import PaperTrade, paper_trades
 
 # Einseitiger Test: Alpha ist der Fehler erster Art, Beta der zweite.
 ALPHA_STANDARD = 0.05
 BETA_STANDARD = 0.20
 # Die kleinste zulässige Stichprobe aus Abschnitt 8.1.
 MIN_TRADES = 25
+# Die zweite Untergrenze der Mindeststichprobe: sechs Monate ab dem ersten
+# Paper-Trade. Die absolute Untergrenze bleibt sechs; neue Registrierungen
+# frieren diesen Wert ein.
+MINDEST_MONATE_FEST = 6
+MINDEST_MONATE = MINDEST_MONATE_FEST
 SCHEMA = "paper-nachweis.v1"
 
 
@@ -90,6 +97,87 @@ def _positive_zahl(wert: Any, name: str) -> float:
     return zahl
 
 
+def _zeitpunkt(wert: Any) -> datetime | None:
+    """Liest einen Zeitstempel mit UTC-Offset; ohne Offset gibt es keinen Wert."""
+    if isinstance(wert, datetime):
+        zeit = wert
+    else:
+        try:
+            zeit = datetime.fromisoformat(str(wert))
+        except (TypeError, ValueError):
+            return None
+    if zeit.tzinfo is None:
+        return None
+    return zeit
+
+
+def frist_ende(start: Any, monate: int | None = MINDEST_MONATE) -> str | None:
+    """Ende der Mindestdauer ab dem ersten Paper-Trade.
+
+    ``None`` heisst: Der Start ist nicht lesbar oder die Dauer ist ungültig.
+    """
+    beginn = _zeitpunkt(start)
+    if beginn is None or monate is None:
+        return None
+    try:
+        return monate_spaeter(beginn, int(monate)).isoformat(timespec="seconds")
+    except (OverflowError, ValueError):
+        return None
+
+
+def _mindest_monate(eintrag: dict[str, Any]) -> int | None:
+    """Gespeicherte Mindestdauer; ein Wert unter sechs ist ungültig."""
+    roh = eintrag.get("min_monate")
+    if roh is None:
+        return MINDEST_MONATE
+    try:
+        monate = int(roh)
+    except (TypeError, ValueError):
+        return None
+    if monate < MINDEST_MONATE_FEST:
+        return None
+    return monate
+
+
+def _dauer_erreicht(frist: str | None, jetzt_wert: str) -> bool | None:
+    """True, wenn der Auswertezeitpunkt die Frist erreicht hat."""
+    if frist is None:
+        return None
+    ende = _zeitpunkt(frist)
+    aktuell = _zeitpunkt(jetzt_wert)
+    if ende is None or aktuell is None:
+        return None
+    return aktuell >= ende
+
+
+def _erster_einstieg(trades: Sequence[PaperTrade]) -> datetime | None:
+    """Frühester Einstieg der geschlossenen Runden; ``None`` heisst nicht lesbar."""
+    zeiten: list[datetime] = []
+    for trade in trades:
+        zeit = _zeitpunkt(trade.einstieg)
+        if zeit is None:
+            return None
+        zeiten.append(zeit)
+    return min(zeiten) if zeiten else None
+
+
+def _frist_satz(frist: str | None) -> str:
+    if frist is None:
+        return " Die Sechs-Monats-Untergrenze ist nicht berechenbar; kein Stop."
+    return (
+        f" Die Sechs-Monats-Untergrenze endet am {frist}; "
+        "vorher ist kein Stop zulässig."
+    )
+
+
+def _grenze_text(wert: float, grenze: float, name: str, frist: str) -> str:
+    """Meldung für eine erreichte SPRT-Grenze vor dem Ende der Mindestdauer."""
+    return (
+        f"LLR {wert:.4f} erreicht Grenze {name} {grenze:.4f}, aber die "
+        f"Sechs-Monats-Untergrenze endet erst am {frist}; kein Stop vorher."
+    )
+
+
 def _strategie_name(schluessel: str) -> str:
     """Name vor dem Parameterteil des Paper-Schlüssels."""
     return schluessel.split("|", 1)[0].strip() or "unbekannt"
@@ -113,10 +201,14 @@ def _grenzen_aus_text(text: Any) -> dict[str, float] | None:
         return None
 
 
-def _zeile(eintrag: dict[str, Any], trades: int) -> dict[str, Any]:
+def _zeile(
+    eintrag: dict[str, Any], trades: int, *,
+    frist: str | None = None, dauer_erreicht: bool | None = None,
+) -> dict[str, Any]:
     """Formatiert eine gespeicherte Registrierung für Bericht und CLI."""
     werte = _grenzen_aus_text(eintrag.get("grenzen"))
     llr = eintrag.get("llr")
+    monate = _mindest_monate(eintrag)
     return {
         "id": int(eintrag["id"]),
         "strategie": str(eintrag.get("strategie") or ""),
@@ -125,6 +217,9 @@ def _zeile(eintrag: dict[str, Any], trades: int) -> dict[str, Any]:
         "registriert_am": str(eintrag.get("registriert_am") or ""),
         "trades": int(eintrag.get("trades") or trades),
         "min_trades": int(eintrag.get("min_trades") or MIN_TRADES),
+        "min_monate": monate,
+        "frist_ende": frist,
+        "mindestdauer_erreicht": dauer_erreicht,
         "alpha": float(eintrag.get("alpha") or ALPHA_STANDARD),
         "beta": float(eintrag.get("beta") or BETA_STANDARD),
         "mindest_effekt_pct": round(float(eintrag.get("mindest_effekt") or 0.0) * 100.0, 4),
@@ -157,7 +252,8 @@ def registriere(
     ``schluessel`` ist der vollständige Paper-Schlüssel (``name|parameter``),
     damit keine Parameterwahl nachträglich gemischt wird. Die Registrierung
     wird abgelehnt, wenn für dasselbe Symbol bereits ein Nachweis oder bereits
-    ein Paper-Trade vorliegt (N1).
+    ein Paper-Trade vorliegt (N1). Die Mindestdauer von sechs Monaten wird mit
+    der Registrierung eingefroren; sie beginnt mit dem ersten Paper-Trade.
     """
     schluessel = str(schluessel or "").strip()
     symbol = str(symbol or "").strip().upper()
@@ -215,27 +311,37 @@ def registriere(
         beta=float(beta),
         mindest_effekt=effekt,
         min_trades=stichprobe,
+        min_monate=MINDEST_MONATE,
         sigma=streuung,
         grenzen=werte,
     )
     for eintrag in db.paper_nachweis_liste():
         if int(eintrag["id"]) == nachweis_id:
-            return _zeile(eintrag, 0)
+            return _zeile(eintrag, 0, frist=None, dauer_erreicht=None)
     raise ValueError("Registrierung wurde nicht gespeichert")
 
 
-def bewerte(db: Facts, eintrag: dict[str, Any]) -> dict[str, Any]:
+def bewerte(
+    db: Facts, eintrag: dict[str, Any], *, jetzt_wert: str | None = None,
+) -> dict[str, Any]:
     """Bewertet einen Nachweis anhand der gespeicherten Paper-Trades.
 
     Ein bereits abgeschlossener Nachweis bleibt unverändert: ``stop`` beendet
-    die Phase. Neue Zeilen, Stopps oder Positionen entstehen nicht.
+    die Phase. Neue Zeilen, Stopps oder Positionen entstehen nicht. Ein Stop
+    ist erst zulässig, wenn ``min_trades`` Trades vorliegen **und** die
+    Sechs-Monats-Untergrenze ab dem ersten Paper-Trade erreicht ist.
     """
     trades = [
         trade for trade in paper_trades(db.pfad)
         if trade.schluessel == eintrag["schluessel"] and trade.symbol == eintrag["symbol"]
     ]
+    aktuell = jetzt_wert or jetzt()
+    monate = _mindest_monate(eintrag)
+    start = _erster_einstieg(trades)
+    frist = frist_ende(start, monate) if start is not None else None
+    dauer = _dauer_erreicht(frist, aktuell)
     if eintrag.get("abgeschlossen_am"):
-        return _zeile(eintrag, len(trades))
+        return _zeile(eintrag, len(trades), frist=frist, dauer_erreicht=dauer)
 
     renditen = [
         float(trade.rendite_pct) / 100.0
@@ -252,7 +358,10 @@ def bewerte(db: Facts, eintrag: dict[str, Any]) -> dict[str, Any]:
     entscheidung = ""
     if not renditen:
         status = "unklar"
-        begruendung = "Keine Paper-Trades nach der Registrierung."
+        begruendung = (
+            "Keine Paper-Trades nach der Registrierung. Die Sechs-Monats-Frist "
+            "beginnt mit dem ersten Paper-Trade."
+        )
     elif wert is None:
         status = "unklar"
         begruendung = "Die Paper-Renditen sind nicht auswertbar (sigma oder Werte)."
@@ -265,12 +374,41 @@ def bewerte(db: Facts, eintrag: dict[str, Any]) -> dict[str, Any]:
         status = "unklar"
         begruendung = (
             f"Nur {len(renditen)} von mindestens {mindest} Paper-Trades; "
-            "kein Stop vor der Mindeststichprobe."
+            "kein Stop vor der Mindeststichprobe." + _frist_satz(frist)
         )
+    elif monate is None:
+        status = "unklar"
+        begruendung = (
+            "Die gespeicherte Mindestdauer ist ungültig; kein Stop."
+        )
+    elif _zeitpunkt(eintrag.get("registriert_am")) is None:
+        status = "unklar"
+        begruendung = (
+            "Der Registrierungszeitpunkt ist nicht lesbar; kein Stop vor der "
+            "Sechs-Monats-Untergrenze."
+        )
+    elif frist is None:
+        status = "unklar"
+        begruendung = (
+            "Der Einstiegszeitpunkt des ersten Paper-Trades ist nicht lesbar; "
+            "kein Stop vor der Sechs-Monats-Untergrenze."
+        )
+    elif not dauer:
+        status = "weiter"
+        if wert >= werte["a"]:
+            begruendung = _grenze_text(wert, werte["a"], "A", str(frist))
+        elif wert <= werte["b"]:
+            begruendung = _grenze_text(wert, werte["b"], "B", str(frist))
+        else:
+            begruendung = (
+                f"LLR {wert:.4f} liegt zwischen B {werte['b']:.4f} und "
+                f"A {werte['a']:.4f}; die Phase läuft weiter. Die "
+                f"Sechs-Monats-Untergrenze endet am {frist}."
+            )
     elif wert >= werte["a"]:
         status = "stop"
         entscheidung = "H1"
-        abschluss = jetzt()
+        abschluss = aktuell
         begruendung = (
             f"LLR {wert:.4f} erreicht Grenze A {werte['a']:.4f}; "
             "H1: Erwartung mindestens der Mindesteffekt."
@@ -278,7 +416,7 @@ def bewerte(db: Facts, eintrag: dict[str, Any]) -> dict[str, Any]:
     elif wert <= werte["b"]:
         status = "stop"
         entscheidung = "H0"
-        abschluss = jetzt()
+        abschluss = aktuell
         begruendung = (
             f"LLR {wert:.4f} erreicht Grenze B {werte['b']:.4f}; "
             "H0: kein Edge nachgewiesen."
@@ -308,22 +446,27 @@ def bewerte(db: Facts, eintrag: dict[str, Any]) -> dict[str, Any]:
         "begruendung": begruendung,
         "abgeschlossen_am": abschluss,
     }
-    return _zeile(neu, len(renditen))
+    return _zeile(neu, len(renditen), frist=frist, dauer_erreicht=dauer)
 
 
 def bericht(db: Facts) -> dict[str, Any]:
     """Bewertet alle registrierten Nachweise und liefert den Bericht."""
-    zeilen = [bewerte(db, eintrag) for eintrag in db.paper_nachweis_liste()]
+    aktuell = jetzt()
+    zeilen = [
+        bewerte(db, eintrag, jetzt_wert=aktuell)
+        for eintrag in db.paper_nachweis_liste()
+    ]
     return {
         "schema": SCHEMA,
-        "erstellt": jetzt(),
+        "erstellt": aktuell,
         "schreibt": "nur paper_nachweis (Ergebnis der Prüfung)",
         "hinweis": (
             "SPRT-Auswertung gespeicherter Paper-Trades. Keine Order, kein Stop, "
             "keine Positionsgröße, kein Kontostand und keine Risikogrenze wird "
-            "geändert; ein stop ist eine Aussage über die Evidenz (N5). Die "
-            "Mindeststichprobe ist min_trades; die Sechs-Monats-Untergrenze ist "
-            "nicht umgesetzt."
+            "geändert; ein stop ist eine Aussage über die Evidenz (N5). Ein stop "
+            "ist erst nach min_trades Paper-Trades und sechs Monaten ab dem "
+            "ersten Paper-Trade zulässig; ist ein Zeitstempel nicht lesbar, "
+            "bleibt der Nachweis unklar."
         ),
         "nachweise": zeilen,
     }

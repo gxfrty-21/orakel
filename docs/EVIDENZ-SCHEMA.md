@@ -4,7 +4,9 @@
 **Geltung:** Verbindlich für jede gespeicherte Strategie-Bewertung und für die
 Evidenzstufen Holdout-Protokoll, Schattenbuch und Paper-Nachweis. Prüfpass,
 Holdout-Protokoll und Paper-Nachweis sind mit den Migrationen
-`0015_evidenz.sql`, `0016_holdout.sql` und `0017_paper_nachweis.sql` umgesetzt.
+`0015_evidenz.sql`, `0016_holdout.sql` und `0017_paper_nachweis.sql` umgesetzt;
+die Sechs-Monats-Untergrenze des Paper-Nachweises mit
+`0021_paper_nachweis_min_monate.sql`.
 Das Schattenbuch ist mit `0018_schattenbuch.sql`,
 `0019_schattenbuch_ohne_parameter.sql` und
 `0020_schattenbuch_bericht.sql` umgesetzt: S1 gilt für gespeicherte
@@ -172,7 +174,7 @@ Tabelle `paper_nachweis`:
 | Spalte | Bedeutung |
 |---|---|
 | `id` | Primärschlüssel |
-| `registriert_am` | Zeitpunkt **vor** dem ersten Paper-Trade |
+| `registriert_am` | Zeitpunkt **vor** dem ersten Paper-Trade; bindet die Vorab-Registrierung |
 | `strategie` | Name vor dem Parameterteil des Schlüssels |
 | `schluessel` | vollständiger Paper-Schlüssel (`name|parameter`) |
 | `symbol` | Gegenstand |
@@ -180,6 +182,7 @@ Tabelle `paper_nachweis`:
 | `alpha`, `beta` | Fehlerwahrscheinlichkeiten |
 | `mindest_effekt` | wirtschaftlich relevante Erwartung je Trade als Dezimalanteil |
 | `min_trades` | Mindeststichprobe (mindestens 25) |
+| `min_monate` | eingefrorene Mindestdauer in Monaten (sechs) ab dem ersten Paper-Trade |
 | `sigma` | eingefrorene Streuung der Backtest-Handelsrenditen |
 | `grenzen` | JSON der SPRT-Grenzen `A` und `B` |
 | `teststatistik` | immer `SPRT` |
@@ -424,9 +427,9 @@ Vor dem ersten Paper-Trade einer Strategie werden festgelegt:
 - **Grenzen:** SPRT-Grenzen, die sich aus Alpha, Beta und Mindesteffekt
   ergeben. Der Nachweis verwendet **SPRT**, keinen Bayes-Faktor; damit ist die
   Entscheidungsregel eindeutig.
-- **Mindeststichprobe:** mindestens 25 Paper-Trades oder sechs Monate. Für
-  diese Umsetzung ist `min_trades` die einzige Mindeststichprobe; die
-  Sechs-Monats-Untergrenze ist nicht umgesetzt (Abschnitt 8.3).
+- **Mindeststichprobe:** mindestens `min_trades` Paper-Trades (Standard 25)
+  **und** eine Beobachtungsdauer von sechs Monaten ab dem ersten Paper-Trade.
+  Ein `stop` ist erst zulässig, wenn beide Untergrenzen erreicht sind.
 
 ### 8.1.1 SPRT-Regel
 
@@ -444,9 +447,12 @@ A     = ln((1 - beta) / alpha)
 B     = ln(beta / (1 - alpha))
 ```
 
-- `LLR_n >= A`: `stop`, Entscheidung `H1`.
-- `LLR_n <= B`: `stop`, Entscheidung `H0`.
-- Sonst `weiter`; vor `min_trades` wird nie `stop` gemeldet, sondern `unklar`.
+- `LLR_n >= A`: Grenze A für `H1` erreicht.
+- `LLR_n <= B`: Grenze B für `H0` erreicht.
+- `stop` wird erst gemeldet, wenn `min_trades` erreicht ist und die
+  Sechs-Monats-Frist ab dem ersten Paper-Trade abgelaufen ist. Vorher bleibt der
+  Zustand `unklar` (zu wenige Trades) oder `weiter` (Grenze erreicht, Frist
+  offen).
 - `unklar` gilt ausserdem bei fehlenden Trades, `sigma <= 0` oder nicht
   endlichen Werten.
 
@@ -454,9 +460,10 @@ Testvektor: `alpha = 0,05`, `beta = 0,20`, `mu1 = 0,01`, `sigma = 0,02`
 ergibt `A = 2,7726` und `B = -1,5581`. Bei `x_i = 0,02` wächst `LLR` je Trade
 um `0,375`; nach acht Trades ist `A` rechnerisch überschritten. Bei `x_i = 0`
 sinkt `LLR` je Trade um `0,125`; nach 13 Trades ist `B` rechnerisch
-unterschritten. `stop` wird wegen `min_trades = 25` erst danach gemeldet; bis
-dahin bleibt der Zustand `unklar`. Die Zahlen sind auf vier Nachkommastellen
-gerundet; die Implementierung rechnet ungerundet.
+unterschritten. `stop` wird wegen `min_trades = 25` und der Sechs-Monats-Frist
+erst danach gemeldet; bis `min_trades` bleibt der Zustand `unklar`, danach bis
+zum Fristende `weiter`. Die Zahlen sind auf vier Nachkommastellen gerundet; die
+Implementierung rechnet ungerundet.
 
 ### 8.2 Abnahmekriterien
 
@@ -473,8 +480,9 @@ gebuchte Paper-Trades; fehlende Daten bleiben leer und werden nicht geschätzt.
 
 **N4 — Drei Zustände.** Der Nachweis kennt `weiter`, `stop` und `unklar`.
 `stop` beendet die Phase und nennt die Entscheidung `H0` oder `H1`; `weiter`
-verlängert sie bis zur nächsten Grenze, `unklar` verlangt mehr Daten. Vor
-`min_trades` ist `stop` unzulässig.
+verlängert sie bis zur nächsten Grenze oder bis zum Ende der Mindestdauer,
+`unklar` verlangt mehr Daten. Vor `min_trades` und vor Ablauf der sechs Monate
+ab dem ersten Paper-Trade ist `stop` unzulässig.
 
 **N5 — Keine Nebenwirkung.** Der Nachweis ändert keine Order, keinen Stop,
 keine Menge und keine Risikogrenze. Ein `stop` ist eine Aussage über die
@@ -492,8 +500,14 @@ Evidenz, kein Handelseingriff.
   `paper_nachweis`. Sonst schreibt er nichts.
 - Eine Registrierung wird abgelehnt, wenn für denselben Schlüssel und dasselbe
   Symbol schon ein Nachweis oder schon ein Paper-Trade existiert (N1).
-- Die Sechs-Monats-Untergrenze aus Abschnitt 8.1 ist nicht umgesetzt; die
-  Mindeststichprobe ist `min_trades`.
+- Die Sechs-Monats-Untergrenze aus Abschnitt 8.1 ist mit
+  `0021_paper_nachweis_min_monate.sql` umgesetzt: `min_monate` wird bei der
+  Registrierung auf sechs eingefroren, die Frist läuft ab dem ersten
+  gespeicherten Paper-Trade (Einstieg), nicht ab der Registrierung. Ein `stop`
+  ist erst zulässig, wenn `min_trades` Trades vorliegen und die Frist
+  abgelaufen ist. Ist der Registrierungs- oder Einstiegszeitpunkt nicht lesbar,
+  bleibt der Nachweis `unklar` und es gibt keinen Stop. Der Bericht nennt
+  `frist_ende` und `mindestdauer_erreicht`.
 
 ## 9. Umsetzungsstand und Reihenfolge
 
@@ -503,7 +517,7 @@ Evidenz, kein Handelseingriff.
 | Holdout-Protokoll | umgesetzt mit `0016_holdout.sql` | Prüfpass (Datenfingerabdruck) |
 | Forschungsregister/Familie | umgesetzt mit `python -m orakel familie` (Auswertung aus `validierungen`, keine eigene Tabelle) | Prüfpass |
 | Schattenbuch | umgesetzt mit `0018_schattenbuch.sql`, `0019_schattenbuch_ohne_parameter.sql` und `0020_schattenbuch_bericht.sql`; S1 für Pipeline- und Berichtskandidaten; Simulation nutzt aktuelle Kosten-/Risikowerte | Prüfpass, reale Kerzen |
-| Paper-Nachweis | umgesetzt mit `0017_paper_nachweis.sql` | Prüfpass, Paper-Trades |
+| Paper-Nachweis | umgesetzt mit `0017_paper_nachweis.sql` und `0021_paper_nachweis_min_monate.sql`; Mindeststichprobe `min_trades` und sechs Monate ab dem ersten Paper-Trade | Prüfpass, Paper-Trades |
 
 Die Reihenfolge ist bewusst: Ohne Datenfingerabdruck ist keine der späteren
 Stufen an eine konkrete Datenbasis gebunden. Das Holdout-Protokoll folgt

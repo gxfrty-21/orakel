@@ -29,6 +29,7 @@ ausschliesslich beim Start; die Historie steht in der Tabelle
 | `0018_schattenbuch.sql` | Schattenbuch: eingefrorene Kandidaten je Validierung mit Parameter, Strategieversion, Datenfingerabdruck, Regeln und Vorwärtskennzahlen sowie getrennte Schatten-Trades |
 | `0019_schattenbuch_ohne_parameter.sql` | Schattenbuch: Status `ohne_parameter` für Urteile ohne gewählten Parameter; die Kandidatentabelle wird dafür neu aufgebaut, IDs und Trades bleiben erhalten |
 | `0020_schattenbuch_bericht.sql` | Schattenbuch: Kandidaten des Strategie-Berichts ohne Validierung (`validierung_id = NULL`, `herkunft = 'bericht'`), Identität je Datenbasis, Parameter und Strategieversion |
+| `0021_paper_nachweis_min_monate.sql` | Paper-Nachweis: eingefrorene Mindestdauer von sechs Monaten ab dem ersten Paper-Trade; ein `stop` ist erst nach `min_trades` und Frist zulässig |
 | `NNNN_name.down.sql` | Rückweg einer Migration (Pflicht für jeden Downgrade) |
 
 Eine Migration läuft genau einmal. Die Nummer muss vierstellig und eindeutig

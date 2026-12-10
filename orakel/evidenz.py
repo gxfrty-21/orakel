@@ -12,6 +12,7 @@ SQL-Auszug nachrechnen.
 
 from __future__ import annotations
 
+import calendar
 import hashlib
 import inspect
 import json
@@ -19,6 +20,7 @@ import sqlite3
 import subprocess
 import sys
 from dataclasses import asdict, dataclass
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Iterable, Sequence
 
@@ -33,6 +35,20 @@ HASH_ABSCHNITTE = ("basis", "risiko", "kosten", "daten", "validierung", "researc
 # wenn dieselbe Datenbank an einem anderen Ort liegt.
 HASH_OHNE_PFADE = ("db_pfad", "daten_ordner", "vault_ordner")
 WURZEL = Path(__file__).resolve().parents[1]
+
+
+def monate_spaeter(wert: datetime, monate: int) -> datetime:
+    """Kalendermonate addieren, ohne einen ungültigen Tag zu erfinden.
+
+    Der Zeitversatz der Eingabe bleibt erhalten. Der 31. Januar plus sechs
+    Monate wird damit zum 31. Juli; der 31. August plus sechs Monate zum
+    28. oder 29. Februar.
+    """
+    gesamt = wert.month - 1 + int(monate)
+    jahr = wert.year + gesamt // 12
+    monat = gesamt % 12 + 1
+    tag = min(wert.day, calendar.monthrange(jahr, monat)[1])
+    return wert.replace(year=jahr, month=monat, day=tag)
 
 
 def _ts_text(wert: Any) -> str:
