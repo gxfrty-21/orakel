@@ -18,7 +18,6 @@ mindestens 25 Schatten-Trades oder sechs Monate Datenfenster, Profit-Factor
 
 from __future__ import annotations
 
-import calendar
 import json
 from datetime import datetime
 from typing import Any
@@ -26,7 +25,9 @@ from typing import Any
 import pandas as pd
 
 from .config import Config, RisikoGrenzen
-from .evidenz import config_hash_fuer_lauf, fingerabdruck_aus_df, strategie_version
+from .evidenz import (
+    config_hash_fuer_lauf, fingerabdruck_aus_df, monate_spaeter, strategie_version,
+)
 from .holdout import parameter_hash
 from .kern.backtest import backtest
 from .kern.data import df_aus_db
@@ -82,15 +83,6 @@ def _zeitpunkt(text: Any) -> datetime | None:
     if wert.tzinfo is None:
         wert = wert.replace(tzinfo=datetime.now().astimezone().tzinfo)
     return wert
-
-
-def monate_spaeter(wert: datetime, monate: int) -> datetime:
-    """Kalendermonate addieren, ohne einen ungültigen Tag zu erfinden."""
-    gesamt = wert.month - 1 + int(monate)
-    jahr = wert.year + gesamt // 12
-    monat = gesamt % 12 + 1
-    tag = min(wert.day, calendar.monthrange(jahr, monat)[1])
-    return wert.replace(year=jahr, month=monat, day=tag)
 
 
 def _zeit_index(df: pd.DataFrame, daten_bis: str) -> int | None:

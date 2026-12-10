@@ -666,18 +666,18 @@ class Facts:
     def paper_nachweis_anlegen(
         self, *, registriert_am: str, strategie: str, schluessel: str,
         symbol: str, hypothese: str, alpha: float, beta: float,
-        mindest_effekt: float, min_trades: int, sigma: float,
+        mindest_effekt: float, min_trades: int, min_monate: int, sigma: float,
         grenzen: dict[str, float], status: str = "unklar",
     ) -> int:
         """Legt eine Vorab-Registrierung an und liefert ihre ID."""
         with self.conn() as c:
             cur = c.execute(
                 "INSERT INTO paper_nachweis(registriert_am,strategie,schluessel,"
-                "symbol,hypothese,alpha,beta,mindest_effekt,min_trades,sigma,"
-                "grenzen,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+                "symbol,hypothese,alpha,beta,mindest_effekt,min_trades,min_monate,"
+                "sigma,grenzen,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
                 (str(registriert_am), str(strategie), str(schluessel), str(symbol),
                  str(hypothese), float(alpha), float(beta), float(mindest_effekt),
-                 int(min_trades), float(sigma),
+                 int(min_trades), int(min_monate), float(sigma),
                  json.dumps(grenzen, ensure_ascii=False, sort_keys=True), str(status)),
             )
             return int(cur.lastrowid or 0)

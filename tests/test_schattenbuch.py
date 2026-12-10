@@ -671,7 +671,7 @@ def test_migration_0020_erhaelt_pipeline_und_entfernt_bericht_bei_downgrade(
              1.0, 2.0, 1.0, "Signal", 4),
         )
 
-    assert migrationen.anwenden(pfad)["angewendet"] == [20]
+    assert migrationen.anwenden(pfad, bis=20)["angewendet"] == [20]
     with sqlite3.connect(pfad) as c:
         assert c.execute(
             "SELECT herkunft FROM schatten_kandidaten"

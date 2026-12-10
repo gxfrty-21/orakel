@@ -607,6 +607,14 @@
       "ziel": "dateien/orakel/migrations/0020_schattenbuch_bericht.sql"
     },
     {
+      "quelle": "orakel/migrations/0021_paper_nachweis_min_monate.down.sql",
+      "ziel": "dateien/orakel/migrations/0021_paper_nachweis_min_monate.down.sql"
+    },
+    {
+      "quelle": "orakel/migrations/0021_paper_nachweis_min_monate.sql",
+      "ziel": "dateien/orakel/migrations/0021_paper_nachweis_min_monate.sql"
+    },
+    {
       "quelle": "orakel/migrations/0014_latenz.sql",
       "ziel": "dateien/orakel/migrations/0014_latenz.sql"
     },

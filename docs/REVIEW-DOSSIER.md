@@ -1,8 +1,8 @@
 # Review-Dossier Orakel
 
 **Stand:** 10. Dezember 2026, Windows-Messstand auf dem Arbeitsstand dieses
-Pull Requests; `main` steht auf `dd4fc0e` (Merge-Commit aus PR #387). Die
-Linux-Coverage ist im Coverage-Job von PR #388 gemessen.
+Pull Requests; `main` steht auf `63dcacf` (Merge-Commit aus PR #388). Die
+Linux-Coverage ist im Coverage-Job von PR #389 gemessen.
 **Zweck:** Eine externe KI soll das Repository realistisch einschätzen und die
 schwächsten Bereiche identifizieren. Dieses Dossier liefert dafür Architektur,
 Randbedingungen, gemessene Zahlen, Dateipfade und konkrete Prüfaufträge.
@@ -259,7 +259,8 @@ belegte Kandidatenliste, keine feststehende Wahrheit. Prüfe sie gegen den Code.
 > (`python -m orakel paper-nachweis`) schreibt nur die Evidenztabelle, keine
 > Order, keinen Stop, keine Menge und keine Risikogrenze. Eine Registrierung
 > nach dem ersten Paper-Trade lehnt der Befehl ab (N1). Die
-> Sechs-Monats-Untergrenze ist bewusst nicht umgesetzt. Lokal unter Windows
+> Sechs-Monats-Untergrenze war damals bewusst nicht umgesetzt (überholt durch
+> den Nachtrag 10.12.2026). Lokal unter Windows
 > gemessen: 1.181 bestandene Tests, 19.173 Statements, 80,68 % Coverage,
 > 93,74 % in den vier Kernmodulen, 59.400 Python-Zeilen und 390 versionierte
 > Dateien (197 Python-, 96 Testdateien). Der Linux-CI-Wert wird im
@@ -326,6 +327,21 @@ belegte Kandidatenliste, keine feststehende Wahrheit. Prüfe sie gegen den Code.
 > Tests, 19.627 Statements, 80,89 % Coverage, 93,74 % in den vier
 > Kernmodulen, 61.592 Python-Zeilen und 400 versionierte Dateien (201
 > Python-, 98 Testdateien). Im Linux-CI gemessen: 80,87 % Coverage.
+
+> **Nachtrag 10.12.2026 (Paper-Nachweis: Mindestdauer):** Migration
+> `0021_paper_nachweis_min_monate.sql` friert die Sechs-Monats-Untergrenze je
+> Registrierung ein. Ein `stop` ist erst zulässig, wenn `min_trades`
+> Paper-Trades vorliegen und sechs Monate seit dem ersten Paper-Trade
+> vergangen sind; vorher bleibt der Nachweis `weiter` oder `unklar`, auch wenn
+> der LLR eine Grenze überschreitet. Ist der Registrierungs- oder
+> Einstiegszeitpunkt nicht lesbar, bleibt der Nachweis `unklar` und es gibt
+> keinen Stop. Der Bericht nennt `frist_ende` und
+> `mindestdauer_erreicht`; die Auswertung schreibt weiterhin nur
+> `paper_nachweis`. Keine Order, kein Stop, keine Menge und keine Risikogrenze
+> ändert sich. Lokal unter Windows gemessen: 1.233 bestandene Tests, 19.706
+> Statements, 80,90 % Coverage, 93,74 % in den vier Kernmodulen, 61.903
+> Python-Zeilen und 402 versionierte Dateien (201 Python-, 98 Testdateien).
+> Im Linux-CI gemessen: 80,87 % Coverage.
 
 ## 0. Auftrag an die reviewende KI
 
@@ -399,8 +415,8 @@ Details: [ARCHITEKTUR-KERN.md](ARCHITEKTUR-KERN.md).
 | Betriebssystem | Windows 11 (Build 10.0.26300), AMD64 |
 | Python | 3.12.10 im lokalen `.venv` |
 | CPUs | 14 |
-| Messzeitpunkt | 10.12.2026, Windows lokal auf dem Arbeitsstand dieses Pull Requests; Linux-CI-Wert im Coverage-Job von PR #386 gemessen |
-| Suite | 1.213 Tests, 266,49 s Wanduhrzeit (Lauf mit Coverage) |
+| Messzeitpunkt | 10.12.2026, Windows lokal und Linux im Coverage-Job von PR #389 gemessen |
+| Suite | 1.233 Tests, 307,20 s Wanduhrzeit (Lauf mit Coverage) |
 | Datenbank | SQLite, WAL, ein schreibender Prozess |
 
 Die Laufzeit ist maschinen- und cacheabhängig. Sie ist keine Zusage für CI
@@ -411,23 +427,23 @@ oder Produktion.
 Alle Werte wurden am 10.12.2026 mit den Befehlen aus Abschnitt 8 auf dem
 Arbeitsstand dieses Pull Requests erhoben. Der Windows-Wert stammt aus dem
 lokalen Lauf mit JUnit- und Coverage-Bericht; der Linux-Wert aus dem
-Coverage-Job von PR #388. Coverage zählt Statements, nicht Verhalten.
+Coverage-Job von PR #389. Coverage zählt Statements, nicht Verhalten.
 
 ### 4.1 Tests und Coverage
 
 | Kennzahl | Wert |
 |---|---|
-| Tests | **1.225 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
+| Tests | **1.233 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
 | Testdateien | 98 |
-| Statements gesamt (`orakel/` + `scripts/`) | 19.627 |
+| Statements gesamt (`orakel/` + `scripts/`) | 19.706 |
 | Coverage gesamt (Linux/CI) | **80,87 %** |
-| Coverage gesamt (Windows/lokal) | **80,89 %** |
+| Coverage gesamt (Windows/lokal) | **80,90 %** |
 | Coverage der vier Kernmodule zusammen | **93,74 %** |
 | CI-Untergrenze Kern | 85 % |
 | Skip-/Xfail-Marker in Tests | 0 |
 
-Die Linux-Coverage ist im CI gemessen (80,87 %, Coverage-Job von PR #388),
-der Windows-Wert lokal auf dem aktuellen Arbeitsstand (80,89 %). Die kleine
+Die Linux-Coverage ist im CI gemessen (80,87 %, Coverage-Job von PR #389),
+der Windows-Wert lokal auf dem aktuellen Arbeitsstand (80,90 %). Die kleine
 Differenz ist plattformbedingt und selbst ein Prüfpunkt; geprüft wird der zur
 Laufzeit passende Wert.
 
@@ -490,13 +506,13 @@ Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
 
 | Kennzahl | Wert |
 |---|---|
-| Versionierte Dateien (Mess-Commit) | 400 |
+| Versionierte Dateien (Mess-Commit) | 402 |
 | Python-Dateien | 201 |
-| Python-Zeilen | 61.592 |
+| Python-Zeilen | 61.903 |
 | Testdateien | 98 |
 | JavaScript-Dateien (`.js`) / ES-Module (`.mjs`) | 26 / 16 |
 | CSS / HTML | 10 / 11 (von den 11 HTML-Dateien sind 10 Test-Fixtures unter `tests/fixtures/crawler_site/`; Anwendungscode ist nur `orakel/web/static/index.html`) |
-| SQL-Migrationen | 40 (20 hoch, 20 zurück) |
+| SQL-Migrationen | 42 (21 hoch, 21 zurück) |
 | Markdown-Dateien (Mess-Commit) | 45 |
 
 Der pytest-Job vergleicht die Zeilen zu Python-, Test- und
@@ -510,7 +526,7 @@ Größte Python-Dateien:
 |---|---:|
 | `orakel/kern/db.py` | 2.009 |
 | `scripts/transport_client.py` | 1.349 |
-| `orakel/__main__.py` | 1.556 |
+| `orakel/__main__.py` | 1.557 |
 | `scripts/baue_review_paket.py` | 1.312 |
 | `tests/test_data.py` | 1.218 |
 | `orakel/web.py` | 1.088 |
@@ -550,9 +566,10 @@ Längste Funktionen (nur `orakel/`):
   im jeweiligen Pull Request.
 - Offene GitHub-Issues: **eines** (#383, Stand 10.12.2026).
 - Der aktuelle Messstand liegt auf `main`, dem Stand nach den Merges #379
-  bis #387 (zuletzt `dd4fc0e`); die Check-Runs dazu stehen in den Pull
-  Requests. Der frühere Mess-Commit `67153fb` liegt auf `main`, `f3298d4`
-  auf dem Branch `feature/trade-panel-verlauf`.
+  bis #388 (zuletzt `63dcacf`); dieser Arbeitsstand ist PR #389. Die
+  Check-Runs dazu stehen in den Pull Requests. Der frühere Mess-Commit
+  `67153fb` liegt auf `main`, `f3298d4` auf dem Branch
+  `feature/trade-panel-verlauf`.
 
 ## 5. Was belastbar abgesichert ist
 
@@ -792,8 +809,8 @@ Linux/macOS im Projekt:
 git diff --check
 ```
 
-Erwartete Größenordnung auf dieser Maschine: 1.225 Tests in rund 293 s,
-Gesamt-Coverage 80,89 % unter Windows, Kern 93,74 %; im Linux-CI gemessen:
+Erwartete Größenordnung auf dieser Maschine: 1.233 Tests in rund 307 s,
+Gesamt-Coverage 80,90 % unter Windows, Kern 93,74 %; im Linux-CI gemessen:
 80,87 %.
 Die Dossier-Prüfung meldet `Dossier-Zahlen OK`; sie vergleicht Testzahl,
 Python-Zeilen, versionierte Dateien und die Strukturzahlen aus Abschnitt 4.3
