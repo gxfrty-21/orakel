@@ -12,7 +12,8 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI, Query, Request
+from fastapi import FastAPI, Path as ApiPath, Query, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -32,17 +33,22 @@ from .company.api import uebersicht as company_uebersicht
 from .company.learning import aktualisiere as lernen_aktualisiere
 from .company.learning import lade as lernen_laden
 from .company.memory import AgentMemory
-from .company.messaging import MessageRateLimitError, MessagingService
+from .company.messaging import (
+    KINDS,
+    PRIORITIES,
+    MessageRateLimitError,
+    MessagingService,
+)
 from .company.store import CompanyStore
 from .config import Config, load_config
-from .kern.db import Facts, initialisiere
-from .globe import STANDARD_ZEITRAUM, baue_globe
-from .intel import IntelNetz, auftrag_aendern, weiterleitung_aendern
+from .kern.db import Facts, initialisiere, jetzt
+from .globe import STANDARD_ZEITRAUM, ZEITRAEUME as GLOBE_ZEITRAEUME, baue_globe
+from .intel import AUFTRAG_STATUS, IntelNetz, auftrag_aendern, weiterleitung_aendern
 from .knowledge import Vault
 from .nexus.abruf import HttpCache
 from .nexus.graph import ZEITRAEUME, graph_auffrischen, graph_daten
-from .nexus.kalibrierung import kalibrierung_auffrischen, prognose_anlegen
-from .nexus.missionen import Missionen
+from .nexus.kalibrierung import ERWARTUNGEN, kalibrierung_auffrischen, prognose_anlegen
+from .nexus.missionen import PRIORITAETEN, Missionen
 from .nexus.quellen import lade_register
 from .nexus.raum import raum_daten
 from .nexus.status import gesamt_status
@@ -62,7 +68,27 @@ LOGGER = logging.getLogger(__name__)
 # Missionen und Prognosen brauchen wenige Felder. Die Grenze schützt den
 # Speicher, bevor ein Handler den Body liest.
 MAX_JSON_BYTES = 64 * 1024
+MAX_TEXT = 4_000
+_MAX_BODY_TEXT = 8_000
+
+# Die Oberfläche lädt nur eigene Skripte. Die Google-Schriften brauchen eine
+# Ausnahme für Stylesheet und Fontdateien; Inline-Styles setzt die Oberfläche
+# vielfach über style=-Attribute und DOM-Eigenschaften. Inline-Skripte bleiben
+# verboten. frame-ancestors schützt zusätzlich zu X-Frame-Options.
+_CSP = (
+    "default-src 'self'; "
+    "script-src 'self'; "
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+    "font-src 'self' https://fonts.gstatic.com; "
+    "img-src 'self' data: blob:; "
+    "connect-src 'self'; "
+    "object-src 'none'; "
+    "base-uri 'none'; "
+    "frame-ancestors 'none'; "
+    "form-action 'self'"
+)
 _SICHERHEITSKOEPFE = {
+    "Content-Security-Policy": _CSP,
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "DENY",
     "Referrer-Policy": "no-referrer",
@@ -77,18 +103,25 @@ class NutzerFehler(ValueError):
     """Fehler mit bewusst formuliertem Text; dieser Text darf an den Client."""
 
 
-def _fehler_text(exc: Exception) -> str:
-    """Nur eigene Validierungsfehler im Klartext, alles andere anonym mit Fehler-ID.
+def _sauber_text(text: str) -> str:
+    """Entfernt Steuerzeichen und begrenzt die Länge einer Client-Meldung."""
+    ohne_steuerung = "".join(
+        zeichen for zeichen in str(text)
+        if zeichen in "\n\t" or ord(zeichen) >= 32
+    )
+    return ohne_steuerung.strip()[:200] or "Ungültige Eingabe"
 
-    Ausnahmetexte können Pfade, SQL, Konfigurationswerte oder Datenbankinhalte
-    enthalten. Sie bleiben deshalb im Log; der Client bekommt eine ID, mit der
-    sich der Vorfall dort wiederfinden lässt.
+
+def _fehler_text(exc: Exception) -> str:
+    """Nur Validierungstexte im Klartext; alles andere bleibt generisch.
+
+    Eine Eingabemeldung ist für den Client gedacht. Sie wird von Steuerzeichen
+    befreit und gekürzt. Interne Fehler laufen über ``_interner_fehler`` und
+    bekommen eine Request-ID; ihr Text bleibt im Serverlog.
     """
     if isinstance(exc, (NutzerFehler, ValueError, TypeError)):
-        return str(exc)
-    fehler_id = uuid.uuid4().hex
-    LOGGER.exception("Interner Fehler %s (%s)", fehler_id, type(exc).__name__, exc_info=exc)
-    return f"Interner Fehler ({fehler_id})"
+        return _sauber_text(str(exc))
+    return "Ungültige Eingabe"
 
 
 def _fehler_code(exc: Exception) -> str:
@@ -96,6 +129,93 @@ def _fehler_code(exc: Exception) -> str:
     if isinstance(exc, (NutzerFehler, ValueError, TypeError)):
         return "eingabe"
     return "interner_fehler"
+
+
+def _request_id(request: Request) -> str:
+    return str(getattr(request.state, "request_id", "") or "")
+
+
+def _antwort(request: Request, daten: dict[str, Any], *,
+            status_code: int, headers: dict[str, str] | None = None) -> JSONResponse:
+    """Fehlerantwort mit Request-ID; die ID steht auch im X-Request-ID-Kopf."""
+    inhalt = dict(daten)
+    kennung = _request_id(request)
+    if kennung and "request_id" not in inhalt:
+        inhalt["request_id"] = kennung
+    return JSONResponse(
+        inhalt, status_code=status_code,
+        headers={"Cache-Control": "no-store", **(headers or {})},
+    )
+
+
+def _interner_fehler(request: Request, exc: Exception) -> JSONResponse:
+    """Anonyme 500-Antwort. Details und Stacktrace bleiben ausschließlich im Log."""
+    kennung = _request_id(request)
+    LOGGER.exception("Interner Fehler %s (%s)", kennung, type(exc).__name__,
+                     exc_info=exc)
+    return _antwort(request, {
+        "ok": False,
+        "fehler": "Interner Fehler",
+        "code": "interner_fehler",
+        "request_id": kennung,
+    }, status_code=500)
+
+
+def _text_feld(daten: dict[str, Any], feld: str, *, pflicht: bool = True,
+               max_laenge: int = MAX_TEXT, erlaubt: Any = None,
+               standard: str | None = None) -> str | None:
+    """Prüft ein Textfeld aus dem JSON-Body. Falsche Typen werden nicht gecastet."""
+    wert = daten.get(feld)
+    if wert is None:
+        if pflicht:
+            raise NutzerFehler(f"{feld} fehlt")
+        return standard
+    if not isinstance(wert, str):
+        raise NutzerFehler(f"{feld} muss Text sein")
+    text = wert.strip()
+    if pflicht and not text:
+        raise NutzerFehler(f"{feld} fehlt")
+    if len(text) > max_laenge:
+        raise NutzerFehler(f"{feld} ist zu lang (max. {max_laenge} Zeichen)")
+    if erlaubt is not None and text not in erlaubt:
+        raise NutzerFehler(f"{feld} ist ungültig")
+    return text or standard
+
+
+def _zahl_feld(daten: dict[str, Any], feld: str, *, standard: float | int,
+               minimum: float | int, maximum: float | int,
+               ganzzahl: bool = False) -> float | int:
+    """Prüft eine Zahl aus dem JSON-Body; bool ist keine Zahl."""
+    wert = daten.get(feld, standard)
+    if isinstance(wert, bool) or not isinstance(wert, (int, float)):
+        raise NutzerFehler(f"{feld} muss eine Zahl sein")
+    if ganzzahl and not isinstance(wert, int):
+        raise NutzerFehler(f"{feld} muss eine ganze Zahl sein")
+    if wert < minimum or wert > maximum:
+        raise NutzerFehler(f"{feld} muss zwischen {minimum} und {maximum} liegen")
+    return wert
+
+
+def _flag_feld(daten: dict[str, Any], feld: str, standard: bool = False) -> bool:
+    wert = daten.get(feld, standard)
+    if not isinstance(wert, bool):
+        raise NutzerFehler(f"{feld} muss true oder false sein")
+    return wert
+
+
+def _liste_feld(daten: dict[str, Any], feld: str, *, max_elemente: int,
+                max_laenge: int) -> list[str]:
+    wert = daten.get(feld)
+    if wert is None:
+        return []
+    if not isinstance(wert, list) or any(not isinstance(eintrag, str) for eintrag in wert):
+        raise NutzerFehler(f"{feld} muss eine Liste von Texten sein")
+    if len(wert) > max_elemente:
+        raise NutzerFehler(f"{feld} hat zu viele Einträge (max. {max_elemente})")
+    texte = [eintrag.strip() for eintrag in wert]
+    if any(not eintrag or len(eintrag) > max_laenge for eintrag in texte):
+        raise NutzerFehler(f"{feld} enthält einen ungültigen Eintrag")
+    return texte
 
 
 def _angekuendigte_laenge(request: Request) -> int:
@@ -358,14 +478,47 @@ def create_app(cfg_pfad: str = "config.toml", takt: bool = False,
 
     @app.middleware("http")
     async def _sicherheitskoepfe(request: Request, call_next):
-        antwort = await call_next(request)
+        # Die ID entsteht vor allen inneren Middlewares. So trägt auch eine
+        # 401-, 403- oder 413-Antwort eine Kennung, mit der sie im Log steht.
+        request.state.request_id = uuid.uuid4().hex
+        try:
+            antwort = await call_next(request)
+        except Exception as exc:
+            # Auch ein unerwarteter Fehler verlässt die App als neutrale
+            # JSON-Antwort mit Kopfzeilen; Details bleiben im Log.
+            antwort = _interner_fehler(request, exc)
         for name, wert in _SICHERHEITSKOEPFE.items():
             antwort.headers.setdefault(name, wert)
+        antwort.headers.setdefault("X-Request-ID", request.state.request_id)
         # API-Antworten enthalten Betriebs- und Kontodaten; kein Proxy und
         # kein Browser darf sie zwischenspeichern.
         if request.url.path.startswith("/api/"):
             antwort.headers["Cache-Control"] = "no-store"
         return antwort
+
+    @app.exception_handler(NutzerFehler)
+    async def _eingabefehler(request: Request, exc: NutzerFehler):
+        return _antwort(request, {
+            "ok": False, "fehler": _fehler_text(exc), "code": "eingabe",
+        }, status_code=400)
+
+    @app.exception_handler(RequestValidationError)
+    async def _validierungsfehler(request: Request, exc: RequestValidationError):
+        """FastAPI-422 wird zu 400 mit Feldnamen, aber ohne die Rohwerte."""
+        felder: list[str] = []
+        for fehler in exc.errors()[:5]:
+            ort = [str(teil) for teil in (fehler.get("loc") or ())
+                   if str(teil) not in {"body", "query", "path", "header"}]
+            name = ".".join(ort)
+            if name and name not in felder:
+                felder.append(name)
+        text = "Ungültige Anfrage"
+        if felder:
+            text += ": " + ", ".join(felder)
+        return _antwort(request, {
+            "ok": False, "fehler": text, "code": "eingabe",
+        }, status_code=400)
+
 
     @app.get("/")
     def index() -> FileResponse:
@@ -397,33 +550,34 @@ def create_app(cfg_pfad: str = "config.toml", takt: bool = False,
         return JSONResponse(daten, headers={"Cache-Control": "no-store"})
 
     @app.get("/api/spider/crawler")
-    def spider_crawler(lauf: int | None = None) -> JSONResponse:
+    def spider_crawler(lauf: int | None = Query(None, ge=1)) -> JSONResponse:
         """Netz-Snapshot eines Crawler-Laufs (Standard: letzter) aus gespeicherten Daten."""
         from .crawler.netz import netz_snapshot
 
         snapshot = netz_snapshot(Facts(konfig.db_pfad), lauf)
         if lauf is not None and snapshot["lauf"] is None:
             return JSONResponse({"ok": False,
-                                 "fehler": f"Crawler-Lauf {lauf} gibt es nicht",
+                                 "fehler": "Crawler-Lauf nicht gefunden",
                                  "code": "crawler_lauf_not_found"},
                                 status_code=404)
         return JSONResponse(snapshot, headers={"Cache-Control": "no-store"})
 
     @app.get("/api/spider/crawler/text")
-    def spider_crawler_text(lauf: int | None = None,
-                            seite: int | None = None) -> JSONResponse:
+    def spider_crawler_text(lauf: int | None = Query(None, ge=1),
+                            seite: int | None = Query(None, ge=1, le=100_000)
+                            ) -> JSONResponse:
         """Haupttext einer gecrawlten Seite mit Zitatstellen für den Textlauf."""
         from .crawler.netz import textlauf
 
         daten = textlauf(Facts(konfig.db_pfad), lauf, seite)
         if lauf is not None and daten["lauf"] is None:
             return JSONResponse({"ok": False,
-                                 "fehler": f"Crawler-Lauf {lauf} gibt es nicht",
+                                 "fehler": "Crawler-Lauf nicht gefunden",
                                  "code": "crawler_lauf_not_found"},
                                 status_code=404)
         if seite is not None and daten["seite"] is None:
             return JSONResponse({"ok": False,
-                                 "fehler": f"Seite {seite} hat keinen gespeicherten Text",
+                                 "fehler": "Seite nicht gefunden",
                                  "code": "crawler_seite_not_found"},
                                 status_code=404)
         return JSONResponse(daten, headers={"Cache-Control": "no-store"})
@@ -467,8 +621,8 @@ def create_app(cfg_pfad: str = "config.toml", takt: bool = False,
 
     @app.get("/api/company/tasks")
     def company_tasks(
-        dept: str | None = None,
-        state: str | None = None,
+        dept: str | None = Query(None, max_length=20),
+        state: str | None = Query(None, max_length=20),
         mindestprioritaet: int | None = Query(None, ge=0, le=100),
         limit: int = Query(100, ge=1, le=500),
     ) -> JSONResponse:
@@ -486,8 +640,9 @@ def create_app(cfg_pfad: str = "config.toml", takt: bool = False,
 
     @app.get("/api/company/agents/{agent_id}/memories")
     def company_agent_memories(
-        agent_id: str,
-        scope: str | None = None,
+        agent_id: str = ApiPath(..., min_length=1, max_length=20,
+                             pattern=r"^[A-Za-z0-9_.-]+$"),
+        scope: str | None = Query(None, max_length=80),
         limit: int = Query(200, ge=1, le=500),
     ) -> JSONResponse:
         """Persönliche Gedächtniseinträge eines Agenten."""
@@ -500,16 +655,22 @@ def create_app(cfg_pfad: str = "config.toml", takt: bool = False,
         return JSONResponse(daten, headers={"Cache-Control": "no-store"})
 
     @app.post("/api/company/agents/{agent_id}/memories")
-    async def company_agent_memory_set(agent_id: str, request: Request) -> JSONResponse:
+    async def company_agent_memory_set(
+        request: Request,
+        agent_id: str = ApiPath(..., min_length=1, max_length=20,
+                             pattern=r"^[A-Za-z0-9_.-]+$"),
+    ) -> JSONResponse:
         """Legt einen persönlichen Eintrag an oder aktualisiert ihn."""
         cfg = konfig
         try:
             daten = await _json_koerper(request)
             if "value" not in daten:
-                raise ValueError("value fehlt")
+                raise NutzerFehler("value fehlt")
+            scope = _text_feld(daten, "scope", pflicht=False,
+                               max_laenge=80, standard="profile") or "profile"
+            key = _text_feld(daten, "key", max_laenge=160)
             eintrag = AgentMemory(CompanyStore(Facts(cfg.db_pfad))).set(
-                agent_id, daten.get("scope") or "profile", daten.get("key"),
-                daten.get("value"),
+                agent_id, scope, key, daten.get("value"),
             )
         except (ValueError, TypeError) as exc:
             return JSONResponse({"ok": False, "fehler": _fehler_text(exc),
@@ -518,7 +679,10 @@ def create_app(cfg_pfad: str = "config.toml", takt: bool = False,
                             headers={"Cache-Control": "no-store"})
 
     @app.get("/api/company/agents/{agent_id}")
-    def company_agent(agent_id: str) -> JSONResponse:
+    def company_agent(
+        agent_id: str = ApiPath(..., min_length=1, max_length=20,
+                             pattern=r"^[A-Za-z0-9_.-]+$"),
+    ) -> JSONResponse:
         """Profil, Historie, aktuelle Aufgabe und Nachrichten eines Agenten."""
         cfg = konfig
         store = CompanyStore(Facts(cfg.db_pfad))
@@ -530,10 +694,10 @@ def create_app(cfg_pfad: str = "config.toml", takt: bool = False,
 
     @app.get("/api/company/messages")
     def company_messages(
-        agent: str | None = None,
-        dept: str | None = None,
-        thread_id: str | None = None,
-        seit: str | None = None,
+        agent: str | None = Query(None, max_length=20),
+        dept: str | None = Query(None, max_length=20),
+        thread_id: str | None = Query(None, max_length=120),
+        seit: str | None = Query(None, max_length=40),
         nur_offen: bool = False,
         limit: int = Query(100, ge=1, le=500),
     ) -> JSONResponse:
@@ -550,7 +714,7 @@ def create_app(cfg_pfad: str = "config.toml", takt: bool = False,
         return JSONResponse(daten, headers={"Cache-Control": "no-store"})
 
     @app.get("/api/company/messages/{message_id}")
-    def company_message(message_id: int) -> JSONResponse:
+    def company_message(message_id: int = ApiPath(..., ge=1)) -> JSONResponse:
         """Eine einzelne Nachricht mit Evidence und Quittungsstatus."""
         cfg = konfig
         store = CompanyStore(Facts(cfg.db_pfad))
@@ -566,17 +730,33 @@ def create_app(cfg_pfad: str = "config.toml", takt: bool = False,
         cfg = konfig
         try:
             daten = await _json_koerper(request)
+            sender = _text_feld(daten, "from_agent", max_laenge=20)
+            ziel = (_text_feld(daten, "to_agent", pflicht=False, max_laenge=200)
+                    or _text_feld(daten, "to", pflicht=False, max_laenge=200))
+            if not ziel:
+                raise NutzerFehler("Empfänger fehlt")
+            betreff = _text_feld(daten, "subject", max_laenge=200)
+            inhalt = _text_feld(daten, "body", max_laenge=_MAX_BODY_TEXT)
+            art = _text_feld(daten, "kind", pflicht=False, max_laenge=30,
+                             erlaubt=KINDS, standard="status") or "status"
+            prio = _text_feld(daten, "priority", pflicht=False, max_laenge=20,
+                              erlaubt=PRIORITIES, standard="normal") or "normal"
+            belege = _liste_feld(daten, "evidence", max_elemente=50,
+                                 max_laenge=200)
+            bestaetigung = _flag_feld(daten, "requires_ack", False)
+            thread = _text_feld(daten, "thread_id", pflicht=False, max_laenge=120)
+            ablauf = _text_feld(daten, "expires_at", pflicht=False, max_laenge=40)
             ergebnis = MessagingService(CompanyStore(Facts(cfg.db_pfad))).send(
-                sender=daten.get("from_agent"),
-                recipient=daten.get("to_agent") or daten.get("to"),
-                subject=daten.get("subject"),
-                body=daten.get("body"),
-                kind=str(daten.get("kind") or "status"),
-                evidence=daten.get("evidence") or (),
-                requires_ack=bool(daten.get("requires_ack", False)),
-                priority=str(daten.get("priority") or "normal"),
-                thread_id=daten.get("thread_id"),
-                expires_at=daten.get("expires_at"),
+                sender=sender,
+                recipient=ziel,
+                subject=betreff,
+                body=inhalt,
+                kind=art,
+                evidence=belege,
+                requires_ack=bestaetigung,
+                priority=prio,
+                thread_id=thread,
+                expires_at=ablauf,
             )
         except MessageRateLimitError as exc:
             return JSONResponse(
@@ -601,13 +781,17 @@ def create_app(cfg_pfad: str = "config.toml", takt: bool = False,
                             headers={"Cache-Control": "no-store"})
 
     @app.post("/api/company/messages/{message_id}/ack")
-    async def company_message_ack(message_id: int, request: Request) -> JSONResponse:
+    async def company_message_ack(
+        request: Request,
+        message_id: int = ApiPath(..., ge=1),
+    ) -> JSONResponse:
         """Bestätigt eine Nachricht als ihr Empfänger."""
         cfg = konfig
         try:
             daten = await _json_koerper(request)
+            agent = _text_feld(daten, "agent_id", max_laenge=20)
             MessagingService(CompanyStore(Facts(cfg.db_pfad))).ack(
-                message_id, daten.get("agent_id"),
+                message_id, agent,
             )
         except (ValueError, TypeError) as exc:
             return JSONResponse({"ok": False, "fehler": _fehler_text(exc),
@@ -671,20 +855,31 @@ def create_app(cfg_pfad: str = "config.toml", takt: bool = False,
 
     @app.post("/api/sekretariat/chat")
     async def sekretariat_chat(request: Request) -> JSONResponse:
-        from .sekretariat import chat
+        from .sekretariat import antwort
 
         cfg = konfig
         try:
             daten = await _json_koerper(request)
+            sekretaer = _text_feld(daten, "sekretaer", max_laenge=20,
+                                   erlaubt={"S1", "S2", "S3"})
+            text = _text_feld(daten, "text", max_laenge=MAX_TEXT)
+            db = Facts(cfg.db_pfad)
+            antwort_text = antwort(db, str(sekretaer), str(text))
+            verlauf = list(db.zustand("sekretariat_chat") or [])
+            verlauf.append({
+                "sekretaer": str(sekretaer),
+                "frage": str(text),
+                "antwort": antwort_text,
+                "zeit": jetzt(),
+            })
+            verlauf = verlauf[-50:]
+            db.zustand_setzen("sekretariat_chat", verlauf)
         except (ValueError, TypeError) as exc:
             return JSONResponse({"ok": False, "fehler": _fehler_text(exc),
                                  "code": _fehler_code(exc)}, status_code=400)
-        try:
-            ergebnis = chat(Facts(cfg.db_pfad), str(daten.get("sekretaer") or ""),
-                            str(daten.get("text") or ""))
-        except ValueError as exc:
-            return JSONResponse({"ok": False, "fehler": _fehler_text(exc), "code": _fehler_code(exc)}, status_code=400)
-        return JSONResponse({"ok": True, **ergebnis}, headers={"Cache-Control": "no-store"})
+        return JSONResponse({"ok": True, "antwort": antwort_text,
+                             "verlauf": verlauf[-30:]},
+                            headers={"Cache-Control": "no-store"})
 
     @app.post("/api/sekretariat/agenda")
     def sekretariat_agenda() -> JSONResponse:
@@ -703,11 +898,18 @@ def create_app(cfg_pfad: str = "config.toml", takt: bool = False,
                             headers={"Cache-Control": "no-store"})
 
     @app.get("/api/sitzung/protokolle")
-    def sitzung_protokolle(suche: str = "", entscheid: str = "", von: str = "",
-                           bis: str = "", sortierung: str = "neu",
-                           limit: int = Query(50, ge=1, le=200)) -> JSONResponse:
+    def sitzung_protokolle(
+        suche: str = Query("", max_length=200),
+        entscheid: str = Query("", max_length=20),
+        von: str = Query("", max_length=10, pattern=r"^$|^\d{4}-\d{2}-\d{2}$"),
+        bis: str = Query("", max_length=10, pattern=r"^$|^\d{4}-\d{2}-\d{2}$"),
+        sortierung: str = Query("neu", max_length=10, pattern=r"^(neu|alt)$"),
+        limit: int = Query(50, ge=1, le=200),
+    ) -> JSONResponse:
         from .sekretariat import protokolle
 
+        if entscheid and entscheid not in {"angenommen", "abgelehnt", "vertagt", "offen"}:
+            raise NutzerFehler("entscheid ist ungültig")
         cfg = konfig
         treffer, gesamt = protokolle(Vault(cfg.vault_ordner), limit=limit,
                                      suche=suche, entscheid=entscheid, von=von,
@@ -722,12 +924,18 @@ def create_app(cfg_pfad: str = "config.toml", takt: bool = False,
                             headers={"Cache-Control": "no-store"})
 
     @app.get("/api/vault/suche")
-    def vault_suche_route(suche: str = "", von: str = "", bis: str = "",
-                          sortierung: str = "neu",
-                          limit: int = Query(50, ge=1, le=200),
-                          entscheid: str = "") -> JSONResponse:
+    def vault_suche_route(
+        suche: str = Query("", max_length=200),
+        von: str = Query("", max_length=10, pattern=r"^$|^\d{4}-\d{2}-\d{2}$"),
+        bis: str = Query("", max_length=10, pattern=r"^$|^\d{4}-\d{2}-\d{2}$"),
+        sortierung: str = Query("neu", max_length=10, pattern=r"^(neu|alt)$"),
+        limit: int = Query(50, ge=1, le=200),
+        entscheid: str = Query("", max_length=20),
+    ) -> JSONResponse:
         from .sekretariat import vault_suche
 
+        if entscheid and entscheid not in {"angenommen", "abgelehnt", "vertagt", "offen"}:
+            raise NutzerFehler("entscheid ist ungültig")
         cfg = konfig
         treffer, gesamt = vault_suche(Vault(cfg.vault_ordner), suche=suche,
                                       limit=limit, von=von, bis=bis,
@@ -750,8 +958,13 @@ def create_app(cfg_pfad: str = "config.toml", takt: bool = False,
         cfg = konfig
         try:
             daten = await _json_koerper(request)
-            ergebnis = stimme(Facts(cfg.db_pfad), int(daten.get("index", -1)),
-                              str(daten.get("entscheid") or ""))
+            if "index" not in daten:
+                raise NutzerFehler("index fehlt")
+            index = _zahl_feld(daten, "index", standard=0, minimum=0,
+                               maximum=10_000, ganzzahl=True)
+            entscheid = _text_feld(daten, "entscheid", max_laenge=20,
+                                   erlaubt={"annehmen", "ablehnen", "vertagen"})
+            ergebnis = stimme(Facts(cfg.db_pfad), int(index), str(entscheid))
         except (ValueError, TypeError, AttributeError) as exc:
             return JSONResponse({"ok": False, "fehler": _fehler_text(exc), "code": _fehler_code(exc)}, status_code=400)
         return JSONResponse({"ok": True, **ergebnis}, headers={"Cache-Control": "no-store"})
@@ -774,9 +987,16 @@ def create_app(cfg_pfad: str = "config.toml", takt: bool = False,
         cfg = konfig
         try:
             daten = await _json_koerper(request)
-            ergebnis = ueberstimmen(Facts(cfg.db_pfad), int(daten.get("index", -1)),
-                                    str(daten.get("entscheid") or ""),
-                                    str(daten.get("begruendung") or ""))
+            if "index" not in daten:
+                raise NutzerFehler("index fehlt")
+            index = _zahl_feld(daten, "index", standard=0, minimum=0,
+                               maximum=10_000, ganzzahl=True)
+            entscheid = _text_feld(daten, "entscheid", max_laenge=20,
+                                   erlaubt={"annehmen", "ablehnen", "vertagen"})
+            begruendung = _text_feld(daten, "begruendung", pflicht=False,
+                                     max_laenge=2_000) or ""
+            ergebnis = ueberstimmen(Facts(cfg.db_pfad), int(index),
+                                    str(entscheid), begruendung)
         except (ValueError, TypeError, AttributeError) as exc:
             return JSONResponse({"ok": False, "fehler": _fehler_text(exc), "code": _fehler_code(exc)}, status_code=400)
         return JSONResponse({"ok": True, **ergebnis}, headers={"Cache-Control": "no-store"})
@@ -801,7 +1021,9 @@ def create_app(cfg_pfad: str = "config.toml", takt: bool = False,
         return JSONResponse({"ok": True, **eintrag}, headers={"Cache-Control": "no-store"})
 
     @app.get("/api/globe")
-    def globe(zeitraum: str = STANDARD_ZEITRAUM) -> JSONResponse:
+    def globe(zeitraum: str = Query(STANDARD_ZEITRAUM, max_length=10)) -> JSONResponse:
+        if zeitraum not in GLOBE_ZEITRAEUME:
+            raise NutzerFehler("zeitraum ist ungültig")
         cfg = konfig
         return JSONResponse(baue_globe(cfg, Facts(cfg.db_pfad), zeitraum=zeitraum),
                             headers={"Cache-Control": "no-store"})
@@ -816,15 +1038,16 @@ def create_app(cfg_pfad: str = "config.toml", takt: bool = False,
         return JSONResponse(daten, headers={"Cache-Control": "no-store"})
 
     @app.get("/api/nexus/claims")
-    def nexus_claims(status: str | None = None, limit: int = 50) -> JSONResponse:
+    def nexus_claims(status: str | None = Query(None, max_length=30),
+                     limit: int = Query(50, ge=1, le=200)) -> JSONResponse:
         cfg = konfig
         db = Facts(cfg.db_pfad)
         erlaubt = {"bestätigt", "teilweise", "unbestätigt", "widersprüchlich"}
         if status and status not in erlaubt:
-            return JSONResponse({"ok": False, "fehler": f"Unbekannter Status: {status}",
+            return JSONResponse({"ok": False, "fehler": "status ist ungültig",
                                  "code": "nexus_filter_invalid"},
                                 status_code=400)
-        grenze = max(1, min(int(limit), 200))
+        grenze = limit
         return JSONResponse({
             "claims": db.nexus_claims(grenze, status),
             "widersprueche": db.nexus_widersprueche(grenze),
@@ -833,22 +1056,25 @@ def create_app(cfg_pfad: str = "config.toml", takt: bool = False,
         }, headers={"Cache-Control": "no-store"})
 
     @app.get("/api/nexus/missionen")
-    def nexus_missionen(limit: int = 20) -> JSONResponse:
+    def nexus_missionen(limit: int = Query(20, ge=1, le=100)) -> JSONResponse:
         cfg = konfig
         db = Facts(cfg.db_pfad)
-        grenze = max(1, min(int(limit), 100))
+        grenze = limit
         return JSONResponse({
             "missionen": db.nexus_missionen(grenze),
             "statistik": db.nexus_mission_statistik(),
         }, headers={"Cache-Control": "no-store"})
 
     @app.get("/api/nexus/mission/{kennung}")
-    def nexus_mission(kennung: str) -> JSONResponse:
+    def nexus_mission(
+        kennung: str = ApiPath(..., min_length=1, max_length=64,
+                            pattern=r"^[A-Za-z0-9_-]+$"),
+    ) -> JSONResponse:
         cfg = konfig
         mission = Facts(cfg.db_pfad).nexus_mission(kennung)
         if mission is None:
             return JSONResponse({"ok": False,
-                                 "fehler": f"Unbekannte Mission: {kennung}",
+                                 "fehler": "Mission nicht gefunden",
                                  "code": "nexus_mission_not_found"},
                                 status_code=404)
         return JSONResponse({"ok": True, "mission": mission},
@@ -863,45 +1089,52 @@ def create_app(cfg_pfad: str = "config.toml", takt: bool = False,
             return JSONResponse({"ok": False, "fehler": _fehler_text(exc),
                                  "code": _fehler_code(exc)}, status_code=400)
         try:
+            titel = _text_feld(daten, "titel", max_laenge=200)
+            auftrag = _text_feld(daten, "auftrag", max_laenge=MAX_TEXT)
+            prio = _text_feld(daten, "prioritaet", pflicht=False, max_laenge=20,
+                              erlaubt=PRIORITAETEN, standard="mittel") or "mittel"
             mission = Missionen(Facts(cfg.db_pfad),
                                 vault=Vault(cfg.vault_ordner)).anlegen(
-                str(daten.get("titel") or ""), str(daten.get("auftrag") or ""),
-                str(daten.get("prioritaet") or "mittel"),
+                str(titel), str(auftrag), prio,
             )
         except ValueError as exc:
             return JSONResponse({"ok": False, "fehler": _fehler_text(exc), "code": _fehler_code(exc)}, status_code=400)
         except Exception as exc:
-            return JSONResponse({"ok": False, "fehler": _fehler_text(exc),
-                                 "code": _fehler_code(exc)}, status_code=500)
+            return _interner_fehler(request, exc)
         return JSONResponse({"ok": True, "mission": mission}, status_code=201)
 
     @app.post("/api/nexus/mission/{kennung}/lauf")
-    def nexus_mission_lauf(kennung: str, max_tasks: int = 10) -> JSONResponse:
+    def nexus_mission_lauf(
+        request: Request,
+        kennung: str = ApiPath(..., min_length=1, max_length=64,
+                            pattern=r"^[A-Za-z0-9_-]+$"),
+        max_tasks: int = Query(10, ge=1, le=50),
+    ) -> JSONResponse:
         cfg = konfig
         db = Facts(cfg.db_pfad)
         if db.nexus_mission(kennung) is None:
             return JSONResponse({"ok": False,
-                                 "fehler": f"Unbekannte Mission: {kennung}",
+                                 "fehler": "Mission nicht gefunden",
                                  "code": "nexus_mission_not_found"},
                                 status_code=404)
-        grenze = max(1, min(int(max_tasks), 50))
+        grenze = max_tasks
         try:
             ergebnis = Missionen(db, vault=Vault(cfg.vault_ordner)).weiterarbeiten(
                 max_tasks=grenze, kennung=kennung)
         except Exception as exc:
-            db.ereignis("fehler", "Mission", f"{kennung} konnte nicht laufen: {exc}")
-            return JSONResponse({"ok": False, "fehler": _fehler_text(exc),
-                                 "code": _fehler_code(exc)}, status_code=500)
+            db.ereignis("fehler", "Mission",
+                        f"{kennung}: interner Fehler beim Lauf")
+            return _interner_fehler(request, exc)
         return JSONResponse({"ok": True, **ergebnis,
                              "mission": db.nexus_mission(kennung)},
                             headers={"Cache-Control": "no-store"})
 
     @app.get("/api/nexus/graph")
-    def nexus_graph(zeitraum: str = "7d") -> JSONResponse:
+    def nexus_graph(zeitraum: str = Query("7d", max_length=10)) -> JSONResponse:
         cfg = konfig
         if zeitraum not in ZEITRAEUME:
             return JSONResponse(
-                {"ok": False, "fehler": f"Unbekannter Zeitraum: {zeitraum}",
+                {"ok": False, "fehler": "zeitraum ist ungültig",
                  "code": "nexus_zeitraum_invalid"},
                 status_code=400,
             )
@@ -911,11 +1144,11 @@ def create_app(cfg_pfad: str = "config.toml", takt: bool = False,
                             headers={"Cache-Control": "no-store"})
 
     @app.get("/api/nexus/raum")
-    def nexus_raum(zeitraum: str = "7d") -> JSONResponse:
+    def nexus_raum(zeitraum: str = Query("7d", max_length=10)) -> JSONResponse:
         cfg = konfig
         if zeitraum not in ZEITRAEUME:
             return JSONResponse(
-                {"ok": False, "fehler": f"Unbekannter Zeitraum: {zeitraum}",
+                {"ok": False, "fehler": "zeitraum ist ungültig",
                  "code": "nexus_zeitraum_invalid"},
                 status_code=400,
             )
@@ -944,23 +1177,36 @@ def create_app(cfg_pfad: str = "config.toml", takt: bool = False,
             return JSONResponse({"ok": False, "fehler": _fehler_text(exc),
                                  "code": _fehler_code(exc)}, status_code=400)
         try:
+            aussage = _text_feld(daten, "aussage", max_laenge=500)
+            erwartung = _text_feld(daten, "erwartung", max_laenge=20,
+                                   erlaubt=ERWARTUNGEN)
+            zeithorizont = _text_feld(daten, "zeithorizont", pflicht=False,
+                                      max_laenge=12, standard="24h") or "24h"
+            konfidenz = _zahl_feld(daten, "konfidenz", standard=0.5,
+                                   minimum=0.0, maximum=1.0)
+            symbol = _text_feld(daten, "symbol", max_laenge=20)
+            toleranz = _zahl_feld(daten, "toleranz_pct", standard=0.1,
+                                  minimum=0.0, maximum=100.0)
+            mission_kennung = _text_feld(daten, "mission_kennung", pflicht=False,
+                                         max_laenge=64)
+            claim_id = None
+            if daten.get("claim_id") is not None:
+                claim_id = int(_zahl_feld(daten, "claim_id", standard=1,
+                                          minimum=1, maximum=2**31 - 1,
+                                          ganzzahl=True))
             forecast = prognose_anlegen(
-                Facts(cfg.db_pfad),
-                str(daten.get("aussage") or ""),
-                str(daten.get("erwartung") or ""),
-                zeithorizont=str(daten.get("zeithorizont") or "24h"),
-                konfidenz=float(daten.get("konfidenz", 0.5)),
-                symbol=str(daten.get("symbol") or ""),
-                toleranz_pct=float(daten.get("toleranz_pct", 0.1)),
-                mission_kennung=daten.get("mission_kennung") or None,
-                claim_id=(int(daten["claim_id"])
-                          if daten.get("claim_id") is not None else None),
+                Facts(cfg.db_pfad), str(aussage), str(erwartung),
+                zeithorizont=str(zeithorizont),
+                konfidenz=float(konfidenz),
+                symbol=str(symbol),
+                toleranz_pct=float(toleranz),
+                mission_kennung=mission_kennung or None,
+                claim_id=claim_id,
             )
         except ValueError as exc:
             return JSONResponse({"ok": False, "fehler": _fehler_text(exc), "code": _fehler_code(exc)}, status_code=400)
         except Exception as exc:
-            return JSONResponse({"ok": False, "fehler": _fehler_text(exc),
-                                 "code": _fehler_code(exc)}, status_code=500)
+            return _interner_fehler(request, exc)
         return JSONResponse({"ok": True, "prognose": forecast}, status_code=201)
 
     @app.get("/api/betrieb")
@@ -989,13 +1235,16 @@ def create_app(cfg_pfad: str = "config.toml", takt: bool = False,
                 "commit": os.environ.get("RAILWAY_GIT_COMMIT_SHA") or None}
 
     @app.post("/api/lauf", status_code=202)
-    def starte_lauf(modus: str = "backtest", spider: bool = False) -> JSONResponse:
+    def starte_lauf(modus: str = Query("backtest", max_length=20),
+                    spider: bool = False) -> JSONResponse:
         """Legt nur einen Auftrag an; die Arbeit macht der Hintergrund-Arbeiter.
 
         Läuft bereits ein Auftrag, wird kein zweiter eingereiht: Die Antwort
         ist dann ``409`` und enthält die ID des offenen oder aktiven Laufs,
         damit die Oberfläche an ihn anknüpfen kann.
         """
+        if modus not in {"backtest", "paper", "simulation"}:
+            raise NutzerFehler("modus ist ungültig")
         lauf_id, blockiert = lauf_anlegen(Facts(konfig.db_pfad), modus=modus, spider=spider)
         if blockiert is not None:
             return JSONResponse(
@@ -1008,7 +1257,7 @@ def create_app(cfg_pfad: str = "config.toml", takt: bool = False,
                             status_code=202)
 
     @app.get("/api/lauf/{lauf_id}")
-    def lauf_status(lauf_id: int) -> JSONResponse:
+    def lauf_status(lauf_id: int = ApiPath(..., ge=1)) -> JSONResponse:
         daten = lauf_stand(Facts(konfig.db_pfad), lauf_id)
         if daten is None:
             return JSONResponse({"ok": False, "fehler": "Lauf unbekannt",
@@ -1017,32 +1266,37 @@ def create_app(cfg_pfad: str = "config.toml", takt: bool = False,
         return JSONResponse({"ok": True, **daten}, headers={"Cache-Control": "no-store"})
 
     @app.post("/api/paper")
-    def paper_tick() -> JSONResponse:
+    def paper_tick(request: Request) -> JSONResponse:
         cfg = konfig
         db = Facts(cfg.db_pfad)
         try:
             ergebnis = tick(cfg, db)
+        except NutzerFehler as exc:
+            return JSONResponse({"ok": False, "fehler": _fehler_text(exc),
+                                 "code": "eingabe"}, status_code=400)
         except Exception as exc:
-            db.ereignis("fehler", "Takt", f"Paper-Takt über API fehlgeschlagen: {exc}")
-            return JSONResponse({"ok": False, "fehler": _fehler_text(exc), "code": _fehler_code(exc)}, status_code=500)
+            db.ereignis("fehler", "Takt", "Paper-Takt über API: interner Fehler")
+            return _interner_fehler(request, exc)
         return JSONResponse({"ok": True, **ergebnis})
 
     @app.post("/api/spider")
-    def spider_lauf() -> JSONResponse:
+    def spider_lauf(request: Request) -> JSONResponse:
         cfg = konfig
         db = Facts(cfg.db_pfad)
         try:
             ergebnis = Spider(cfg, db, Vault(cfg.vault_ordner)).lauf()
         except Exception as exc:
-            db.ereignis("fehler", "Spider", f"Recherche über API fehlgeschlagen: {exc}")
-            return JSONResponse({"ok": False, "fehler": _fehler_text(exc), "code": _fehler_code(exc)}, status_code=500)
+            db.ereignis("fehler", "Spider", "Recherche über API: interner Fehler")
+            return _interner_fehler(request, exc)
         db.zustand_setzen("spider_letzter_lauf", ergebnis)
         try:
             netz = IntelNetz(cfg, db, Vault(cfg.vault_ordner))
             ergebnis["intel"] = {**netz.verarbeite(ergebnis.get("neue_ids") or []),
                                  **netz.lernschleife()}
-        except Exception as exc:
-            db.ereignis("fehler", "Intel", f"Intelligence über API fehlgeschlagen: {exc}")
+        except Exception:
+            LOGGER.exception("Intelligence über API fehlgeschlagen")
+            db.ereignis("fehler", "Intel", "Intelligence über API fehlgeschlagen")
+            ergebnis["intel_fehler"] = "Intelligence konnte nicht aktualisiert werden"
         return JSONResponse({"ok": True, **ergebnis})
 
     @app.post("/api/intel/auftrag")
@@ -1054,23 +1308,29 @@ def create_app(cfg_pfad: str = "config.toml", takt: bool = False,
         except (ValueError, TypeError) as exc:
             return JSONResponse({"ok": False, "fehler": _fehler_text(exc),
                                  "code": _fehler_code(exc)}, status_code=400)
-        kennung = str(daten.get("kennung") or "").strip()
-        status = str(daten.get("status") or "").strip()
-        ergebnis = str(daten.get("ergebnis") or "")
         try:
-            geaendert = auftrag_aendern(db, kennung, status, ergebnis)
+            kennung = _text_feld(daten, "kennung", max_laenge=64)
+            status = _text_feld(daten, "status", max_laenge=30,
+                                erlaubt=AUFTRAG_STATUS)
+            ergebnis = _text_feld(daten, "ergebnis", pflicht=False,
+                                  max_laenge=2_000) or ""
+            geaendert = auftrag_aendern(db, str(kennung), str(status), ergebnis)
         except ValueError as exc:
             return JSONResponse({"ok": False, "fehler": _fehler_text(exc), "code": _fehler_code(exc)}, status_code=400)
         if not geaendert:
             return JSONResponse({"ok": False,
-                                 "fehler": f"Unbekannter Auftrag: {kennung}",
+                                 "fehler": "Auftrag nicht gefunden",
                                  "code": "intel_auftrag_not_found"},
                                 status_code=404)
         db.ereignis("intel", "Forschungsauftrag", f"{kennung} · {status}: {ergebnis[:120]}")
         return JSONResponse({"ok": True, "kennung": kennung, "status": status})
 
     @app.post("/api/intel/weiterleitung")
-    def intel_weiterleitung(kennung: str, abteilung: str, status: str) -> JSONResponse:
+    def intel_weiterleitung(
+        kennung: str = Query(..., min_length=1, max_length=64),
+        abteilung: str = Query(..., min_length=1, max_length=80),
+        status: str = Query(..., min_length=1, max_length=30),
+    ) -> JSONResponse:
         cfg = konfig
         db = Facts(cfg.db_pfad)
         try:
@@ -1079,7 +1339,7 @@ def create_app(cfg_pfad: str = "config.toml", takt: bool = False,
             return JSONResponse({"ok": False, "fehler": _fehler_text(exc), "code": _fehler_code(exc)}, status_code=400)
         if not geaendert:
             return JSONResponse({"ok": False,
-                                 "fehler": f"Unbekannte Weiterleitung: {kennung}",
+                                 "fehler": "Weiterleitung nicht gefunden",
                                  "code": "intel_weiterleitung_not_found"},
                                 status_code=404)
         db.ereignis("intel", "Weiterleitung", f"{kennung} → {abteilung} · {status}")
@@ -1087,13 +1347,13 @@ def create_app(cfg_pfad: str = "config.toml", takt: bool = False,
                              "abteilung": abteilung, "status": status})
 
     @app.post("/api/konferenz")
-    def konferenz() -> JSONResponse:
+    def konferenz(request: Request) -> JSONResponse:
         cfg = konfig
         db = Facts(cfg.db_pfad)
         try:
             protokoll = agents.konferenz(db, _kontext(cfg, db), erzwungen=True)
         except Exception as exc:
-            return JSONResponse({"ok": False, "fehler": _fehler_text(exc), "code": _fehler_code(exc)}, status_code=500)
+            return _interner_fehler(request, exc)
         return JSONResponse({"ok": True, "beschluss": protokoll.get("beschluss")})
 
     # Der Transport nutzt seine eigene Bearer-Authentifizierung und ist deshalb
