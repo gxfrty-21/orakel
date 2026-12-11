@@ -458,13 +458,13 @@ Coverage-Job von PR #390. Coverage zählt Statements, nicht Verhalten.
 | Tests | **1.303 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
 | Testdateien | 100 |
 | Statements gesamt (`orakel/` + `scripts/`) | 20.175 |
-| Coverage gesamt (Linux/CI) | **81,38 %** |
+| Coverage gesamt (Linux/CI) | **81,45 %** |
 | Coverage gesamt (Windows/lokal) | **81,47 %** |
 | Coverage der vier Kernmodule zusammen | **93,74 %** |
 | CI-Untergrenze Kern | 85 % |
 | Skip-/Xfail-Marker in Tests | 0 |
 
-Die Linux-Coverage ist im Coverage-Job von PR #392 gemessen (81,38 %), der
+Die Linux-Coverage ist im Coverage-Job von PR #392 gemessen (81,45 %), der
 Windows-Wert lokal auf dem Stand nach dem Merge (81,47 %). Die kleine
 Differenz ist plattformbedingt und selbst ein Prüfpunkt; geprüft wird der zur
 Laufzeit passende Wert.
