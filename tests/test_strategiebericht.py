@@ -202,6 +202,17 @@ def test_kostentest_rechnet_vier_stufen_und_kontrolliert_einfach(bericht):
             _kennzahl(eintrag, "walk_forward", "netto") or 0.0, abs=0.02)
         assert einfach["holdout"]["netto"] == pytest.approx(
             (eintrag["holdout"]["kennzahlen"] or {}).get("netto") or 0.0, abs=0.02)
+        for abschnitt, quelle in (
+            ("walk_forward", eintrag["walk_forward"]["kennzahlen"] or {}),
+            ("holdout", eintrag["holdout"]["kennzahlen"] or {}),
+        ):
+            for name in ("profit_factor", "rendite_pct"):
+                erwartet = quelle.get(name)
+                if erwartet is None:
+                    assert einfach[abschnitt][name] is None
+                else:
+                    assert einfach[abschnitt][name] == pytest.approx(
+                        float(erwartet), abs=0.01)
     assert mit_stufen >= 1
 
 
