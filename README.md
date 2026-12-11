@@ -716,7 +716,8 @@ Windows-Client und der Task-Scheduler stehen; die manuelle Windows-Abnahme steht
 
 Die folgenden Zahlen stehen zusätzlich im [Review-Dossier](docs/REVIEW-DOSSIER.md).
 Die Tabelle erzeugt `scripts/generiere_messzahlen.py` aus JUnit- und
-Coverage-Bericht; der Coverage-Job der CI prüft sie.
+Coverage-Bericht; der Coverage-Job der CI prüft sie. Den Windows-Wert
+prüft zusätzlich der wöchentliche Workflow `Windows-Messung`.
 
 `scripts/pruefe_doku_drift.py` vergleicht beide Tabellen; eine Abweichung ist
 Drift und wird mit Datei und Zeile gemeldet.

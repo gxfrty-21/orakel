@@ -462,7 +462,9 @@ Coverage-Job der CI. Coverage zählt Statements, nicht Verhalten.
 
 Die Linux-Coverage ist im CI gemessen, der Windows-Wert lokal; beide stehen in
 der Tabelle oben. Die kleine Differenz ist plattformbedingt und selbst ein
-Prüfpunkt; geprüft wird der zur Laufzeit passende Wert.
+Prüfpunkt; geprüft wird der zur Laufzeit passende Wert. Den Windows-Wert
+misst der Workflow `Windows-Messung` nach (wöchentlich und bei Änderungen
+an den Messdateien).
 
 Kernmodule im Einzelnen:
 
@@ -588,6 +590,9 @@ Längste Funktionen (nur `orakel/`):
 - CI-Jobs in `.github/workflows/tests.yml`: `pytest`, `architektur`, `doku`,
   `doku_drift`, `review_paket`, `docker`, `text250`, `widerspruch_e2e`, `touch`,
   `trade_panel`, `ruff`, `mypy`, `coverage` (plus `changes`).
+- Der Workflow `Windows-Messung` (`.github/workflows/windows-messung.yml`)
+  läuft wöchentlich und bei Änderungen an den Messdateien; er prüft den
+  Windows-Coverage-Wert und die Tabellen.
 - Der PR #310 hatte auf `4747a80` alle erforderlichen Check-Runs erfolgreich
   (25 Checks grün). Auf `main` @ `af08c7f` ist der Tests-Workflow erfolgreich
   (Lauf `46064791081`).

@@ -1,0 +1,92 @@
+name: Windows-Messung
+
+# Der Windows-Coverage-Wert steht im Dossier und in der README. Die Linux-CI
+# kann ihn nicht messen und prüft deshalb nur den Linux-Wert. Dieser Lauf
+# wiederholt die Messung auf einem Windows-Runner und prüft den Windows-Wert
+# samt Tabellen. Er schreibt nichts; bei Abweichungen nennt der Generator die
+# erwarteten und gemessenen Werte.
+#
+# GitHub kann geplante Läufe verzögern. Der wöchentliche Lauf ist die
+# Regelmäßigkeit; Änderungen an den Messdateien prüft zusätzlich der PR-Lauf.
+on:
+  schedule:
+    - cron: "23 5 * * 1"
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/windows-messung.yml
+      - scripts/generiere_messzahlen.py
+      - scripts/pruefe_dossier_zahlen.py
+      - tests/test_generiere_messzahlen.py
+      - docs/REVIEW-DOSSIER.md
+      - README.md
+      - requirements.txt
+      - requirements-dev.txt
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-messung-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  messung:
+    name: Windows-Messung
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      # Die Suite und die Prüfskripte lesen und schreiben deutsche Texte.
+      PYTHONUTF8: "1"
+
+    steps:
+      - name: Repository auschecken
+        uses: actions/checkout@v5
+
+      - name: Python einrichten
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+
+      - name: Abhängigkeiten installieren
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements-dev.txt
+
+      # Dieselbe Messung wie lokal auf Windows: vollständige Suite, JUnit für
+      # die Testzahl und Coverage-JSON für Statements und Prozentwerte.
+      - name: Tests mit Coverage ausführen
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts/pytest artifacts/coverage
+          python -m pytest -q \
+            --junitxml artifacts/pytest/junit.xml \
+            --cov=orakel --cov=scripts \
+            --cov-report=json:artifacts/coverage/coverage.json
+
+      # Beide Prüfungen vergleichen den Windows-Wert: die Dossier-Zahlen exakt,
+      # der Generator zusätzlich die Kernmodul- und Coverage-Tabellen.
+      - name: Windows-Coverage und Dossier-Zahlen prüfen
+        shell: bash
+        run: |
+          set -euo pipefail
+          python scripts/pruefe_dossier_zahlen.py \
+            --junit artifacts/pytest/junit.xml \
+            --coverage artifacts/coverage/coverage.json
+          python scripts/generiere_messzahlen.py \
+            --junit artifacts/pytest/junit.xml \
+            --coverage artifacts/coverage/coverage.json
+
+      - name: Mess-Evidenz hochladen
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: windows-messung
+          path: |
+            artifacts/pytest/junit.xml
+            artifacts/coverage/coverage.json
+          if-no-files-found: warn
+          retention-days: 7
