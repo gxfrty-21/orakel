@@ -998,5 +998,16 @@
 }
 
 @media (prefers-reduced-motion:reduce){
-  .comms-head i{animation:none}
+  /* Alle dekorativen Bewegungen des Schiffs stehen still; die Zustände bleiben
+     über Farbe, Position und Text ablesbar. */
+  .ship-viewport::before,
+  .ship-viewport::after,
+  .cr-holo,
+  .status-laeuft .ar-state i,
+  .eng-bars i,
+  .px-fin::after,
+  .status-blockiert .px-tag i,
+  .px-lift,
+  .px-nozzle::after,
+  .comms-head i{animation:none!important}
 }
