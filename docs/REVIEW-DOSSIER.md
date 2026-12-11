@@ -433,7 +433,7 @@ Details: [ARCHITEKTUR-KERN.md](ARCHITEKTUR-KERN.md).
 | Betriebssystem | Windows 11 (Build 10.0.26300), AMD64 |
 | Python | 3.12.10 im lokalen `.venv` |
 | CPUs | 14 |
-| Messzeitpunkt | 11.12.2026, Windows lokal nach Merge #391–#394; Linux im Coverage-Job dieses Branches |
+| Messzeitpunkt | 11.12.2026, Windows lokal auf Basis von main nach Merge #391–#398; Linux im Coverage-Job von PR #400 |
 | Suite | 1.332 Tests, 312,96 s Wanduhrzeit (Lauf mit Coverage) |
 | Datenbank | SQLite, WAL, ein schreibender Prozess |
 

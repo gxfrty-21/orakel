@@ -354,7 +354,7 @@ stillschweigend ohne Protokoll geöffnet.
 wie oft der Holdout geöffnet wurde, getrennt nach `pipeline` und `bericht`.
 
 Der Kostentest des Berichts rechnet den bereits geöffneten Holdout mit 2×, 4×
-und 8× Kosten erneut. Das ist keine neue Öffnung im Sinn von H2: Der Parameter
+und 8× Kosten erneut. Das ist keine neue Öffnung im Sinn von H1: Der Parameter
 steht fest, die Kostenstufen liegen vorab fest, und es gibt keine Auswahl oder
 Schwelle, die davon abhängt. Die Spalte `bericht` zählt deshalb weiterhin eine
 Öffnung je Kandidat; die Kostentest-Zeilen sind eine Lesung derselben Daten.
