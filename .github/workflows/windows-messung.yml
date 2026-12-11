@@ -57,10 +57,13 @@ jobs:
 
       # Dieselbe Messung wie lokal auf Windows: vollständige Suite, JUnit für
       # die Testzahl und Coverage-JSON für Statements und Prozentwerte.
+      # Die Tests rufen `bash` als Unterprozess auf. Unter Windows muss das
+      # Git-Bash sein, nicht der WSL-Stub in System32.
       - name: Tests mit Coverage ausführen
         shell: bash
         run: |
           set -euo pipefail
+          export PATH="/c/Program Files/Git/bin:/c/Program Files/Git/usr/bin:$PATH"
           mkdir -p artifacts/pytest artifacts/coverage
           python -m pytest -q \
             --junitxml artifacts/pytest/junit.xml \
