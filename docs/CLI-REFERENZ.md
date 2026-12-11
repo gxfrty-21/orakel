@@ -25,6 +25,7 @@ Optionsliste.
 | `paper-diagnose` | `--db`, `--fenster`, `--min-trades`, `--json` |
 | `paper-nachweis` | `--db`, `--registrieren`, `--strategie`, `--symbol`, `--mindest-effekt`, `--sigma`, `--min-trades`, `--alpha`, `--beta`, `--json` |
 | `familie` | `--db`, `--json` |
+| `holdout` | `--bericht`, `--db`, `--json` |
 | `schattenbuch` | `--db`, `--json` |
 | `daemon` | `--mit-spider` |
 | `betrieb` | `--json` |
