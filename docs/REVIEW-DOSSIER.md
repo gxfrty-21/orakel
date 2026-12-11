@@ -360,11 +360,11 @@ belegte Kandidatenliste, keine feststehende Wahrheit. Prüfe sie gegen den Code.
 > begrenzen den Aufruf; erst ein vollständiger Durchgang setzt den Marker, den
 > Rest holt die nächste Prüfung nach.
 > Keine Order, kein Stop, keine Menge, keine Auswahl und keine Risikogrenze
-> ändert sich. Lokal unter Windows gemessen: 1.255 bestandene Tests, 20.138
-> Statements, 80,89 % Coverage, 93,74 % in den vier Kernmodulen, 63.417
-> Python-Zeilen und 407 versionierte Dateien (206 Python-, 100 Testdateien).
-> Der Linux-CI-Wert aus dem Coverage-Job dieses Pull Requests liegt bei
-> 80,84 %.
+> ändert sich. Lokal unter Windows gemessen: 1.310 bestandene Tests, 20.460
+> Statements, 81,34 % Coverage, 93,74 % in den vier Kernmodulen, 64.684
+> Python-Zeilen und 409 versionierte Dateien (208 Python-, 101 Testdateien).
+> Der Linux-CI-Wert aus dem Coverage-Job des gemergten Branches liegt bei
+> 81,29 %.
 
 ## 0. Auftrag an die reviewende KI
 
@@ -459,13 +459,13 @@ Coverage-Job dieses PRs. Coverage zählt Statements, nicht Verhalten.
 | Tests | **1.310 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
 | Testdateien | 101 |
 | Statements gesamt (`orakel/` + `scripts/`) | 20.460 |
-| Coverage gesamt (Linux/CI) | **80,84 %** |
+| Coverage gesamt (Linux/CI) | **81,29 %** |
 | Coverage gesamt (Windows/lokal) | **81,34 %** |
 | Coverage der vier Kernmodule zusammen | **93,74 %** |
 | CI-Untergrenze Kern | 85 % |
 | Skip-/Xfail-Marker in Tests | 0 |
 
-Der Linux-Wert ist im Coverage-Job dieses Pull Requests gemessen (80,84 %),
+Der Linux-Wert ist im Coverage-Job des gemergten Branches gemessen (81,29 %),
 der Windows-Wert lokal auf dem Stand nach dem Merge (81,34 %). Die kleine
 Differenz ist plattformbedingt und selbst ein Prüfpunkt; geprüft wird der zur
 Laufzeit passende Wert.
