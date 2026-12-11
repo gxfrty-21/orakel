@@ -1,8 +1,8 @@
 # Review-Dossier Orakel
 
-**Stand:** 10. Dezember 2026, Windows-Messstand auf dem Arbeitsstand dieses
-Pull Requests; `main` steht auf `d33a7ff` (Merge-Commit aus PR #390). Die
-Linux-Coverage ist im Coverage-Job von PR #389 gemessen.
+**Stand:** 11. Dezember 2026, Windows-Messstand auf dem gemergten `main`
+(`a3ce6d4`, nach den Merges #391–#395). Die Linux-Coverage ist im
+Coverage-Job des Branches von PR #394 gemessen.
 **Zweck:** Eine externe KI soll das Repository realistisch einschätzen und die
 schwächsten Bereiche identifizieren. Dieses Dossier liefert dafür Architektur,
 Randbedingungen, gemessene Zahlen, Dateipfade und konkrete Prüfaufträge.
@@ -489,15 +489,15 @@ Niedrige Coverage außerhalb des Kerns (nur Dateien ab 40 Statements):
 | `scripts/pruefe_doku.py` | 50,5 % | 390 | 193 |
 | `scripts/soak_abnahme.py` | 50,6 % | 261 | 129 |
 | `orakel/watchdog.py` | 54,8 % | 93 | 42 |
-| `orakel/sekretariat.py` | 56,2 % | 450 | 197 |
-| `orakel/web.py` | 71,0 % | 775 | 223 |
+| `orakel/sekretariat.py` | 60,8 % | 457 | 179 |
 | `scripts/soak_startklar.py` | 64,3 % | 115 | 41 |
 | `orakel/company/handlers.py` | 68,7 % | 246 | 77 |
-| `orakel/scheduler.py` | 74,3 % | 70 | 18 |
+| `orakel/web.py` | 71,2 % | 775 | 223 |
+| `orakel/scheduler.py` | 77,3 % | 88 | 20 |
 | `orakel/agents.py` | 74,3 % | 268 | 69 |
 | `scripts/soak_monitor.py` | 74,6 % | 276 | 70 |
 | `scripts/transport_client.py` | 76,7 % | 970 | 226 |
-| `orakel/pipeline.py` | 83,8 % | 314 | 51 |
+| `orakel/pipeline.py` | 83,4 % | 319 | 53 |
 | `orakel/transport.py` | 85,6 % | 277 | 40 |
 
 Drei Dateien mit mindestens 40 Statements liegen unter 50 % Coverage.
@@ -570,18 +570,18 @@ Längste Funktionen (nur `orakel/`):
 |---|---:|---|
 | `create_app()` | 994 | `orakel/web.py:374` |
 | `baue_globe()` | 421 | `orakel/globe.py:266` |
-| `tick()` | 329 | `orakel/kern/paper.py:275` |
 | `lauf()` | 341 | `orakel/pipeline.py:243` |
+| `tick()` | 329 | `orakel/kern/paper.py:275` |
 | `backtest()` | 215 | `orakel/kern/backtest.py:28` |
 | `sicherstellen_daten()` | 179 | `orakel/pipeline.py:41` |
 | `nachtlauf()` | 167 | `orakel/nexus/nacht.py:196` |
 
-41 Funktionen in `orakel/` sind mindestens 80 Zeilen lang.
+47 Funktionen in `orakel/` sind mindestens 80 Zeilen lang.
 
 ### 4.4 CI und Repository-Zustand
 
 - CI-Jobs in `.github/workflows/tests.yml`: `pytest`, `architektur`, `doku`,
-  `review_paket`, `docker`, `text250`, `widerspruch_e2e`, `touch`,
+  `doku_drift`, `review_paket`, `docker`, `text250`, `widerspruch_e2e`, `touch`,
   `trade_panel`, `ruff`, `mypy`, `coverage` (plus `changes`).
 - Der PR #310 hatte auf `4747a80` alle erforderlichen Check-Runs erfolgreich
   (25 Checks grün). Auf `main` @ `af08c7f` ist der Tests-Workflow erfolgreich
@@ -590,10 +590,9 @@ Längste Funktionen (nur `orakel/`):
   Dossier und PR #315 den Coverage-Bericht im CI; der letzte Check-Lauf steht
   im jeweiligen Pull Request.
 - Offene GitHub-Issues: **eines** (#383, Stand 10.12.2026).
-- Der aktuelle Messstand liegt auf `main`, dem Stand nach den Merges #379
-  bis #388 (zuletzt `63dcacf`); dieser Arbeitsstand ist PR #389. Die
-  Check-Runs dazu stehen in den Pull Requests. Der frühere Mess-Commit
-  `67153fb` liegt auf `main`, `f3298d4` auf dem Branch
+- Der aktuelle Messstand liegt auf `main` (`a3ce6d4`) nach den Merges #391
+  bis #395. Die Check-Runs dazu stehen in den Pull Requests. Der frühere
+  Mess-Commit `67153fb` liegt auf `main`, `f3298d4` auf dem Branch
   `feature/trade-panel-verlauf`.
 
 ## 5. Was belastbar abgesichert ist
