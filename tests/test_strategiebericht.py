@@ -9,6 +9,7 @@ from orakel.config import RisikoGrenzen
 from orakel.kern.data import synthetische_kerzen
 from orakel.kern.db import Facts
 from orakel.strategiebericht import (
+    _kennzahl,
     erstelle_bericht,
     kaufen_halten_pct,
     rendere_markdown,
@@ -184,9 +185,53 @@ def test_p_wert_bonferroni_ist_nie_groesser_als_eins(bericht):
             assert 0.0 <= p <= 1.0
 
 
-def test_markdown_nennt_vergleich_und_einordnung(bericht):
+def test_kostentest_rechnet_vier_stufen_und_kontrolliert_einfach(bericht):
+    mit_stufen = 0
+    for eintrag in bericht["kandidaten"]:
+        stufen = eintrag["kosten_stress"]
+        if not stufen:
+            # Ohne gewaehlten Parameter gibt es keine Testfenster; der Bericht
+            # erfindet dann keine Kostentest-Zeile.
+            assert eintrag["parameter"] == {}
+            continue
+        mit_stufen += 1
+        assert [stufe["faktor"] for stufe in stufen] == [1.0, 2.0, 4.0, 8.0]
+        einfach = stufen[0]
+        # Der Faktor 1.0 ist die Kontrolle: Er muss die normalen Zahlen treffen.
+        assert einfach["walk_forward"]["netto"] == pytest.approx(
+            _kennzahl(eintrag, "walk_forward", "netto") or 0.0, abs=0.02)
+        assert einfach["holdout"]["netto"] == pytest.approx(
+            (eintrag["holdout"]["kennzahlen"] or {}).get("netto") or 0.0, abs=0.02)
+        for abschnitt, quelle in (
+            ("walk_forward", eintrag["walk_forward"]["kennzahlen"] or {}),
+            ("holdout", eintrag["holdout"]["kennzahlen"] or {}),
+        ):
+            for name in ("profit_factor", "rendite_pct"):
+                erwartet = quelle.get(name)
+                if erwartet is None:
+                    assert einfach[abschnitt][name] is None
+                else:
+                    assert einfach[abschnitt][name] == pytest.approx(
+                        float(erwartet), abs=0.01)
+    assert mit_stufen >= 1
+
+
+def test_kostentest_senkt_das_holdout_netto_bei_achtfachen_kosten(bericht):
+    for eintrag in bericht["kandidaten"]:
+        stufen = {stufe["faktor"]: stufe for stufe in eintrag["kosten_stress"]}
+        if 1.0 not in stufen or stufen[1.0]["holdout"]["trades"] == 0:
+            continue
+        assert stufen[8.0]["holdout"]["netto"] <= stufen[1.0]["holdout"]["netto"] + 0.01
+
+
+def test_markdown_nennt_kostentest_und_einordnung(bericht):
     text = rendere_markdown(bericht)
 
+    assert "## Kostentest" in text
+    assert "8×" in text
+    assert "messbaren Kandidaten" in text
+    assert "WF Gebühren" in text
+    assert "Robustheitslesung" in text
     assert "Kaufen" not in text or "K&H" in text
     assert "Bonferroni" in text
     assert "keine Marktaussage" in text
