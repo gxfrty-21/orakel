@@ -80,7 +80,8 @@ def test_fehlerhafter_auftrag_wird_als_fehler_verbucht(cfg):
     assert verarbeitet == lauf_id
     stand = lauf_queue.stand(db, lauf_id)
     assert stand["status"] == lauf_queue.FEHLER
-    assert "Backtest abgebrochen" in stand["fehler"]
+    assert "Details im Serverlog" in stand["fehler"]
+    assert "Backtest abgebrochen" not in stand["fehler"]
     assert lauf_queue.anlegen_wenn_frei(db)[1] is None
     assert any("Auftrag" in zeile["text"] for zeile in db.ereignisse())
 
@@ -152,8 +153,8 @@ def _aktiviere(db: Facts, lauf_id: int, gestartet: str) -> None:
                   (lauf_queue.AKTIV, gestartet, lauf_id))
 
 
-def test_takt_reiht_beim_start_aktive_auftraege_wieder_ein(cfg, monkeypatch):
-    """Ein Absturzrest wird beim Start des Hintergrund-Loops wieder «offen»."""
+def test_takt_bricht_beim_start_aktive_auftraege_ab(cfg, monkeypatch):
+    """Ein Absturzrest wird beim Start des Hintergrund-Loops abgebrochen."""
     db = Facts(cfg.db_pfad)
     lauf_id = lauf_queue.anlegen(db)
     _aktiviere(db, lauf_id, "2020-01-01T00:00:00")
@@ -178,11 +179,13 @@ def test_takt_reiht_beim_start_aktive_auftraege_wieder_ein(cfg, monkeypatch):
 
     stand = lauf_queue.stand(db, lauf_id)
     assert runden                         # die Schleife lief nach dem Reset
-    assert stand["status"] == lauf_queue.OFFEN
-    assert stand["gestartet"] is None
-    assert stand["beendet"] is None
-    assert any("wieder offen" in zeile["text"] for zeile in db.ereignisse())
-    assert lauf_queue.anlegen_wenn_frei(db) == (lauf_id, lauf_queue.OFFEN)
+    assert stand["status"] == lauf_queue.FEHLER
+    assert stand["beendet"] is not None
+    assert "Neustart" in stand["fehler"]
+    assert any("wurden abgebrochen" in zeile["text"] for zeile in db.ereignisse())
+    neuer, blockiert = lauf_queue.anlegen_wenn_frei(db)
+    assert blockiert is None
+    assert neuer != lauf_id
 
 
 def test_warteschlange_laeuft_wenn_der_takt_aktiv_ist(cfg, monkeypatch):
@@ -230,8 +233,8 @@ def test_reset_laesst_andere_zustaende_unberuehrt(cfg):
     lauf_queue.scheitern(db, fehler_id, "Testfehler")
 
     assert lauf_queue.zuruecksetzen(db) == [aktiv_id]
-    assert lauf_queue.stand(db, aktiv_id)["status"] == lauf_queue.OFFEN
-    assert lauf_queue.stand(db, aktiv_id)["gestartet"] is None
+    assert lauf_queue.stand(db, aktiv_id)["status"] == lauf_queue.FEHLER
+    assert lauf_queue.stand(db, aktiv_id)["beendet"] is not None
     assert lauf_queue.stand(db, fertig_id)["status"] == lauf_queue.FERTIG
     assert lauf_queue.stand(db, fehler_id)["status"] == lauf_queue.FEHLER
     assert lauf_queue.zuruecksetzen(db) == []
@@ -272,8 +275,8 @@ def test_verarbeite_einen_zaehlt_den_versuch(cfg):
     assert lauf_queue.stand(db, lauf_id)["versuche"] == 1
 
 
-def test_nach_max_versuchen_wird_der_auftrag_verworfen(cfg):
-    """Ein Lauf, der den Prozess wiederholt mitnimmt, blockiert nicht ewig."""
+def test_absturzrest_wird_unabhaengig_von_versuchen_abgebrochen(cfg):
+    """Auch ein bereits mehrfach gestarteter Rest bleibt nach dem Neustart aus."""
     db = Facts(cfg.db_pfad)
     lauf_id = lauf_queue.anlegen(db)
     with db.conn() as c:
@@ -282,30 +285,12 @@ def test_nach_max_versuchen_wird_der_auftrag_verworfen(cfg):
             (lauf_queue.AKTIV, "2020-01-01T00:00:00", lauf_queue.MAX_VERSUCHE, lauf_id),
         )
 
-    assert lauf_queue.zuruecksetzen(db) == []       # nicht wieder eingereiht
+    assert lauf_queue.zuruecksetzen(db) == [lauf_id]
 
     stand = lauf_queue.stand(db, lauf_id)
     assert stand["status"] == lauf_queue.FEHLER
     assert stand["beendet"] is not None
-    assert f"{lauf_queue.MAX_VERSUCHE} Versuchen" in stand["fehler"]
-    assert any("Versuchen als Fehler" in zeile["text"] for zeile in db.ereignisse())
-
-
-def test_ein_versuch_weniger_wird_noch_eingereiht(cfg):
-    """Unterhalb der Grenze bleibt der Auftrag offen für einen neuen Versuch."""
-    db = Facts(cfg.db_pfad)
-    lauf_id = lauf_queue.anlegen(db)
-    with db.conn() as c:
-        c.execute(
-            "UPDATE laeufe SET status = ?, gestartet = ?, versuche = ? WHERE id = ?",
-            (lauf_queue.AKTIV, "2020-01-01T00:00:00", lauf_queue.MAX_VERSUCHE - 1, lauf_id),
-        )
-
-    assert lauf_queue.zuruecksetzen(db) == [lauf_id]
-
-    stand = lauf_queue.stand(db, lauf_id)
-    assert stand["status"] == lauf_queue.OFFEN
-    assert stand["gestartet"] is None
+    assert "Neustart" in stand["fehler"]
 
 
 def test_aufbewahrung_loescht_nur_alte_abgeschlossene(cfg):

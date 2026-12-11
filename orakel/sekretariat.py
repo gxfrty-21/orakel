@@ -486,7 +486,14 @@ def sitzung_start(db: Facts) -> dict[str, Any]:
 
 def sitzung(db: Facts) -> dict[str, Any]:
     s = db.zustand("sekretariat_sitzung")
-    return s if s else {"status": "offen", "themen": [], "entscheide": []}
+    if not s:
+        return {"status": "offen", "themen": [], "entscheide": []}
+    # Alte Stände können noch Exception-Texte enthalten; nach außen bleibt der
+    # Fehler neutral. Der Stacktrace steht nur im Serverlog.
+    for eintrag in s.get("entscheide") or []:
+        if eintrag.get("mission_fehler"):
+            eintrag["mission_fehler"] = "Mission konnte nicht angelegt werden"
+    return s
 
 
 def sitzung_weiter(db: Facts, vault: Vault | None = None) -> dict[str, Any]:
@@ -537,8 +544,9 @@ def sitzung_weiter(db: Facts, vault: Vault | None = None) -> dict[str, Any]:
                 kennung, abteilung = _mission_anlegen(db, t)
                 eintrag["mission"] = kennung
                 eintrag["abteilung"] = abteilung
-            except Exception as exc:  # Sitzung darf daran nicht scheitern
-                eintrag["mission_fehler"] = f"{type(exc).__name__}: {exc}"
+            except Exception:  # Sitzung darf daran nicht scheitern
+                LOGGER.exception("Mission aus Sitzung nicht angelegt")
+                eintrag["mission_fehler"] = "Mission konnte nicht angelegt werden"
         s.setdefault("entscheide", []).append(eintrag)
     db.zustand_setzen("sekretariat_sitzung", s)
     return s
@@ -694,8 +702,9 @@ def ueberstimmen(db: Facts, index: int, entscheid: str,
             try:
                 e["mission"], e["abteilung"] = _mission_anlegen(db, t)
                 e.pop("mission_storniert", None)
-            except Exception as exc:
-                e["mission_fehler"] = f"{type(exc).__name__}: {exc}"
+            except Exception:
+                LOGGER.exception("Mission aus Überstimmung nicht angelegt")
+                e["mission_fehler"] = "Mission konnte nicht angelegt werden"
         if vorher == "annehmen" and entscheid != "annehmen" and e.get("mission"):
             try:
                 with db.conn() as c:

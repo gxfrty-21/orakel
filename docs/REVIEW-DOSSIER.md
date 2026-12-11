@@ -1,7 +1,7 @@
 # Review-Dossier Orakel
 
 **Stand:** 10. Dezember 2026, Windows-Messstand auf dem Arbeitsstand dieses
-Pull Requests; `main` steht auf `63dcacf` (Merge-Commit aus PR #388). Die
+Pull Requests; `main` steht auf `d33a7ff` (Merge-Commit aus PR #390). Die
 Linux-Coverage ist im Coverage-Job von PR #389 gemessen.
 **Zweck:** Eine externe KI soll das Repository realistisch einschätzen und die
 schwächsten Bereiche identifizieren. Dieses Dossier liefert dafür Architektur,
@@ -360,10 +360,10 @@ belegte Kandidatenliste, keine feststehende Wahrheit. Prüfe sie gegen den Code.
 > begrenzen den Aufruf; erst ein vollständiger Durchgang setzt den Marker, den
 > Rest holt die nächste Prüfung nach.
 > Keine Order, kein Stop, keine Menge, keine Auswahl und keine Risikogrenze
-> ändert sich. Lokal unter Windows gemessen: 1.248 bestandene Tests, 19.853
-> Statements, 81,02 % Coverage, 93,74 % in den vier Kernmodulen, 62.750
-> Python-Zeilen und 404 versionierte Dateien (203 Python-, 99 Testdateien).
-> Im Linux-CI gemessen: 81,00 % Coverage.
+> ändert sich. Lokal unter Windows gemessen: 1.321 bestandene Tests, 20.882
+> Statements, 81,42 % Coverage, 93,74 % in den vier Kernmodulen, 65.541
+> Python-Zeilen und 415 versionierte Dateien (212 Python-, 103 Testdateien).
+> Im Linux-CI gemessen: 81,37 % Coverage.
 
 ## 0. Auftrag an die reviewende KI
 
@@ -437,8 +437,8 @@ Details: [ARCHITEKTUR-KERN.md](ARCHITEKTUR-KERN.md).
 | Betriebssystem | Windows 11 (Build 10.0.26300), AMD64 |
 | Python | 3.12.10 im lokalen `.venv` |
 | CPUs | 14 |
-| Messzeitpunkt | 10.12.2026, Windows lokal und Linux im Coverage-Job von PR #390 gemessen |
-| Suite | 1.248 Tests, 280,22 s Wanduhrzeit (Lauf mit Coverage) |
+| Messzeitpunkt | 11.12.2026, Windows lokal nach Merge #391–#394; Linux im Coverage-Job dieses Branches |
+| Suite | 1.321 Tests, 548,08 s Wanduhrzeit (Lauf mit Coverage) |
 | Datenbank | SQLite, WAL, ein schreibender Prozess |
 
 Die Laufzeit ist maschinen- und cacheabhängig. Sie ist keine Zusage für CI
@@ -446,26 +446,26 @@ oder Produktion.
 
 ## 4. Gemessene Fakten
 
-Alle Werte wurden am 10.12.2026 mit den Befehlen aus Abschnitt 8 auf dem
+Alle Werte wurden am 11.12.2026 mit den Befehlen aus Abschnitt 8 auf dem
 Arbeitsstand dieses Pull Requests erhoben. Der Windows-Wert stammt aus dem
 lokalen Lauf mit JUnit- und Coverage-Bericht; der Linux-Wert aus dem
-Coverage-Job von PR #390. Coverage zählt Statements, nicht Verhalten.
+Coverage-Job von PR #394. Coverage zählt Statements, nicht Verhalten.
 
 ### 4.1 Tests und Coverage
 
 | Kennzahl | Wert |
 |---|---|
-| Tests | **1.248 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
-| Testdateien | 99 |
-| Statements gesamt (`orakel/` + `scripts/`) | 19.853 |
-| Coverage gesamt (Linux/CI) | **81,00 %** |
-| Coverage gesamt (Windows/lokal) | **81,02 %** |
+| Tests | **1.321 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
+| Testdateien | 103 |
+| Statements gesamt (`orakel/` + `scripts/`) | 20.882 |
+| Coverage gesamt (Linux/CI) | **81,37 %** |
+| Coverage gesamt (Windows/lokal) | **81,42 %** |
 | Coverage der vier Kernmodule zusammen | **93,74 %** |
 | CI-Untergrenze Kern | 85 % |
 | Skip-/Xfail-Marker in Tests | 0 |
 
-Die Linux-Coverage ist im CI gemessen (81,00 %, Coverage-Job von PR #390),
-der Windows-Wert lokal auf dem aktuellen Arbeitsstand (81,02 %). Die kleine
+Die Linux-Coverage ist im CI gemessen (81,37 %, Coverage-Job dieses Branches),
+der Windows-Wert lokal auf dem Stand nach dem Merge (81,42 %). Die kleine
 Differenz ist plattformbedingt und selbst ein Prüfpunkt; geprüft wird der zur
 Laufzeit passende Wert.
 
@@ -490,7 +490,7 @@ Niedrige Coverage außerhalb des Kerns (nur Dateien ab 40 Statements):
 | `scripts/soak_abnahme.py` | 50,6 % | 261 | 129 |
 | `orakel/watchdog.py` | 54,8 % | 93 | 42 |
 | `orakel/sekretariat.py` | 56,2 % | 450 | 197 |
-| `orakel/web.py` | 60,3 % | 634 | 252 |
+| `orakel/web.py` | 71,0 % | 775 | 223 |
 | `scripts/soak_startklar.py` | 64,3 % | 115 | 41 |
 | `orakel/company/handlers.py` | 68,7 % | 246 | 77 |
 | `orakel/scheduler.py` | 74,3 % | 70 | 18 |
@@ -508,7 +508,9 @@ Drei Dateien mit mindestens 40 Statements liegen unter 50 % Coverage.
 |---|---|
 | `ruff check .` | **All checks passed** (Exit 0) |
 | `mypy` | **Success: no issues found in 7 source files** (Exit 0) |
-| Doku-Prüfung | **OK**: 45 Dateien inkl. diesem Dossier, 131 relative Links, 10 Ankerlinks, 321 Backtick-Pfade, 12 datierte Dokumente ohne Pfadprüfung, 0 Befunde |
+| Doku-Prüfung | **OK**: 47 Dateien inkl. diesem Dossier, 137 relative Links, 10 Ankerlinks, 330 Backtick-Pfade, 12 datierte Dokumente ohne Pfadprüfung, 0 Befunde |
+| Doku-Drift | **OK**: CLI, API-Routen, Umgebungsvariablen und Kopfzahlen stimmen überein |
+| `pip-audit` | **No known vulnerabilities found** (Exit 0) |
 | `git diff --check` | Exit 0 |
 
 Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
@@ -521,17 +523,18 @@ Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
   Module in `orakel/`, 4 Soak-Skripte, `tests/**`) sowie 134
   `noqa`-Kommentare. Neue blinde Fänge außerhalb der Liste lassen die CI
   scheitern; der Altbestand bleibt erlaubt.
-- Es gibt keine Abhängigkeitsprüfung (`pip-audit` oder vergleichbar). Das
-  steht selbst in [QUALITAET.md](QUALITAET.md).
+- Die Abhängigkeitsprüfung ist ein eigener, nicht blockierender CI-Job
+  (`pip-audit` mit `continue-on-error`); sie ändert keine Pakete. Das lokale
+  Qualitätstor bleibt davon getrennt, siehe [QUALITAET.md](QUALITAET.md).
 
 ### 4.3 Struktur und Größe
 
 | Kennzahl | Wert |
 |---|---|
-| Versionierte Dateien (Mess-Commit) | 404 |
-| Python-Dateien | 203 |
-| Python-Zeilen | 62.750 |
-| Testdateien | 99 |
+| Versionierte Dateien (Mess-Commit) | 415 |
+| Python-Dateien | 212 |
+| Python-Zeilen | 65.541 |
+| Testdateien | 103 |
 | JavaScript-Dateien (`.js`) / ES-Module (`.mjs`) | 26 / 16 |
 | CSS / HTML | 10 / 11 (von den 11 HTML-Dateien sind 10 Test-Fixtures unter `tests/fixtures/crawler_site/`; Anwendungscode ist nur `orakel/web/static/index.html`) |
 | SQL-Migrationen | 42 (21 hoch, 21 zurück) |
@@ -547,15 +550,15 @@ Größte Python-Dateien:
 | Datei | Zeilen |
 |---|---:|
 | `orakel/kern/db.py` | 2.009 |
+| `orakel/__main__.py` | 1.674 |
+| `orakel/web.py` | 1.367 |
 | `scripts/transport_client.py` | 1.349 |
-| `orakel/__main__.py` | 1.557 |
 | `scripts/baue_review_paket.py` | 1.312 |
 | `tests/test_data.py` | 1.218 |
-| `orakel/web.py` | 1.088 |
 | `tests/test_schattenbuch.py` | 909 |
 | `orakel/company/learning.py` | 907 |
 | `tests/test_company.py` | 811 |
-| `orakel/sekretariat.py` | 783 |
+| `orakel/sekretariat.py` | 792 |
 | `tests/test_review_paket.py` | 768 |
 
 Die beiden Paketskripte haben 1.312 (`scripts/baue_review_paket.py`) und
@@ -565,7 +568,7 @@ Längste Funktionen (nur `orakel/`):
 
 | Funktion | Zeilen | Ort |
 |---|---:|---|
-| `create_app()` | 797 | `orakel/web.py:195` |
+| `create_app()` | 994 | `orakel/web.py:374` |
 | `baue_globe()` | 421 | `orakel/globe.py:266` |
 | `tick()` | 329 | `orakel/kern/paper.py:275` |
 | `lauf()` | 341 | `orakel/pipeline.py:243` |
@@ -652,8 +655,8 @@ Blöcken — und damit zu falschen Kennzahlen.
 
 ### 6.2 Web-/UI-Schicht — große Fläche, wenig direkte Tests
 
-**Befund:** `orakel/web.py` hat 1.088 Zeilen, 634 Statements und 60,3 %
-Coverage. `create_app()` ist mit 835 Zeilen die längste Funktion im Projekt.
+**Befund:** `orakel/web.py` hat 1.367 Zeilen, 775 Statements und 71,0 %
+Coverage. `create_app()` ist mit 994 Zeilen die längste Funktion im Projekt.
 Die UI-Tests laufen mit Chromium/CDP; echte Safari-/iPad-Hardware ist laut
 [IPHONE-SAFARI-CHECKLISTE.md](raumschiff/IPHONE-SAFARI-CHECKLISTE.md) weiterhin
 manuell offen.
@@ -723,8 +726,8 @@ dort später und teurer gefunden.
 
 ### 6.5 Hotspots und Kopplung
 
-**Befund:** `orakel/kern/db.py` hat 1.971 Zeilen, `transport_client.py` 1.349,
-`web.py` 1.088. Die längsten Funktionen liegen bei 835, 421 und 329 Zeilen.
+**Befund:** `orakel/kern/db.py` hat 2.009 Zeilen, `transport_client.py` 1.349,
+`web.py` 1.367. Die längsten Funktionen liegen bei 994, 421 und 341 Zeilen.
 Große Dateien sind nicht automatisch schlecht, erschweren aber Review,
 Testisolation und sichere Änderungen.
 

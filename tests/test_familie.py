@@ -226,6 +226,24 @@ def _bestand(db: Facts) -> dict:
         }
 
 
+def test_familie_aus_zeile_liefert_die_datenbasis(cfg):
+    db = Facts(cfg.db_pfad)
+    vid = _speichern(db, schluessel="s1|x=1")
+    with db.conn() as c:
+        zeile = c.execute(
+            "SELECT * FROM validierungen WHERE id=?", (vid,)
+        ).fetchone()
+
+    eintrag = familie.familie_aus_zeile(zeile)
+
+    assert eintrag is not None
+    assert eintrag["symbol"] == "EURUSD"
+    assert eintrag["zeitrahmen"] == "M15"
+    assert eintrag["daten_von"] == VON
+    assert eintrag["daten_bis"] == BIS
+    assert eintrag["daten_fingerabdruck"] == "a" * 64
+
+
 def test_register_schreibt_nichts(cfg):
     db = Facts(cfg.db_pfad)
     _speichern(db, schluessel="s1|x=1")

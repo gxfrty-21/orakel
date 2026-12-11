@@ -78,9 +78,25 @@ unverändert; die Grenze wird nicht durch Ausschlüsse oder `pragma: no cover`
 erreicht. Wer die Coverage senkt, muss die Grenze im Workflow bewusst
 mitändern — das ist im Diff sichtbar.
 
+## Abhängigkeits-Audit
+
+Die Sicherheitsprüfung der Abhängigkeiten ist ein eigener, sichtbarer
+CI-Job und kein Teil des blockierenden Qualitätstors. Lokal:
+
+```bash
+python -m pip install pip-audit==2.10.1
+python scripts/pruefe_abhaengigkeiten.py
+```
+
+Exit 0 heisst «keine bekannten Sicherheitslücken», Exit 1 «mindestens ein
+Fund». Der CI-Job läuft mit `continue-on-error`, damit ein Fund die
+bestehenden Checks nicht blockiert; der Befund wird trotzdem als eigener Job
+sichtbar. Es gibt keinen automatischen Upgrade und keinen `--fix`-Aufruf.
+
 ## Was das Tor nicht prüft
 
 - Keine Stil- oder Formatregeln (`E`, `W`, `I`, …) und kein Formatter.
 - Keine Typisierung von Web, Agenten, Nexus oder Skripten.
 - Keine Coverage für Module ausserhalb des Handelskerns.
-- Keine Sicherheitsprüfung von Abhängigkeiten (`pip-audit` o. Ä.).
+- Keine automatische Behebung von Abhängigkeitsfunden; das bleibt eine
+  bewusste Änderung an `requirements*.txt`.
