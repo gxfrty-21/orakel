@@ -534,6 +534,21 @@ def create_app(cfg_pfad: str = "config.toml", takt: bool = False,
     def report() -> JSONResponse:
         return JSONResponse(_bericht(konfig), headers={"Cache-Control": "no-store"})
 
+    @app.get("/api/holdout/bericht")
+    def holdout_bericht() -> JSONResponse:
+        """Holdout-Öffnungen je Familie; rein lesend, ohne Auswahlwirkung."""
+        from .holdout_bericht import bericht as holdout_daten
+
+        try:
+            daten = holdout_daten(konfig.db_pfad)
+        except (OSError, ValueError) as fehler:
+            return JSONResponse(
+                {"ok": False, "fehler": str(fehler),
+                 "code": "holdout_nicht_lesbar"},
+                status_code=503,
+            )
+        return JSONResponse(daten, headers={"Cache-Control": "no-store"})
+
     @app.get("/api/spider/crawler")
     def spider_crawler(lauf: int | None = Query(None, ge=1)) -> JSONResponse:
         """Netz-Snapshot eines Crawler-Laufs (Standard: letzter) aus gespeicherten Daten."""

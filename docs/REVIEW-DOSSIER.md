@@ -437,8 +437,8 @@ Details: [ARCHITEKTUR-KERN.md](ARCHITEKTUR-KERN.md).
 | Betriebssystem | Windows 11 (Build 10.0.26300), AMD64 |
 | Python | 3.12.10 im lokalen `.venv` |
 | CPUs | 14 |
-| Messzeitpunkt | 10.12.2026, Windows lokal und Linux im Coverage-Job von PR #392 gemessen |
-| Suite | 1.290 Tests, 301,82 s Wanduhrzeit (Lauf mit Coverage) |
+| Messzeitpunkt | 11.12.2026, Windows lokal nach Merge von PR #391 und #392; Linux im Coverage-Job dieses Branches |
+| Suite | 1.303 Tests, 309,18 s Wanduhrzeit (Lauf mit Coverage) |
 | Datenbank | SQLite, WAL, ein schreibender Prozess |
 
 Die Laufzeit ist maschinen- und cacheabhängig. Sie ist keine Zusage für CI
@@ -446,7 +446,7 @@ oder Produktion.
 
 ## 4. Gemessene Fakten
 
-Alle Werte wurden am 10.12.2026 mit den Befehlen aus Abschnitt 8 auf dem
+Alle Werte wurden am 11.12.2026 mit den Befehlen aus Abschnitt 8 auf dem
 Arbeitsstand dieses Pull Requests erhoben. Der Windows-Wert stammt aus dem
 lokalen Lauf mit JUnit- und Coverage-Bericht; der Linux-Wert aus dem
 Coverage-Job von PR #390. Coverage zählt Statements, nicht Verhalten.
@@ -455,17 +455,17 @@ Coverage-Job von PR #390. Coverage zählt Statements, nicht Verhalten.
 
 | Kennzahl | Wert |
 |---|---|
-| Tests | **1.290 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
-| Testdateien | 99 |
-| Statements gesamt (`orakel/` + `scripts/`) | 19.992 |
+| Tests | **1.303 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
+| Testdateien | 100 |
+| Statements gesamt (`orakel/` + `scripts/`) | 20.175 |
 | Coverage gesamt (Linux/CI) | **81,38 %** |
-| Coverage gesamt (Windows/lokal) | **81,40 %** |
+| Coverage gesamt (Windows/lokal) | **81,47 %** |
 | Coverage der vier Kernmodule zusammen | **93,74 %** |
 | CI-Untergrenze Kern | 85 % |
 | Skip-/Xfail-Marker in Tests | 0 |
 
 Die Linux-Coverage ist im Coverage-Job von PR #392 gemessen (81,38 %), der
-Windows-Wert lokal auf dem aktuellen Arbeitsstand (81,40 %). Die kleine
+Windows-Wert lokal auf dem Stand nach dem Merge (81,47 %). Die kleine
 Differenz ist plattformbedingt und selbst ein Prüfpunkt; geprüft wird der zur
 Laufzeit passende Wert.
 
@@ -490,7 +490,7 @@ Niedrige Coverage außerhalb des Kerns (nur Dateien ab 40 Statements):
 | `scripts/soak_abnahme.py` | 50,6 % | 261 | 129 |
 | `orakel/watchdog.py` | 54,8 % | 93 | 42 |
 | `orakel/sekretariat.py` | 56,2 % | 450 | 197 |
-| `orakel/web.py` | 71,3 % | 766 | 220 |
+| `orakel/web.py` | 71,0 % | 774 | 222 |
 | `scripts/soak_startklar.py` | 64,3 % | 115 | 41 |
 | `orakel/company/handlers.py` | 68,7 % | 246 | 77 |
 | `orakel/scheduler.py` | 74,3 % | 70 | 18 |
@@ -528,10 +528,10 @@ Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
 
 | Kennzahl | Wert |
 |---|---|
-| Versionierte Dateien (Mess-Commit) | 404 |
-| Python-Dateien | 203 |
-| Python-Zeilen | 63.269 |
-| Testdateien | 99 |
+| Versionierte Dateien (Mess-Commit) | 406 |
+| Python-Dateien | 205 |
+| Python-Zeilen | 64.017 |
+| Testdateien | 100 |
 | JavaScript-Dateien (`.js`) / ES-Module (`.mjs`) | 26 / 16 |
 | CSS / HTML | 10 / 11 (von den 11 HTML-Dateien sind 10 Test-Fixtures unter `tests/fixtures/crawler_site/`; Anwendungscode ist nur `orakel/web/static/index.html`) |
 | SQL-Migrationen | 42 (21 hoch, 21 zurück) |
@@ -547,9 +547,9 @@ Größte Python-Dateien:
 | Datei | Zeilen |
 |---|---:|
 | `orakel/kern/db.py` | 2.009 |
-| `orakel/__main__.py` | 1.557 |
+| `orakel/__main__.py` | 1.644 |
+| `orakel/web.py` | 1.363 |
 | `scripts/transport_client.py` | 1.349 |
-| `orakel/web.py` | 1.348 |
 | `scripts/baue_review_paket.py` | 1.312 |
 | `tests/test_data.py` | 1.218 |
 | `tests/test_schattenbuch.py` | 909 |
@@ -565,7 +565,7 @@ Längste Funktionen (nur `orakel/`):
 
 | Funktion | Zeilen | Ort |
 |---|---:|---|
-| `create_app()` | 975 | `orakel/web.py:374` |
+| `create_app()` | 990 | `orakel/web.py:374` |
 | `baue_globe()` | 421 | `orakel/globe.py:266` |
 | `lauf()` | 341 | `orakel/pipeline.py:243` |
 | `tick()` | 329 | `orakel/kern/paper.py:275` |
@@ -652,8 +652,8 @@ Blöcken — und damit zu falschen Kennzahlen.
 
 ### 6.2 Web-/UI-Schicht — große Fläche, wenig direkte Tests
 
-**Befund:** `orakel/web.py` hat 1.348 Zeilen, 766 Statements und 71,3 %
-Coverage. `create_app()` ist mit 975 Zeilen die längste Funktion im Projekt.
+**Befund:** `orakel/web.py` hat 1.363 Zeilen, 774 Statements und 71,0 %
+Coverage. `create_app()` ist mit 990 Zeilen die längste Funktion im Projekt.
 Die UI-Tests laufen mit Chromium/CDP; echte Safari-/iPad-Hardware ist laut
 [IPHONE-SAFARI-CHECKLISTE.md](raumschiff/IPHONE-SAFARI-CHECKLISTE.md) weiterhin
 manuell offen.
@@ -724,7 +724,7 @@ dort später und teurer gefunden.
 ### 6.5 Hotspots und Kopplung
 
 **Befund:** `orakel/kern/db.py` hat 2.009 Zeilen, `transport_client.py` 1.349,
-`web.py` 1.348. Die längsten Funktionen liegen bei 975, 421 und 341 Zeilen.
+`web.py` 1.363. Die längsten Funktionen liegen bei 990, 421 und 341 Zeilen.
 Große Dateien sind nicht automatisch schlecht, erschweren aber Review,
 Testisolation und sichere Änderungen.
 
