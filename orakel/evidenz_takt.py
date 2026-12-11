@@ -17,6 +17,7 @@ Kandidaten folgen bei der nächsten Prüfung.
 
 from __future__ import annotations
 
+import logging
 import threading
 import time
 from typing import Any
@@ -33,6 +34,11 @@ LETZTE = "evidenz_letzte_auswertung"
 MAX_SEKUNDEN = 20.0
 MAX_KANDIDATEN = 10
 WARTE_SEKUNDEN = 2.0
+# Harte Obergrenze für den gesamten Hintergrundfaden. Das Budget je Kandidat
+# begrenzt die Arbeit; diese Grenze verhindert einen dauerhaft hängenden Faden.
+MAX_LAUF_SEKUNDEN = 900.0
+
+LOGGER = logging.getLogger(__name__)
 
 
 def _zahl(wert: object, standard: float, minimum: float = 0.0) -> float:
@@ -68,6 +74,9 @@ class _Lauf:
         self.lauf = lauf
         self.ergebnis: dict[str, Any] | None = None
         self.fehler: BaseException | None = None
+        self.fehler_gemeldet = False
+        self.beginn = time.monotonic()
+        self._wecker: threading.Timer | None = None
         self.faden = threading.Thread(
             target=self._arbeite, daemon=True, name="orakel-evidenz",
         )
@@ -77,6 +86,20 @@ class _Lauf:
             self.ergebnis = _fuehre_aus(self.db, self.cfg, self.lauf)
         except BaseException as exc:  # noqa: BLE001 - Fehler beim nächsten Aufruf melden
             self.fehler = exc
+        finally:
+            if self._wecker is not None:
+                self._wecker.cancel()
+
+    def _zeitlimit_markieren(self) -> None:
+        """Markiert den Lauf nach der Obergrenze, auch ohne nächsten Aufruf."""
+        if (self.faden.is_alive() and self.ergebnis is None
+                and self.fehler is None):
+            self.fehler = TimeoutError(
+                f"Evidenz-Auswertung überschritt {MAX_LAUF_SEKUNDEN:g} s"
+            )
+
+    def zeitlimit_erreicht(self) -> bool:
+        return time.monotonic() - self.beginn >= MAX_LAUF_SEKUNDEN
 
 
 _LAEUFT: _Lauf | None = None
@@ -90,18 +113,28 @@ def _starten(db: Facts, cfg: Config, lauf: str) -> _Lauf:
         _LAEUFT = ziel
         try:
             ziel.faden.start()
+            if ziel.faden.is_alive():
+                ziel._wecker = threading.Timer(
+                    MAX_LAUF_SEKUNDEN, ziel._zeitlimit_markieren,
+                )
+                ziel._wecker.daemon = True
+                ziel._wecker.start()
         except BaseException:
             _LAEUFT = None
+            if ziel._wecker is not None:
+                ziel._wecker.cancel()
             raise
     return ziel
 
 
 def _fertig(ziel: _Lauf) -> dict[str, Any]:
-    """Ergebnis eines beendeten Laufs; ein Fehler wird erneut geworfen."""
+    """Ergebnis eines beendeten Laufs; Details bleiben im Serverlog."""
     if ziel.fehler is not None:
+        if not ziel.fehler_gemeldet:
+            LOGGER.error("Evidenz-Auswertung fehlgeschlagen", exc_info=ziel.fehler)
+            ziel.fehler_gemeldet = True
         raise RuntimeError(
-            f"Evidenz-Auswertung fehlgeschlagen: "
-            f"{type(ziel.fehler).__name__}: {ziel.fehler}"
+            "Evidenz-Auswertung fehlgeschlagen; Details im Serverlog"
         ) from ziel.fehler
     if ziel.ergebnis is not None:
         return ziel.ergebnis
@@ -185,6 +218,12 @@ def auswerten(db: Facts, cfg: Config) -> dict[str, Any]:
         if ziel is not None and not ziel.faden.is_alive():
             _LAEUFT = None
         elif ziel is not None:
+            if ziel.zeitlimit_erreicht():
+                if ziel.fehler is None:
+                    ziel.fehler = TimeoutError(
+                        f"Evidenz-Auswertung überschritt {MAX_LAUF_SEKUNDEN:g} s"
+                    )
+                return _fertig(ziel)
             return {
                 "ausgefuehrt": False,
                 "datenlauf": ziel.lauf,

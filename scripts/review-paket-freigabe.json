@@ -367,6 +367,10 @@
       "ziel": "dateien/orakel/crawler/weiterleitung.py"
     },
     {
+      "quelle": "orakel/arbeiter_lock.py",
+      "ziel": "dateien/orakel/arbeiter_lock.py"
+    },
+    {
       "quelle": "orakel/evidenz.py",
       "ziel": "dateien/orakel/evidenz.py"
     },
@@ -375,12 +379,20 @@
       "ziel": "dateien/orakel/evidenz_takt.py"
     },
     {
+      "quelle": "orakel/zeitlimit.py",
+      "ziel": "dateien/orakel/zeitlimit.py"
+    },
+    {
       "quelle": "orakel/familie.py",
       "ziel": "dateien/orakel/familie.py"
     },
     {
       "quelle": "orakel/holdout.py",
       "ziel": "dateien/orakel/holdout.py"
+    },
+    {
+      "quelle": "orakel/holdout_bericht.py",
+      "ziel": "dateien/orakel/holdout_bericht.py"
     },
     {
       "quelle": "orakel/globe.py",
@@ -1363,8 +1375,16 @@
       "ziel": "dateien/tests/test_evidenz_takt.py"
     },
     {
+      "quelle": "tests/test_hintergrund_haertung.py",
+      "ziel": "dateien/tests/test_hintergrund_haertung.py"
+    },
+    {
       "quelle": "tests/test_holdout.py",
       "ziel": "dateien/tests/test_holdout.py"
+    },
+    {
+      "quelle": "tests/test_holdout_bericht.py",
+      "ziel": "dateien/tests/test_holdout_bericht.py"
     },
     {
       "quelle": "tests/test_latenz.py",

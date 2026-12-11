@@ -87,6 +87,28 @@ def _familie(zeile: Any) -> dict[str, Any]:
     }
 
 
+def familie_aus_zeile(zeile: Any) -> dict[str, Any] | None:
+    """Familie einer Zeile mit vollständigem Prüfpass; sonst ``None``.
+
+    Ein gemeinsamer Einstieg für das Familienregister und den Holdout-Bericht:
+    Beide müssen dieselbe Regel für «belegt» und denselben Zeitrahmen lesen.
+    """
+    if not _belegt(zeile):
+        return None
+    familie = _familie(zeile)
+    if not familie:
+        return None
+    return {
+        "symbol": familie["symbol"],
+        "zeitrahmen": familie["zeitrahmen"],
+        "daten_von": familie["daten_von"],
+        "daten_bis": familie["daten_bis"],
+        "daten_fingerabdruck": str(
+            zeile["daten_fingerabdruck"] or ""
+        ).strip(),
+    }
+
+
 def _kandidat(zeile: Any, parameter: dict[str, Any], pf: float | None,
               rendite: float | None, trades: int | None) -> dict[str, Any] | None:
     if pf is None or not parameter:
