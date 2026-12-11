@@ -1,8 +1,8 @@
 # Review-Dossier Orakel
 
-**Stand:** 11. Dezember 2026, Windows-Messstand auf dem gemergten `main`
-(`a3ce6d4`, nach den Merges #391–#395). Die Linux-Coverage ist im
-Coverage-Job des Branches von PR #394 gemessen.
+**Stand:** 11. Dezember 2026, Windows-Messstand `a3ce6d4` nach den Merges
+#391–#395. Die Linux-Coverage ist im Coverage-Job des Branches von PR #394
+gemessen.
 **Zweck:** Eine externe KI soll das Repository realistisch einschätzen und die
 schwächsten Bereiche identifizieren. Dieses Dossier liefert dafür Architektur,
 Randbedingungen, gemessene Zahlen, Dateipfade und konkrete Prüfaufträge.
@@ -489,16 +489,22 @@ Niedrige Coverage außerhalb des Kerns (nur Dateien ab 40 Statements):
 | `scripts/pruefe_doku.py` | 50,5 % | 390 | 193 |
 | `scripts/soak_abnahme.py` | 50,6 % | 261 | 129 |
 | `orakel/watchdog.py` | 54,8 % | 93 | 42 |
+| `scripts/soak_probe.py` | 57,4 % | 68 | 29 |
+| `orakel/nexus/__main__.py` | 59,0 % | 178 | 73 |
 | `orakel/sekretariat.py` | 60,8 % | 457 | 179 |
+| `scripts/baue_review_paket.py` | 60,8 % | 773 | 303 |
 | `scripts/soak_startklar.py` | 64,3 % | 115 | 41 |
 | `orakel/company/handlers.py` | 68,7 % | 246 | 77 |
 | `orakel/web.py` | 71,2 % | 775 | 223 |
-| `orakel/scheduler.py` | 77,3 % | 88 | 20 |
 | `orakel/agents.py` | 74,3 % | 268 | 69 |
 | `scripts/soak_monitor.py` | 74,6 % | 276 | 70 |
 | `scripts/transport_client.py` | 76,7 % | 970 | 226 |
+| `orakel/scheduler.py` | 77,3 % | 88 | 20 |
 | `orakel/pipeline.py` | 83,4 % | 319 | 53 |
 | `orakel/transport.py` | 85,6 % | 277 | 40 |
+
+Die Tabelle nennt alle Dateien ab 40 Statements unter 61 % Coverage sowie
+ausgewählte auffällige Dateien bis 86 %.
 
 Drei Dateien mit mindestens 40 Statements liegen unter 50 % Coverage.
 
@@ -590,8 +596,8 @@ Längste Funktionen (nur `orakel/`):
   Dossier und PR #315 den Coverage-Bericht im CI; der letzte Check-Lauf steht
   im jeweiligen Pull Request.
 - Offene GitHub-Issues: **eines** (#383, Stand 10.12.2026).
-- Der aktuelle Messstand liegt auf `main` (`a3ce6d4`) nach den Merges #391
-  bis #395. Die Check-Runs dazu stehen in den Pull Requests. Der frühere
+- Der Messstand ist `a3ce6d4` (nach den Merges #391 bis #395);
+  `main` enthält seither nur Doku-Nachläufe. Die Check-Runs dazu stehen in den Pull Requests. Der frühere
   Mess-Commit `67153fb` liegt auf `main`, `f3298d4` auf dem Branch
   `feature/trade-panel-verlauf`.
 
