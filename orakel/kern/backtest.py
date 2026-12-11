@@ -35,6 +35,7 @@ def backtest(
     startkapital: float | None = None,
     stop_art: str = "atr",
     symbol: str = "",
+    kosten_faktor: float = 1.0,
 ) -> BacktestErgebnis:
     """Long-only, ein Instrument, Kerze für Kerze.
 
@@ -44,8 +45,15 @@ def backtest(
     - Lücke unter den Stop -> Ausführung zur Eröffnung (realistisch schlechter).
     - Kosten: Kommission pro Stück oder halber Spread (``kosten.py``) plus
       Slippage in Basispunkten; Pip-Grösse und Spread kommen aus dem
-      Instrumentenprofil des Symbols.
+      Instrumentenprofil des Symbols. ``kosten_faktor`` vervielfacht alle
+      Kosten (Provision, Slippage, Finanzierung) für den Kostentest im
+      Strategie-Bericht; 1.0 ist der Ist-Zustand.
     """
+    if not math.isfinite(kosten_faktor) or kosten_faktor <= 0:
+        raise ValueError(
+            "kosten_faktor muss eine endliche positive Zahl sein, "
+            f"ist aber {kosten_faktor!r}"
+        )
     if len(df) < 3:
         return BacktestErgebnis(kennzahlen={}, warnungen=["Zu wenig Kerzen"])
 
@@ -63,10 +71,10 @@ def backtest(
     start = max(0, int(start))
     ende = len(df) if ende is None else min(len(df), int(ende))
     kapital_start = float(startkapital if startkapital is not None else cfg.start_kapital)
-    slip = float(cfg["kosten"]["slippage_bps"]) / 10_000.0
+    slip = float(cfg["kosten"]["slippage_bps"]) / 10_000.0 * kosten_faktor
     finanzierung_bps = max(
         0.0, float(cfg["kosten"].get("finanzierung_bps_pro_tag", 0.0))
-    )
+    ) * kosten_faktor
     # Bei ausgeschalteter Finanzierung bleibt das Array leer; der letzte
     # Finanzierungstag ist dann None und verhindert jeden Zugriff darauf.
     kalendertage = (
@@ -147,7 +155,7 @@ def backtest(
         if stueck <= 0:
             return
         finanzierung_buchen(bar)
-        prov = kosten_je_seite(stueck, cfg, symbol, kurs=preis)
+        prov = kosten_je_seite(stueck, cfg, symbol, kurs=preis) * kosten_faktor
         cash += stueck * preis - prov
         gebuehren += prov
         # Beide Provisionen sind bezahlt; die Einstiegsseite wurde beim Kauf bewertet.
@@ -182,7 +190,7 @@ def backtest(
                             notional_in_kontowaehrung(menge, preis, cfg, symbol)
                             if finanzierung_bps > 0 else 0.0
                         )
-                        prov = kosten_je_seite(menge, cfg, symbol, kurs=preis)
+                        prov = kosten_je_seite(menge, cfg, symbol, kurs=preis) * kosten_faktor
                         if menge * preis + prov <= cash:
                             cash -= menge * preis + prov
                             gebuehren += prov
