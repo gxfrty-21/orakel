@@ -363,7 +363,7 @@ belegte Kandidatenliste, keine feststehende Wahrheit. Prüfe sie gegen den Code.
 > ändert sich. Lokal unter Windows gemessen: 1.290 bestandene Tests, 19.992
 > Statements, 81,40 % Coverage, 93,74 % in den vier Kernmodulen, 63.269
 > Python-Zeilen und 404 versionierte Dateien (203 Python-, 99 Testdateien).
-> Im Linux-CI dieses Pull Requests gemessen: 81,38 % Coverage.
+> Im Linux-CI nach dem Merge gemessen: 81,45 % Coverage.
 
 ## 0. Auftrag an die reviewende KI
 
