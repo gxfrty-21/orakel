@@ -1150,11 +1150,12 @@ jobs:
       # danach separat die 85-%-Untergrenze der vier Kernmodule.
       - name: Coverage messen und Kern-Untergrenze prüfen
         run: |
-          mkdir -p artifacts/coverage
+          mkdir -p artifacts/coverage artifacts/pytest
           python -m pytest -q \
             --cov=orakel --cov=scripts \
             --cov-report=term-missing \
-            --cov-report=json:artifacts/coverage/coverage.json
+            --cov-report=json:artifacts/coverage/coverage.json \
+            --junitxml=artifacts/pytest/junit.xml
           python -m coverage report --fail-under=85 \
             --include='orakel/kern/paper.py,orakel/kern/risk.py,orakel/kern/backtest.py,orakel/kern/judge.py'
 
@@ -1162,6 +1163,12 @@ jobs:
       # geprüft wird der plattformpassende Wert (im CI Linux) samt Kernmodulen.
       - name: Dossier-Coverage prüfen
         run: python scripts/pruefe_dossier_zahlen.py --coverage artifacts/coverage/coverage.json
+
+      - name: Dossier-Tabellen prüfen
+        run: |
+          python scripts/generiere_messzahlen.py \
+            --junit artifacts/pytest/junit.xml \
+            --coverage artifacts/coverage/coverage.json
 
       - name: Coverage-Evidenz hochladen
         uses: actions/upload-artifact@v6

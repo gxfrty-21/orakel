@@ -979,6 +979,10 @@
       "ziel": "dateien/scripts/erzeuge_review_dokumente.py"
     },
     {
+      "quelle": "scripts/generiere_messzahlen.py",
+      "ziel": "dateien/scripts/generiere_messzahlen.py"
+    },
+    {
       "quelle": "scripts/messe-globe-frames.mjs",
       "ziel": "dateien/scripts/messe-globe-frames.mjs"
     },
@@ -1329,6 +1333,10 @@
     {
       "quelle": "tests/test_fehlerhygiene.py",
       "ziel": "dateien/tests/test_fehlerhygiene.py"
+    },
+    {
+      "quelle": "tests/test_generiere_messzahlen.py",
+      "ziel": "dateien/tests/test_generiere_messzahlen.py"
     },
     {
       "quelle": "tests/test_githooks.py",
