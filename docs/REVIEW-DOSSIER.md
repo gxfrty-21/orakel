@@ -558,7 +558,7 @@ Größte Python-Dateien:
 | `orakel/betrieb.py` | 878 |
 | `tests/test_company.py` | 811 |
 | `scripts/pruefe_doku.py` | 803 |
-| `orakel/sekretariat.py` | 783 |
+| `orakel/sekretariat.py` | 792 |
 
 Die beiden Paketskripte haben 1.312 (`scripts/baue_review_paket.py`) und
 281 (`scripts/erzeuge_review_dokumente.py`) Zeilen, zusammen 1.593.
