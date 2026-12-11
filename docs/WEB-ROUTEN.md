@@ -3,7 +3,9 @@
 **Stand:** 10. Dezember 2026. Diese Datei beschreibt die von `orakel/web.py`
 und `orakel/transport.py` registrierten Routen. Sie ist die lesbare Quelle für
 das Route-Inventar; `tests/test_web_vertrag.py` prüft, dass jede App-Route hier
-steht und die Zugriffsklassen vollständig sind.
+steht und die Zugriffsklassen vollständig sind. `scripts/pruefe_doku_drift.py`
+vergleicht dieselbe Tabelle zusätzlich mit den FastAPI-Dekoratoren und meldet
+fehlende oder unbekannte Methoden und Pfade mit Datei und Zeile.
 
 ## Rollen- und Auth-Modell
 

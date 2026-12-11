@@ -1,7 +1,7 @@
 # Review-Dossier Orakel
 
 **Stand:** 10. Dezember 2026, Windows-Messstand auf dem Arbeitsstand dieses
-Pull Requests; `main` steht auf `63dcacf` (Merge-Commit aus PR #388). Die
+Pull Requests; `main` steht auf `d33a7ff` (Merge-Commit aus PR #390). Die
 Linux-Coverage ist im Coverage-Job von PR #389 gemessen.
 **Zweck:** Eine externe KI soll das Repository realistisch einschätzen und die
 schwächsten Bereiche identifizieren. Dieses Dossier liefert dafür Architektur,
@@ -360,11 +360,10 @@ belegte Kandidatenliste, keine feststehende Wahrheit. Prüfe sie gegen den Code.
 > begrenzen den Aufruf; erst ein vollständiger Durchgang setzt den Marker, den
 > Rest holt die nächste Prüfung nach.
 > Keine Order, kein Stop, keine Menge, keine Auswahl und keine Risikogrenze
-> ändert sich. Lokal unter Windows gemessen: 1.310 bestandene Tests, 20.460
-> Statements, 81,34 % Coverage, 93,74 % in den vier Kernmodulen, 64.684
-> Python-Zeilen und 409 versionierte Dateien (208 Python-, 101 Testdateien).
-> Der Linux-CI-Wert aus dem Coverage-Job des gemergten Branches liegt bei
-> 81,29 %.
+> ändert sich. Lokal unter Windows gemessen: 1.321 bestandene Tests, 20.882
+> Statements, 81,42 % Coverage, 93,74 % in den vier Kernmodulen, 65.541
+> Python-Zeilen und 415 versionierte Dateien (212 Python-, 103 Testdateien).
+> Im Linux-CI gemessen: 81,37 % Coverage.
 
 ## 0. Auftrag an die reviewende KI
 
@@ -438,8 +437,8 @@ Details: [ARCHITEKTUR-KERN.md](ARCHITEKTUR-KERN.md).
 | Betriebssystem | Windows 11 (Build 10.0.26300), AMD64 |
 | Python | 3.12.10 im lokalen `.venv` |
 | CPUs | 14 |
-| Messzeitpunkt | 11.12.2026, Windows lokal nach Merge von #391, #392 und #393; Linux im Coverage-Job dieses Branches |
-| Suite | 1.310 Tests, 388,85 s Wanduhrzeit (Lauf mit Coverage) |
+| Messzeitpunkt | 11.12.2026, Windows lokal nach Merge #391–#394; Linux im Coverage-Job dieses Branches |
+| Suite | 1.321 Tests, 548,08 s Wanduhrzeit (Lauf mit Coverage) |
 | Datenbank | SQLite, WAL, ein schreibender Prozess |
 
 Die Laufzeit ist maschinen- und cacheabhängig. Sie ist keine Zusage für CI
@@ -450,23 +449,23 @@ oder Produktion.
 Alle Werte wurden am 11.12.2026 mit den Befehlen aus Abschnitt 8 auf dem
 Arbeitsstand dieses Pull Requests erhoben. Der Windows-Wert stammt aus dem
 lokalen Lauf mit JUnit- und Coverage-Bericht; der Linux-Wert aus dem
-Coverage-Job dieses PRs. Coverage zählt Statements, nicht Verhalten.
+Coverage-Job von PR #394. Coverage zählt Statements, nicht Verhalten.
 
 ### 4.1 Tests und Coverage
 
 | Kennzahl | Wert |
 |---|---|
-| Tests | **1.310 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
-| Testdateien | 101 |
-| Statements gesamt (`orakel/` + `scripts/`) | 20.460 |
-| Coverage gesamt (Linux/CI) | **81,29 %** |
-| Coverage gesamt (Windows/lokal) | **81,34 %** |
+| Tests | **1.321 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
+| Testdateien | 103 |
+| Statements gesamt (`orakel/` + `scripts/`) | 20.882 |
+| Coverage gesamt (Linux/CI) | **81,37 %** |
+| Coverage gesamt (Windows/lokal) | **81,42 %** |
 | Coverage der vier Kernmodule zusammen | **93,74 %** |
 | CI-Untergrenze Kern | 85 % |
 | Skip-/Xfail-Marker in Tests | 0 |
 
-Der Linux-Wert ist im Coverage-Job des gemergten Branches gemessen (81,29 %),
-der Windows-Wert lokal auf dem Stand nach dem Merge (81,34 %). Die kleine
+Die Linux-Coverage ist im CI gemessen (81,37 %, Coverage-Job dieses Branches),
+der Windows-Wert lokal auf dem Stand nach dem Merge (81,42 %). Die kleine
 Differenz ist plattformbedingt und selbst ein Prüfpunkt; geprüft wird der zur
 Laufzeit passende Wert.
 
@@ -494,7 +493,7 @@ Niedrige Coverage außerhalb des Kerns (nur Dateien ab 40 Statements):
 | `orakel/web.py` | 71,0 % | 775 | 223 |
 | `scripts/soak_startklar.py` | 64,3 % | 115 | 41 |
 | `orakel/company/handlers.py` | 68,7 % | 246 | 77 |
-| `orakel/scheduler.py` | 77,3 % | 88 | 20 |
+| `orakel/scheduler.py` | 74,3 % | 70 | 18 |
 | `orakel/agents.py` | 74,3 % | 268 | 69 |
 | `scripts/soak_monitor.py` | 74,6 % | 276 | 70 |
 | `scripts/transport_client.py` | 76,7 % | 970 | 226 |
@@ -509,7 +508,9 @@ Drei Dateien mit mindestens 40 Statements liegen unter 50 % Coverage.
 |---|---|
 | `ruff check .` | **All checks passed** (Exit 0) |
 | `mypy` | **Success: no issues found in 7 source files** (Exit 0) |
-| Doku-Prüfung | **OK**: 45 Dateien inkl. diesem Dossier, 131 relative Links, 10 Ankerlinks, 321 Backtick-Pfade, 12 datierte Dokumente ohne Pfadprüfung, 0 Befunde |
+| Doku-Prüfung | **OK**: 47 Dateien inkl. diesem Dossier, 137 relative Links, 10 Ankerlinks, 330 Backtick-Pfade, 12 datierte Dokumente ohne Pfadprüfung, 0 Befunde |
+| Doku-Drift | **OK**: CLI, API-Routen, Umgebungsvariablen und Kopfzahlen stimmen überein |
+| `pip-audit` | **No known vulnerabilities found** (Exit 0) |
 | `git diff --check` | Exit 0 |
 
 Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
@@ -522,17 +523,18 @@ Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
   Module in `orakel/`, 4 Soak-Skripte, `tests/**`) sowie 134
   `noqa`-Kommentare. Neue blinde Fänge außerhalb der Liste lassen die CI
   scheitern; der Altbestand bleibt erlaubt.
-- Es gibt keine Abhängigkeitsprüfung (`pip-audit` oder vergleichbar). Das
-  steht selbst in [QUALITAET.md](QUALITAET.md).
+- Die Abhängigkeitsprüfung ist ein eigener, nicht blockierender CI-Job
+  (`pip-audit` mit `continue-on-error`); sie ändert keine Pakete. Das lokale
+  Qualitätstor bleibt davon getrennt, siehe [QUALITAET.md](QUALITAET.md).
 
 ### 4.3 Struktur und Größe
 
 | Kennzahl | Wert |
 |---|---|
-| Versionierte Dateien (Mess-Commit) | 409 |
-| Python-Dateien | 208 |
-| Python-Zeilen | 64.684 |
-| Testdateien | 101 |
+| Versionierte Dateien (Mess-Commit) | 415 |
+| Python-Dateien | 212 |
+| Python-Zeilen | 65.541 |
+| Testdateien | 103 |
 | JavaScript-Dateien (`.js`) / ES-Module (`.mjs`) | 26 / 16 |
 | CSS / HTML | 10 / 11 (von den 11 HTML-Dateien sind 10 Test-Fixtures unter `tests/fixtures/crawler_site/`; Anwendungscode ist nur `orakel/web/static/index.html`) |
 | SQL-Migrationen | 42 (21 hoch, 21 zurück) |
@@ -548,17 +550,16 @@ Größte Python-Dateien:
 | Datei | Zeilen |
 |---|---:|
 | `orakel/kern/db.py` | 2.009 |
-| `orakel/__main__.py` | 1.669 |
+| `orakel/__main__.py` | 1.674 |
 | `orakel/web.py` | 1.367 |
 | `scripts/transport_client.py` | 1.349 |
 | `scripts/baue_review_paket.py` | 1.312 |
 | `tests/test_data.py` | 1.218 |
 | `tests/test_schattenbuch.py` | 909 |
 | `orakel/company/learning.py` | 907 |
-| `orakel/betrieb.py` | 878 |
 | `tests/test_company.py` | 811 |
-| `scripts/pruefe_doku.py` | 803 |
 | `orakel/sekretariat.py` | 792 |
+| `tests/test_review_paket.py` | 768 |
 
 Die beiden Paketskripte haben 1.312 (`scripts/baue_review_paket.py`) und
 281 (`scripts/erzeuge_review_dokumente.py`) Zeilen, zusammen 1.593.
@@ -569,8 +570,8 @@ Längste Funktionen (nur `orakel/`):
 |---|---:|---|
 | `create_app()` | 994 | `orakel/web.py:374` |
 | `baue_globe()` | 421 | `orakel/globe.py:266` |
-| `lauf()` | 341 | `orakel/pipeline.py:243` |
 | `tick()` | 329 | `orakel/kern/paper.py:275` |
+| `lauf()` | 341 | `orakel/pipeline.py:243` |
 | `backtest()` | 215 | `orakel/kern/backtest.py:28` |
 | `sicherstellen_daten()` | 179 | `orakel/pipeline.py:41` |
 | `nachtlauf()` | 167 | `orakel/nexus/nacht.py:196` |
@@ -725,7 +726,7 @@ dort später und teurer gefunden.
 
 ### 6.5 Hotspots und Kopplung
 
-**Befund:** `orakel/kern/db.py` hat 2.009 Zeilen, `transport_client.py` 1.350,
+**Befund:** `orakel/kern/db.py` hat 2.009 Zeilen, `transport_client.py` 1.349,
 `web.py` 1.367. Die längsten Funktionen liegen bei 994, 421 und 341 Zeilen.
 Große Dateien sind nicht automatisch schlecht, erschweren aber Review,
 Testisolation und sichere Änderungen.
