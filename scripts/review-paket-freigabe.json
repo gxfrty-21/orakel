@@ -19,6 +19,10 @@
       "ziel": "dateien/ci-tests.yml"
     },
     {
+      "quelle": ".github/workflows/windows-messung.yml",
+      "ziel": "dateien/.github/workflows/windows-messung.yml"
+    },
+    {
       "quelle": ".github/workflows/watchdog.yml",
       "ziel": "dateien/.github/workflows/watchdog.yml"
     },
