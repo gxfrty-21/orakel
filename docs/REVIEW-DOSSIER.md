@@ -434,7 +434,7 @@ Details: [ARCHITEKTUR-KERN.md](ARCHITEKTUR-KERN.md).
 | Python | 3.12.10 im lokalen `.venv` |
 | CPUs | 14 |
 | Messzeitpunkt | 11.12.2026, Windows lokal nach Merge #391–#394; Linux im Coverage-Job dieses Branches |
-| Suite | 1.328 Tests, 548,08 s Wanduhrzeit (Lauf mit Coverage) |
+| Suite | 1.329 Tests, 548,08 s Wanduhrzeit (Lauf mit Coverage) |
 | Datenbank | SQLite, WAL, ein schreibender Prozess |
 
 Die Laufzeit ist maschinen- und cacheabhängig. Sie ist keine Zusage für CI
@@ -451,11 +451,11 @@ Coverage-Job der CI. Coverage zählt Statements, nicht Verhalten.
 
 | Kennzahl | Wert |
 |---|---|
-| Tests | **1.328 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
+| Tests | **1.329 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
 | Testdateien | 104 |
-| Statements gesamt (`orakel/` + `scripts/`) | 21.228 |
+| Statements gesamt (`orakel/` + `scripts/`) | 21.245 |
 | Coverage gesamt (Linux/CI) | **80,73 %** |
-| Coverage gesamt (Windows/lokal) | **80,78 %** |
+| Coverage gesamt (Windows/lokal) | **80,77 %** |
 | Coverage der vier Kernmodule zusammen | **93,74 %** |
 | CI-Untergrenze Kern | 85 % |
 | Skip-/Xfail-Marker in Tests | 0 |
@@ -464,7 +464,8 @@ Die Linux-Coverage ist im CI gemessen, der Windows-Wert lokal; beide stehen in
 der Tabelle oben. Die kleine Differenz ist plattformbedingt und selbst ein
 Prüfpunkt; geprüft wird der zur Laufzeit passende Wert. Den Windows-Wert
 misst der Workflow `Windows-Messung` nach (wöchentlich und bei Änderungen
-an den Messdateien).
+an den Messdateien); dabei sind 0,1 Prozentpunkte Abweichung erlaubt, weil
+der Runner einzelne Zeilen anders trifft als der lokale Rechner.
 
 Kernmodule im Einzelnen:
 
@@ -482,7 +483,7 @@ Niedrige Coverage außerhalb des Kerns (nur Dateien ab 40 Statements):
 | `scripts/backoff_fehlerfall.py` | 0,0 % | 86 | 86 |
 | `scripts/seed_trade_panel.py` | 0,0 % | 85 | 85 |
 | `scripts/seed_widerspruch.py` | 0,0 % | 53 | 53 |
-| `scripts/generiere_messzahlen.py` | 42,2 % | 346 | 200 |
+| `scripts/generiere_messzahlen.py` | 43,4 % | 362 | 205 |
 | `scripts/messe_synthetisch.py` | 50,0 % | 274 | 137 |
 | `scripts/pruefe_doku.py` | 50,5 % | 390 | 193 |
 | `scripts/soak_abnahme.py` | 50,6 % | 261 | 129 |
@@ -536,9 +537,9 @@ Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
 
 | Kennzahl | Wert |
 |---|---|
-| Versionierte Dateien (Mess-Commit) | 417 |
+| Versionierte Dateien (Mess-Commit) | 418 |
 | Python-Dateien | 214 |
-| Python-Zeilen | 66.158 |
+| Python-Zeilen | 66.197 |
 | Testdateien | 104 |
 | JavaScript-Dateien (`.js`) / ES-Module (`.mjs`) | 26 / 16 |
 | CSS / HTML | 10 / 11 (von den 11 HTML-Dateien sind 10 Test-Fixtures unter `tests/fixtures/crawler_site/`; Anwendungscode ist nur `orakel/web/static/index.html`) |

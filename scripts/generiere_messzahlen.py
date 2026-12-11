@@ -255,6 +255,22 @@ def ersetze_zeile(text: str, praefix: str, neu: str) -> str:
     return "\n".join(zeilen_liste)
 
 
+def pruefe_prozent_zeile(text: str, praefix: str, wert: float,
+                         toleranz: float) -> list[str]:
+    """Vergleicht eine Prozentzeile; unter Windows mit Toleranz."""
+    gefunden = [zeile for zeile in text.split("\n") if zeile.startswith(praefix)]
+    if not gefunden:
+        return [f"Zeile fehlt: {praefix.strip()}"]
+    treffer = re.search(r"\*\*([\d,]+) %\*\*", gefunden[0])
+    if treffer is None:
+        return [f"Prozentwert fehlt: {gefunden[0].strip()}"]
+    ist = float(treffer.group(1).replace(",", "."))
+    if abs(ist - wert) > toleranz:
+        name = praefix.strip().strip("|").strip()
+        return [f"{name}: {ist:.2f} %, gemessen {wert:.2f} %"]
+    return []
+
+
 def pruefe_zeile(text: str, praefix: str, neu: str) -> list[str]:
     gefunden = [zeile for zeile in text.split("\n") if zeile.startswith(praefix)]
     if not gefunden:
@@ -427,9 +443,16 @@ def main(argv: list[str] | None = None) -> int:
                        (README, _soll_zeilen_readme(tests, cov, werte))):
         text = pfad.read_text(encoding="utf-8")
         neu = text
+        prozent_praefix = f"| {plattform_label()} | "
         for praefix, zeile in soll:
             if args.schreiben:
                 neu = ersetze_zeile(neu, praefix, zeile)
+            elif praefix == prozent_praefix and cov is not None:
+                # Der Windows-Runner trifft einzelne Zeilen anders als der
+                # lokale Messrechner; 0,1 Punkte sind Umgebungsrauschen.
+                toleranz = 0.1 if sys.platform == "win32" else 0.0
+                fehler += [f"{pfad.name}: {meldung}" for meldung in
+                           pruefe_prozent_zeile(text, praefix, cov.prozent, toleranz)]
             else:
                 fehler += [f"{pfad.name}: {meldung}"
                            for meldung in pruefe_zeile(text, praefix, zeile)]

@@ -55,23 +55,29 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -r requirements-dev.txt
 
+      # Die Tests rufen `bash` als Unterprozess auf. Unter Windows muss das
+      # Git-Bash sein, nicht der WSL-Stub in System32; GITHUB_PATH stellt die
+      # Git-Bash-Verzeichnisse für alle folgenden Schritte voran.
+      - name: Git-Bash für Unterprozesse voranstellen
+        shell: pwsh
+        run: |
+          Add-Content -Path $env:GITHUB_PATH -Value "C:\Program Files\Git\bin"
+          Add-Content -Path $env:GITHUB_PATH -Value "C:\Program Files\Git\usr\bin"
+
       # Dieselbe Messung wie lokal auf Windows: vollständige Suite, JUnit für
       # die Testzahl und Coverage-JSON für Statements und Prozentwerte.
-      # Die Tests rufen `bash` als Unterprozess auf. Unter Windows muss das
-      # Git-Bash sein, nicht der WSL-Stub in System32.
       - name: Tests mit Coverage ausführen
         shell: bash
         run: |
           set -euo pipefail
-          export PATH="/c/Program Files/Git/bin:/c/Program Files/Git/usr/bin:$PATH"
           mkdir -p artifacts/pytest artifacts/coverage
           python -m pytest -q \
             --junitxml artifacts/pytest/junit.xml \
             --cov=orakel --cov=scripts \
             --cov-report=json:artifacts/coverage/coverage.json
 
-      # Beide Prüfungen vergleichen den Windows-Wert: die Dossier-Zahlen exakt,
-      # der Generator zusätzlich die Kernmodul- und Coverage-Tabellen.
+      # Beide Prüfungen vergleichen den Windows-Wert: die Dossier-Zahlen mit
+      # 0,1 Punkten Toleranz, der Generator zusätzlich die Tabellen.
       - name: Windows-Coverage und Dossier-Zahlen prüfen
         shell: bash
         run: |

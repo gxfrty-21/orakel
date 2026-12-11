@@ -93,3 +93,13 @@ def test_prueft_und_schreibt_auswahlregel():
     assert modul._regel_pruefen(modul.REGEL_ALT)
     assert modul._regel_schreiben(modul.REGEL_ALT) == modul.REGEL_NEU
     assert modul._regel_schreiben(modul.REGEL_NEU) == modul.REGEL_NEU
+
+
+
+def test_prozent_zeile_mit_windows_toleranz():
+    text = "| Coverage gesamt (Windows/lokal) | **80,78 %** |"
+    praefix = "| Coverage gesamt (Windows/lokal) | "
+
+    assert modul.pruefe_prozent_zeile(text, praefix, 80.77, 0.1) == []
+    assert modul.pruefe_prozent_zeile(text, praefix, 80.9, 0.1)
+    assert modul.pruefe_prozent_zeile("| Tests | **1** |", praefix, 80.9, 0.1)

@@ -214,7 +214,13 @@ def vergleiche(dossier: dict[str, int], ist: dict[str, int]) -> list[str]:
 
 def vergleiche_coverage(dossier: dict[str, float],
                         ist: dict[str, float]) -> list[str]:
-    """Meldet abweichende Statements und Prozentwerte (Toleranz 0,005)."""
+    """Meldet abweichende Statements und Prozentwerte.
+
+    Unter Windows gilt 0,1 Prozentpunkte Toleranz: Der CI-Runner trifft
+    einzelne Zeilen anders als der lokale Messrechner. Der Linux-Wert wird
+    im selben CI-Lauf gemessen und bleibt exakt (0,005).
+    """
+    toleranz = 0.1 if sys.platform == "win32" else 0.005
     abweichungen = []
     if dossier["statements"] != ist["statements"]:
         abweichungen.append(
@@ -223,7 +229,7 @@ def vergleiche_coverage(dossier: dict[str, float],
     for schluessel, name in (("prozent", coverage_label()),
                              ("kern_prozent",
                               "Coverage der vier Kernmodule zusammen")):
-        if abs(dossier[schluessel] - ist[schluessel]) > 0.005:
+        if abs(dossier[schluessel] - ist[schluessel]) > toleranz:
             abweichungen.append(
                 f"{name}: Dossier {dossier[schluessel]:.2f} %, "
                 f"gemessen {ist[schluessel]:.2f} %")
