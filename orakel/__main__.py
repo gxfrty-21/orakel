@@ -1198,31 +1198,56 @@ def cmd_schattenbuch(args: argparse.Namespace) -> int:
 
 
 def cmd_daemon(args: argparse.Namespace) -> int:
+    from .arbeiter_lock import ArbeiterLock
     from .betrieb import Betrieb
+    from .lauf_queue import verarbeite_einen, verwerfe_haengende, zuruecksetzen
 
     cfg = _cfg(args.config)
     db = Facts(cfg.db_pfad)
-    betrieb = Betrieb(cfg, db)
-    intervall = betrieb.takt_sekunden
-    print(f"Dauerbetrieb: Takt alle {intervall} s. Beenden mit Strg+C.")
-    erster = True
+    lock = ArbeiterLock(db.pfad)
+    if not lock.erwerben():
+        print("FEHLER: Ein anderer Prozess hält den Hintergrund-Arbeiter; "
+              "dieser Start beginnt keinen zweiten Lauf.")
+        return 1
     try:
-        while True:
-            ergebnis = betrieb.takt(
-                erzwungen={"spider"} if erster and args.mit_spider else None)
-            erster = False
-            konto = ergebnis.get("paper", {}).get("konto", {})
-            if konto:
-                print(f"[{ergebnis.get('paper', {}).get('zeit', '')}] Equity "
-                      f"{konto.get('equity', '–')} · Positionen "
-                      f"{konto.get('positionen', '–')}")
-            b = ergebnis.get("betrieb", {})
-            print(f"  Takt {b.get('takt_nummer', '–')}: "
-                  f"{b.get('status', '–')} · {b.get('dauer_ms', 0)} ms")
-            time.sleep(intervall)
-    except KeyboardInterrupt:
-        print("Dauerbetrieb beendet.")
-    return 0
+        betrieb = Betrieb(cfg, db)
+        betrieb.verwaisten_takt_raeumen()
+        zuruecksetzen(db)
+        intervall = betrieb.takt_sekunden
+        print(f"Dauerbetrieb: Takt alle {intervall} s. Beenden mit Strg+C.")
+        erster = True
+        try:
+            while True:
+                ergebnis = betrieb.takt(
+                    erzwungen={"spider"} if erster and args.mit_spider else None)
+                erster = False
+                konto = ergebnis.get("paper", {}).get("konto", {})
+                if konto:
+                    print(f"[{ergebnis.get('paper', {}).get('zeit', '')}] Equity "
+                          f"{konto.get('equity', '–')} · Positionen "
+                          f"{konto.get('positionen', '–')}")
+                b = ergebnis.get("betrieb", {})
+                print(f"  Takt {b.get('takt_nummer', '–')}: "
+                      f"{b.get('status', '–')} · {b.get('dauer_ms', 0)} ms")
+                # Der Daemon ist der eine Hintergrund-Arbeiter, wenn kein
+                # Web-Prozess den Lock hält. Er muss deshalb auch die
+                # Warteschlange bedienen; sonst bliebe ein über die API
+                # eingereihter Auftrag für immer offen.
+                try:
+                    verwerfe_haengende(db)
+                    verarbeite_einen(db, args.config)
+                except Exception:  # noqa: BLE001 - Daemon läuft nach dem Fehler weiter
+                    print("FEHLER: Warteschlange im Dauerbetrieb abgebrochen.",
+                          file=sys.stderr)
+                    db.ereignis("fehler", "Lauf",
+                                "Warteschlange im Dauerbetrieb abgebrochen: "
+                                "interner Fehler")
+                time.sleep(intervall)
+        except KeyboardInterrupt:
+            print("Dauerbetrieb beendet.")
+        return 0
+    finally:
+        lock.freigeben()
 
 
 def _ms_text(wert: object) -> str:

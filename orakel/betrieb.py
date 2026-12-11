@@ -32,6 +32,7 @@ from .knowledge import Vault
 from .latenz import uebersicht as latenz_uebersicht
 from .nexus.missionen import Missionen
 from .sicherung import taegliche_sicherung
+from .zeitlimit import Zeitlauf, Zeitlimit
 
 LOGGER = logging.getLogger(__name__)
 from .kern.paper import tick
@@ -158,8 +159,9 @@ class Job:
     ressourcen_intensiv: bool = False
 
 
-def _job_fehler_text(exc: Exception) -> str:
-    return f"{type(exc).__name__}: {str(exc)[:500]}"
+def _job_fehler_text(_exc: Exception) -> str:
+    """Nur der neutrale Text; die Exception steht im Serverlog."""
+    return "Interner Fehler; Details im Serverlog"
 
 
 def _kompakte_details(wert: object) -> dict[str, Any]:
@@ -207,7 +209,24 @@ class Betrieb:
                                         60, 5))
         self._spider_ergebnis: dict[str, Any] | None = None
         self._status = self._status_laden()
+        self._laufende: dict[str, Zeitlauf] = {}
         self.jobs = self._job_liste(jobs)
+
+    def verwaisten_takt_raeumen(self) -> bool:
+        """Entfernt einen «läuft»-Marker eines abgestürzten Prozesses.
+
+        Der Marker liegt in SQLite und überlebt den Prozess. Nur der Besitzer
+        des Arbeiter-Locks darf ihn setzen; beim Start eines neuen Besitzers
+        ist er deshalb immer ein Absturzrest. Die alte Startzeit bleibt als
+        ``letzter_abbruch`` sichtbar, wird aber nicht als laufend ausgegeben.
+        """
+        laeuft_seit = self._status.get("laeuft_seit")
+        if not laeuft_seit:
+            return False
+        self._status["letzter_abbruch"] = laeuft_seit
+        self._status["laeuft_seit"] = None
+        self._status_speichern()
+        return True
 
     # ---------- Zustand ----------
     def _jetzt(self) -> datetime:
@@ -228,6 +247,8 @@ class Betrieb:
         roh.setdefault("letzter_takt_dauer_ms", 0)
         roh.setdefault("takt_nummer", 0)
         roh.setdefault("gestartet", None)
+        roh.setdefault("laeuft_seit", None)
+        roh.setdefault("letzter_abbruch", None)
         return roh
 
     def _job_status(self, name: str) -> dict[str, Any]:
@@ -461,7 +482,17 @@ class Betrieb:
             LOGGER.warning("Betriebsprotokoll für %s nicht gespeichert", job, exc_info=True)
 
     def takt(self, erzwungen: set[str] | None = None) -> dict[str, Any]:
-        """Führt alle fälligen Jobs aus. Rückgabe behält die alten Schlüssel."""
+        """Führt alle fälligen Jobs aus; hält den Lauf-Marker ehrlich."""
+        self._status["laeuft_seit"] = _iso(self._jetzt())
+        self._status_speichern()
+        try:
+            return self._takt_ausfuehren(erzwungen)
+        finally:
+            self._status["laeuft_seit"] = None
+            self._status_speichern()
+
+    def _takt_ausfuehren(self, erzwungen: set[str] | None = None) -> dict[str, Any]:
+        """Innere Takt-Schleife; der Wrapper räumt den Lauf-Marker."""
         erzwungen = set(erzwungen or ())
         jetzt = self._jetzt()
         self._status["gestartet"] = self._status.get("gestartet") or _iso(jetzt)
@@ -484,6 +515,23 @@ class Betrieb:
             if not self._faellig(job, status, jetzt) and job.name not in erzwungen:
                 continue
 
+            vorheriger = self._laufende.get(job.name)
+            if vorheriger is not None and vorheriger.lebt():
+                fehler_im_takt = True
+                text = (f"Vorheriger {job.titel}-Lauf läuft noch; "
+                        "es wird kein zweiter gestartet")
+                status["letzter_status"] = "blockiert"
+                status["uebersprungen"] = _iso(jetzt)
+                status["uebersprungen_grund"] = text
+                status["naechster_versuch"] = _iso(
+                    jetzt + timedelta(seconds=self._pause_nach_grenze()))
+                ergebnis[job.name] = {"uebersprungen": text}
+                ergebnis["betrieb"]["uebersprungen"][job.name] = text
+                ergebnis["betrieb"]["jobs"][job.name] = "blockiert"
+                self._protokoll(job.name, "uebersprungen", 0, text)
+                self._status_speichern()
+                continue
+
             grund = self._budget_grund(job, snapshot, budget_start)
             if grund:
                 status["letzter_status"] = "uebersprungen"
@@ -503,7 +551,11 @@ class Betrieb:
             status["uebersprungen_grund"] = ""
             beginn = time.monotonic()
             try:
-                wert = job.funktion()
+                zeitlauf = Zeitlauf(
+                    job.funktion, name=f"betrieb-{job.name}",
+                ).starten()
+                self._laufende[job.name] = zeitlauf
+                wert = zeitlauf.warte(self.grenzen.max_takt_sekunden)
                 dauer = int((time.monotonic() - beginn) * 1000)
                 status["letzter_erfolg"] = _iso(jetzt)
                 status["letzter_status"] = "ok"
@@ -514,9 +566,35 @@ class Betrieb:
                 ergebnis[job.name] = wert
                 ergebnis["betrieb"]["jobs"][job.name] = "ok"
                 self._protokoll(job.name, "ok", dauer, "", _kompakte_details(wert))
+            except Zeitlimit as exc:
+                dauer = int((time.monotonic() - beginn) * 1000)
+                fehler_im_takt = True
+                text = str(exc)
+                status["letzter_status"] = "fehler"
+                status["fehlschluesse"] = int(status.get("fehlschluesse") or 0) + 1
+                status["backoff_sekunden"] = self._backoff(
+                    status, job.backoff_max_sekunden)
+                status["naechster_versuch"] = _iso(
+                    jetzt + timedelta(seconds=status["backoff_sekunden"]))
+                status["letzter_fehler"] = {
+                    "zeit": _iso(jetzt), "text": text, "art": "Zeitlimit",
+                }
+                ergebnis[job.name] = {"fehler": text}
+                ergebnis["betrieb"]["jobs"][job.name] = "fehler"
+                self._protokoll(job.name, "fehler", dauer, text)
+                LOGGER.error("Betriebsjob %s: %s", job.name, text)
+                try:
+                    self.db.ereignis(
+                        "fehler", "Betrieb",
+                        f"{job.titel}: {text}; nächster Versuch "
+                        f"in {status['backoff_sekunden']} s")
+                except Exception:  # noqa: BLE001 - Ereignis stoppt den Takt nicht
+                    LOGGER.warning("Betriebsereignis für %s nicht gespeichert",
+                                   job.name, exc_info=True)
             except Exception as exc:
                 dauer = int((time.monotonic() - beginn) * 1000)
                 fehler_im_takt = True
+                LOGGER.exception("Betriebsjob %s fehlgeschlagen", job.name)
                 status["letzter_status"] = "fehler"
                 status["fehlschluesse"] = int(status.get("fehlschluesse") or 0) + 1
                 status["backoff_sekunden"] = self._backoff(
@@ -526,7 +604,8 @@ class Betrieb:
                 status["letzter_fehler"] = {
                     "zeit": _iso(jetzt),
                     "text": _job_fehler_text(exc),
-                    "art": type(exc).__name__,
+                    # Kein Exception-Typ nach außen; der steht im Serverlog.
+                    "art": "Fehler",
                 }
                 ergebnis[job.name] = {"fehler": _job_fehler_text(exc)}
                 ergebnis["betrieb"]["jobs"][job.name] = "fehler"
@@ -540,6 +619,9 @@ class Betrieb:
                     LOGGER.warning("Betriebsereignis für %s nicht gespeichert", job.name,
                                    exc_info=True)
             finally:
+                lauf = self._laufende.get(job.name)
+                if lauf is not None and not lauf.lebt():
+                    self._laufende.pop(job.name, None)
                 self._status_speichern()
 
         self._status["letzter_takt"] = _iso(jetzt)
@@ -709,6 +791,8 @@ class Betrieb:
                 "letzter_status": self._status.get("letzter_takt_status"),
                 "dauer_ms": int(self._status.get("letzter_takt_dauer_ms") or 0),
                 "takt_nummer": int(self._status.get("takt_nummer") or 0),
+                "laeuft_seit": self._status.get("laeuft_seit"),
+                "letzter_abbruch": self._status.get("letzter_abbruch"),
                 "intervall_sekunden": self.takt_sekunden,
             },
             "jobs": jobs,
@@ -769,6 +853,8 @@ def betrieb_health(cfg: Config, db: Facts,
     return {
         "status": daten["takt"]["status"],
         "letzter_takt": daten["takt"]["letzter"],
+        "laeuft_seit": daten["takt"].get("laeuft_seit"),
+        "letzter_abbruch": daten["takt"].get("letzter_abbruch"),
         "jobs": len(daten["jobs"]),
         # Info-Hinweise wie der bewusst deaktivierte Takt sind keine Warnungen.
         "warnungen": sum(1 for w in warnungen

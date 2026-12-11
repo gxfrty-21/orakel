@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import threading
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -65,13 +66,13 @@ def test_fehler_backoff_ueberlebt_einen_neustart(cfg):
 
     erster = Betrieb(cfg, db, jetzt_funktion=uhr, jobs={"spider": kaputt})
     antwort = erster.takt()
-    assert "Netz weg" in antwort["spider"]["fehler"]
+    assert "Serverlog" in antwort["spider"]["fehler"]
 
     daten = erster.status_daten(uhr.jetzt)
     spider = _job(daten, "spider")
     assert spider["fehlschluesse"] == 1
     assert spider["backoff_sekunden"] == 60
-    assert spider["letzter_fehler"]["art"] == "RuntimeError"
+    assert spider["letzter_fehler"]["art"] == "Fehler"
     assert daten["ok"] is False
     spider_laeufe = [e for e in db.betrieb_laeufe(20) if e["job"] == "spider"]
     assert len(spider_laeufe) == 1
@@ -114,7 +115,7 @@ def test_zweiter_fehler_verdoppelt_den_backoff(cfg):
     antwort = zweiter.takt()
     status = _job(zweiter.status_daten(uhr.jetzt), "spider")
 
-    assert "Netz weg" in antwort["spider"]["fehler"]
+    assert "Serverlog" in antwort["spider"]["fehler"]
     assert aufrufe == ["fehler", "fehler"]
     assert status["fehlschluesse"] == 2
     assert status["backoff_sekunden"] == 120
@@ -141,7 +142,7 @@ def test_dritter_fehler_verdoppelt_den_backoff_auf_240_sekunden(cfg):
     antwort = dritter.takt()
     status = _job(dritter.status_daten(uhr.jetzt), "spider")
 
-    assert "Netz weg" in antwort["spider"]["fehler"]
+    assert "Serverlog" in antwort["spider"]["fehler"]
     assert aufrufe == ["fehler", "fehler", "fehler"]
     assert status["fehlschluesse"] == 3
     assert status["backoff_sekunden"] == 240
@@ -327,6 +328,41 @@ def test_sicherung_aktiv_false_entfernt_den_job(cfg):
     betrieb = Betrieb(cfg, db, jetzt_funktion=Uhr())
 
     assert "sicherung" not in {j.name for j in betrieb.jobs}
+
+
+def test_job_zeitlimit_beendet_den_takt_und_startet_keinen_zweiten(cfg):
+    cfg = _cfg_mit(cfg, max_takt_sekunden=0.05)
+    db = Facts(cfg.db_pfad)
+    uhr = Uhr()
+    frei = threading.Event()
+    aufrufe: list[int] = []
+
+    def langsam():
+        aufrufe.append(1)
+        frei.wait(5)
+        return {"ok": True}
+
+    betrieb = Betrieb(cfg, db, jetzt_funktion=uhr, jobs={"paper": langsam})
+    antwort = betrieb.takt()
+
+    assert "Zeitlimit" in antwort["paper"]["fehler"]
+    assert betrieb._status["laeuft_seit"] is None
+    job = _job(betrieb.status_daten(uhr.jetzt), "paper")
+    assert job["letzter_status"] == "fehler"
+    assert job["fehlschluesse"] == 1
+    assert aufrufe == [1]
+
+    # Nach dem Backoff ist der alte Faden noch am Leben. Ein zweiter Lauf
+    # würde parallel arbeiten und wird deshalb klar abgelehnt.
+    uhr.plus(60)
+    zweite = betrieb.takt()
+    assert "Vorheriger" in zweite["paper"]["uebersprungen"]
+    assert aufrufe == [1]
+
+    frei.set()
+    lauf = betrieb._laufende.get("paper")
+    assert lauf is not None
+    lauf.faden.join(5)
 
 
 def test_sicherungslauf_legt_backup_an_und_prueft_restore(cfg):

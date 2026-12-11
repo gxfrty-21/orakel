@@ -394,6 +394,10 @@ def create_app(cfg_pfad: str = "config.toml", takt: bool = False,
         finally:
             if takt_thread is not None:
                 takt_thread.stoppe()
+                # Der Lock wird im finally des Arbeiters freigegeben. Kurz
+                # warten, damit ein Test- oder Neustart nicht auf ihn trifft;
+                # ein wirklich hängender Lauf wird nicht hart beendet.
+                takt_thread.join(timeout=5)
 
     app = FastAPI(
         title="Orakel Trading-Engine",

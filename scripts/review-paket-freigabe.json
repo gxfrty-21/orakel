@@ -359,12 +359,20 @@
       "ziel": "dateien/orakel/crawler/weiterleitung.py"
     },
     {
+      "quelle": "orakel/arbeiter_lock.py",
+      "ziel": "dateien/orakel/arbeiter_lock.py"
+    },
+    {
       "quelle": "orakel/evidenz.py",
       "ziel": "dateien/orakel/evidenz.py"
     },
     {
       "quelle": "orakel/evidenz_takt.py",
       "ziel": "dateien/orakel/evidenz_takt.py"
+    },
+    {
+      "quelle": "orakel/zeitlimit.py",
+      "ziel": "dateien/orakel/zeitlimit.py"
     },
     {
       "quelle": "orakel/familie.py",
@@ -1349,6 +1357,10 @@
     {
       "quelle": "tests/test_evidenz_takt.py",
       "ziel": "dateien/tests/test_evidenz_takt.py"
+    },
+    {
+      "quelle": "tests/test_hintergrund_haertung.py",
+      "ziel": "dateien/tests/test_hintergrund_haertung.py"
     },
     {
       "quelle": "tests/test_holdout.py",

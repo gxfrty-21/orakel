@@ -55,22 +55,23 @@ hintereinander ein; das Dashboard hängt sich an die bestehende ID und wartet
 auf deren Ergebnis. Erst nach `fertig` oder `fehler` startet ein neuer Klick
 einen neuen Auftrag.
 
-Bleibt ein Auftrag nach einem Absturz auf `aktiv` stehen, setzt ihn der
-Hintergrund-Loop beim nächsten Start wieder auf `offen` (`zuruecksetzen` in
-`orakel/lauf_queue.py`): Beim Start hält kein Prozess mehr einen Auftrag, der
-Rest kann also gefahrlos erneut laufen. `gestartet` wird geleert, ein Ereignis
-protokolliert jeden Reset; erst danach beginnt die Schleife. Ein Auftrag, der
-einen Absturz auslöst, läuft beim nächsten Start deshalb erneut. Hängt ein
-Auftrag dagegen im laufenden Betrieb länger als 60 Minuten (`HAENGE_GRENZE`),
-verbucht ihn die Schleife als `fehler`; der Fehlertext nennt die Grenze.
-Danach ist die Warteschlange in beiden Fällen wieder frei für einen neuen
-Start.
+Bleibt ein Auftrag nach einem Absturz auf `aktiv` stehen, markiert ihn der
+Hintergrund-Loop beim nächsten Start als `fehler` mit «Beim Neustart
+abgebrochen; ein neuer Lauf startet sauber» (`zuruecksetzen` in
+`orakel/lauf_queue.py`). Beim Start hält kein Prozess mehr einen Auftrag; ein
+Wiederanlauf wäre eine Annahme, kein belegter Zustand. `beendet` wird gesetzt,
+ein Ereignis protokolliert die abgebrochenen IDs einmal; erst danach beginnt
+die Schleife. Ein Auftrag, der einen Absturz auslöst, läuft deshalb nicht in
+einer Absturzschleife weiter. Hängt ein Auftrag dagegen im laufenden Betrieb
+länger als 60 Minuten (`HAENGE_GRENZE`), beendet ihn die Schleife ebenfalls als
+`fehler`; der Fehlertext nennt die Grenze. Danach ist die Warteschlange in
+beiden Fällen frei für einen neuen Auftrag.
 
-Ein Auftrag, der den Prozess beim Laufen mitnimmt, würde sonst bei jedem Start
-wieder laufen. Jeder Startversuch zählt (`versuche`, Migration
-`0005_laeufe_versuche.sql`); nach drei Versuchen (`MAX_VERSUCHE`) verbucht der
-Start ihn als `fehler` mit Hinweis auf die Absturzschleife. Unterhalb der
-Grenze wird er wie bisher wieder auf `offen` gesetzt.
+Der frühere Versuchszähler (`versuche`, Migration
+`0005_laeufe_versuche.sql`) wird beim Beanspruchen weiterhin hochgezählt und
+bleibt aus Kompatibilitätsgründen erhalten. `MAX_VERSUCHE` steuert seit der
+Hintergrund-Härtung keinen erneuten Anlauf mehr: Jeder Absturzrest wird sofort
+als abgebrochen verbucht, unabhängig von der Zahl früherer Versuche.
 
 Abgeschlossene Aufträge (`fertig`, `fehler`) bleiben 30 Tage (`AUFBEWAHRUNG`)
 und werden dann gelöscht; die Aufbewahrung läuft beim Start und im
@@ -192,7 +193,9 @@ Takt und Lauf-Warteschlange teilen sich denselben Thread (`Takt` in
 `orakel/scheduler.py`): Je Runde läuft erst der Betriebstakt, dann genau ein
 Auftrag aus der Warteschlange. Ohne `--takt` läuft derselbe Loop im
 Sekundentakt nur für die Warteschlange, damit ein gestarteter Lauf auch ohne
-Dauerbetrieb abgearbeitet wird.
+Dauerbetrieb abgearbeitet wird. `python -m orakel daemon` nutzt denselben
+Arbeiter-Lock und bedient die Warteschlange ebenfalls; ein parallel gestarteter
+Web-Takt bleibt passiv.
 Fehler erhalten einen persistenten exponentiellen Backoff; DB-, RSS- und
 Speichergrenzen pausieren schreibintensive Jobs, statt den Prozess volllaufen
 zu lassen. Jeder Lauf wird in `betrieb_laeufe` protokolliert.

@@ -59,7 +59,7 @@ Job.
 | `max_db_mb` | 512 | schreibintensive Jobs pausieren |
 | `max_rss_mb` | 768 | schreibintensive Jobs pausieren |
 | `min_freier_speicher_mb` | 256 | schreibintensive Jobs pausieren |
-| `max_takt_sekunden` | 240 | keine weiteren Jobs im selben Takt starten |
+| `max_takt_sekunden` | 240 | Zeitlimit je Job; danach Status `fehler`, Ergebnis verworfen, keine weiteren Jobs im selben Takt |
 | `max_laeufe` | 1000 | altes Jobprotokoll wird gekürzt |
 
 Als schreibintensiv gelten Spider, Company-Schicht und die tägliche Sicherung. Paper, Konferenz,
@@ -67,10 +67,12 @@ Intelligence und Missionen laufen weiter, damit der Betrieb nicht wegen einer
 einzelnen Grenze vollständig stehen bleibt. Die Entscheidung wird als
 `uebersprungen` mit Grund protokolliert; es wird kein Erfolg vorgetäuscht.
 
-Wichtig: `max_takt_sekunden` kann einen bereits laufenden Python-Aufruf nicht
-gewaltsam abbrechen. Die Grenze verhindert nur, dass danach weitere Jobs
-starten. Für einen harten Abbruch bräuchte es einen separaten Worker-Prozess;
-das ist nicht Teil dieser Phase.
+`max_takt_sekunden` ist jetzt auch das Zeitlimit des einzelnen Jobs. Ein
+überschrittener Job endet im Zustand `fehler`; sein Ergebnis wird verworfen,
+und der Takt startet keinen zweiten Lauf desselben Jobs, solange der alte
+Daemon-Faden noch lebt. Der Faden selbst lässt sich in Python nicht sicher
+gewaltsam beenden; die Warteschlange nutzt für die echte Pipeline deshalb
+einen eigenen Kindprozess, den der Arbeiter bei Zeitablauf beendet.
 
 ## 3. Monitoring
 
@@ -113,7 +115,32 @@ zeit, job, status (ok | fehler | uebersprungen), dauer_ms, fehler, details
 
 Die Tabelle ist die auswertbare Logquelle. Sie wächst nur bis `max_laeufe`.
 Fachdaten wie Artikel, Claims, Missionen oder Paper-Trades werden davon nicht
-berührt.
+berührt. Fehlertexte sind nach außen neutral; Stacktrace, Pfad und SQL stehen
+nur im Serverlog.
+
+### Ein Arbeiter, Neustart und Lock
+
+Der Hintergrund-Arbeiter hält einen Datei-Lock neben der SQLite-Datei. Der
+Lock gehört dem Betriebssystem und wird bei einem Absturz automatisch frei.
+Ein zweiter Prozess startet deshalb keinen zweiten Lauf; er wartet und meldet
+einmal «Ein anderer Prozess hält den Hintergrund-Arbeiter». Das gilt für den
+Web-Takt und für `python -m orakel daemon`.
+
+Nach dem Erwerb des Locks räumt der neue Besitzer auf:
+
+- Ein alter Marker `betrieb_status.laeuft_seit` wird zu `letzter_abbruch` und
+  nicht mehr als laufend angezeigt.
+- Ein Auftrag der Lauf-Warteschlange, der noch auf `aktiv` steht, wird als
+  `fehler` mit «Beim Neustart abgebrochen» beendet. Er wird nicht erneut
+  eingereiht; ein neuer Auftrag startet sauber.
+- Die Warteschlange beendet die echte Pipeline nach `HAENGE_GRENZE`
+  (60 Minuten) in einem Kindprozess. Ein injizierter Test-Engine-Faden wird
+  nach demselben Limit verworfen. Der Status ist danach `fehler`, der Grund
+  wird einmal protokolliert.
+
+`letzter_takt` bleibt die Zeit des letzten abgeschlossenen Takts. Er wird
+nicht während eines laufenden Jobs fortgeschrieben; eine veraltete Zeit ist
+deshalb ein echtes Warnsignal und keine Schätzung.
 
 ## 4. Starten
 
@@ -181,7 +208,11 @@ CLI betrieb  → Takt aus, geplante Jobs, Ressourcen, letzte 24 h
   kein momentaner Livewert. Das Limit schützt trotzdem vor weiterem Wachstum.
 - **Keine CPU- oder Netzwerkquote pro Job.** Die vorhandenen Limits aus
   `[spider]` (Artikel, Seiten, Timeout, Host-Abstand) gelten weiter.
-- **Der Takt kann nicht unterbrochen werden.** Siehe `max_takt_sekunden`.
+- **Der Takt-Job läuft in einem Daemon-Faden.** Bei Zeitüberschreitung wird
+  sein Ergebnis verworfen und der Zustand ehrlich auf `fehler` gesetzt; Python
+  kann den Faden nicht sicher gewaltsam beenden. Die echte Engine der
+  Warteschlange läuft dagegen in einem beendbaren Kindprozess. Ein neuer Takt
+  startet denselben Job nicht, solange der alte Faden lebt.
 - **Keine erfundenen Jobs.** Der Plan ruft ausschließlich bestehende
   Funktionen auf. Ohne Missionen entstehen keine Missionen; ohne Quellen
   entstehen keine Artikel.

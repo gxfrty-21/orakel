@@ -224,9 +224,14 @@ Paper-Takt nicht; höchstens ein Evidenzlauf läuft je Prozess. Je Aufruf gelten
 höchstens so viele offene Schattenkandidaten und endet nach dem Zeitbudget.
 Den Rest holt die nächste Prüfung nach; `evidenz_letzte_lauf_id` wird erst nach
 einem vollständigen Durchgang gesetzt. Die Grenze greift zwischen zwei
-Kandidaten. Der Job steht nach den Kernjobs und vor den optionalen
-Schwerjobs. Keine Order, kein Stop, keine Menge, keine Auswahl und keine
-Risikogrenze ändert sich.
+Kandidaten. Zusätzlich gilt für den gesamten Hintergrundfaden eine
+Obergrenze von 900 Sekunden (`MAX_LAUF_SEKUNDEN`). Ein Watchdog markiert den
+Lauf beim Ablauf als Fehler; die nächste Prüfung meldet ihn neutral, setzt den
+Marker nicht und wiederholt ihn mit Backoff. Python kann den Faden nicht
+gewaltsam beenden; ein später eintreffendes Ergebnis wird nicht übernommen.
+Der Job steht nach den Kernjobs und vor den optionalen Schwerjobs. Keine
+Order, kein Stop, keine Menge, keine Auswahl und keine Risikogrenze ändert
+sich.
 
 ## 4. Datenfingerabdruck, Version 1
 

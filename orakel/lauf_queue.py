@@ -11,19 +11,24 @@ Der Status ist über ``GET /api/lauf/{id}`` abfragbar: ``offen``, ``aktiv``,
 nacheinander; die Reihenfolge ist die Reihenfolge des Eingangs.
 
 Beim Start hält kein Prozess mehr einen Auftrag: Was dann noch auf ``aktiv``
-steht, stammt von einem abgestürzten Vorgänger und wird wieder auf ``offen``
-gesetzt, damit es nicht liegen bleibt. Nach ``MAX_VERSUCHE`` Versuchen ist
-Schluss: Ein Lauf, der den Prozess abstürzen lässt, käme sonst bei jedem Start
-wieder in die Warteschlange und hielte den Prozess in einer Absturzschleife.
+steht, stammt von einem abgestürzten Vorgänger und wird als ``fehler`` mit
+«Beim Neustart abgebrochen» beendet, damit kein halber Lauf als aktiv bleibt
+und kein Lauf, der den Prozess abstürzen lässt, in einer Absturzschleife
+landet. Ein neuer Auftrag startet danach sauber.
 """
 from __future__ import annotations
 
 import json
+import logging
+import multiprocessing
 import sqlite3
 from datetime import datetime, timedelta, timezone
 from typing import Any, Callable
 
 from .kern.db import Facts, jetzt
+from .zeitlimit import Zeitlauf, Zeitlimit
+
+LOGGER = logging.getLogger(__name__)
 
 OFFEN = "offen"
 AKTIV = "aktiv"
@@ -34,8 +39,9 @@ FEHLER = "fehler"
 # einem laufenden Arbeiter stammen: Der Prozess hängt oder ist abgestürzt.
 HAENGE_GRENZE = timedelta(minutes=60)
 
-# So oft darf ein Auftrag neu starten. Gezählt wird jeder Startversuch; ein
-# Lauf, der den Prozess mitnimmt, wird danach nicht mehr eingereiht.
+# Alte Konstante bleibt für bestehende Datenbanken lesbar. ``versuche`` wird
+# beim Start weiterhin hochgezählt; ein Absturzrest wird aber nicht mehr
+# wiederholt, weil ``zuruecksetzen`` ihn als Fehler beendet.
 MAX_VERSUCHE = 3
 
 # Abgeschlossene Aufträge (fertig oder fehler) bleiben so lange in der Tabelle.
@@ -97,42 +103,33 @@ def stand(db: Facts, lauf_id: int) -> dict[str, Any] | None:
 
 
 def zuruecksetzen(db: Facts) -> list[int]:
-    """Setzt Absturzreste wieder auf «offen» – bis ``MAX_VERSUCHE`` erreicht ist.
+    """Bricht Absturzreste beim Start ab; sie werden nicht wiederholt.
 
-    Das läuft genau einmal beim Start, nicht in der Schleife: Beim Start hält
-    kein Prozess mehr einen Auftrag, ein Absturzrest kann also erneut laufen.
-    ``gestartet`` wird geleert, damit die Hänge-Grenze ab dem neuen Versuch
-    misst. Ein Ereignis hält jeden Reset fest. In der Schleife würde derselbe
-    Aufruf einen laufenden Auftrag wieder einreihen.
-
-    Ein Auftrag, der den Prozess schon ``MAX_VERSUCHE`` mal mitgenommen hat,
-    wird stattdessen als Fehler verbucht: Sonst hinge der Prozess in einer
-    Absturzschleife. Zurückgegeben werden nur die wieder eingereihten IDs.
+    Das läuft genau einmal nach dem Erwerb des Arbeiter-Locks, nicht in der
+    Schleife. Ein früherer Prozess kann den Auftrag nicht mehr besitzen; der
+    Zustand «aktiv» wäre eine Lüge. Der Auftrag wird deshalb als Fehler mit
+    «beim Neustart abgebrochen» beendet. Danach ist die Warteschlange frei,
+    und ein neuer Lauf startet sauber. Zurückgegeben werden die abgebrochenen
+    IDs.
     """
     with db.conn() as c:
-        zeilen = [dict(zeile) for zeile in c.execute(
-            "SELECT id, versuche FROM laeufe WHERE status = ? ORDER BY id", (AKTIV,))]
-        wieder_offen = [int(z["id"]) for z in zeilen
-                        if int(z["versuche"]) < MAX_VERSUCHE]
-        erschoepft = [int(z["id"]) for z in zeilen
-                      if int(z["versuche"]) >= MAX_VERSUCHE]
-        if wieder_offen:
-            c.executemany(
-                "UPDATE laeufe SET status = ?, gestartet = NULL WHERE id = ?",
-                [(OFFEN, lauf_id) for lauf_id in wieder_offen],
-            )
-    for lauf_id in wieder_offen:
-        db.ereignis("warnung", "Lauf",
-                    f"Auftrag {lauf_id} stand beim Start auf «aktiv» und ist wieder offen")
-    for lauf_id in erschoepft:
+        ids = [int(zeile["id"]) for zeile in c.execute(
+            "SELECT id FROM laeufe WHERE status = ? ORDER BY id", (AKTIV,))]
+    for lauf_id in ids:
         scheitern(
             db, lauf_id,
-            f"Nach {MAX_VERSUCHE} Versuchen abgebrochen: Der Lauf hat den Prozess "
-            "vermutlich abstürzen lassen und würde sonst in einer Schleife laufen",
+            "Beim Neustart abgebrochen; ein neuer Lauf startet sauber",
         )
-        db.ereignis("fehler", "Lauf",
-                    f"Auftrag {lauf_id} nach {MAX_VERSUCHE} Versuchen als Fehler verbucht")
-    return wieder_offen
+    if ids:
+        gezeigt = ", ".join(str(i) for i in ids[:20])
+        if len(ids) > 20:
+            gezeigt += f", … ({len(ids)}) "
+        db.ereignis(
+            "warnung", "Lauf",
+            f"{len(ids)} Auftrag/Aufträge standen beim Start auf «aktiv» und "
+            f"wurden abgebrochen: {gezeigt}",
+        )
+    return ids
 
 
 def verwerfe_haengende(db: Facts, *, grenze: timedelta = HAENGE_GRENZE,
@@ -191,21 +188,30 @@ def raeume_auf(db: Facts, *, frist: timedelta = AUFBEWAHRUNG,
     return ids
 
 
-def scheitern(db: Facts, lauf_id: int, fehler: str) -> None:
+def scheitern(db: Facts, lauf_id: int, fehler: str, *,
+              nur_aktiv: bool = False) -> None:
+    """Verbucht einen Fehler; ``nur_aktiv`` schützt vor späten Überschreibungen."""
+    sql = "UPDATE laeufe SET status = ?, beendet = ?, fehler = ? WHERE id = ?"
+    werte: list[Any] = [FEHLER, jetzt(), fehler[:500], lauf_id]
+    if nur_aktiv:
+        sql += " AND status = ?"
+        werte.append(AKTIV)
     with db.conn() as c:
-        c.execute(
-            "UPDATE laeufe SET status = ?, beendet = ?, fehler = ? WHERE id = ?",
-            (FEHLER, jetzt(), fehler[:500], lauf_id),
-        )
+        c.execute(sql, werte)
 
 
-def abschliessen(db: Facts, lauf_id: int, ergebnis: dict[str, Any]) -> None:
+def abschliessen(db: Facts, lauf_id: int, ergebnis: dict[str, Any], *,
+                 nur_aktiv: bool = False) -> None:
+    """Schließt ab; ``nur_aktiv`` verhindert ein spätes «fertig» nach Abbruch."""
+    sql = ("UPDATE laeufe SET status = ?, beendet = ?, ergebnis_json = ?, "
+           "fehler = NULL WHERE id = ?")
+    werte: list[Any] = [FERTIG, jetzt(),
+                        json.dumps(ergebnis, ensure_ascii=False), lauf_id]
+    if nur_aktiv:
+        sql += " AND status = ?"
+        werte.append(AKTIV)
     with db.conn() as c:
-        c.execute(
-            "UPDATE laeufe SET status = ?, beendet = ?, ergebnis_json = ?, fehler = NULL "
-            "WHERE id = ?",
-            (FERTIG, jetzt(), json.dumps(ergebnis, ensure_ascii=False), lauf_id),
-        )
+        c.execute(sql, werte)
 
 
 def _zusammenfassung(ergebnis: dict[str, Any]) -> dict[str, Any]:
@@ -239,25 +245,103 @@ def _naechsten_beanspruchen(db: Facts) -> int | None:
         return lauf_id if cur.rowcount == 1 else None
 
 
+def _engine_prozess(verbindung: Any, cfg_pfad: str, modus: str, spider: bool) -> None:
+    """Kindprozess: führt die echte Pipeline aus und sendet nur die Zusammenfassung."""
+    try:
+        from .pipeline import lauf as engine
+
+        ergebnis = engine(cfg_pfad=cfg_pfad, modus=modus, mit_spider=spider)
+        verbindung.send(("ok", _zusammenfassung(ergebnis)))
+    except BaseException:  # noqa: BLE001 - Details bleiben im Kindprotokoll
+        LOGGER.exception("Hintergrundlauf im Kindprozess fehlgeschlagen")
+        try:
+            verbindung.send(("fehler", "interner Fehler"))
+        except (BrokenPipeError, EOFError, OSError):
+            pass
+    finally:
+        try:
+            verbindung.close()
+        except OSError:
+            pass
+
+
+def _engine_mit_prozess(cfg_pfad: str, modus: str, spider: bool,
+                        timeout: float | None) -> dict[str, Any]:
+    """Startet die Pipeline in einem Prozess und beendet ihn bei Zeitablauf."""
+    context = multiprocessing.get_context("spawn")
+    eltern, kind = context.Pipe(duplex=False)
+    prozess = context.Process(
+        target=_engine_prozess, args=(kind, cfg_pfad, modus, spider),
+        name="orakel-engine", daemon=True,
+    )
+    try:
+        prozess.start()
+        kind.close()
+        if not eltern.poll(timeout):
+            prozess.terminate()
+            prozess.join(5)
+            if prozess.is_alive():
+                prozess.kill()
+                prozess.join(2)
+            raise Zeitlimit(float(timeout or 0), "Engine")
+        kennung, wert = eltern.recv()
+        if kennung != "ok":
+            raise RuntimeError("Engine ist fehlgeschlagen")
+        return wert
+    finally:
+        try:
+            eltern.close()
+        except OSError:
+            pass
+        if prozess.is_alive():
+            prozess.terminate()
+            prozess.join(5)
+
+
 def verarbeite_einen(db: Facts, cfg_pfad: str = "config.toml",
-                     engine: Engine | None = None) -> int | None:
+                     engine: Engine | None = None,
+                     timeout_sekunden: float | None = None) -> int | None:
     """Arbeitet den ältesten offenen Auftrag ab und liefert seine ID.
 
-    ``engine`` ist im Normalfall ``orakel.pipeline.lauf``; Tests ersetzen sie,
-    ohne die echte Pipeline zu starten. Ohne offenen Auftrag passiert nichts.
+    Die echte Pipeline läuft in einem eigenen Prozess und wird bei Zeitablauf
+    beendet. Ein injizierter ``engine`` (Tests) läuft in einem Daemon-Faden;
+    nach dem Zeitlimit wird sein Ergebnis verworfen. Ohne offenen Auftrag
+    passiert nichts.
     """
     lauf_id = _naechsten_beanspruchen(db)
     if lauf_id is None:
         return None
     auftrag = stand(db, lauf_id)
+    grenze = (timeout_sekunden if timeout_sekunden is not None
+              else HAENGE_GRENZE.total_seconds())
     try:
         if engine is None:
-            from .pipeline import lauf as engine
-        ergebnis = engine(cfg_pfad=cfg_pfad, modus=auftrag["modus"],
-                          mit_spider=auftrag["spider"])
-    except Exception as exc:  # noqa: BLE001 - Auftrag scheitert, Arbeiter lebt weiter
-        db.ereignis("fehler", "Lauf", f"Auftrag {lauf_id} abgebrochen: {exc}")
-        scheitern(db, lauf_id, f"{type(exc).__name__}: {exc}")
+            zusammenfassung = _engine_mit_prozess(
+                cfg_pfad, str(auftrag["modus"]), bool(auftrag["spider"]), grenze,
+            )
+        else:
+            zeitlauf = Zeitlauf(
+                lambda: engine(cfg_pfad=cfg_pfad, modus=auftrag["modus"],
+                               mit_spider=auftrag["spider"]),
+                name=f"lauf-{lauf_id}",
+            ).starten()
+            ergebnis = zeitlauf.warte(grenze)
+            zusammenfassung = _zusammenfassung(ergebnis)
+    except Zeitlimit:
+        LOGGER.error("Auftrag %s überschritt das Zeitlimit", lauf_id)
+        db.ereignis("fehler", "Lauf",
+                    f"Auftrag {lauf_id}: Zeitlimit überschritten")
+        scheitern(
+            db, lauf_id,
+            f"Zeitlimit von {grenze:g} s überschritten; der Lauf wurde abgebrochen",
+            nur_aktiv=True,
+        )
         return lauf_id
-    abschliessen(db, lauf_id, _zusammenfassung(ergebnis))
+    except Exception:  # noqa: BLE001 - Auftrag scheitert, Arbeiter lebt weiter
+        LOGGER.exception("Auftrag %s fehlgeschlagen", lauf_id)
+        db.ereignis("fehler", "Lauf", f"Auftrag {lauf_id}: interner Fehler")
+        scheitern(db, lauf_id, "Lauf fehlgeschlagen; Details im Serverlog",
+                  nur_aktiv=True)
+        return lauf_id
+    abschliessen(db, lauf_id, zusammenfassung, nur_aktiv=True)
     return lauf_id
