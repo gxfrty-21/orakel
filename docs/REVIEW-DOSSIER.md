@@ -1,8 +1,8 @@
 # Review-Dossier Orakel
 
 **Stand:** 10. Dezember 2026, Windows-Messstand auf dem Arbeitsstand dieses
-Pull Requests; `main` steht auf `63dcacf` (Merge-Commit aus PR #388). Die
-Linux-Coverage ist im Coverage-Job von PR #389 gemessen.
+Pull Requests; `main` steht auf `d33a7ff` (Merge-Commit aus PR #390). Die
+Linux-Coverage ist im Coverage-Job von PR #391 gemessen.
 **Zweck:** Eine externe KI soll das Repository realistisch einschätzen und die
 schwächsten Bereiche identifizieren. Dieses Dossier liefert dafür Architektur,
 Randbedingungen, gemessene Zahlen, Dateipfade und konkrete Prüfaufträge.
@@ -437,8 +437,8 @@ Details: [ARCHITEKTUR-KERN.md](ARCHITEKTUR-KERN.md).
 | Betriebssystem | Windows 11 (Build 10.0.26300), AMD64 |
 | Python | 3.12.10 im lokalen `.venv` |
 | CPUs | 14 |
-| Messzeitpunkt | 10.12.2026, Windows lokal und Linux im Coverage-Job von PR #390 gemessen |
-| Suite | 1.248 Tests, 280,22 s Wanduhrzeit (Lauf mit Coverage) |
+| Messzeitpunkt | 10.12.2026, Windows lokal und Linux im Coverage-Job von PR #391 gemessen |
+| Suite | 1.261 Tests, 469,90 s Wanduhrzeit (Lauf mit Coverage) |
 | Datenbank | SQLite, WAL, ein schreibender Prozess |
 
 Die Laufzeit ist maschinen- und cacheabhängig. Sie ist keine Zusage für CI
@@ -449,23 +449,23 @@ oder Produktion.
 Alle Werte wurden am 10.12.2026 mit den Befehlen aus Abschnitt 8 auf dem
 Arbeitsstand dieses Pull Requests erhoben. Der Windows-Wert stammt aus dem
 lokalen Lauf mit JUnit- und Coverage-Bericht; der Linux-Wert aus dem
-Coverage-Job von PR #390. Coverage zählt Statements, nicht Verhalten.
+Coverage-Job von PR #391. Coverage zählt Statements, nicht Verhalten.
 
 ### 4.1 Tests und Coverage
 
 | Kennzahl | Wert |
 |---|---|
-| Tests | **1.248 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
-| Testdateien | 99 |
-| Statements gesamt (`orakel/` + `scripts/`) | 19.853 |
-| Coverage gesamt (Linux/CI) | **81,00 %** |
-| Coverage gesamt (Windows/lokal) | **81,02 %** |
+| Tests | **1.261 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
+| Testdateien | 100 |
+| Statements gesamt (`orakel/` + `scripts/`) | 20.036 |
+| Coverage gesamt (Linux/CI) | **81,07 %** |
+| Coverage gesamt (Windows/lokal) | **81,09 %** |
 | Coverage der vier Kernmodule zusammen | **93,74 %** |
 | CI-Untergrenze Kern | 85 % |
 | Skip-/Xfail-Marker in Tests | 0 |
 
-Die Linux-Coverage ist im CI gemessen (81,00 %, Coverage-Job von PR #390),
-der Windows-Wert lokal auf dem aktuellen Arbeitsstand (81,02 %). Die kleine
+Die Linux-Coverage ist im Coverage-Job von PR #391 gemessen (81,07 %); der
+Windows-Wert lokal auf dem aktuellen Arbeitsstand (81,09 %). Die kleine
 Differenz ist plattformbedingt und selbst ein Prüfpunkt; geprüft wird der zur
 Laufzeit passende Wert.
 
@@ -490,7 +490,7 @@ Niedrige Coverage außerhalb des Kerns (nur Dateien ab 40 Statements):
 | `scripts/soak_abnahme.py` | 50,6 % | 261 | 129 |
 | `orakel/watchdog.py` | 54,8 % | 93 | 42 |
 | `orakel/sekretariat.py` | 56,2 % | 450 | 197 |
-| `orakel/web.py` | 60,3 % | 634 | 252 |
+| `orakel/web.py` | 60,4 % | 642 | 254 |
 | `scripts/soak_startklar.py` | 64,3 % | 115 | 41 |
 | `orakel/company/handlers.py` | 68,7 % | 246 | 77 |
 | `orakel/scheduler.py` | 74,3 % | 70 | 18 |
@@ -528,10 +528,10 @@ Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
 
 | Kennzahl | Wert |
 |---|---|
-| Versionierte Dateien (Mess-Commit) | 404 |
-| Python-Dateien | 203 |
-| Python-Zeilen | 62.750 |
-| Testdateien | 99 |
+| Versionierte Dateien (Mess-Commit) | 406 |
+| Python-Dateien | 205 |
+| Python-Zeilen | 63.498 |
+| Testdateien | 100 |
 | JavaScript-Dateien (`.js`) / ES-Module (`.mjs`) | 26 / 16 |
 | CSS / HTML | 10 / 11 (von den 11 HTML-Dateien sind 10 Test-Fixtures unter `tests/fixtures/crawler_site/`; Anwendungscode ist nur `orakel/web/static/index.html`) |
 | SQL-Migrationen | 42 (21 hoch, 21 zurück) |
@@ -547,11 +547,11 @@ Größte Python-Dateien:
 | Datei | Zeilen |
 |---|---:|
 | `orakel/kern/db.py` | 2.009 |
+| `orakel/__main__.py` | 1.644 |
 | `scripts/transport_client.py` | 1.349 |
-| `orakel/__main__.py` | 1.557 |
 | `scripts/baue_review_paket.py` | 1.312 |
 | `tests/test_data.py` | 1.218 |
-| `orakel/web.py` | 1.088 |
+| `orakel/web.py` | 1.103 |
 | `tests/test_schattenbuch.py` | 909 |
 | `orakel/company/learning.py` | 907 |
 | `tests/test_company.py` | 811 |
@@ -565,7 +565,7 @@ Längste Funktionen (nur `orakel/`):
 
 | Funktion | Zeilen | Ort |
 |---|---:|---|
-| `create_app()` | 797 | `orakel/web.py:195` |
+| `create_app()` | 850 | `orakel/web.py:254` |
 | `baue_globe()` | 421 | `orakel/globe.py:266` |
 | `tick()` | 329 | `orakel/kern/paper.py:275` |
 | `lauf()` | 341 | `orakel/pipeline.py:243` |
@@ -652,8 +652,8 @@ Blöcken — und damit zu falschen Kennzahlen.
 
 ### 6.2 Web-/UI-Schicht — große Fläche, wenig direkte Tests
 
-**Befund:** `orakel/web.py` hat 1.088 Zeilen, 634 Statements und 60,3 %
-Coverage. `create_app()` ist mit 835 Zeilen die längste Funktion im Projekt.
+**Befund:** `orakel/web.py` hat 1.103 Zeilen, 642 Statements und 60,4 %
+Coverage. `create_app()` ist mit 850 Zeilen die längste Funktion im Projekt.
 Die UI-Tests laufen mit Chromium/CDP; echte Safari-/iPad-Hardware ist laut
 [IPHONE-SAFARI-CHECKLISTE.md](raumschiff/IPHONE-SAFARI-CHECKLISTE.md) weiterhin
 manuell offen.
@@ -723,8 +723,8 @@ dort später und teurer gefunden.
 
 ### 6.5 Hotspots und Kopplung
 
-**Befund:** `orakel/kern/db.py` hat 1.971 Zeilen, `transport_client.py` 1.349,
-`web.py` 1.088. Die längsten Funktionen liegen bei 835, 421 und 329 Zeilen.
+**Befund:** `orakel/kern/db.py` hat 2.009 Zeilen, `transport_client.py` 1.349,
+`web.py` 1.103. Die längsten Funktionen liegen bei 850, 421 und 341 Zeilen.
 Große Dateien sind nicht automatisch schlecht, erschweren aber Review,
 Testisolation und sichere Änderungen.
 
@@ -831,9 +831,9 @@ Linux/macOS im Projekt:
 git diff --check
 ```
 
-Erwartete Größenordnung auf dieser Maschine: 1.240 Tests in rund 465 s,
-Gesamt-Coverage 80,90 % unter Windows, Kern 93,74 %; im Linux-CI gemessen:
-80,87 %.
+Erwartete Größenordnung auf dieser Maschine: 1.261 Tests in rund 470 s,
+Gesamt-Coverage 81,09 % unter Windows, Kern 93,74 %; im Linux-CI gemessen:
+81,07 %.
 Die Dossier-Prüfung meldet `Dossier-Zahlen OK`; sie vergleicht Testzahl,
 Python-Zeilen, versionierte Dateien und die Strukturzahlen aus Abschnitt 4.3
 (Python-, Test- und JavaScript-Dateien). Abweichungen sind möglich und selbst

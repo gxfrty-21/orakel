@@ -1070,6 +1070,79 @@ def cmd_familie(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_holdout(args: argparse.Namespace) -> int:
+    """Zeigt Holdout-Öffnungen je Familie; rein lesend."""
+    from .holdout_bericht import bericht
+
+    cfg = _cfg(args.config)
+    db_pfad = Path(args.db) if args.db else cfg.db_pfad
+    if not db_pfad.is_file():
+        print(f"FEHLER Datenbank nicht gefunden: {db_pfad}", file=sys.stderr)
+        return 2
+    try:
+        ergebnis = bericht(db_pfad)
+    except (OSError, ValueError) as fehler:
+        print(f"FEHLER Holdout-Bericht: {fehler}", file=sys.stderr)
+        return 2
+
+    if args.json:
+        print(json.dumps(ergebnis, ensure_ascii=True, indent=2))
+        return 0
+    _utf8_ausgabe()
+    z = ergebnis["zusammenfassung"]
+    print("Holdout-Bericht - nur lesend, keine Orderaenderung")
+    print(f"Familien {z['familien']}: {z['oeffnungen']} Oeffnungen "
+          f"({z['pipeline']} pipeline, {z['bericht']} bericht), "
+          f"{z['kandidaten']} Kandidaten; ohne Familie "
+          f"{z['ohne_familie_oeffnungen']}")
+    print(f"Warnung ab {ergebnis['warnung_ab_oeffnungen']} Oeffnungen je "
+          "Familie; die Schwelle blockiert nichts und korrigiert nichts.")
+    if not ergebnis["familien"] and not ergebnis["ohne_familie"]:
+        print("Keine Holdout-Oeffnung in der Datenbank.")
+        return 0
+    if ergebnis["familien"]:
+        print(f"{'Symbol':<8} {'TF':<4} {'Daten von':<19} {'bis':<19} "
+              f"{'Oeffn.':>6} {'Pipe':>4} {'Ber.':>4} {'Kand.':>5} "
+              f"{'zuletzt':<19} {'Warnung':<7}")
+        for familie in ergebnis["familien"]:
+            print(f"{familie['symbol'][:8]:<8} "
+                  f"{familie['zeitrahmen'][:4]:<4} "
+                  f"{familie['daten_von'][:19]:<19} "
+                  f"{familie['daten_bis'][:19]:<19} "
+                  f"{familie['oeffnungen']:>6} "
+                  f"{familie['pipeline']:>4} {familie['bericht']:>4} "
+                  f"{familie['kandidaten']:>5} "
+                  f"{familie['letzte_oeffnung'][:19]:<19} "
+                  f"{'ja' if familie['warnung'] else '-':<7}")
+    if ergebnis["ohne_familie"]:
+        print("")
+        print("Ohne belegte Familie (Fingerabdruck ohne vollstaendigen Pruefpass):")
+        print(f"{'Symbol':<8} {'Fingerabdruck':<13} {'Oeffn.':>6} "
+              f"{'Kand.':>5} {'zuletzt':<19} {'Warnung':<7} Grund")
+        for eintrag in ergebnis["ohne_familie"]:
+            basis = (eintrag["daten_fingerabdruecke"] or [""])[0]
+            print(f"{eintrag['symbol'][:8]:<8} {basis[:13]:<13} "
+                  f"{eintrag['oeffnungen']:>6} {eintrag['kandidaten']:>5} "
+                  f"{eintrag['letzte_oeffnung'][:19]:<19} "
+                  f"{'ja' if eintrag['warnung'] else '-':<7} "
+                  f"{eintrag['grund']}")
+    for eintrag in ergebnis["familien"] + ergebnis["ohne_familie"]:
+        if not eintrag["warnung"]:
+            continue
+        zeitraum = (
+            f"{eintrag['daten_von'][:19]}..{eintrag['daten_bis'][:19]}"
+            if not eintrag.get("grund") else "Zeitraum unbekannt"
+        )
+        print(f"WARNUNG {eintrag['symbol']} {zeitraum}: "
+              f"{eintrag['warnung_text']}")
+    print("Hinweis: Je Oeffnung prueft das Protokoll genau einen Kandidaten. "
+          "Kand. zaehlt verschiedene Strategie-Parameter-Kombinationen; "
+          "wiederholte Oeffnungen desselben Kandidaten zeigt die Warnung. Die "
+          "Datenbank wird mit mode=ro geoeffnet; der Bericht wendet keine "
+          "Migration an und aendert keine Order, keine Auswahl und keine Grenze.")
+    return 0
+
+
 def cmd_schattenbuch(args: argparse.Namespace) -> int:
     """Wertet eingefrorene Schattenkandidaten vorwärts aus."""
     from .schattenbuch import bewerte_alle, bericht
@@ -1492,6 +1565,20 @@ def main(argv: list[str] | None = None) -> int:
     fa.add_argument("--json", action="store_true",
                     help="vollständige Ausgabe als JSON")
     fa.set_defaults(func=cmd_familie)
+
+    ho = sub.add_parser(
+        "holdout",
+        help="Holdout-Öffnungen je Familie anzeigen (nur lesend)",
+    )
+    # Der Schalter ist die dokumentierte Aufrufform; der Bericht ist immer
+    # der Standard, damit ein Aufruf ohne ihn nichts anderes auslöst.
+    ho.add_argument("--bericht", action="store_true",
+                    help="Bericht ausgeben (Standard)")
+    ho.add_argument("--db", default=None,
+                    help="Datenbank (Standard: config.toml/ORAKEL_DB_PFAD)")
+    ho.add_argument("--json", action="store_true",
+                    help="vollständige Ausgabe als JSON")
+    ho.set_defaults(func=cmd_holdout)
 
     sb = sub.add_parser(
         "schattenbuch",
