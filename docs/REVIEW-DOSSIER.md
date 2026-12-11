@@ -434,7 +434,7 @@ Details: [ARCHITEKTUR-KERN.md](ARCHITEKTUR-KERN.md).
 | Python | 3.12.10 im lokalen `.venv` |
 | CPUs | 14 |
 | Messzeitpunkt | 11.12.2026, Windows lokal nach Merge #391–#394; Linux im Coverage-Job dieses Branches |
-| Suite | 1.328 Tests, 548,08 s Wanduhrzeit (Lauf mit Coverage) |
+| Suite | 1.332 Tests, 312,96 s Wanduhrzeit (Lauf mit Coverage) |
 | Datenbank | SQLite, WAL, ein schreibender Prozess |
 
 Die Laufzeit ist maschinen- und cacheabhängig. Sie ist keine Zusage für CI
@@ -451,12 +451,12 @@ Coverage-Job der CI. Coverage zählt Statements, nicht Verhalten.
 
 | Kennzahl | Wert |
 |---|---|
-| Tests | **1.328 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
+| Tests | **1.332 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
 | Testdateien | 104 |
-| Statements gesamt (`orakel/` + `scripts/`) | 21.228 |
+| Statements gesamt (`orakel/` + `scripts/`) | 21.275 |
 | Coverage gesamt (Linux/CI) | **80,73 %** |
-| Coverage gesamt (Windows/lokal) | **80,78 %** |
-| Coverage der vier Kernmodule zusammen | **93,74 %** |
+| Coverage gesamt (Windows/lokal) | **80,81 %** |
+| Coverage der vier Kernmodule zusammen | **93,76 %** |
 | CI-Untergrenze Kern | 85 % |
 | Skip-/Xfail-Marker in Tests | 0 |
 
@@ -470,7 +470,7 @@ Kernmodule im Einzelnen:
 |---|---:|---:|
 | `orakel/kern/paper.py` | 94,3 % | 296 |
 | `orakel/kern/risk.py` | 87,9 % | 99 |
-| `orakel/kern/backtest.py` | 96,8 % | 158 |
+| `orakel/kern/backtest.py` | 96,9 % | 160 |
 | `orakel/kern/judge.py` | 93,6 % | 326 |
 
 Niedrige Coverage außerhalb des Kerns (nur Dateien ab 40 Statements):
@@ -536,7 +536,7 @@ Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
 |---|---|
 | Versionierte Dateien (Mess-Commit) | 417 |
 | Python-Dateien | 214 |
-| Python-Zeilen | 66.158 |
+| Python-Zeilen | 66.357 |
 | Testdateien | 104 |
 | JavaScript-Dateien (`.js`) / ES-Module (`.mjs`) | 26 / 16 |
 | CSS / HTML | 10 / 11 (von den 11 HTML-Dateien sind 10 Test-Fixtures unter `tests/fixtures/crawler_site/`; Anwendungscode ist nur `orakel/web/static/index.html`) |
@@ -579,7 +579,7 @@ Längste Funktionen (nur `orakel/`):
 | `tick()` | 329 | `orakel/kern/paper.py:275` |
 | `baue_parser()` | 236 | `orakel/__main__.py:1428` |
 | `berechne()` | 228 | `orakel/company/learning.py:586` |
-| `backtest()` | 215 | `orakel/kern/backtest.py:28` |
+| `backtest()` | 223 | `orakel/kern/backtest.py:28` |
 
 47 Funktionen in `orakel/` sind mindestens 80 Zeilen lang.
 
