@@ -1,8 +1,7 @@
 # Review-Dossier Orakel
 
-**Stand:** 11. Dezember 2026, Windows-Messstand `a3ce6d4` nach den Merges
-#391–#395. Die Linux-Coverage ist im Coverage-Job des Branches von PR #394
-gemessen.
+**Stand:** 11. Dezember 2026, Windows-Messstand `87dd4e5` (Branch von PR
+#398). Die Linux-Coverage ist im Coverage-Job dieses Pull Requests gemessen.
 **Zweck:** Eine externe KI soll das Repository realistisch einschätzen und die
 schwächsten Bereiche identifizieren. Dieses Dossier liefert dafür Architektur,
 Randbedingungen, gemessene Zahlen, Dateipfade und konkrete Prüfaufträge.
@@ -453,9 +452,9 @@ Coverage-Job der CI. Coverage zählt Statements, nicht Verhalten.
 | Kennzahl | Wert |
 |---|---|
 | Tests | **1.328 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
-| Testdateien | 103 |
+| Testdateien | 104 |
 | Statements gesamt (`orakel/` + `scripts/`) | 21.228 |
-| Coverage gesamt (Linux/CI) | **81,37 %** |
+| Coverage gesamt (Linux/CI) | **80,73 %** |
 | Coverage gesamt (Windows/lokal) | **80,78 %** |
 | Coverage der vier Kernmodule zusammen | **93,74 %** |
 | CI-Untergrenze Kern | 85 % |
@@ -535,10 +534,10 @@ Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
 
 | Kennzahl | Wert |
 |---|---|
-| Versionierte Dateien (Mess-Commit) | 415 |
-| Python-Dateien | 212 |
-| Python-Zeilen | 65.541 |
-| Testdateien | 103 |
+| Versionierte Dateien (Mess-Commit) | 417 |
+| Python-Dateien | 214 |
+| Python-Zeilen | 66.158 |
+| Testdateien | 104 |
 | JavaScript-Dateien (`.js`) / ES-Module (`.mjs`) | 26 / 16 |
 | CSS / HTML | 10 / 11 (von den 11 HTML-Dateien sind 10 Test-Fixtures unter `tests/fixtures/crawler_site/`; Anwendungscode ist nur `orakel/web/static/index.html`) |
 | SQL-Migrationen | 42 (21 hoch, 21 zurück) |
@@ -596,8 +595,7 @@ Längste Funktionen (nur `orakel/`):
   Dossier und PR #315 den Coverage-Bericht im CI; der letzte Check-Lauf steht
   im jeweiligen Pull Request.
 - Offene GitHub-Issues: **eines** (#383, Stand 10.12.2026).
-- Der Messstand ist `a3ce6d4` (nach den Merges #391 bis #395);
-  `main` enthält seither nur Doku-Nachläufe. Die Check-Runs dazu stehen in den Pull Requests. Der frühere
+- Der Messstand ist `87dd4e5` (Branch von PR #398). Der frühere
   Mess-Commit `67153fb` liegt auf `main`, `f3298d4` auf dem Branch
   `feature/trade-panel-verlauf`.
 
