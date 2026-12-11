@@ -1,6 +1,6 @@
 # Web-Routen und Zugriff
 
-**Stand:** 9. Dezember 2026. Diese Datei beschreibt die von `orakel/web.py`
+**Stand:** 10. Dezember 2026. Diese Datei beschreibt die von `orakel/web.py`
 und `orakel/transport.py` registrierten Routen. Sie ist die lesbare Quelle für
 das Route-Inventar; `tests/test_web_vertrag.py` prüft, dass jede App-Route hier
 steht und die Zugriffsklassen vollständig sind.
@@ -70,21 +70,50 @@ bezeichnet.
   Grenze stoppt. Eine Route, die den Body nicht liest, verarbeitet ihn auch
   nicht. Der Transport hat seine eigene Grenze (`ORAKEL_TRANSPORT_MAX_MB`,
   Standard 5 MB).
-- **Antwortheader:** Jede Antwort trägt `X-Content-Type-Options: nosniff`,
-  `X-Frame-Options: DENY` und `Referrer-Policy: no-referrer`. Alle Antworten
-  unter `/api/` tragen `Cache-Control: no-store`, damit kein Proxy und kein
-  Browser Betriebs- oder Kontodaten zwischenspeichert. Die HTML-Hülle behält
+- **Antwortheader:** Jede Antwort trägt `Content-Security-Policy`,
+  `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`,
+  `Referrer-Policy: no-referrer` und `X-Request-ID`. Die CSP erlaubt nur
+  eigene Skripte (`script-src 'self'`), eigene Bilder und Verbindungen,
+  Inline-Styles für die bestehende Oberfläche sowie die Google-Schriften
+  (`fonts.googleapis.com`, `fonts.gstatic.com`). Inline-Skripte, `eval`,
+  Plugins und fremde Einbettung sind verboten (`object-src 'none'`,
+  `base-uri 'none'`, `frame-ancestors 'none'`). Alle Antworten unter `/api/`
+  tragen `Cache-Control: no-store`, damit kein Proxy und kein Browser
+  Betriebs- oder Kontodaten zwischenspeichert. Die HTML-Hülle behält
   `no-cache`, weil sie die versionierten Asset-URLs trägt.
-- **Listenparameter:** `limit` ist bei `/api/vault/suche` und
-  `/api/sitzung/protokolle` auf `1` bis `200` begrenzt; andere Listenrouten
-  klemmen den Wert serverseitig. Ungültige Werte beantwortet FastAPI mit
-  **422**.
+- **Request-ID:** Jede Antwort trägt `X-Request-ID` (32 Hex-Zeichen). Bei
+  einem internen Fehler steht dieselbe ID im JSON-Feld `request_id`; mit ihr
+  lässt sich der Vorfall im Serverlog finden.
+- **Eingabegrenzen:** Query- und JSON-Parameter werden vor dem Handler
+  geprüft. FastAPI-Validierungsfehler werden als **400** `eingabe`
+  ausgegeben, nicht als 422. Die Meldung nennt höchstens Feldnamen, nie die
+  Rohwerte. JSON-Texte werden nicht per `str()` in den erwarteten Typ
+  umgewandelt; falsche Typen enden mit **400**.
+- **Konkrete Grenzen:** `limit` liegt je Route bei `1` bis `500`
+  (`/api/vault/suche` und `/api/sitzung/protokolle` 1–200,
+  `/api/nexus/claims` 1–200, `/api/nexus/missionen` 1–100,
+  `/api/nexus/mission/{kennung}/lauf` `max_tasks` 1–50). `agent_id` ist 1–20
+  Zeichen (`A–Z`, `a–z`, `0–9`, `_`, `.`, `-`), `kennung` höchstens 64
+  Zeichen (`A–Z`, `a–z`, `0–9`, `_`, `-`), `message_id` und `lauf_id` sind
+  mindestens 1. Freitext in Query-Parametern ist auf 10 (`von`/`bis`),
+  20 (`entscheid`), 30 (`status`), 40 (`seit`), 120 (`thread_id`) oder 200
+  Zeichen (`suche`) begrenzt; `sortierung` erlaubt nur `neu` und `alt`,
+  `zeitraum` nur die dokumentierten Fenster. JSON-Bodies bleiben auf 64 KiB
+  begrenzt; Nachrichten haben Betreff ≤200 und Inhalt ≤8.000 Zeichen,
+  Missionen Titel ≤200 und Auftrag ≤4.000 Zeichen, Prognosen Aussage ≤500
+  Zeichen und Konfidenz 0–1.
 - **Stabile Fehlercodes:** Jede von der App gebaute Fehlerantwort unter
   `/api/` trägt genau einen `code`, auch die Anmeldung (**401**
   `anmeldung_erforderlich`) und die Not-Found-Fälle von Läufen, Missionen,
-  Crawler-Läufen und Intel-Aufträgen. Clients reagieren darauf, nicht auf den
-  flüchtigen Text. Die automatischen **422** und **405** von FastAPI nutzen
-  weiterhin `detail`.
+  Crawler-Läufen und Intel-Aufträgen. 404-Meldungen wiederholen die
+  angefragte Kennung nicht. Interne Fehler enden mit **500**
+  `interner_fehler`, dem generischen Text `Interner Fehler` und einer
+  Request-ID; Stacktrace, Pfade, SQL und Konfigwerte bleiben ausschließlich
+  im Serverlog. Auch außerhalb des Debug-Modus gibt es keinen Stacktrace im
+  HTTP-Body. Das gilt auch für gespeicherte Fehlerfelder: `/api/sitzung`
+  liefert `mission_fehler` nur neutral, und `/api/spider` meldet einen
+  fehlgeschlagenen Intel-Schritt als `intel_fehler` ohne Exception-Text.
+  Clients reagieren auf `code`, nicht auf den flüchtigen Text.
 
 ## Lesende Routen
 
@@ -92,6 +121,7 @@ bezeichnet.
 |---|---|---|---|---|---|
 | `GET` | `/` | Betreiber | Basic | – | Dashboard-HTML |
 | `GET` | `/api/report` | Betreiber | Basic | – | Gesamtbericht für das Dashboard |
+| `GET` | `/api/holdout/bericht` | Betreiber | Basic | – | Holdout-Öffnungen je Familie (nur lesend) |
 | `GET` | `/api/spider/crawler` | Betreiber | Basic | – | Netz-Snapshot eines Crawler-Laufs (Seiten, Kanten, Zähler, offene Freigaben) |
 | `GET` | `/api/spider/crawler/text` | Betreiber | Basic | – | Haupttext einer gecrawlten Seite mit Zitatstellen für den Textlauf |
 | `GET` | `/api/company/overview` | Betreiber | Basic | – | Company-Kennzahlen, Agentenstatus, offene Aufgaben |

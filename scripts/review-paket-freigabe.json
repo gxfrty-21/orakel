@@ -383,6 +383,10 @@
       "ziel": "dateien/orakel/holdout.py"
     },
     {
+      "quelle": "orakel/holdout_bericht.py",
+      "ziel": "dateien/orakel/holdout_bericht.py"
+    },
+    {
       "quelle": "orakel/globe.py",
       "ziel": "dateien/orakel/globe.py"
     },
@@ -1361,6 +1365,10 @@
     {
       "quelle": "tests/test_holdout.py",
       "ziel": "dateien/tests/test_holdout.py"
+    },
+    {
+      "quelle": "tests/test_holdout_bericht.py",
+      "ziel": "dateien/tests/test_holdout_bericht.py"
     },
     {
       "quelle": "tests/test_latenz.py",
