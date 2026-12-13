@@ -79,6 +79,8 @@ STAND_FEHLER = "Zeile `**Stand:**` fehlt oder weicht ab."
 MESSZEITPUNKT_FEHLER = "Zeile `| Messzeitpunkt |` fehlt oder weicht ab."
 SUITE_FEHLER = "Zeile `| Suite |` fehlt oder weicht ab."
 DOSSIER_PRAEFIX = "Dossier: "
+UNTER50_FEHLER = "Satz zu Dateien unter 50 % fehlt."
+FUNKTIONEN_FEHLER = "Satz zur Funktionszahl fehlt."
 
 
 def satz_muster(text: str) -> re.Pattern[str]:
@@ -94,6 +96,12 @@ WINDOWS_SATZ_MUSTER = satz_muster(SATZ_WINDOWS)
 SUITE_MUSTER = re.compile(
     r"^\| Suite \| ([\d.]+) Tests, [\d.]+,\d\d s Wanduhrzeit "
     r"\(Lauf mit Coverage\) \|$", re.MULTILINE)
+UNTER50_MUSTER = re.compile(
+    r"^\S+ Dateien mit mindestens 40 Statements liegen unter "
+    r"50 % Coverage\.$", re.MULTILINE)
+FUNKTIONEN_MUSTER = re.compile(
+    rf"^\d+ Funktionen in `orakel/` sind mindestens "
+    rf"{MINDESTLAENGE} Zeilen lang\.$", re.MULTILINE)
 
 
 def zahl(wert: int) -> str:
@@ -323,6 +331,22 @@ def anzahl_lange(funktionen: list[Funktion]) -> int:
     return sum(1 for funktion in funktionen if funktion.laenge >= MINDESTLAENGE)
 
 
+def funktionen_satz(anzahl: int) -> str:
+    return (f"{anzahl} Funktionen in `orakel/` sind mindestens "
+            f"{MINDESTLAENGE} Zeilen lang.")
+
+
+def pruefe_funktionen(text: str, anzahl: int) -> list[str]:
+    """Prüft den Satz zur Zahl der langen Funktionen."""
+    satz = funktionen_satz(anzahl)
+    treffer = FUNKTIONEN_MUSTER.search(text)
+    if treffer is None:
+        return [FUNKTIONEN_FEHLER]
+    if treffer.group(0) != satz:
+        return [f"erwartet `{satz}`, gefunden `{treffer.group(0)}`"]
+    return []
+
+
 def ersetze_zeile(text: str, praefix: str, neu: str) -> str:
     zeilen_liste = text.split("\n")
     treffer = 0
@@ -420,6 +444,22 @@ def unter50_anzahl(cov: Coverage) -> int:
                if not pfad.startswith("orakel/kern/")
                and int(summary.get("num_statements") or 0) >= MINDESTSTATEMENTS
                and float(summary.get("percent_covered") or 0.0) < 50.0)
+
+
+def unter50_satz(anzahl: int) -> str:
+    return (f"{anzahl} Dateien mit mindestens 40 Statements "
+            "liegen unter 50 % Coverage.")
+
+
+def pruefe_unter50(text: str, anzahl: int) -> list[str]:
+    """Prüft den Satz zu den Dateien unter 50 % Coverage."""
+    satz = unter50_satz(anzahl)
+    treffer = UNTER50_MUSTER.search(text)
+    if treffer is None:
+        return [UNTER50_FEHLER]
+    if treffer.group(0) != satz:
+        return [f"erwartet `{satz}`, gefunden `{treffer.group(0)}`"]
+    return []
 
 
 def schreibe_prosa(text: str, cov: Coverage | None, tag: date,
@@ -581,22 +621,14 @@ def main(argv: list[str] | None = None) -> int:
                     neu = _regel_schreiben(neu)
                 else:
                     fehler += [f"{DOSSIER_PRAEFIX}{meldung}" for meldung in _regel_pruefen(text)]
-                unter50 = (f"{unter50_anzahl(cov)} Dateien mit mindestens 40 Statements "
-                           "liegen unter 50 % Coverage.")
-                unter50_muster = re.compile(
-                    r"^\S+ Dateien mit mindestens 40 Statements liegen unter "
-                    r"50 % Coverage\.$", re.MULTILINE)
+                anzahl_unter50 = unter50_anzahl(cov)
                 if args.schreiben:
-                    if not unter50_muster.search(neu):
-                        raise ValueError("Satz zu Dateien unter 50 % fehlt.")
-                    neu = unter50_muster.sub(unter50, neu, count=1)
+                    if not UNTER50_MUSTER.search(neu):
+                        raise ValueError(UNTER50_FEHLER)
+                    neu = UNTER50_MUSTER.sub(unter50_satz(anzahl_unter50), neu, count=1)
                 else:
-                    treffer = unter50_muster.search(text)
-                    if treffer is None:
-                        fehler.append(f"{DOSSIER_PRAEFIX}Satz zu Dateien unter 50 % fehlt.")
-                    elif treffer.group(0) != unter50:
-                        fehler.append(f"{DOSSIER_PRAEFIX}erwartet `{unter50}`, "
-                                      f"gefunden `{treffer.group(0)}`")
+                    fehler += [f"{DOSSIER_PRAEFIX}{meldung}"
+                               for meldung in pruefe_unter50(text, anzahl_unter50)]
             if tests is not None and dauer is not None:
                 if args.schreiben:
                     if SUITE_MUSTER.search(text) is None:
@@ -611,21 +643,13 @@ def main(argv: list[str] | None = None) -> int:
                 fehler += [f"{DOSSIER_PRAEFIX}{meldung}"
                            for meldung in pruefe_prosa(text, cov)]
             anzahl = anzahl_lange(funktionen)
-            satz = (f"{anzahl} Funktionen in `orakel/` sind mindestens "
-                    f"{MINDESTLAENGE} Zeilen lang.")
-            muster = re.compile(r"^\d+ Funktionen in `orakel/` sind mindestens "
-                                rf"{MINDESTLAENGE} Zeilen lang\.$", re.MULTILINE)
             if args.schreiben:
-                if not muster.search(neu):
-                    raise ValueError("Satz zur Funktionszahl fehlt.")
-                neu = muster.sub(satz, neu, count=1)
+                if not FUNKTIONEN_MUSTER.search(neu):
+                    raise ValueError(FUNKTIONEN_FEHLER)
+                neu = FUNKTIONEN_MUSTER.sub(funktionen_satz(anzahl), neu, count=1)
             else:
-                treffer = muster.search(text)
-                if treffer is None:
-                    fehler.append(f"{DOSSIER_PRAEFIX}Satz zur Funktionszahl fehlt.")
-                elif treffer.group(0) != satz:
-                    fehler.append(f"{DOSSIER_PRAEFIX}erwartet `{satz}`, "
-                                  f"gefunden `{treffer.group(0)}`")
+                fehler += [f"{DOSSIER_PRAEFIX}{meldung}"
+                           for meldung in pruefe_funktionen(text, anzahl)]
         if args.schreiben:
             pfad.write_text(neu, encoding="utf-8")
 
