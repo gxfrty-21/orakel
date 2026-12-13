@@ -75,6 +75,9 @@ SATZ_WINDOWS = ("Der Windows-Wert ({wert} %) stammt aus dem lokalen Lauf mit "
                 "Coverage-Job der CI.")
 WERT_PLATZHALTER = "{wert}"
 SATZ_WINDOWS_FEHLER = "Satz zum Windows-Wert fehlt oder weicht ab."
+STAND_FEHLER = "Zeile `**Stand:**` fehlt oder weicht ab."
+MESSZEITPUNKT_FEHLER = "Zeile `| Messzeitpunkt |` fehlt oder weicht ab."
+SUITE_FEHLER = "Zeile `| Suite |` fehlt oder weicht ab."
 
 
 def satz_muster(text: str) -> re.Pattern[str]:
@@ -413,11 +416,11 @@ def schreibe_prosa(text: str, cov: Coverage | None, tag: date,
     """Setzt Stand-Zeile, Messzeitpunkt und den Windows-Satz auf den Messlauf."""
     plattform = sys.platform if plattform is None else plattform
     if STAND_MUSTER.search(text) is None:
-        raise ValueError("Zeile `**Stand:**` fehlt oder weicht ab.")
+        raise ValueError(STAND_FEHLER)
     stand = f"**Stand:** {datum_lang(tag)}, {STAND_TEXT}"
     text = STAND_MUSTER.sub(stand, text, count=1)
     if MESSZEITPUNKT_MUSTER.search(text) is None:
-        raise ValueError("Zeile `| Messzeitpunkt |` fehlt oder weicht ab.")
+        raise ValueError(MESSZEITPUNKT_FEHLER)
     zeit = f"| Messzeitpunkt | {datum_kurz(tag)}, {MESSZEITPUNKT_TEXT} |"
     text = MESSZEITPUNKT_MUSTER.sub(zeit, text, count=1)
     if cov is not None:
@@ -435,9 +438,9 @@ def pruefe_prosa(text: str, cov: Coverage | None,
     plattform = sys.platform if plattform is None else plattform
     fehler: list[str] = []
     if STAND_MUSTER.search(text) is None:
-        fehler.append("Zeile `**Stand:**` fehlt oder weicht ab.")
+        fehler.append(STAND_FEHLER)
     if MESSZEITPUNKT_MUSTER.search(text) is None:
-        fehler.append("Zeile `| Messzeitpunkt |` fehlt oder weicht ab.")
+        fehler.append(MESSZEITPUNKT_FEHLER)
     treffer = WINDOWS_SATZ_MUSTER.search(text)
     if treffer is None:
         fehler.append(SATZ_WINDOWS_FEHLER)
@@ -587,10 +590,10 @@ def main(argv: list[str] | None = None) -> int:
                 treffer = SUITE_MUSTER.search(text)
                 if args.schreiben:
                     if treffer is None:
-                        raise ValueError("Zeile `| Suite |` fehlt oder weicht ab.")
+                        raise ValueError(SUITE_FEHLER)
                     neu = SUITE_MUSTER.sub(suite_zeile(tests, dauer), neu, count=1)
                 elif treffer is None:
-                    fehler.append("Dossier: Zeile `| Suite |` fehlt oder weicht ab.")
+                    fehler.append(f"Dossier: {SUITE_FEHLER}")
                 elif treffer.group(1) != zahl(tests):
                     fehler.append(f"Dossier: Suite nennt {treffer.group(1)} Tests, "
                                   f"gemessen {zahl(tests)}.")

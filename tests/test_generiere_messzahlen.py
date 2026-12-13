@@ -218,8 +218,8 @@ def test_lehnt_leerzeile_im_windows_satz_ab():
 
 
 def test_schreibt_suite_zeile():
-    assert modul.suite_zeile(1363, 314.08) == (
-        "| Suite | 1.363 Tests, 314,08 s Wanduhrzeit (Lauf mit Coverage) |")
+    assert modul.suite_zeile(1364, 310.32) == (
+        "| Suite | 1.364 Tests, 310,32 s Wanduhrzeit (Lauf mit Coverage) |")
 
 
 def test_meldet_kaputte_laufzeit(tmp_path):
@@ -247,3 +247,12 @@ def test_lehnt_unendliche_laufzeit_ab(tmp_path):
 
     with pytest.raises(ValueError, match="gültige Laufzeit"):
         modul.lese_junit(bericht)
+
+def test_meldet_fehlende_prosa_zeilen():
+    kaputt = _prosa().replace("**Stand:**", "Stand:").replace(
+        "| Messzeitpunkt |", "| Zeitpunkt |")
+
+    assert modul.pruefe_prosa(kaputt, None) == [
+        "Zeile `**Stand:**` fehlt oder weicht ab.",
+        "Zeile `| Messzeitpunkt |` fehlt oder weicht ab.",
+    ]
