@@ -1,8 +1,7 @@
 # Review-Dossier Orakel
 
-**Stand:** 13. Dezember 2026, Windows-Messstand auf diesem Branch nach dem
-Merge von `main`. Die Linux-Coverage ist aus dem CI-Artefakt zu `61ae12e`
-fortgeschrieben; der Coverage-Job dieses Pull Requests bestätigt den Wert.
+**Stand:** 13. Dezember 2026, Windows-Messstand lokal; die Linux-Coverage
+ist im CI des Merge-Commits `58d1885` gemessen.
 **Zweck:** Eine externe KI soll das Repository realistisch einschätzen und die
 schwächsten Bereiche identifizieren. Dieses Dossier liefert dafür Architektur,
 Randbedingungen, gemessene Zahlen, Dateipfade und konkrete Prüfaufträge.
@@ -434,7 +433,7 @@ Details: [ARCHITEKTUR-KERN.md](ARCHITEKTUR-KERN.md).
 | Betriebssystem | Windows 11 (Build 10.0.26300), AMD64 |
 | Python | 3.12.10 im lokalen `.venv` |
 | CPUs | 14 |
-| Messzeitpunkt | 13.12.2026, Windows lokal auf Basis von main nach Merge #391–#400; Linux aus dem CI-Artefakt zu `61ae12e` fortgeschrieben |
+| Messzeitpunkt | 13.12.2026, Windows lokal; Linux im CI zu `58d1885` gemessen |
 | Suite | 1.347 Tests, 300,09 s Wanduhrzeit (Lauf mit Coverage) |
 | Datenbank | SQLite, WAL, ein schreibender Prozess |
 
@@ -462,12 +461,10 @@ Coverage-Job der CI. Coverage zählt Statements, nicht Verhalten.
 | Skip-/Xfail-Marker in Tests | 0 |
 
 Der Windows-Wert (80,94 %) stammt aus dem lokalen Lauf mit JUnit- und
-Coverage-Bericht auf diesem Branch. Der Linux-Wert (80,90 %) ist aus dem
-CI-Artefakt zu `61ae12e` (21.275 Statements, 4.092 fehlend) und den 215
-Statements des neuen Filters gerechnet, davon 13 fehlend: 4.105 fehlende von
-21.490 Statements ergeben 80,8981 %. Die kleine Differenz ist
-plattformbedingt und selbst ein Prüfpunkt; geprüft wird der zur Laufzeit
-passende Wert.
+Coverage-Bericht. Der Linux-Wert (80,90 %) ist im CI des Merge-Commits
+`58d1885` gemessen: 4.105 fehlende von 21.490 Statements. Die kleine
+Differenz ist plattformbedingt und selbst ein Prüfpunkt; geprüft wird der
+zur Laufzeit passende Wert.
 
 Kernmodule im Einzelnen:
 
