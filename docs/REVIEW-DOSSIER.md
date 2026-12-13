@@ -433,7 +433,7 @@ Details: [ARCHITEKTUR-KERN.md](ARCHITEKTUR-KERN.md).
 | Python | 3.12.10 im lokalen `.venv` |
 | CPUs | 14 |
 | Messzeitpunkt | 13.12.2026, Windows lokal; Linux aus dem Coverage-Job der CI |
-| Suite | 1.362 Tests, 320,66 s Wanduhrzeit (Lauf mit Coverage) |
+| Suite | 1.363 Tests, 324,25 s Wanduhrzeit (Lauf mit Coverage) |
 | Datenbank | SQLite, WAL, ein schreibender Prozess |
 
 Die Laufzeit ist maschinen- und cacheabhängig. Sie ist keine Zusage für CI
@@ -449,9 +449,9 @@ aus dem Coverage-Job der CI. Coverage zählt Statements, nicht Verhalten.
 
 | Kennzahl | Wert |
 |---|---|
-| Tests | **1.362 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
+| Tests | **1.363 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
 | Testdateien | 105 |
-| Statements gesamt (`orakel/` + `scripts/`) | 21.554 |
+| Statements gesamt (`orakel/` + `scripts/`) | 21.558 |
 | Coverage gesamt (Linux/CI) | **81,02 %** |
 | Coverage gesamt (Windows/lokal) | **81,07 %** |
 | Coverage der vier Kernmodule zusammen | **93,76 %** |
@@ -482,8 +482,8 @@ Niedrige Coverage außerhalb des Kerns (nur Dateien ab 40 Statements):
 | `scripts/messe_synthetisch.py` | 50,0 % | 274 | 137 |
 | `scripts/pruefe_doku.py` | 50,5 % | 390 | 193 |
 | `scripts/soak_abnahme.py` | 50,6 % | 261 | 129 |
-| `scripts/generiere_messzahlen.py` | 54,6 % | 410 | 186 |
 | `orakel/watchdog.py` | 54,8 % | 93 | 42 |
+| `scripts/generiere_messzahlen.py` | 55,1 % | 414 | 186 |
 | `scripts/soak_probe.py` | 57,4 % | 68 | 29 |
 | `orakel/nexus/__main__.py` | 59,0 % | 178 | 73 |
 | `orakel/sekretariat.py` | 60,8 % | 457 | 179 |
@@ -535,7 +535,7 @@ Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
 |---|---|
 | Versionierte Dateien (Mess-Commit) | 426 |
 | Python-Dateien | 216 |
-| Python-Zeilen | 67.479 |
+| Python-Zeilen | 67.492 |
 | Testdateien | 105 |
 | JavaScript-Dateien (`.js`) / ES-Module (`.mjs`) | 26 / 16 |
 | CSS / HTML | 10 / 11 (von den 11 HTML-Dateien sind 10 Test-Fixtures unter `tests/fixtures/crawler_site/`; Anwendungscode ist nur `orakel/web/static/index.html`) |

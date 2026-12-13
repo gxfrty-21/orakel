@@ -16,6 +16,7 @@ from __future__ import annotations
 import argparse
 import ast
 import json
+import math
 import re
 import subprocess
 import sys
@@ -158,10 +159,13 @@ def lese_junit(pfad: Path) -> tuple[int, float]:
         if zeit is None:
             raise ValueError(f"JUnit-Bericht nennt keine Laufzeit: {pfad}")
         try:
-            zeiten.append(float(zeit))
+            wert = float(zeit)
         except ValueError as fehler:
             raise ValueError(
                 f"JUnit-Bericht nennt keine gültige Laufzeit: {pfad}") from fehler
+        if not math.isfinite(wert):
+            raise ValueError(f"JUnit-Bericht nennt keine gültige Laufzeit: {pfad}")
+        zeiten.append(wert)
     dauer = sum(zeiten)
     if dauer <= 0:
         raise ValueError(f"JUnit-Bericht nennt keine Laufzeit: {pfad}")

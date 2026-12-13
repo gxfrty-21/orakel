@@ -218,8 +218,9 @@ def test_lehnt_leerzeile_im_windows_satz_ab():
 
 
 def test_schreibt_suite_zeile():
-    assert modul.suite_zeile(1358, 337.79) == (
-        "| Suite | 1.358 Tests, 337,79 s Wanduhrzeit (Lauf mit Coverage) |")
+    assert modul.suite_zeile(1362, 320.66) == (
+        "| Suite | 1.362 Tests, 320,66 s Wanduhrzeit (Lauf mit Coverage) |")
+
 
 def test_meldet_kaputte_laufzeit(tmp_path):
     bericht = tmp_path / "junit.xml"
@@ -237,3 +238,11 @@ def test_geschriebener_satz_passt_zum_muster():
 
     assert modul.WINDOWS_SATZ_MUSTER.search(text) is not None
     assert "81,06 %" in text
+
+def test_lehnt_unendliche_laufzeit_ab(tmp_path):
+    bericht = tmp_path / "junit.xml"
+    bericht.write_text(
+        '<testsuite name="pytest" tests="1" time="inf" />', encoding="utf-8")
+
+    with pytest.raises(ValueError, match="gültige Laufzeit"):
+        modul.lese_junit(bericht)
