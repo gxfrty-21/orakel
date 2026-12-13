@@ -433,7 +433,7 @@ Details: [ARCHITEKTUR-KERN.md](ARCHITEKTUR-KERN.md).
 | Python | 3.12.10 im lokalen `.venv` |
 | CPUs | 14 |
 | Messzeitpunkt | 13.12.2026, Windows lokal; Linux aus dem Coverage-Job der CI |
-| Suite | 1.354 Tests, 304,14 s Wanduhrzeit (Lauf mit Coverage) |
+| Suite | 1.358 Tests, 337,79 s Wanduhrzeit (Lauf mit Coverage) |
 | Datenbank | SQLite, WAL, ein schreibender Prozess |
 
 Die Laufzeit ist maschinen- und cacheabhängig. Sie ist keine Zusage für CI
@@ -449,9 +449,9 @@ aus dem Coverage-Job der CI. Coverage zählt Statements, nicht Verhalten.
 
 | Kennzahl | Wert |
 |---|---|
-| Tests | **1.354 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
+| Tests | **1.358 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
 | Testdateien | 105 |
-| Statements gesamt (`orakel/` + `scripts/`) | 21.533 |
+| Statements gesamt (`orakel/` + `scripts/`) | 21.551 |
 | Coverage gesamt (Linux/CI) | **80,94 %** |
 | Coverage gesamt (Windows/lokal) | **80,99 %** |
 | Coverage der vier Kernmodule zusammen | **93,76 %** |
@@ -479,9 +479,9 @@ Niedrige Coverage außerhalb des Kerns (nur Dateien ab 40 Statements):
 | `scripts/backoff_fehlerfall.py` | 0,0 % | 86 | 86 |
 | `scripts/seed_trade_panel.py` | 0,0 % | 85 | 85 |
 | `scripts/seed_widerspruch.py` | 0,0 % | 53 | 53 |
-| `scripts/generiere_messzahlen.py` | 49,1 % | 389 | 198 |
 | `scripts/messe_synthetisch.py` | 50,0 % | 274 | 137 |
 | `scripts/pruefe_doku.py` | 50,5 % | 390 | 193 |
+| `scripts/generiere_messzahlen.py` | 50,6 % | 407 | 201 |
 | `scripts/soak_abnahme.py` | 50,6 % | 261 | 129 |
 | `orakel/watchdog.py` | 54,8 % | 93 | 42 |
 | `scripts/soak_probe.py` | 57,4 % | 68 | 29 |
@@ -502,7 +502,7 @@ Niedrige Coverage außerhalb des Kerns (nur Dateien ab 40 Statements):
 Die Tabelle nennt alle Dateien ab 40 Statements unter 61 % Coverage sowie
 die zehn Dateien unter 86 % mit den meisten fehlenden Zeilen.
 
-4 Dateien mit mindestens 40 Statements liegen unter 50 % Coverage.
+3 Dateien mit mindestens 40 Statements liegen unter 50 % Coverage.
 
 ### 4.2 Statische Prüfungen
 
@@ -535,7 +535,7 @@ Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
 |---|---|
 | Versionierte Dateien (Mess-Commit) | 426 |
 | Python-Dateien | 216 |
-| Python-Zeilen | 67.380 |
+| Python-Zeilen | 67.439 |
 | Testdateien | 105 |
 | JavaScript-Dateien (`.js`) / ES-Module (`.mjs`) | 26 / 16 |
 | CSS / HTML | 10 / 11 (von den 11 HTML-Dateien sind 10 Test-Fixtures unter `tests/fixtures/crawler_site/`; Anwendungscode ist nur `orakel/web/static/index.html`) |

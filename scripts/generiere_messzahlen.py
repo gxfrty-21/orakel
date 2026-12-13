@@ -69,9 +69,12 @@ MESSZEITPUNKT_MUSTER = re.compile(
     r"^\| Messzeitpunkt \| \d{1,2}\.\d{1,2}\.\d{4}, "
     + re.escape(MESSZEITPUNKT_TEXT) + r" \|$", re.MULTILINE)
 WINDOWS_SATZ_MUSTER = re.compile(
-    r"Der Windows-Wert \(([\d,]+) %\) stammt aus dem lokalen Lauf mit "
-    r"JUnit- und\nCoverage-Bericht, der Linux-Wert aus dem Coverage-Job "
-    r"der CI\.")
+    r"Der Windows-Wert \(([\d,]+) %\)\s+stammt\s+aus\s+dem\s+lokalen\s+"
+    r"Lauf\s+mit\s+JUnit-\s+und\s+Coverage-Bericht,\s+der\s+Linux-Wert\s+"
+    r"aus\s+dem\s+Coverage-Job\s+der\s+CI\.")
+SUITE_MUSTER = re.compile(
+    r"^\| Suite \| ([\d.]+) Tests, [\d.]+,\d\d s Wanduhrzeit "
+    r"\(Lauf mit Coverage\) \|$", re.MULTILINE)
 
 
 def zahl(wert: int) -> str:
@@ -84,6 +87,15 @@ def prozent1(wert: float) -> str:
 
 def prozent2(wert: float) -> str:
     return f"{wert:.2f}".replace(".", ",")
+
+
+def sekunden(dauer: float) -> str:
+    return f"{dauer:.2f}".replace(".", ",")
+
+
+def suite_zeile(tests: int, dauer: float) -> str:
+    return (f"| Suite | {zahl(tests)} Tests, {sekunden(dauer)} s "
+            "Wanduhrzeit (Lauf mit Coverage) |")
 
 
 def datum_lang(tag: date) -> str:
@@ -139,6 +151,22 @@ def bestandene_aus_junit(pfad: Path) -> int:
                            + int(suite.get("skipped") or 0))
         bestanden += max(0, tests - nicht_bestanden)
     return bestanden
+
+
+def laufzeit_aus_junit(pfad: Path) -> float:
+    """Summiert die Laufzeit der testsuiten aus dem JUnit-Bericht."""
+    try:
+        wurzel = ET.parse(pfad).getroot()  # noqa: S314 - eigener JUnit-Bericht
+    except FileNotFoundError as fehler:
+        raise ValueError(f"JUnit-Bericht fehlt: {pfad}") from fehler
+    suiten = [wurzel] if wurzel.tag == "testsuite" else wurzel.findall("testsuite")
+    zeiten = [suite.get("time") for suite in suiten]
+    if not zeiten or any(zeit is None for zeit in zeiten):
+        raise ValueError(f"JUnit-Bericht nennt keine Laufzeit: {pfad}")
+    gesamt = sum(float(zeit) for zeit in zeiten)
+    if gesamt <= 0:
+        raise ValueError(f"JUnit-Bericht nennt keine Laufzeit: {pfad}")
+    return gesamt
 
 
 def lade_coverage(pfad: Path) -> Coverage:
@@ -481,6 +509,7 @@ def main(argv: list[str] | None = None) -> int:
     if not args.junit and not args.coverage:
         parser.error("--junit oder --coverage angeben")
     tests = bestandene_aus_junit(Path(args.junit)) if args.junit else None
+    dauer = laufzeit_aus_junit(Path(args.junit)) if args.junit else None
     cov = lade_coverage(Path(args.coverage)) if args.coverage else None
     dateien = git_dateien()
     werte = struktur(dateien)
@@ -546,15 +575,14 @@ def main(argv: list[str] | None = None) -> int:
                     elif treffer.group(0) != unter50:
                         fehler.append(f"Dossier: erwartet `{unter50}`, "
                                       f"gefunden `{treffer.group(0)}`")
-            if tests is not None:
-                suite = re.compile(r"^\| Suite \| ([\d.]+) Tests,", re.MULTILINE)
-                treffer = suite.search(text)
+            if tests is not None and dauer is not None:
+                treffer = SUITE_MUSTER.search(text)
                 if args.schreiben:
-                    if not suite.search(neu):
-                        raise ValueError("Zeile `| Suite |` fehlt.")
-                    neu = suite.sub(lambda m: f"| Suite | {zahl(tests)} Tests,", neu, count=1)
+                    if treffer is None:
+                        raise ValueError("Zeile `| Suite |` fehlt oder weicht ab.")
+                    neu = SUITE_MUSTER.sub(suite_zeile(tests, dauer), neu, count=1)
                 elif treffer is None:
-                    fehler.append("Dossier: Zeile `| Suite |` fehlt.")
+                    fehler.append("Dossier: Zeile `| Suite |` fehlt oder weicht ab.")
                 elif treffer.group(1) != zahl(tests):
                     fehler.append(f"Dossier: Suite nennt {treffer.group(1)} Tests, "
                                   f"gemessen {zahl(tests)}.")
