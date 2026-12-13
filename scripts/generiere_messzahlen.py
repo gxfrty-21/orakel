@@ -519,8 +519,8 @@ def pruefe_prosa(text: str, cov: Coverage | None,
     if treffer is None:
         fehler.append(SATZ_WINDOWS_FEHLER)
     elif (cov is not None and plattform == "win32"
-          and treffer.group(1) != komma2(cov.prozent)):
-        fehler.append(f"Windows-Satz nennt {treffer.group(1)} %, "
+          and treffer.group("wert") != komma2(cov.prozent)):
+        fehler.append(f"Windows-Satz nennt {treffer.group('wert')} %, "
                       f"gemessen {komma2(cov.prozent)} %.")
     return fehler
 

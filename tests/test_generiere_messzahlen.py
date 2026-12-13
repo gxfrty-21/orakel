@@ -142,7 +142,10 @@ def test_prueft_prosa_ohne_coverage():
 
 def test_prueft_windows_satz():
     cov = modul.Coverage(100, 80.99, 90.0, {})
+    treffer = modul.WINDOWS_SATZ_MUSTER.search(_prosa())
 
+    assert treffer is not None
+    assert treffer.group("wert") == "80,99"
     assert modul.pruefe_prosa(_prosa(), cov, "win32") == []
     falsch = _prosa().replace("80,99 %", "81,00 %")
     fehler = modul.pruefe_prosa(falsch, cov, "win32")
