@@ -231,6 +231,27 @@ def test_prueft_suite_zeile():
     assert modul.pruefe_suite("| Suite |", 1364) == [modul.SUITE_FEHLER]
 
 
+def test_prueft_satz_unter_50_prozent():
+    satz = ("12 Dateien mit mindestens 40 Statements liegen unter "
+            "50 % Coverage.")
+
+    assert modul.unter50_satz(12) == satz
+    assert modul.pruefe_unter50("Kopf" + chr(10) + satz, 12) == []
+    assert modul.pruefe_unter50("Kopf" + chr(10) + satz, 13) == [
+        f"erwartet `{modul.unter50_satz(13)}`, gefunden `{satz}`"]
+    assert modul.pruefe_unter50("Kopf", 12) == [modul.UNTER50_FEHLER]
+
+
+def test_prueft_satz_zur_funktionszahl():
+    satz = "5 Funktionen in `orakel/` sind mindestens 80 Zeilen lang."
+
+    assert modul.funktionen_satz(5) == satz
+    assert modul.pruefe_funktionen("Kopf" + chr(10) + satz, 5) == []
+    assert modul.pruefe_funktionen("Kopf" + chr(10) + satz, 6) == [
+        f"erwartet `{modul.funktionen_satz(6)}`, gefunden `{satz}`"]
+    assert modul.pruefe_funktionen("Kopf", 5) == [modul.FUNKTIONEN_FEHLER]
+
+
 def test_meldet_kaputte_laufzeit(tmp_path):
     bericht = tmp_path / "junit.xml"
     bericht.write_text('<testsuite name="pytest" tests="1" time="n/a" />',
