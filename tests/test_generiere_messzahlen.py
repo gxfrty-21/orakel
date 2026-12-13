@@ -93,3 +93,22 @@ def test_prueft_und_schreibt_auswahlregel():
     assert modul._regel_pruefen(modul.REGEL_ALT)
     assert modul._regel_schreiben(modul.REGEL_ALT) == modul.REGEL_NEU
     assert modul._regel_schreiben(modul.REGEL_NEU) == modul.REGEL_NEU
+
+
+def test_zaehlt_markdown_dateien():
+    dateien = ["README.md", "docs/A.md", "docs/B.markdown", "orakel/kern/paper.py"]
+
+    werte = modul.struktur(dateien)
+
+    assert werte["markdown"] == 2
+    assert werte["python_dateien"] == 1
+
+
+def test_messzahlen_nennen_markdown_zahl():
+    werte = {"dateien": 3, "python_dateien": 1, "testdateien": 0,
+             "python_zeilen": 10, "js": 0, "mjs": 0, "markdown": 2}
+
+    zeilen = dict(modul._soll_zeilen(None, None, werte))
+
+    assert zeilen["| Markdown-Dateien (Mess-Commit) | "] == (
+        "| Markdown-Dateien (Mess-Commit) | 2 |")

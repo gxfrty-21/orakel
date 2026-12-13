@@ -162,6 +162,7 @@ def struktur(dateien: list[str]) -> dict[str, int]:
         "testdateien": sum(1 for pfad in python if pfad.split("/")[0] == "tests"),
         "js": sum(1 for pfad in dateien if pfad.endswith(".js")),
         "mjs": sum(1 for pfad in dateien if pfad.endswith(".mjs")),
+        "markdown": sum(1 for pfad in dateien if pfad.endswith(".md")),
         "python_zeilen": sum(zeilen(pfad) for pfad in python),
     }
 
@@ -368,6 +369,8 @@ def _soll_zeilen(tests: int | None, cov: Coverage | None,
         ("| Python-Zeilen | ", f"| Python-Zeilen | {zahl(werte['python_zeilen'])} |"),
         ("| JavaScript-Dateien (`.js`) / ES-Module (`.mjs`) | ",
          f"| JavaScript-Dateien (`.js`) / ES-Module (`.mjs`) | {werte['js']} / {werte['mjs']} |"),
+        ("| Markdown-Dateien (Mess-Commit) | ",
+         f"| Markdown-Dateien (Mess-Commit) | {zahl(werte['markdown'])} |"),
     ]
     return zeilen_liste
 

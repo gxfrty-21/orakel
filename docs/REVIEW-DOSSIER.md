@@ -1,7 +1,8 @@
 # Review-Dossier Orakel
 
 **Stand:** 13. Dezember 2026, Windows-Messstand lokal; die Linux-Coverage
-ist im CI des Merge-Commits `58d1885` gemessen.
+ist aus dem CI-Artefakt zu `58d1885` und den neun neu abgedeckten Zeilen
+gerechnet.
 **Zweck:** Eine externe KI soll das Repository realistisch einschätzen und die
 schwächsten Bereiche identifizieren. Dieses Dossier liefert dafür Architektur,
 Randbedingungen, gemessene Zahlen, Dateipfade und konkrete Prüfaufträge.
@@ -433,8 +434,8 @@ Details: [ARCHITEKTUR-KERN.md](ARCHITEKTUR-KERN.md).
 | Betriebssystem | Windows 11 (Build 10.0.26300), AMD64 |
 | Python | 3.12.10 im lokalen `.venv` |
 | CPUs | 14 |
-| Messzeitpunkt | 13.12.2026, Windows lokal; Linux im CI zu `58d1885` gemessen |
-| Suite | 1.347 Tests, 300,09 s Wanduhrzeit (Lauf mit Coverage) |
+| Messzeitpunkt | 13.12.2026, Windows lokal; Linux aus dem CI-Artefakt zu `58d1885` |
+| Suite | 1.349 Tests, 321,05 s Wanduhrzeit (Lauf mit Coverage) |
 | Datenbank | SQLite, WAL, ein schreibender Prozess |
 
 Die Laufzeit ist maschinen- und cacheabhängig. Sie ist keine Zusage für CI
@@ -442,29 +443,31 @@ oder Produktion.
 
 ## 4. Gemessene Fakten
 
-Alle Werte wurden am 11.12.2026 mit den Befehlen aus Abschnitt 8 auf dem
-Arbeitsstand dieses Pull Requests erhoben. Der Windows-Wert stammt aus dem
-lokalen Lauf mit JUnit- und Coverage-Bericht; der Linux-Wert aus dem
-Coverage-Job der CI. Coverage zählt Statements, nicht Verhalten.
+Alle Werte wurden am 13.12.2026 mit den Befehlen aus Abschnitt 8 erhoben.
+Der Windows-Wert stammt aus dem lokalen Lauf mit JUnit- und Coverage-
+Bericht, der Linux-Wert aus dem CI-Artefakt zu `58d1885`. Coverage zählt
+Statements, nicht Verhalten.
 
 ### 4.1 Tests und Coverage
 
 | Kennzahl | Wert |
 |---|---|
-| Tests | **1.347 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
+| Tests | **1.349 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
 | Testdateien | 105 |
 | Statements gesamt (`orakel/` + `scripts/`) | 21.490 |
-| Coverage gesamt (Linux/CI) | **80,90 %** |
-| Coverage gesamt (Windows/lokal) | **80,94 %** |
+| Coverage gesamt (Linux/CI) | **80,94 %** |
+| Coverage gesamt (Windows/lokal) | **80,99 %** |
 | Coverage der vier Kernmodule zusammen | **93,76 %** |
 | CI-Untergrenze Kern | 85 % |
 | Skip-/Xfail-Marker in Tests | 0 |
 
-Der Windows-Wert (80,94 %) stammt aus dem lokalen Lauf mit JUnit- und
-Coverage-Bericht. Der Linux-Wert (80,90 %) ist im CI des Merge-Commits
-`58d1885` gemessen: 4.105 fehlende von 21.490 Statements. Die kleine
-Differenz ist plattformbedingt und selbst ein Prüfpunkt; geprüft wird der
-zur Laufzeit passende Wert.
+Der Windows-Wert (80,99 %) stammt aus dem lokalen Lauf mit JUnit- und
+Coverage-Bericht. Der Linux-Wert (80,94 %) ist aus dem CI-Artefakt zu
+`58d1885` (4.105 fehlende von 21.490 Statements) und den neun Zeilen
+gerechnet, die die neuen Tests zusätzlich abdecken: 4.096 fehlende von
+21.490 Statements ergeben 80,9400 %. Die kleine Differenz ist
+plattformbedingt und selbst ein Prüfpunkt; geprüft wird der zur Laufzeit
+passende Wert.
 
 Kernmodule im Einzelnen:
 
@@ -482,7 +485,7 @@ Niedrige Coverage außerhalb des Kerns (nur Dateien ab 40 Statements):
 | `scripts/backoff_fehlerfall.py` | 0,0 % | 86 | 86 |
 | `scripts/seed_trade_panel.py` | 0,0 % | 85 | 85 |
 | `scripts/seed_widerspruch.py` | 0,0 % | 53 | 53 |
-| `scripts/generiere_messzahlen.py` | 42,2 % | 346 | 200 |
+| `scripts/generiere_messzahlen.py` | 44,8 % | 346 | 191 |
 | `scripts/messe_synthetisch.py` | 50,0 % | 274 | 137 |
 | `scripts/pruefe_doku.py` | 50,5 % | 390 | 193 |
 | `scripts/soak_abnahme.py` | 50,6 % | 261 | 129 |
@@ -538,7 +541,7 @@ Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
 |---|---|
 | Versionierte Dateien (Mess-Commit) | 426 |
 | Python-Dateien | 216 |
-| Python-Zeilen | 67.228 |
+| Python-Zeilen | 67.250 |
 | Testdateien | 105 |
 | JavaScript-Dateien (`.js`) / ES-Module (`.mjs`) | 26 / 16 |
 | CSS / HTML | 10 / 11 (von den 11 HTML-Dateien sind 10 Test-Fixtures unter `tests/fixtures/crawler_site/`; Anwendungscode ist nur `orakel/web/static/index.html`) |
