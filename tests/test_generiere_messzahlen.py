@@ -222,6 +222,15 @@ def test_schreibt_suite_zeile():
         "| Suite | 1.234 Tests, 56,78 s Wanduhrzeit (Lauf mit Coverage) |")
 
 
+def test_prueft_suite_zeile():
+    zeile = modul.suite_zeile(1364, 310.32)
+
+    assert modul.pruefe_suite(zeile, 1364) == []
+    assert modul.pruefe_suite(zeile, 1365) == [
+        "Suite nennt 1.364 Tests, gemessen 1.365."]
+    assert modul.pruefe_suite("| Suite |", 1364) == [modul.SUITE_FEHLER]
+
+
 def test_meldet_kaputte_laufzeit(tmp_path):
     bericht = tmp_path / "junit.xml"
     bericht.write_text('<testsuite name="pytest" tests="1" time="n/a" />',
