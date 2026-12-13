@@ -78,6 +78,7 @@ SATZ_WINDOWS_FEHLER = "Satz zum Windows-Wert fehlt oder weicht ab."
 STAND_FEHLER = "Zeile `**Stand:**` fehlt oder weicht ab."
 MESSZEITPUNKT_FEHLER = "Zeile `| Messzeitpunkt |` fehlt oder weicht ab."
 SUITE_FEHLER = "Zeile `| Suite |` fehlt oder weicht ab."
+DOSSIER_PRAEFIX = "Dossier: "
 
 
 def satz_muster(text: str) -> re.Pattern[str]:
@@ -110,6 +111,16 @@ def komma2(wert: float) -> str:
 def suite_zeile(tests: int, dauer: float) -> str:
     return (f"| Suite | {zahl(tests)} Tests, {komma2(dauer)} s "
             "Wanduhrzeit (Lauf mit Coverage) |")
+
+
+def pruefe_suite(text: str, tests: int) -> list[str]:
+    """Prüft die Suite-Zeile gegen die Testzahl aus dem JUnit-Bericht."""
+    treffer = SUITE_MUSTER.search(text)
+    if treffer is None:
+        return [SUITE_FEHLER]
+    if treffer.group(1) != zahl(tests):
+        return [f"Suite nennt {treffer.group(1)} Tests, gemessen {zahl(tests)}."]
+    return []
 
 
 def datum_lang(tag: date) -> str:
@@ -560,16 +571,16 @@ def main(argv: list[str] | None = None) -> int:
                     else:
                         soll_rows = niedrige_zeilen(cov)
                     toleranz = 2.0 if kopf == NIEDRIG_KOPF else 1.0
-                    fehler += [f"Dossier: {meldung}" for meldung in
+                    fehler += [f"{DOSSIER_PRAEFIX}{meldung}" for meldung in
                                pruefe_coverage_block(text, kopf, soll_rows, toleranz)]
                 else:
-                    fehler += [f"Dossier: {meldung}"
+                    fehler += [f"{DOSSIER_PRAEFIX}{meldung}"
                                for meldung in pruefe_block(text, kopf, block)]
             if cov is not None:
                 if args.schreiben:
                     neu = _regel_schreiben(neu)
                 else:
-                    fehler += [f"Dossier: {meldung}" for meldung in _regel_pruefen(text)]
+                    fehler += [f"{DOSSIER_PRAEFIX}{meldung}" for meldung in _regel_pruefen(text)]
                 unter50 = (f"{unter50_anzahl(cov)} Dateien mit mindestens 40 Statements "
                            "liegen unter 50 % Coverage.")
                 unter50_muster = re.compile(
@@ -582,25 +593,22 @@ def main(argv: list[str] | None = None) -> int:
                 else:
                     treffer = unter50_muster.search(text)
                     if treffer is None:
-                        fehler.append("Dossier: Satz zu Dateien unter 50 % fehlt.")
+                        fehler.append(f"{DOSSIER_PRAEFIX}Satz zu Dateien unter 50 % fehlt.")
                     elif treffer.group(0) != unter50:
-                        fehler.append(f"Dossier: erwartet `{unter50}`, "
+                        fehler.append(f"{DOSSIER_PRAEFIX}erwartet `{unter50}`, "
                                       f"gefunden `{treffer.group(0)}`")
             if tests is not None and dauer is not None:
-                treffer = SUITE_MUSTER.search(text)
                 if args.schreiben:
-                    if treffer is None:
+                    if SUITE_MUSTER.search(text) is None:
                         raise ValueError(SUITE_FEHLER)
                     neu = SUITE_MUSTER.sub(suite_zeile(tests, dauer), neu, count=1)
-                elif treffer is None:
-                    fehler.append(f"Dossier: {SUITE_FEHLER}")
-                elif treffer.group(1) != zahl(tests):
-                    fehler.append(f"Dossier: Suite nennt {treffer.group(1)} Tests, "
-                                  f"gemessen {zahl(tests)}.")
+                else:
+                    fehler += [f"{DOSSIER_PRAEFIX}{meldung}"
+                               for meldung in pruefe_suite(text, tests)]
             if args.schreiben:
                 neu = schreibe_prosa(neu, cov, date.today())
             else:
-                fehler += [f"Dossier: {meldung}"
+                fehler += [f"{DOSSIER_PRAEFIX}{meldung}"
                            for meldung in pruefe_prosa(text, cov)]
             anzahl = anzahl_lange(funktionen)
             satz = (f"{anzahl} Funktionen in `orakel/` sind mindestens "
@@ -614,9 +622,9 @@ def main(argv: list[str] | None = None) -> int:
             else:
                 treffer = muster.search(text)
                 if treffer is None:
-                    fehler.append("Dossier: Satz zur Funktionszahl fehlt.")
+                    fehler.append(f"{DOSSIER_PRAEFIX}Satz zur Funktionszahl fehlt.")
                 elif treffer.group(0) != satz:
-                    fehler.append(f"Dossier: erwartet `{satz}`, "
+                    fehler.append(f"{DOSSIER_PRAEFIX}erwartet `{satz}`, "
                                   f"gefunden `{treffer.group(0)}`")
         if args.schreiben:
             pfad.write_text(neu, encoding="utf-8")
