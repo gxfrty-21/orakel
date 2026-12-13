@@ -369,8 +369,10 @@ def unter50_anzahl(cov: Coverage) -> int:
                and float(summary.get("percent_covered") or 0.0) < 50.0)
 
 
-def schreibe_prosa(text: str, cov: Coverage | None, tag: date) -> str:
-    """Setzt Stand-Zeile, Messzeitpunkt und Windows-Satz auf den Messlauf."""
+def schreibe_prosa(text: str, cov: Coverage | None, tag: date,
+                   plattform: str | None = None) -> str:
+    """Setzt Stand-Zeile, Messzeitpunkt und den Windows-Satz auf den Messlauf."""
+    plattform = sys.platform if plattform is None else plattform
     if STAND_MUSTER.search(text) is None:
         raise ValueError("Zeile `**Stand:**` fehlt oder weicht ab.")
     stand = f"**Stand:** {datum_lang(tag)}, {STAND_TEXT}"
@@ -382,10 +384,11 @@ def schreibe_prosa(text: str, cov: Coverage | None, tag: date) -> str:
     if cov is not None:
         if WINDOWS_SATZ_MUSTER.search(text) is None:
             raise ValueError("Satz zum Windows-Wert fehlt oder weicht ab.")
-        text = WINDOWS_SATZ_MUSTER.sub(
-            f"Der Windows-Wert ({prozent2(cov.prozent)} %) stammt aus dem "
-            "lokalen Lauf mit JUnit- und\nCoverage-Bericht, der Linux-Wert "
-            "aus dem Coverage-Job der CI.", text, count=1)
+        if plattform == "win32":
+            text = WINDOWS_SATZ_MUSTER.sub(
+                f"Der Windows-Wert ({prozent2(cov.prozent)} %) stammt aus dem "
+                "lokalen Lauf mit JUnit- und\nCoverage-Bericht, der Linux-Wert "
+                "aus dem Coverage-Job der CI.", text, count=1)
     return text
 
 

@@ -160,3 +160,12 @@ def test_schreibt_prosa():
     assert "| Messzeitpunkt | 02.01.2027, Windows lokal" in neu
     with pytest.raises(ValueError):
         modul.schreibe_prosa("kein Dossier", cov, date(2027, 1, 2))
+
+
+def test_schreibt_windows_satz_nur_auf_windows():
+    cov = modul.Coverage(100, 80.95, 90.0, {})
+
+    text = modul.schreibe_prosa(_prosa(), cov, date(2027, 1, 2), "linux")
+
+    assert "Der Windows-Wert (80,99 %) stammt" in text
+    assert "80,95 %" not in text
