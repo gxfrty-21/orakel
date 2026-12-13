@@ -230,6 +230,11 @@ def test_prueft_suite_zeile():
         "Suite nennt 1.364 Tests, gemessen 1.365."]
     assert modul.pruefe_suite("| Suite |", 1364) == [modul.SUITE_FEHLER]
 
+def test_lehnt_gebrochene_suite_zeile_ab():
+    zeile = modul.suite_zeile(1364, 310.32).replace(" Tests,", chr(10) + "Tests,")
+
+    assert modul.pruefe_suite(zeile, 1364) == [modul.SUITE_FEHLER]
+
 
 def test_prueft_satz_unter_50_prozent():
     satz = ("12 Dateien mit mindestens 40 Statements liegen unter "

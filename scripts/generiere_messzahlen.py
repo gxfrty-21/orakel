@@ -70,6 +70,7 @@ MESSZEITPUNKT_MUSTER = re.compile(
     r"^\| Messzeitpunkt \| \d{1,2}\.\d{1,2}\.\d{4}, "
     + re.escape(MESSZEITPUNKT_TEXT) + r" \|$", re.MULTILINE)
 TRENNER = r"(?:[ \t]+|\n)"
+ZEILEN_TRENNER = r"[ \t]+"
 SATZ_WINDOWS = ("Der Windows-Wert ({wert} %) stammt aus dem lokalen Lauf mit "
                 "JUnit- und\nCoverage-Bericht, der Linux-Wert aus dem "
                 "Coverage-Job der CI.")
@@ -93,31 +94,33 @@ ZAHL_MUSTER = r"(?:\d{1,3}(?:\.\d{3})+|\d+)(?:,\d{2})?"
 PLATZHALTER = re.compile(r"\{\w+\}")
 
 
-def _literal_muster(text: str) -> str:
-    """Escaped Textteile; jeder Leerraum erlaubt einen Umbruch."""
+def _literal_muster(text: str, trenner: str) -> str:
+    """Escaped Textteile; jeder Leerraum erlaubt den passenden Trenner."""
     teile: list[str] = []
     for stueck in re.split(r"(\s+)", text):
         if not stueck:
             continue
-        teile.append(TRENNER if stueck.isspace() else re.escape(stueck))
+        teile.append(trenner if stueck.isspace() else re.escape(stueck))
     return "".join(teile)
 
 
-def satz_muster(text: str) -> re.Pattern[str]:
-    """Baut aus einer Vorlage ein Muster; ein Umbruch je Lücke ist erlaubt."""
+def satz_muster(text: str,
+                trenner: str = TRENNER) -> re.Pattern[str]:
+    """Baut aus einer Vorlage ein Muster; ``trenner`` füllt jede Lücke."""
     teile: list[str] = []
     position = 0
     for treffer in PLATZHALTER.finditer(text):
-        teile.append(_literal_muster(text[position:treffer.start()]))
+        teile.append(_literal_muster(text[position:treffer.start()], trenner))
         teile.append(f"({ZAHL_MUSTER})")
         position = treffer.end()
-    teile.append(_literal_muster(text[position:]))
+    teile.append(_literal_muster(text[position:], trenner))
     return re.compile("".join(teile))
 
 
 def zeilen_muster(text: str) -> re.Pattern[str]:
     """Baut aus einer Vorlage ein Muster für eine ganze Zeile."""
-    return re.compile("^" + satz_muster(text).pattern + "$", re.MULTILINE)
+    return re.compile("^" + satz_muster(text, ZEILEN_TRENNER).pattern + "$",
+                      re.MULTILINE)
 
 
 def pruefe_satz(text: str, muster: re.Pattern[str], soll: str, fehler: str,
