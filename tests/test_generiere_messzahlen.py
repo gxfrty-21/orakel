@@ -28,7 +28,7 @@ def test_formatiert_zahlen_und_prozente():
     assert modul.zahl(1321) == "1.321"
     assert modul.zahl(999) == "999"
     assert modul.prozent1(81.44) == "81,4"
-    assert modul.prozent2(81.375) == "81,38"
+    assert modul.komma2(81.375) == "81,38"
 
 
 def test_waehlt_niedrige_coverage_nach_regel():
@@ -118,13 +118,12 @@ def test_messzahlen_nennen_markdown_zahl():
 
 
 def _prosa() -> str:
+    satz = modul.SATZ_WINDOWS.replace(modul.WERT_PLATZHALTER, "80,99")
     return ("**Stand:** 13. Dezember 2026, Windows-Messstand lokal; der "
             "Linux-Wert kommt aus dem Coverage-Job der CI.\n"
             "| Messzeitpunkt | 13.12.2026, Windows lokal; Linux aus dem "
             "Coverage-Job der CI |\n"
-            "Der Windows-Wert (80,99 %) stammt aus dem lokalen Lauf mit "
-            "JUnit- und\nCoverage-Bericht, der Linux-Wert aus dem "
-            "Coverage-Job der CI.\n")
+            + satz + "\n")
 
 
 def test_formatiert_datum():
@@ -219,5 +218,31 @@ def test_lehnt_leerzeile_im_windows_satz_ab():
 
 
 def test_schreibt_suite_zeile():
-    assert modul.suite_zeile(1358, 337.79) == (
-        "| Suite | 1.358 Tests, 337,79 s Wanduhrzeit (Lauf mit Coverage) |")
+    assert modul.suite_zeile(1362, 320.66) == (
+        "| Suite | 1.362 Tests, 320,66 s Wanduhrzeit (Lauf mit Coverage) |")
+
+
+def test_meldet_kaputte_laufzeit(tmp_path):
+    bericht = tmp_path / "junit.xml"
+    bericht.write_text('<testsuite name="pytest" tests="1" time="n/a" />',
+                       encoding="utf-8")
+
+    with pytest.raises(ValueError, match="gültige Laufzeit"):
+        modul.lese_junit(bericht)
+
+
+def test_geschriebener_satz_passt_zum_muster():
+    cov = modul.Coverage(100, 81.06, 90.0, {})
+
+    text = modul.schreibe_prosa(_prosa(), cov, date(2027, 1, 2), "win32")
+
+    assert modul.WINDOWS_SATZ_MUSTER.search(text) is not None
+    assert "81,06 %" in text
+
+def test_lehnt_unendliche_laufzeit_ab(tmp_path):
+    bericht = tmp_path / "junit.xml"
+    bericht.write_text(
+        '<testsuite name="pytest" tests="1" time="inf" />', encoding="utf-8")
+
+    with pytest.raises(ValueError, match="gültige Laufzeit"):
+        modul.lese_junit(bericht)
