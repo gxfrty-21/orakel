@@ -221,6 +221,35 @@ def test_kosten_werden_abgezogen(tmp_path):
     assert erg.kennzahlen["gebuehren"] > 0
 
 
+def test_kosten_faktor_vervielfacht_die_kosten(tmp_path):
+    from orakel.config import Config
+
+    basis = cfg_daten(tmp_path)
+    basis["kosten"] = {"commission_per_share": 0.01, "min_commission": 5.0, "slippage_bps": 5.0}
+    cfg = Config(basis, tmp_path / "config.toml")
+    df = reihe(60)
+    signale = np.zeros(60)
+    signale[30] = 1.0
+
+    einfach = backtest(df, signale, cfg, RisikoGrenzen.aus_config(cfg))
+    dreifach = backtest(
+        df, signale, cfg, RisikoGrenzen.aus_config(cfg), kosten_faktor=3.0,
+    )
+
+    assert dreifach.kennzahlen["gebuehren"] == pytest.approx(
+        einfach.kennzahlen["gebuehren"] * 3, rel=0.05,
+    )
+    assert dreifach.kennzahlen["netto"] < einfach.kennzahlen["netto"]
+
+
+def test_kosten_faktor_muss_positiv_sein(cfg):
+    df = reihe(60)
+    signale = np.zeros(60)
+
+    with pytest.raises(ValueError, match="kosten_faktor"):
+        backtest(df, signale, cfg, RisikoGrenzen.aus_config(cfg), kosten_faktor=0.0)
+
+
 def cfg_daten(tmp_path) -> dict:
     return {
         "basis": {"start_kapital": 100000.0, "waehrung": "USD", "zeitzone": "Europe/Zurich",

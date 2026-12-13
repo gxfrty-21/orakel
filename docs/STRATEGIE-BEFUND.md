@@ -30,6 +30,10 @@ weiterhin nicht gehandelt.
 3. Kosten: Kommission und Slippage sind in Backtest und Kennzahlen enthalten;
    Kaufen-und-Halten-Werte enthalten dieselben Kosten nicht und markieren nur
    die Marktrendite.
+4. Kostentest: Dieselben Walk-Forward-Fenster und derselbe Holdout werden mit
+   1×, 2×, 4× und 8× Kosten nachgerechnet. Die Parameter stammen weiterhin aus
+   der Wahl zu Ist-Kosten. Der Test ist eine Robustheitslesung, keine
+   Bestehensbedingung; die 1×-Zeile muss die normalen Zahlen treffen.
 
 ## Einzelbefunde
 
