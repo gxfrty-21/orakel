@@ -433,7 +433,7 @@ Details: [ARCHITEKTUR-KERN.md](ARCHITEKTUR-KERN.md).
 | Python | 3.12.10 im lokalen `.venv` |
 | CPUs | 14 |
 | Messzeitpunkt | 13.12.2026, Windows lokal; Linux aus dem Coverage-Job der CI |
-| Suite | 1.369 Tests, 311,85 s Wanduhrzeit (Lauf mit Coverage) |
+| Suite | 1.369 Tests, 329,36 s Wanduhrzeit (Lauf mit Coverage) |
 | Datenbank | SQLite, WAL, ein schreibender Prozess |
 
 Die Laufzeit ist maschinen- und cacheabhängig. Sie ist keine Zusage für CI
@@ -499,7 +499,11 @@ Niedrige Coverage außerhalb des Kerns (nur Dateien ab 40 Statements):
 | `scripts/pruefe_doku_drift.py` | 84,8 % | 395 | 60 |
 
 Die Tabelle nennt alle Dateien ab 40 Statements unter 61 % Coverage sowie
-die zehn Dateien unter 86 % mit den meisten fehlenden Zeilen.
+die zehn Dateien unter 86 % mit den meisten fehlenden Zeilen. Alle vier
+Spalten prüft `scripts/generiere_messzahlen.py` gegen die Messung. Für die
+fehlenden Zeilen sind fünf Zeilen Abweichung erlaubt; mehr Unterschied zwischen
+Windows und Linux gab es am 13.12.2026 in keiner Datei (grösster Fall:
+`orakel/arbeiter_lock.py`, 18 zu 23).
 
 3 Dateien mit mindestens 40 Statements liegen unter 50 % Coverage.
 
@@ -534,7 +538,7 @@ Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
 |---|---|
 | Versionierte Dateien (Mess-Commit) | 426 |
 | Python-Dateien | 216 |
-| Python-Zeilen | 67.633 |
+| Python-Zeilen | 67.635 |
 | Testdateien | 105 |
 | JavaScript-Dateien (`.js`) / ES-Module (`.mjs`) | 26 / 16 |
 | CSS / HTML | 10 / 11 (von den 11 HTML-Dateien sind 10 Test-Fixtures unter `tests/fixtures/crawler_site/`; Anwendungscode ist nur `orakel/web/static/index.html`) |
