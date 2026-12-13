@@ -27,7 +27,7 @@ Fenster ohne Parameter bleibt ohne Trade, bei beiden Deckeln gleich.
   einer temporären Konfiguration. `config.toml` bleibt unverändert.
 - **Gleich bleiben:** 1 % Risiko je Trade, 10 % Mindestbargeld, 100 %
   Brutto-Deckel, alle Kosten, die Fenstergrenzen und der Holdout-Zeitraum.
-- **Befehl:**
+- **Befehl (Skript nicht versioniert):**
   `PYTHONUTF8=1 .venv/Scripts/python.exe scripts/deckel_festparameter.py`
 - **Ergebnisdateien:** `artifacts/deckel-festparameter/deckel-festparameter.json`
   und `.md` (nicht versioniert). Dort stehen alle 34 Kandidaten einzeln.

@@ -26,7 +26,7 @@ ab? Geprüft wird der ganze Satz, nicht nur ein Kandidat.
 - **Kosten:** Modell `stueck` mit 0,005 USD je Stück (mindestens 1,00 USD) und
   2 Basispunkten Slippage je Seite. Der Kostentest wiederholt dieselben
   Fenster und den Holdout mit 1×, 2×, 4× und 8× Kosten.
-- **Befehl:**
+- **Befehl (Skript nicht versioniert):**
   `PYTHONUTF8=1 .venv/Scripts/python.exe scripts/strategiensatz_pruefung.py`
 - **Ergebnisdateien:** `artifacts/strategiensatz/strategiensatz-pruefung.json`
   und `.md` (nicht versioniert).
