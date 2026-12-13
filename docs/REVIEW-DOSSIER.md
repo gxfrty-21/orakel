@@ -1,7 +1,8 @@
 # Review-Dossier Orakel
 
-**Stand:** 11. Dezember 2026, Windows-Messstand `87dd4e5` (Branch von PR
-#398). Die Linux-Coverage ist im Coverage-Job dieses Pull Requests gemessen.
+**Stand:** 13. Dezember 2026, Windows-Messstand auf diesem Branch nach dem
+Merge von `main`. Die Linux-Coverage ist aus dem CI-Artefakt zu `61ae12e`
+fortgeschrieben; der Coverage-Job dieses Pull Requests bestätigt den Wert.
 **Zweck:** Eine externe KI soll das Repository realistisch einschätzen und die
 schwächsten Bereiche identifizieren. Dieses Dossier liefert dafür Architektur,
 Randbedingungen, gemessene Zahlen, Dateipfade und konkrete Prüfaufträge.
@@ -433,8 +434,8 @@ Details: [ARCHITEKTUR-KERN.md](ARCHITEKTUR-KERN.md).
 | Betriebssystem | Windows 11 (Build 10.0.26300), AMD64 |
 | Python | 3.12.10 im lokalen `.venv` |
 | CPUs | 14 |
-| Messzeitpunkt | 11.12.2026, Windows lokal auf Basis von main nach Merge #391–#398; Linux im Coverage-Job von PR #400 |
-| Suite | 1.332 Tests, 312,96 s Wanduhrzeit (Lauf mit Coverage) |
+| Messzeitpunkt | 13.12.2026, Windows lokal auf Basis von main nach Merge #391–#400; Linux aus dem CI-Artefakt zu `61ae12e` fortgeschrieben |
+| Suite | 1.347 Tests, 300,09 s Wanduhrzeit (Lauf mit Coverage) |
 | Datenbank | SQLite, WAL, ein schreibender Prozess |
 
 Die Laufzeit ist maschinen- und cacheabhängig. Sie ist keine Zusage für CI
@@ -451,18 +452,22 @@ Coverage-Job der CI. Coverage zählt Statements, nicht Verhalten.
 
 | Kennzahl | Wert |
 |---|---|
-| Tests | **1.332 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
-| Testdateien | 104 |
-| Statements gesamt (`orakel/` + `scripts/`) | 21.275 |
-| Coverage gesamt (Linux/CI) | **80,77 %** |
-| Coverage gesamt (Windows/lokal) | **80,81 %** |
+| Tests | **1.347 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
+| Testdateien | 105 |
+| Statements gesamt (`orakel/` + `scripts/`) | 21.490 |
+| Coverage gesamt (Linux/CI) | **80,90 %** |
+| Coverage gesamt (Windows/lokal) | **80,94 %** |
 | Coverage der vier Kernmodule zusammen | **93,76 %** |
 | CI-Untergrenze Kern | 85 % |
 | Skip-/Xfail-Marker in Tests | 0 |
 
-Die Linux-Coverage ist im CI gemessen, der Windows-Wert lokal; beide stehen in
-der Tabelle oben. Die kleine Differenz ist plattformbedingt und selbst ein
-Prüfpunkt; geprüft wird der zur Laufzeit passende Wert.
+Der Windows-Wert (80,94 %) stammt aus dem lokalen Lauf mit JUnit- und
+Coverage-Bericht auf diesem Branch. Der Linux-Wert (80,90 %) ist aus dem
+CI-Artefakt zu `61ae12e` (21.275 Statements, 4.092 fehlend) und den 215
+Statements des neuen Filters gerechnet, davon 13 fehlend: 4.105 fehlende von
+21.490 Statements ergeben 80,8981 %. Die kleine Differenz ist
+plattformbedingt und selbst ein Prüfpunkt; geprüft wird der zur Laufzeit
+passende Wert.
 
 Kernmodule im Einzelnen:
 
@@ -511,7 +516,7 @@ die zehn Dateien unter 86 % mit den meisten fehlenden Zeilen.
 |---|---|
 | `ruff check .` | **All checks passed** (Exit 0) |
 | `mypy` | **Success: no issues found in 7 source files** (Exit 0) |
-| Doku-Prüfung | **OK**: 47 Dateien inkl. diesem Dossier, 137 relative Links, 10 Ankerlinks, 330 Backtick-Pfade, 12 datierte Dokumente ohne Pfadprüfung, 0 Befunde |
+| Doku-Prüfung | **OK**: 52 Dateien inkl. diesem Dossier, 149 relative Links, 10 Ankerlinks, 342 Backtick-Pfade, 12 datierte Dokumente ohne Pfadprüfung, 0 Befunde |
 | Doku-Drift | **OK**: CLI, API-Routen, Umgebungsvariablen und Kopfzahlen stimmen überein |
 | `pip-audit` | **No known vulnerabilities found** (Exit 0) |
 | `git diff --check` | Exit 0 |
@@ -534,10 +539,10 @@ Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
 
 | Kennzahl | Wert |
 |---|---|
-| Versionierte Dateien (Mess-Commit) | 417 |
-| Python-Dateien | 214 |
-| Python-Zeilen | 66.368 |
-| Testdateien | 104 |
+| Versionierte Dateien (Mess-Commit) | 426 |
+| Python-Dateien | 216 |
+| Python-Zeilen | 67.228 |
+| Testdateien | 105 |
 | JavaScript-Dateien (`.js`) / ES-Module (`.mjs`) | 26 / 16 |
 | CSS / HTML | 10 / 11 (von den 11 HTML-Dateien sind 10 Test-Fixtures unter `tests/fixtures/crawler_site/`; Anwendungscode ist nur `orakel/web/static/index.html`) |
 | SQL-Migrationen | 42 (21 hoch, 21 zurück) |
