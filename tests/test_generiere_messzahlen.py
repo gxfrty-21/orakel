@@ -248,11 +248,11 @@ def test_lehnt_unendliche_laufzeit_ab(tmp_path):
     with pytest.raises(ValueError, match="gültige Laufzeit"):
         modul.lese_junit(bericht)
 
-def test_nutzt_gemeinsame_meldungen():
+def test_meldet_fehlende_prosa_zeilen():
     kaputt = _prosa().replace("**Stand:**", "Stand:").replace(
         "| Messzeitpunkt |", "| Zeitpunkt |")
 
-    fehler = modul.pruefe_prosa(kaputt, None)
-
-    assert modul.STAND_FEHLER in fehler
-    assert modul.MESSZEITPUNKT_FEHLER in fehler
+    assert modul.pruefe_prosa(kaputt, None) == [
+        "Zeile `**Stand:**` fehlt oder weicht ab.",
+        "Zeile `| Messzeitpunkt |` fehlt oder weicht ab.",
+    ]
