@@ -433,7 +433,7 @@ Details: [ARCHITEKTUR-KERN.md](ARCHITEKTUR-KERN.md).
 | Python | 3.12.10 im lokalen `.venv` |
 | CPUs | 14 |
 | Messzeitpunkt | 13.12.2026, Windows lokal; Linux aus dem Coverage-Job der CI |
-| Suite | 1.369 Tests, 329,36 s Wanduhrzeit (Lauf mit Coverage) |
+| Suite | 1.383 Tests, 296,62 s Wanduhrzeit (Lauf mit Coverage) |
 | Datenbank | SQLite, WAL, ein schreibender Prozess |
 
 Die Laufzeit ist maschinen- und cacheabhängig. Sie ist keine Zusage für CI
@@ -449,16 +449,16 @@ aus dem Coverage-Job der CI. Coverage zählt Statements, nicht Verhalten.
 
 | Kennzahl | Wert |
 |---|---|
-| Tests | **1.369 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
-| Testdateien | 105 |
-| Statements gesamt (`orakel/` + `scripts/`) | 21.597 |
+| Tests | **1.383 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
+| Testdateien | 108 |
+| Statements gesamt (`orakel/` + `scripts/`) | 22.085 |
 | Coverage gesamt (Linux/CI) | **81,13 %** |
-| Coverage gesamt (Windows/lokal) | **81,18 %** |
+| Coverage gesamt (Windows/lokal) | **80,05 %** |
 | Coverage der vier Kernmodule zusammen | **93,76 %** |
 | CI-Untergrenze Kern | 85 % |
 | Skip-/Xfail-Marker in Tests | 0 |
 
-Der Windows-Wert (81,18 %) stammt aus dem lokalen Lauf mit JUnit- und
+Der Windows-Wert (80,05 %) stammt aus dem lokalen Lauf mit JUnit- und
 Coverage-Bericht, der Linux-Wert aus dem Coverage-Job der CI. Die kleine
 Differenz ist plattformbedingt und selbst ein Prüfpunkt; geprüft wird der
 zur Laufzeit passende Wert.
@@ -479,6 +479,8 @@ Niedrige Coverage außerhalb des Kerns (nur Dateien ab 40 Statements):
 | `scripts/backoff_fehlerfall.py` | 0,0 % | 86 | 86 |
 | `scripts/seed_trade_panel.py` | 0,0 % | 85 | 85 |
 | `scripts/seed_widerspruch.py` | 0,0 % | 53 | 53 |
+| `scripts/strategiensatz_pruefung.py` | 15,7 % | 300 | 253 |
+| `scripts/level_reentry_pruefung.py` | 34,1 % | 129 | 85 |
 | `scripts/messe_synthetisch.py` | 50,0 % | 274 | 137 |
 | `scripts/pruefe_doku.py` | 50,5 % | 390 | 193 |
 | `scripts/soak_abnahme.py` | 50,6 % | 261 | 129 |
@@ -505,7 +507,7 @@ fehlenden Zeilen sind fünf Zeilen Abweichung erlaubt; mehr Unterschied zwischen
 Windows und Linux gab es am 13.12.2026 in keiner Datei (grösster Fall:
 `orakel/arbeiter_lock.py`, 18 zu 23).
 
-3 Dateien mit mindestens 40 Statements liegen unter 50 % Coverage.
+5 Dateien mit mindestens 40 Statements liegen unter 50 % Coverage.
 
 ### 4.2 Statische Prüfungen
 
@@ -536,10 +538,10 @@ Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
 
 | Kennzahl | Wert |
 |---|---|
-| Versionierte Dateien (Mess-Commit) | 426 |
-| Python-Dateien | 216 |
-| Python-Zeilen | 67.635 |
-| Testdateien | 105 |
+| Versionierte Dateien (Mess-Commit) | 431 |
+| Python-Dateien | 221 |
+| Python-Zeilen | 69.266 |
+| Testdateien | 108 |
 | JavaScript-Dateien (`.js`) / ES-Module (`.mjs`) | 26 / 16 |
 | CSS / HTML | 10 / 11 (von den 11 HTML-Dateien sind 10 Test-Fixtures unter `tests/fixtures/crawler_site/`; Anwendungscode ist nur `orakel/web/static/index.html`) |
 | SQL-Migrationen | 42 (21 hoch, 21 zurück) |
@@ -560,13 +562,13 @@ Größte Python-Dateien:
 | `scripts/transport_client.py` | 1.349 |
 | `scripts/baue_review_paket.py` | 1.312 |
 | `tests/test_data.py` | 1.218 |
+| `scripts/strategiensatz_pruefung.py` | 925 |
 | `tests/test_schattenbuch.py` | 909 |
 | `orakel/company/learning.py` | 907 |
 | `orakel/betrieb.py` | 878 |
 | `tests/test_company.py` | 811 |
 | `scripts/pruefe_doku.py` | 803 |
 | `orakel/sekretariat.py` | 792 |
-| `tests/test_review_paket.py` | 768 |
 
 Die beiden Paketskripte haben 1.312 (`scripts/baue_review_paket.py`) und
 281 (`scripts/erzeuge_review_dokumente.py`) Zeilen, zusammen 1.593.
@@ -583,7 +585,7 @@ Längste Funktionen (nur `orakel/`):
 | `berechne()` | 228 | `orakel/company/learning.py:586` |
 | `backtest()` | 223 | `orakel/kern/backtest.py:28` |
 
-47 Funktionen in `orakel/` sind mindestens 80 Zeilen lang.
+48 Funktionen in `orakel/` sind mindestens 80 Zeilen lang.
 
 ### 4.4 CI und Repository-Zustand
 

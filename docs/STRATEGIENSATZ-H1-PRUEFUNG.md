@@ -61,6 +61,16 @@ ab? Geprüft wird der ganze Satz, nicht nur ein Kandidat.
   Kaufen und Halten. Die 3 von 3 bei `h1_retest` beruhen auf 1 bis 5 Trades und
   sind nicht belastbar.
 
+## Mehrfachtest
+
+Der Bericht weist zusätzlich eine Korrektur für Mehrfachtests aus. Grundlage
+sind **34 p-Werte** aus **152 geprüften Parameterkombinationen**. Holm
+(α = 0,10) besteht **17 von 34**, BH (q = 0,10) **21 von 34**. Die Korrektur
+deckt nur die 34 p-Tests ab; die Auswahl aus den 152 Kombinationen bleibt
+unkorrigiert. Weil 20 Zufallsläufe nur Stufen von 0,05 liefern, besteht die
+Holm-Schwelle von 0,00294 praktisch nur bei p = 0. Das Urteil bleibt **0 von
+56**; Richter und Schwellen sind unverändert.
+
 ## Wie der Vergleich mit Kaufen und Halten zu lesen ist
 
 Der Vergleich ist ein Pflicht-Gate des Richters: Die Strategie muss im Holdout
