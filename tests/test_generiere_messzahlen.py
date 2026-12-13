@@ -74,7 +74,11 @@ def test_coverage_tabelle_mit_toleranz():
             "| `a.py` | 50,0 % | 100 | 50 |\n"
             "| `b.py` | 61,0 % | 100 | 39 |")
     soll = [("a.py", 50.0, 100, 50), ("b.py", 63.0, 100, 39)]
+    treffer = modul.ROW4.match("| `a.py` | 50,0 % | 100 | 50 |")
 
+    assert treffer is not None
+    assert treffer.groupdict() == {
+        "pfad": "a.py", "wert": "50,0", "statements": "100", "fehlt": "50"}
     assert modul.pruefe_coverage_block(text, modul.NIEDRIG_KOPF, soll, 2.0) == []
     assert modul.pruefe_coverage_block(text, modul.NIEDRIG_KOPF, soll, 0.5)
 
