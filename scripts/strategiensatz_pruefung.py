@@ -209,6 +209,26 @@ def mehrfachtest(p_werte: list[float], alpha: float) -> dict[str, Any]:
     }
 
 
+def mehrfachtest_satz(mehrfach: dict[str, Any]) -> str:
+    """Erklärt Holm und BH so, dass auch eine Teilauswertung korrekt bleibt."""
+    tests = int(mehrfach["tests"])
+    kombinationen = int(mehrfach.get("parameterkombinationen") or 0)
+    laeufe = int(mehrfach.get("zufallslaeufe") or 20)
+    stufe = 1.0 / laeufe
+    schwelle = float(mehrfach["holm_schwelle"])
+    if schwelle < stufe:
+        wirkung = "praktisch nur p = 0 besteht sie"
+    else:
+        wirkung = f"p-Werte bis {schwelle:.2f} können sie bestehen"
+    return (
+        f"Die Korrektur deckt nur die {tests} p-Tests ab, nicht die Auswahl aus "
+        f"den {kombinationen} Kombinationen. Die p-Werte stammen aus {laeufe} "
+        f"Zufallsläufen (Stufen {stufe:.2f}); die Holm-Schwelle "
+        f"{schwelle:.5f}: {wirkung}. Die Urteile des Richters und alle "
+        f"Schwellen bleiben unverändert."
+    )
+
+
 def vergleich_mit_bericht(
     kandidaten: list[dict[str, Any]], bericht: dict[str, Any], pfad: Path,
 ) -> dict[str, Any]:
@@ -519,11 +539,7 @@ def rendere_markdown(bericht: dict[str, Any]) -> str:
             f"BH (q = {mehrfach['alpha']:.2f}): "
             f"**{mehrfach['bh_bestanden']} von {mehrfach['tests']}**.",
             "",
-            f"Die Korrektur deckt nur die {mehrfach['tests']} p-Tests ab, nicht "
-            f"die Auswahl aus dem Raster. Die p-Werte stammen aus 20 "
-            f"Zufallsläufen (Stufen 0,05); die Holm-Schwelle liegt darunter, "
-            f"praktisch besteht nur p = 0. Die Urteile des Richters und alle "
-            f"Schwellen bleiben unverändert.",
+            mehrfachtest_satz(mehrfach),
             "",
         ]
     zeilen += [
@@ -824,6 +840,7 @@ def main() -> int:
         if e.get("zufall_p_wert") is not None
     ]
     mehrfach = mehrfachtest(p_werte, float(cfg["validierung"]["max_zufall_p"]))
+    mehrfach["zufallslaeufe"] = int(cfg["validierung"]["zufallslaeufe"])
     mehrfach["parameterkombinationen"] = sum(
         int(e["parameterkombinationen"]) for e in kandidaten
     )

@@ -47,3 +47,30 @@ def test_mehrfachtest_alle_bestehen():
     assert ergebnis["tests"] == 2
     assert ergebnis["holm_bestanden"] == 2
     assert ergebnis["bh_bestanden"] == 2
+
+
+def test_mehrfachtest_satz_nennt_die_p_0_grenze():
+    text = MODUL.mehrfachtest_satz({
+        "tests": 34,
+        "parameterkombinationen": 152,
+        "zufallslaeufe": 20,
+        "holm_schwelle": 0.10 / 34,
+    })
+
+    assert "nur p = 0" in text
+    assert "34 p-Tests" in text
+    assert "152 Kombinationen" in text
+
+
+def test_mehrfachtest_satz_bleibt_bei_teilauswertung_korrekt():
+    text = MODUL.mehrfachtest_satz({
+        "tests": 1,
+        "parameterkombinationen": 2,
+        "zufallslaeufe": 20,
+        "holm_schwelle": 0.10,
+    })
+
+    assert "nur p = 0" not in text
+    assert "p-Werte bis 0.10" in text
+    assert "1 p-Tests" in text
+    assert "2 Kombinationen" in text

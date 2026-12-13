@@ -1163,6 +1163,14 @@
       "ziel": "dateien/scripts/soak_vorstart.py"
     },
     {
+      "quelle": "scripts/level_reentry_pruefung.py",
+      "ziel": "dateien/scripts/level_reentry_pruefung.py"
+    },
+    {
+      "quelle": "scripts/strategiensatz_pruefung.py",
+      "ziel": "dateien/scripts/strategiensatz_pruefung.py"
+    },
+    {
       "quelle": "scripts/stufe1_universum.py",
       "ziel": "dateien/scripts/stufe1_universum.py"
     },
@@ -1627,8 +1635,20 @@
       "ziel": "dateien/tests/test_spider.py"
     },
     {
+      "quelle": "tests/test_level_reentry.py",
+      "ziel": "dateien/tests/test_level_reentry.py"
+    },
+    {
       "quelle": "tests/test_strategiebericht.py",
       "ziel": "dateien/tests/test_strategiebericht.py"
+    },
+    {
+      "quelle": "tests/test_strategiensatz_pruefung.py",
+      "ziel": "dateien/tests/test_strategiensatz_pruefung.py"
+    },
+    {
+      "quelle": "tests/test_studien_config.py",
+      "ziel": "dateien/tests/test_studien_config.py"
     },
     {
       "quelle": "tests/test_stufe1_universum.py",
