@@ -209,6 +209,30 @@ def mehrfachtest(p_werte: list[float], alpha: float) -> dict[str, Any]:
     }
 
 
+def mehrfachtest_familie(
+    p_werte: list[float], alpha: float, familie: int,
+) -> dict[str, Any]:
+    """Konservative Schranke für eine grössere Testfamilie.
+
+    Für Kombinationen ohne p-Wert wird p = 1 eingesetzt. Das ist kein
+    vollständiger Test: Ein echter Test bräuchte p-Werte für alle
+    Kombinationen. Die Funktion zeigt nur, wie stark eine grössere Familie
+    die Zahl der Funde senkt.
+    """
+    if familie < len(p_werte):
+        raise ValueError(
+            "Familie darf nicht kleiner als die Zahl der p-Werte sein"
+        )
+    fehlend = familie - len(p_werte)
+    ergebnis = mehrfachtest([*p_werte, *([1.0] * fehlend)], alpha)
+    ergebnis.update({
+        "familie": familie,
+        "gemessene_p_werte": len(p_werte),
+        "fehlende_p_werte": fehlend,
+    })
+    return ergebnis
+
+
 def mehrfachtest_satz(mehrfach: dict[str, Any]) -> str:
     """Erklärt Holm und BH so, dass auch eine Teilauswertung korrekt bleibt."""
     tests = int(mehrfach["tests"])
@@ -220,13 +244,40 @@ def mehrfachtest_satz(mehrfach: dict[str, Any]) -> str:
         wirkung = "praktisch nur p = 0 besteht sie"
     else:
         wirkung = f"p-Werte bis {schwelle:.2f} können sie bestehen"
+    familie = mehrfach.get("familie") or {}
+    familien_text = ""
+    if familie:
+        familien_text = (
+            f" Über alle {familie['familie']} Kombinationen, fehlende p-Werte "
+            f"als 1 gezählt, bestehen Holm {familie['holm_bestanden']} und "
+            f"BH {familie['bh_bestanden']}. Das ist eine konservative Schranke, "
+            f"kein vollständiger Test."
+        )
     return (
         f"Die Korrektur deckt nur die {tests} p-Tests ab, nicht die Auswahl aus "
-        f"den {kombinationen} Kombinationen. Die p-Werte stammen aus {laeufe} "
-        f"Zufallsläufen (Stufen {stufe:.2f}); die Holm-Schwelle "
+        f"den {kombinationen} Kombinationen.{familien_text} Die p-Werte stammen "
+        f"aus {laeufe} Zufallsläufen (Stufen {stufe:.2f}); die Holm-Schwelle "
         f"{schwelle:.5f}: {wirkung}. Die Urteile des Richters und alle "
         f"Schwellen bleiben unverändert."
     )
+
+
+def mehrfachtest_tabelle(mehrfach: dict[str, Any]) -> list[str]:
+    """Zeigt die gemessene und die konservative Familie nebeneinander."""
+    familie = mehrfach.get("familie") or {}
+    zeilen = [
+        "| Familie | p-Werte | Holm | BH |",
+        "|---|---:|---:|---:|",
+        f"| {mehrfach['tests']} gemessene p-Werte | {mehrfach['tests']} "
+        f"| {mehrfach['holm_bestanden']} | {mehrfach['bh_bestanden']} |",
+    ]
+    if familie:
+        zeilen.append(
+            f"| {familie['familie']} Kombinationen (fehlende p = 1) "
+            f"| {familie['familie']} | {familie['holm_bestanden']} "
+            f"| {familie['bh_bestanden']} |"
+        )
+    return zeilen
 
 
 def vergleich_mit_bericht(
@@ -539,6 +590,8 @@ def rendere_markdown(bericht: dict[str, Any]) -> str:
             f"BH (q = {mehrfach['alpha']:.2f}): "
             f"**{mehrfach['bh_bestanden']} von {mehrfach['tests']}**.",
             "",
+            *mehrfachtest_tabelle(mehrfach),
+            "",
             mehrfachtest_satz(mehrfach),
             "",
         ]
@@ -839,11 +892,12 @@ def main() -> int:
         float(e["zufall_p_wert"]) for e in kandidaten
         if e.get("zufall_p_wert") is not None
     ]
-    mehrfach = mehrfachtest(p_werte, float(cfg["validierung"]["max_zufall_p"]))
+    alpha = float(cfg["validierung"]["max_zufall_p"])
+    mehrfach = mehrfachtest(p_werte, alpha)
     mehrfach["zufallslaeufe"] = int(cfg["validierung"]["zufallslaeufe"])
-    mehrfach["parameterkombinationen"] = sum(
-        int(e["parameterkombinationen"]) for e in kandidaten
-    )
+    kombinationen = sum(int(e["parameterkombinationen"]) for e in kandidaten)
+    mehrfach["parameterkombinationen"] = kombinationen
+    mehrfach["familie"] = mehrfachtest_familie(p_werte, alpha, kombinationen)
     je_strategie = [
         zusammenfassung_strategie([e for e in kandidaten if e["strategie"] == name])
         for name in raster
@@ -922,6 +976,13 @@ def main() -> int:
             f"Holm {z['mehrfachtest']['holm_bestanden']} · "
             f"BH {z['mehrfachtest']['bh_bestanden']}"
         )
+        familie = z["mehrfachtest"].get("familie") or {}
+        if familie:
+            print(
+                f"Familie {familie['familie']} (fehlende p = 1): "
+                f"Holm {familie['holm_bestanden']} · "
+                f"BH {familie['bh_bestanden']}"
+            )
     for s in je_strategie:
         print(
             f"  {s['strategie']}: bestanden {s['bestanden']}/{s['kandidaten']} · "

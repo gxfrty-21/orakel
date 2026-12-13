@@ -63,13 +63,26 @@ ab? Geprüft wird der ganze Satz, nicht nur ein Kandidat.
 
 ## Mehrfachtest
 
-Der Bericht weist zusätzlich eine Korrektur für Mehrfachtests aus. Grundlage
-sind **34 p-Werte** aus **152 geprüften Parameterkombinationen**. Holm
-(α = 0,10) besteht **17 von 34**, BH (q = 0,10) **21 von 34**. Die Korrektur
-deckt nur die 34 p-Tests ab; die Auswahl aus den 152 Kombinationen bleibt
-unkorrigiert. Weil 20 Zufallsläufe nur Stufen von 0,05 liefern, besteht die
-Holm-Schwelle von 0,00294 praktisch nur bei p = 0. Das Urteil bleibt **0 von
-56**; Richter und Schwellen sind unverändert.
+Der Bericht weist zwei Lesarten aus. Die **gemessene** Korrektur läuft über
+**34 p-Werte** aus **152 geprüften Parameterkombinationen**: Holm (α = 0,10)
+besteht **17 von 34**, BH (q = 0,10) **21 von 34**.
+
+Für die **152er-Familie** fehlen 118 p-Werte. Zählt man sie konservativ als
+p = 1, bestehen Holm **17 von 152** und BH **17 von 152**. Das ist eine
+konservative Schranke, kein vollständiger Test. Ein echter 152er-Test bräuchte
+p-Werte für alle Kombinationen. Die 34er-Korrektur deckt die Auswahl aus 152
+nicht ab; die 152er-Schranke zeigt, dass der BH-Wert 21 nicht robust ist.
+Holm bleibt bei 17. Für die 34 gemessenen p-Werte ist die 34er-Korrektur
+rechnerisch richtig; eine Korrektur der 152er-Auswahl ist sie nicht. Ob eine
+152er-Korrektur nötig ist, hängt an der Behauptung: Wer die ganze Suche
+kontrollieren will, braucht sie; wer nur die 34 Tests kontrolliert, nicht. Mit
+den vorhandenen Daten ist sie nicht vollständig möglich.
+
+BH 21 entsteht, weil die vier p = 0,05 bei m = 34 die Ränge 18–21 bestehen. Bei
+m = 152 liegt die Schwelle für Rang 21 bei 0,0138; die vier Werte fallen weg.
+Weil 20 Zufallsläufe nur Stufen von 0,05 liefern, bestehen die Holm-Schwellen
+von 0,00294 (34er) und 0,00066 (152er) praktisch nur bei p = 0. Das Urteil
+bleibt **0 von 56**; Richter und Schwellen sind unverändert.
 
 ## Wie der Vergleich mit Kaufen und Halten zu lesen ist
 

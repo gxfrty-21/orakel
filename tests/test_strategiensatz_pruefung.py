@@ -4,6 +4,8 @@ from __future__ import annotations
 import importlib.util
 from pathlib import Path
 
+import pytest
+
 WURZEL = Path(__file__).resolve().parents[1]
 SPEC = importlib.util.spec_from_file_location(
     "strategiensatz_pruefung", WURZEL / "scripts" / "strategiensatz_pruefung.py"
@@ -49,6 +51,42 @@ def test_mehrfachtest_alle_bestehen():
     assert ergebnis["bh_bestanden"] == 2
 
 
+def test_mehrfachtest_familie_152_ist_konservativ():
+    ergebnis = MODUL.mehrfachtest_familie(P_WERTE, 0.10, 152)
+
+    assert ergebnis["familie"] == 152
+    assert ergebnis["gemessene_p_werte"] == 34
+    assert ergebnis["fehlende_p_werte"] == 118
+    assert ergebnis["tests"] == 152
+    assert ergebnis["holm_bestanden"] == 17
+    assert ergebnis["bh_bestanden"] == 17
+    assert ergebnis["holm_schwelle"] == 0.10 / 152
+
+
+def test_mehrfachtest_familie_ohne_fehlende_ist_gleich():
+    klein = MODUL.mehrfachtest(P_WERTE, 0.10)
+    familie = MODUL.mehrfachtest_familie(P_WERTE, 0.10, 34)
+
+    assert familie["fehlende_p_werte"] == 0
+    assert familie["holm_bestanden"] == klein["holm_bestanden"]
+    assert familie["bh_bestanden"] == klein["bh_bestanden"]
+
+
+def test_mehrfachtest_familie_zu_klein_ist_fehler():
+    with pytest.raises(ValueError):
+        MODUL.mehrfachtest_familie(P_WERTE, 0.10, 33)
+
+
+def test_mehrfachtest_tabelle_zeigt_beide_familien():
+    mehrfach = MODUL.mehrfachtest(P_WERTE, 0.10)
+    mehrfach["familie"] = MODUL.mehrfachtest_familie(P_WERTE, 0.10, 152)
+
+    zeilen = MODUL.mehrfachtest_tabelle(mehrfach)
+
+    assert zeilen[2] == "| 34 gemessene p-Werte | 34 | 17 | 21 |"
+    assert zeilen[3] == "| 152 Kombinationen (fehlende p = 1) | 152 | 17 | 17 |"
+
+
 def test_mehrfachtest_satz_nennt_die_p_0_grenze():
     text = MODUL.mehrfachtest_satz({
         "tests": 34,
@@ -60,6 +98,27 @@ def test_mehrfachtest_satz_nennt_die_p_0_grenze():
     assert "nur p = 0" in text
     assert "34 p-Tests" in text
     assert "152 Kombinationen" in text
+
+
+def test_mehrfachtest_satz_nennt_die_152er_schranke():
+    text = MODUL.mehrfachtest_satz({
+        "tests": 34,
+        "parameterkombinationen": 152,
+        "zufallslaeufe": 20,
+        "holm_schwelle": 0.10 / 34,
+        "holm_bestanden": 17,
+        "bh_bestanden": 21,
+        "familie": {
+            "familie": 152,
+            "holm_bestanden": 17,
+            "bh_bestanden": 17,
+        },
+    })
+
+    assert "Über alle 152 Kombinationen" in text
+    assert "Holm 17" in text
+    assert "BH 17" in text
+    assert "konservative Schranke" in text
 
 
 def test_mehrfachtest_satz_bleibt_bei_teilauswertung_korrekt():
