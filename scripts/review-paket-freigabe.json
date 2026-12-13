@@ -135,6 +135,22 @@
       "ziel": "dateien/docs/STRATEGIE-BEFUND.md"
     },
     {
+      "quelle": "docs/STRATEGIENSATZ-DECKEL-FESTPARAMETER.md",
+      "ziel": "dateien/docs/STRATEGIENSATZ-DECKEL-FESTPARAMETER.md"
+    },
+    {
+      "quelle": "docs/STRATEGIENSATZ-H1-PRUEFUNG.md",
+      "ziel": "dateien/docs/STRATEGIENSATZ-H1-PRUEFUNG.md"
+    },
+    {
+      "quelle": "docs/STRATEGIENSATZ-OHNE-DECKEL-STUDIE.md",
+      "ziel": "dateien/docs/STRATEGIENSATZ-OHNE-DECKEL-STUDIE.md"
+    },
+    {
+      "quelle": "docs/STRATEGIENSATZ-OHNE-RISIKO-STUDIE.md",
+      "ziel": "dateien/docs/STRATEGIENSATZ-OHNE-RISIKO-STUDIE.md"
+    },
+    {
       "quelle": "docs/STRATEGIENSATZ-STUFE1-PRUEFPLAN.md",
       "ziel": "dateien/docs/STRATEGIENSATZ-STUFE1-PRUEFPLAN.md"
     },

@@ -1,19 +1,20 @@
 # Strategiensatz auf Stufe 1: Prüfplan
 
 **Stand:** 13.12.2026. **Status:** Plan. Es wurde nichts gerechnet und keine
-Konfiguration geändert. Plan und Universumsfilter sind versioniert; die vier
-Studienberichte liegen nur lokal vor. Die Schwellen in Abschnitt 5 sind eine
-praktische Mindestgrösse, kein Signifikanztest.
+Konfiguration geändert. Plan, Universumsfilter und die vier Studienberichte
+sind versioniert. Die Schwellen in Abschnitt 5 sind eine praktische
+Mindestgrösse, kein Signifikanztest.
 
 ## 1. Zweck und Grenzen
 
 Die Frage: Hat eine der 7 H1-Strategien auf dem Stufe-1-Universum einen
 Vorteil, der die Gates des Richters besteht? Der Holdout der 8 alten Werte ist
 verbraucht. Er wurde mehrfach geöffnet: für den Level-Reentry-Bericht, den
-Hauptbericht, die Deckel-Studie, die Festparameter-Gegenprobe und die
-Risiko-Studie. Die vier Berichte liegen bisher nur lokal vor und sind nicht
-versioniert; deshalb stehen hier keine Links. Diese Zahlen zählen nicht mehr
-als Beleg.
+[Hauptbericht](STRATEGIENSATZ-H1-PRUEFUNG.md), die
+[Deckel-Studie](STRATEGIENSATZ-OHNE-DECKEL-STUDIE.md), die
+[Festparameter-Gegenprobe](STRATEGIENSATZ-DECKEL-FESTPARAMETER.md) und die
+[Risiko-Studie](STRATEGIENSATZ-OHNE-RISIKO-STUDIE.md). Diese Zahlen zählen
+nicht mehr als Beleg.
 
 Der Lauf bleibt Paper: `order_freigabe = false`, keine Orders, keine Änderung an
 `config.toml`, keine Abschwächung eines Gates.
