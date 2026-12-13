@@ -543,7 +543,7 @@ Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
 | JavaScript-Dateien (`.js`) / ES-Module (`.mjs`) | 26 / 16 |
 | CSS / HTML | 10 / 11 (von den 11 HTML-Dateien sind 10 Test-Fixtures unter `tests/fixtures/crawler_site/`; Anwendungscode ist nur `orakel/web/static/index.html`) |
 | SQL-Migrationen | 42 (21 hoch, 21 zurück) |
-| Markdown-Dateien (Mess-Commit) | 45 |
+| Markdown-Dateien (Mess-Commit) | 52 |
 
 Der pytest-Job vergleicht die Zeilen zu Python-, Test- und
 JavaScript-Dateien sowie Python-Zeilen und versionierten Dateien mit
