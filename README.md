@@ -723,11 +723,11 @@ Drift und wird mit Datei und Zeile gemeldet.
 
 | Kennzahl | Wert |
 |---|---|
-| Tests | **1.390 bestanden** |
-| Python-Zeilen | 69.430 |
-| Statements gesamt (`orakel/` + `scripts/`) | 22.119 |
+| Tests | **1.393 bestanden** |
+| Python-Zeilen | 69.481 |
+| Statements gesamt (`orakel/` + `scripts/`) | 22.125 |
 | Coverage gesamt (Linux/CI) | **80,02 %** |
-| Coverage gesamt (Windows/lokal) | **80,06 %** |
+| Coverage gesamt (Windows/lokal) | **80,09 %** |
 | Coverage der vier Kernmodule zusammen | **93,76 %** |
 | Versionierte Dateien (Mess-Commit) | 431 |
 | Python-Dateien | 221 |

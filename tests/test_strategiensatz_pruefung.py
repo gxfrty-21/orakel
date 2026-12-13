@@ -61,6 +61,9 @@ def test_mehrfachtest_familie_152_ist_konservativ():
     assert ergebnis["holm_bestanden"] == 17
     assert ergebnis["bh_bestanden"] == 17
     assert ergebnis["holm_schwelle"] == 0.10 / 152
+    assert ergebnis["methode"] == "fehlende_p_als_1"
+    assert ergebnis["vollstaendig"] is False
+    assert ergebnis["untere_schranke"] is True
 
 
 def test_mehrfachtest_familie_ohne_fehlende_ist_gleich():
@@ -75,6 +78,29 @@ def test_mehrfachtest_familie_ohne_fehlende_ist_gleich():
 def test_mehrfachtest_familie_zu_klein_ist_fehler():
     with pytest.raises(ValueError):
         MODUL.mehrfachtest_familie(P_WERTE, 0.10, 33)
+
+
+def test_mehrfachtest_zusammenfassung_enthaelt_familie():
+    ergebnis = MODUL.mehrfachtest_zusammenfassung(P_WERTE, 0.10, 152, 20)
+
+    assert ergebnis["tests"] == 34
+    assert ergebnis["parameterkombinationen"] == 152
+    assert ergebnis["zufallslaeufe"] == 20
+    assert ergebnis["familie"]["familie"] == 152
+    assert ergebnis["familie"]["methode"] == "fehlende_p_als_1"
+
+
+def test_mehrfachtest_abschnitt_zeigt_beide_familien():
+    mehrfach = MODUL.mehrfachtest_zusammenfassung(P_WERTE, 0.10, 152, 20)
+    text = "\n".join(MODUL.mehrfachtest_abschnitt(mehrfach))
+
+    assert "| 34 gemessene p-Werte | 34 | 17 | 21 |" in text
+    assert "| 152 Kombinationen (fehlende p = 1) | 152 | 17 | 17 |" in text
+    assert "Über alle 152 Kombinationen" in text
+
+
+def test_mehrfachtest_abschnitt_ohne_p_werte_ist_leer():
+    assert MODUL.mehrfachtest_abschnitt(MODUL.mehrfachtest([], 0.10)) == []
 
 
 def test_mehrfachtest_tabelle_zeigt_beide_familien():
@@ -118,7 +144,8 @@ def test_mehrfachtest_satz_nennt_die_152er_schranke():
     assert "Über alle 152 Kombinationen" in text
     assert "Holm 17" in text
     assert "BH 17" in text
-    assert "konservative Schranke" in text
+    assert "untere Schranke" in text
+    assert "keine Holdout-p-Werte" in text
 
 
 def test_mehrfachtest_satz_bleibt_bei_teilauswertung_korrekt():

@@ -24,7 +24,7 @@ unverändert.
   bleibt bei 100 %.
 - **Gleich bleiben:** alle Richter-Gates, dieselben Kosten und derselbe
   Kostentest 1×/2×/4×/8×.
-- **Befehl (Skript nicht versioniert):**
+- **Befehl (Skript versioniert):**
   `PYTHONUTF8=1 .venv/Scripts/python.exe scripts/strategiensatz_pruefung.py --positionsdeckel-pct 100 --risiko-pct 100 --vergleich artifacts/strategiensatz-deckel-100/strategiensatz-pruefung.json`
 - **Ergebnisdateien:** `artifacts/strategiensatz-deckel-100-risiko-100/strategiensatz-pruefung.json`
   und `.md` (nicht versioniert).

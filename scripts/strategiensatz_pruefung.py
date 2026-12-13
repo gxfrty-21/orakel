@@ -229,7 +229,21 @@ def mehrfachtest_familie(
         "familie": familie,
         "gemessene_p_werte": len(p_werte),
         "fehlende_p_werte": fehlend,
+        "methode": "fehlende_p_als_1",
+        "vollstaendig": False,
+        "untere_schranke": True,
     })
+    return ergebnis
+
+
+def mehrfachtest_zusammenfassung(
+    p_werte: list[float], alpha: float, kombinationen: int, zufallslaeufe: int,
+) -> dict[str, Any]:
+    """Baut den Mehrfachtest-Block für den Bericht."""
+    ergebnis = mehrfachtest(p_werte, alpha)
+    ergebnis["zufallslaeufe"] = zufallslaeufe
+    ergebnis["parameterkombinationen"] = kombinationen
+    ergebnis["familie"] = mehrfachtest_familie(p_werte, alpha, kombinationen)
     return ergebnis
 
 
@@ -250,13 +264,15 @@ def mehrfachtest_satz(mehrfach: dict[str, Any]) -> str:
         familien_text = (
             f" Über alle {familie['familie']} Kombinationen, fehlende p-Werte "
             f"als 1 gezählt, bestehen Holm {familie['holm_bestanden']} und "
-            f"BH {familie['bh_bestanden']}. Das ist eine konservative Schranke, "
+            f"BH {familie['bh_bestanden']}. Das ist eine untere Schranke, "
             f"kein vollständiger Test."
         )
     return (
         f"Die Korrektur deckt nur die {tests} p-Tests ab, nicht die Auswahl aus "
-        f"den {kombinationen} Kombinationen.{familien_text} Die p-Werte stammen "
-        f"aus {laeufe} Zufallsläufen (Stufen {stufe:.2f}); die Holm-Schwelle "
+        f"den {kombinationen} Kombinationen.{familien_text} Die p-Werte sind "
+        f"Diagnostik auf dem Entwicklungsteil nach der Parameterwahl, keine "
+        f"Holdout-p-Werte; sie stammen aus {laeufe} Zufallsläufen "
+        f"(Stufen {stufe:.2f}). Die Holm-Schwelle "
         f"{schwelle:.5f}: {wirkung}. Die Urteile des Richters und alle "
         f"Schwellen bleiben unverändert."
     )
@@ -278,6 +294,29 @@ def mehrfachtest_tabelle(mehrfach: dict[str, Any]) -> list[str]:
             f"| {familie['bh_bestanden']} |"
         )
     return zeilen
+
+
+def mehrfachtest_abschnitt(mehrfach: dict[str, Any]) -> list[str]:
+    """Markdown-Abschnitt für beide Familien; leer ohne p-Werte."""
+    if not mehrfach.get("tests"):
+        return []
+    return [
+        "## Mehrfachtest",
+        "",
+        f"Der Richter prüft jeden Kandidaten einzeln. Für die "
+        f"Mehrfachtest-Auswertung zählen **{mehrfach['tests']}** p-Werte; "
+        f"das Raster hat **{mehrfach['parameterkombinationen']}** "
+        f"Parameterkombinationen geprüft. Holm (α = {mehrfach['alpha']:.2f}, "
+        f"erste Schwelle {mehrfach['holm_schwelle']:.5f}): "
+        f"**{mehrfach['holm_bestanden']} von {mehrfach['tests']}** bestehen. "
+        f"BH (q = {mehrfach['alpha']:.2f}): "
+        f"**{mehrfach['bh_bestanden']} von {mehrfach['tests']}**.",
+        "",
+        *mehrfachtest_tabelle(mehrfach),
+        "",
+        mehrfachtest_satz(mehrfach),
+        "",
+    ]
 
 
 def vergleich_mit_bericht(
@@ -577,24 +616,7 @@ def rendere_markdown(bericht: dict[str, Any]) -> str:
         "keine Holdout-Zahlen und zählt dort nicht mit.",
         "",
     ]
-    if mehrfach.get("tests"):
-        zeilen += [
-            "## Mehrfachtest",
-            "",
-            f"Der Richter prüft jeden Kandidaten einzeln. Für die "
-            f"Mehrfachtest-Auswertung zählen **{mehrfach['tests']}** p-Werte; "
-            f"das Raster hat **{mehrfach['parameterkombinationen']}** "
-            f"Parameterkombinationen geprüft. Holm (α = {mehrfach['alpha']:.2f}, "
-            f"erste Schwelle {mehrfach['holm_schwelle']:.5f}): "
-            f"**{mehrfach['holm_bestanden']} von {mehrfach['tests']}** bestehen. "
-            f"BH (q = {mehrfach['alpha']:.2f}): "
-            f"**{mehrfach['bh_bestanden']} von {mehrfach['tests']}**.",
-            "",
-            *mehrfachtest_tabelle(mehrfach),
-            "",
-            mehrfachtest_satz(mehrfach),
-            "",
-        ]
+    zeilen += mehrfachtest_abschnitt(mehrfach)
     zeilen += [
         "## Ergebnis",
         "",
@@ -729,8 +751,10 @@ def rendere_markdown(bericht: dict[str, Any]) -> str:
         "- Alle Strategien sind Long-only auf H1-Kerzen. Signale nutzen nur "
         "abgeschlossene Kerzen; der Backtest kauft zur folgenden Eröffnung.",
         "- Der Holdout ist versiegelt und wird je Kandidat einmal geöffnet. "
-        "Neue Berichte weisen Holm und BH über alle p-Werte aus; der Richter "
-        "prüft weiter jeden Kandidaten einzeln, ohne Korrektur.",
+        "Neue Berichte weisen Holm und BH über die gemessenen p-Werte aus; die "
+        "konservative Schranke für alle Parameterkombinationen steht in der "
+        "Tabelle. Der Richter prüft weiter jeden Kandidaten einzeln, ohne "
+        "Korrektur.",
         "- Kaufen und Halten ist der Vergleichsmassstab für den Holdout, nicht "
         "für den Walk-Forward. Der Walk-Forward-Vergleich steht im JSON.",
         "- Die Stichprobe umfasst 8 US-Werte. Das ist keine Marktaussage.",
@@ -893,11 +917,11 @@ def main() -> int:
         if e.get("zufall_p_wert") is not None
     ]
     alpha = float(cfg["validierung"]["max_zufall_p"])
-    mehrfach = mehrfachtest(p_werte, alpha)
-    mehrfach["zufallslaeufe"] = int(cfg["validierung"]["zufallslaeufe"])
     kombinationen = sum(int(e["parameterkombinationen"]) for e in kandidaten)
-    mehrfach["parameterkombinationen"] = kombinationen
-    mehrfach["familie"] = mehrfachtest_familie(p_werte, alpha, kombinationen)
+    mehrfach = mehrfachtest_zusammenfassung(
+        p_werte, alpha, kombinationen,
+        int(cfg["validierung"]["zufallslaeufe"]),
+    )
     je_strategie = [
         zusammenfassung_strategie([e for e in kandidaten if e["strategie"] == name])
         for name in raster
