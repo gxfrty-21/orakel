@@ -218,8 +218,8 @@ def test_lehnt_leerzeile_im_windows_satz_ab():
 
 
 def test_schreibt_suite_zeile():
-    assert modul.suite_zeile(1364, 310.32) == (
-        "| Suite | 1.364 Tests, 310,32 s Wanduhrzeit (Lauf mit Coverage) |")
+    assert modul.suite_zeile(1234, 56.78) == (
+        "| Suite | 1.234 Tests, 56,78 s Wanduhrzeit (Lauf mit Coverage) |")
 
 
 def test_meldet_kaputte_laufzeit(tmp_path):
