@@ -68,10 +68,14 @@ STAND_MUSTER = re.compile(
 MESSZEITPUNKT_MUSTER = re.compile(
     r"^\| Messzeitpunkt \| \d{1,2}\.\d{1,2}\.\d{4}, "
     + re.escape(MESSZEITPUNKT_TEXT) + r" \|$", re.MULTILINE)
+TRENNER = r"(?:[ \t]+|\n)"
 WINDOWS_SATZ_MUSTER = re.compile(
-    r"Der Windows-Wert \(([\d,]+) %\)\s+stammt\s+aus\s+dem\s+lokalen\s+"
-    r"Lauf\s+mit\s+JUnit-\s+und\s+Coverage-Bericht,\s+der\s+Linux-Wert\s+"
-    r"aus\s+dem\s+Coverage-Job\s+der\s+CI\.")
+    r"Der Windows-Wert \(([\d,]+) %\)" + TRENNER + r"stammt" + TRENNER
+    + r"aus" + TRENNER + r"dem" + TRENNER + r"lokalen" + TRENNER + r"Lauf"
+    + TRENNER + r"mit" + TRENNER + r"JUnit-" + TRENNER + r"und"
+    + TRENNER + r"Coverage-Bericht," + TRENNER + r"der" + TRENNER + r"Linux-Wert"
+    + TRENNER + r"aus" + TRENNER + r"dem" + TRENNER + r"Coverage-Job"
+    + TRENNER + r"der" + TRENNER + r"CI\.")
 SUITE_MUSTER = re.compile(
     r"^\| Suite \| ([\d.]+) Tests, [\d.]+,\d\d s Wanduhrzeit "
     r"\(Lauf mit Coverage\) \|$", re.MULTILINE)
@@ -89,12 +93,8 @@ def prozent2(wert: float) -> str:
     return f"{wert:.2f}".replace(".", ",")
 
 
-def sekunden(dauer: float) -> str:
-    return f"{dauer:.2f}".replace(".", ",")
-
-
 def suite_zeile(tests: int, dauer: float) -> str:
-    return (f"| Suite | {zahl(tests)} Tests, {sekunden(dauer)} s "
+    return (f"| Suite | {zahl(tests)} Tests, {prozent2(dauer)} s "
             "Wanduhrzeit (Lauf mit Coverage) |")
 
 
@@ -134,15 +134,24 @@ def _prozent(statements: int, verfehlt: int) -> float:
     return round((statements - verfehlt) / statements * 100, 2)
 
 
-def bestandene_aus_junit(pfad: Path) -> int:
-    """Summiert bestandene Tests; übersprungene und fehlerhafte zählen nicht."""
+def lese_junit(pfad: Path) -> tuple[int, float]:
+    """Liest bestandene Tests und Gesamtlaufzeit aus dem JUnit-Bericht."""
     try:
-        wurzel = ET.parse(pfad).getroot()  # noqa: S314 - eigener CI-Bericht
+        wurzel = ET.parse(pfad).getroot()  # noqa: S314 - eigener JUnit-Bericht
     except FileNotFoundError as fehler:
         raise ValueError(f"JUnit-Bericht fehlt: {pfad}") from fehler
     suiten = [wurzel] if wurzel.tag == "testsuite" else wurzel.findall("testsuite")
     if not suiten:
         raise ValueError(f"JUnit-Bericht enthält keine testsuite: {pfad}")
+    zeiten: list[float] = []
+    for suite in suiten:
+        zeit = suite.get("time")
+        if zeit is None:
+            raise ValueError(f"JUnit-Bericht nennt keine Laufzeit: {pfad}")
+        zeiten.append(float(zeit))
+    dauer = sum(zeiten)
+    if dauer <= 0:
+        raise ValueError(f"JUnit-Bericht nennt keine Laufzeit: {pfad}")
     bestanden = 0
     for suite in suiten:
         tests = int(suite.get("tests") or 0)
@@ -150,23 +159,7 @@ def bestandene_aus_junit(pfad: Path) -> int:
                            + int(suite.get("errors") or 0)
                            + int(suite.get("skipped") or 0))
         bestanden += max(0, tests - nicht_bestanden)
-    return bestanden
-
-
-def laufzeit_aus_junit(pfad: Path) -> float:
-    """Summiert die Laufzeit der testsuiten aus dem JUnit-Bericht."""
-    try:
-        wurzel = ET.parse(pfad).getroot()  # noqa: S314 - eigener JUnit-Bericht
-    except FileNotFoundError as fehler:
-        raise ValueError(f"JUnit-Bericht fehlt: {pfad}") from fehler
-    suiten = [wurzel] if wurzel.tag == "testsuite" else wurzel.findall("testsuite")
-    zeiten = [suite.get("time") for suite in suiten]
-    if not zeiten or any(zeit is None for zeit in zeiten):
-        raise ValueError(f"JUnit-Bericht nennt keine Laufzeit: {pfad}")
-    gesamt = sum(float(zeit) for zeit in zeiten)
-    if gesamt <= 0:
-        raise ValueError(f"JUnit-Bericht nennt keine Laufzeit: {pfad}")
-    return gesamt
+    return bestanden, dauer
 
 
 def lade_coverage(pfad: Path) -> Coverage:
@@ -508,8 +501,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     if not args.junit and not args.coverage:
         parser.error("--junit oder --coverage angeben")
-    tests = bestandene_aus_junit(Path(args.junit)) if args.junit else None
-    dauer = laufzeit_aus_junit(Path(args.junit)) if args.junit else None
+    tests, dauer = lese_junit(Path(args.junit)) if args.junit else (None, None)
     cov = lade_coverage(Path(args.coverage)) if args.coverage else None
     dateien = git_dateien()
     werte = struktur(dateien)

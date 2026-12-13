@@ -171,14 +171,17 @@ def test_schreibt_windows_satz_nur_auf_windows():
     assert "80,95 %" not in text
 
 
-def test_liest_laufzeit_aus_junit(tmp_path):
+def test_liest_tests_und_dauer_aus_junit(tmp_path):
     bericht = tmp_path / "junit.xml"
     bericht.write_text(
-        '<testsuites><testsuite name="pytest" tests="2" time="92.5" />'
+        '<testsuites><testsuite name="pytest" tests="3" failures="1" time="92.5" />'
         '<testsuite name="leer" tests="0" time="1.25" /></testsuites>',
         encoding="utf-8")
 
-    assert modul.laufzeit_aus_junit(bericht) == pytest.approx(93.75)
+    tests, dauer = modul.lese_junit(bericht)
+
+    assert tests == 2
+    assert dauer == pytest.approx(93.75)
 
 
 def test_meldet_fehlende_laufzeit(tmp_path):
@@ -186,7 +189,16 @@ def test_meldet_fehlende_laufzeit(tmp_path):
     bericht.write_text('<testsuite name="pytest" tests="1" />', encoding="utf-8")
 
     with pytest.raises(ValueError, match="keine Laufzeit"):
-        modul.laufzeit_aus_junit(bericht)
+        modul.lese_junit(bericht)
+
+
+def test_meldet_laufzeit_null(tmp_path):
+    bericht = tmp_path / "junit.xml"
+    bericht.write_text('<testsuite name="pytest" tests="1" time="0" />',
+                       encoding="utf-8")
+
+    with pytest.raises(ValueError, match="keine Laufzeit"):
+        modul.lese_junit(bericht)
 
 
 def test_akzeptiert_umbruch_im_windows_satz():
@@ -197,6 +209,15 @@ def test_akzeptiert_umbruch_im_windows_satz():
     assert modul.pruefe_prosa(text, None) == []
 
 
+def test_lehnt_leerzeile_im_windows_satz_ab():
+    text = _prosa().replace(
+        "Lauf mit JUnit- und" + chr(10) + "Coverage-Bericht,",
+        "Lauf mit JUnit- und" + chr(10) * 2 + "Coverage-Bericht,")
+
+    assert modul.pruefe_prosa(text, None) == [
+        "Satz zum Windows-Wert fehlt oder weicht ab."]
+
+
 def test_schreibt_suite_zeile():
-    assert modul.suite_zeile(1354, 304.14) == (
-        "| Suite | 1.354 Tests, 304,14 s Wanduhrzeit (Lauf mit Coverage) |")
+    assert modul.suite_zeile(1358, 337.79) == (
+        "| Suite | 1.358 Tests, 337,79 s Wanduhrzeit (Lauf mit Coverage) |")
