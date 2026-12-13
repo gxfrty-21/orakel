@@ -69,13 +69,22 @@ MESSZEITPUNKT_MUSTER = re.compile(
     r"^\| Messzeitpunkt \| \d{1,2}\.\d{1,2}\.\d{4}, "
     + re.escape(MESSZEITPUNKT_TEXT) + r" \|$", re.MULTILINE)
 TRENNER = r"(?:[ \t]+|\n)"
-WINDOWS_SATZ_MUSTER = re.compile(
-    r"Der Windows-Wert \(([\d,]+) %\)" + TRENNER + r"stammt" + TRENNER
-    + r"aus" + TRENNER + r"dem" + TRENNER + r"lokalen" + TRENNER + r"Lauf"
-    + TRENNER + r"mit" + TRENNER + r"JUnit-" + TRENNER + r"und"
-    + TRENNER + r"Coverage-Bericht," + TRENNER + r"der" + TRENNER + r"Linux-Wert"
-    + TRENNER + r"aus" + TRENNER + r"dem" + TRENNER + r"Coverage-Job"
-    + TRENNER + r"der" + TRENNER + r"CI\.")
+SATZ_WINDOWS = ("Der Windows-Wert ({wert} %) stammt aus dem lokalen Lauf mit "
+                "JUnit- und\nCoverage-Bericht, der Linux-Wert aus dem "
+                "Coverage-Job der CI.")
+WERT_PLATZHALTER = "{wert}"
+
+
+def satz_muster(text: str) -> re.Pattern[str]:
+    """Baut aus dem Satztext ein Muster; ein Umbruch je Lücke ist erlaubt."""
+    kopf, rest = text.split(WERT_PLATZHALTER)
+    return re.compile(
+        TRENNER.join(re.escape(teil) for teil in kopf.split())
+        + r"([\d,]+)" + TRENNER
+        + TRENNER.join(re.escape(teil) for teil in rest.split()))
+
+
+WINDOWS_SATZ_MUSTER = satz_muster(SATZ_WINDOWS)
 SUITE_MUSTER = re.compile(
     r"^\| Suite \| ([\d.]+) Tests, [\d.]+,\d\d s Wanduhrzeit "
     r"\(Lauf mit Coverage\) \|$", re.MULTILINE)
@@ -89,12 +98,12 @@ def prozent1(wert: float) -> str:
     return f"{wert:.1f}".replace(".", ",")
 
 
-def prozent2(wert: float) -> str:
+def komma2(wert: float) -> str:
     return f"{wert:.2f}".replace(".", ",")
 
 
 def suite_zeile(tests: int, dauer: float) -> str:
-    return (f"| Suite | {zahl(tests)} Tests, {prozent2(dauer)} s "
+    return (f"| Suite | {zahl(tests)} Tests, {komma2(dauer)} s "
             "Wanduhrzeit (Lauf mit Coverage) |")
 
 
@@ -148,7 +157,11 @@ def lese_junit(pfad: Path) -> tuple[int, float]:
         zeit = suite.get("time")
         if zeit is None:
             raise ValueError(f"JUnit-Bericht nennt keine Laufzeit: {pfad}")
-        zeiten.append(float(zeit))
+        try:
+            zeiten.append(float(zeit))
+        except ValueError as fehler:
+            raise ValueError(
+                f"JUnit-Bericht nennt keine gültige Laufzeit: {pfad}") from fehler
     dauer = sum(zeiten)
     if dauer <= 0:
         raise ValueError(f"JUnit-Bericht nennt keine Laufzeit: {pfad}")
@@ -406,10 +419,8 @@ def schreibe_prosa(text: str, cov: Coverage | None, tag: date,
         if WINDOWS_SATZ_MUSTER.search(text) is None:
             raise ValueError("Satz zum Windows-Wert fehlt oder weicht ab.")
         if plattform == "win32":
-            text = WINDOWS_SATZ_MUSTER.sub(
-                f"Der Windows-Wert ({prozent2(cov.prozent)} %) stammt aus dem "
-                "lokalen Lauf mit JUnit- und\nCoverage-Bericht, der Linux-Wert "
-                "aus dem Coverage-Job der CI.", text, count=1)
+            satz = SATZ_WINDOWS.replace(WERT_PLATZHALTER, komma2(cov.prozent))
+            text = WINDOWS_SATZ_MUSTER.sub(lambda treffer: satz, text, count=1)
     return text
 
 
@@ -426,9 +437,9 @@ def pruefe_prosa(text: str, cov: Coverage | None,
     if treffer is None:
         fehler.append("Satz zum Windows-Wert fehlt oder weicht ab.")
     elif (cov is not None and plattform == "win32"
-          and treffer.group(1) != prozent2(cov.prozent)):
+          and treffer.group(1) != komma2(cov.prozent)):
         fehler.append(f"Windows-Satz nennt {treffer.group(1)} %, "
-                      f"gemessen {prozent2(cov.prozent)} %.")
+                      f"gemessen {komma2(cov.prozent)} %.")
     return fehler
 
 
@@ -447,10 +458,10 @@ def _soll_zeilen(tests: int | None, cov: Coverage | None,
              f"| Statements gesamt (`orakel/` + `scripts/`) | {zahl(cov.statements)} |"))
         label = plattform_label()
         zeilen_liste.append((f"| {label} | ",
-                             f"| {label} | **{prozent2(cov.prozent)} %** |"))
+                             f"| {label} | **{komma2(cov.prozent)} %** |"))
         zeilen_liste.append(
             ("| Coverage der vier Kernmodule zusammen | ",
-             f"| Coverage der vier Kernmodule zusammen | **{prozent2(cov.kern_prozent)} %** |"))
+             f"| Coverage der vier Kernmodule zusammen | **{komma2(cov.kern_prozent)} %** |"))
     zeilen_liste += [
         ("| Versionierte Dateien (Mess-Commit) | ",
          f"| Versionierte Dateien (Mess-Commit) | {zahl(werte['dateien'])} |"),
@@ -477,10 +488,10 @@ def _soll_zeilen_readme(tests: int | None, cov: Coverage | None,
              f"| Statements gesamt (`orakel/` + `scripts/`) | {zahl(cov.statements)} |"))
         label = plattform_label()
         zeilen_liste.append((f"| {label} | ",
-                             f"| {label} | **{prozent2(cov.prozent)} %** |"))
+                             f"| {label} | **{komma2(cov.prozent)} %** |"))
         zeilen_liste.append(
             ("| Coverage der vier Kernmodule zusammen | ",
-             f"| Coverage der vier Kernmodule zusammen | **{prozent2(cov.kern_prozent)} %** |"))
+             f"| Coverage der vier Kernmodule zusammen | **{komma2(cov.kern_prozent)} %** |"))
     zeilen_liste += [
         ("| Versionierte Dateien (Mess-Commit) | ",
          f"| Versionierte Dateien (Mess-Commit) | {zahl(werte['dateien'])} |"),
