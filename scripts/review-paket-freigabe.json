@@ -23,6 +23,10 @@
       "ziel": "dateien/.github/workflows/watchdog.yml"
     },
     {
+      "quelle": ".gitleaksignore",
+      "ziel": "dateien/.gitleaksignore"
+    },
+    {
       "quelle": ".importlinter",
       "ziel": "dateien/.importlinter"
     },
@@ -129,6 +133,10 @@
     {
       "quelle": "docs/STRATEGIE-BEFUND.md",
       "ziel": "dateien/docs/STRATEGIE-BEFUND.md"
+    },
+    {
+      "quelle": "docs/STRATEGIENSATZ-STUFE1-PRUEFPLAN.md",
+      "ziel": "dateien/docs/STRATEGIENSATZ-STUFE1-PRUEFPLAN.md"
     },
     {
       "quelle": "docs/TRANSPORT-WINDOWS.md",
@@ -1107,6 +1115,10 @@
       "ziel": "dateien/scripts/soak_vorstart.py"
     },
     {
+      "quelle": "scripts/stufe1_universum.py",
+      "ziel": "dateien/scripts/stufe1_universum.py"
+    },
+    {
       "quelle": "scripts/systemcheck.ps1",
       "ziel": "dateien/scripts/systemcheck.ps1"
     },
@@ -1125,6 +1137,10 @@
     {
       "quelle": "scripts/transport_client.py",
       "ziel": "dateien/scripts/transport_client.py"
+    },
+    {
+      "quelle": "scripts/vorschau.sh",
+      "ziel": "dateien/scripts/vorschau.sh"
     },
     {
       "quelle": "scripts/widerspruch-api-pruefung.mjs",
@@ -1545,6 +1561,10 @@
     {
       "quelle": "tests/test_strategiebericht.py",
       "ziel": "dateien/tests/test_strategiebericht.py"
+    },
+    {
+      "quelle": "tests/test_stufe1_universum.py",
+      "ziel": "dateien/tests/test_stufe1_universum.py"
     },
     {
       "quelle": "tests/test_symbol_mapping.py",
