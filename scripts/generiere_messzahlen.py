@@ -70,10 +70,17 @@ MESSZEITPUNKT_MUSTER = re.compile(
     r"^\| Messzeitpunkt \| \d{1,2}\.\d{1,2}\.\d{4}, "
     + re.escape(MESSZEITPUNKT_TEXT) + r" \|$", re.MULTILINE)
 TRENNER = r"(?:[ \t]+|\n)"
+ZEILEN_TRENNER = r"[ \t]+"
 SATZ_WINDOWS = ("Der Windows-Wert ({wert} %) stammt aus dem lokalen Lauf mit "
                 "JUnit- und\nCoverage-Bericht, der Linux-Wert aus dem "
                 "Coverage-Job der CI.")
 WERT_PLATZHALTER = "{wert}"
+SATZ_SUITE = ("| Suite | {tests} Tests, {dauer} s Wanduhrzeit "
+              "(Lauf mit Coverage) |")
+SATZ_UNTER50 = ("{anzahl} Dateien mit mindestens 40 Statements "
+                "liegen unter 50 % Coverage.")
+SATZ_FUNKTIONEN = ("{anzahl} Funktionen in `orakel/` sind mindestens "
+                   "{laenge} Zeilen lang.")
 SATZ_WINDOWS_FEHLER = "Satz zum Windows-Wert fehlt oder weicht ab."
 STAND_FEHLER = "Zeile `**Stand:**` fehlt oder weicht ab."
 MESSZEITPUNKT_FEHLER = "Zeile `| Messzeitpunkt |` fehlt oder weicht ab."
@@ -83,25 +90,56 @@ UNTER50_FEHLER = "Satz zu Dateien unter 50 % fehlt."
 FUNKTIONEN_FEHLER = "Satz zur Funktionszahl fehlt."
 
 
-def satz_muster(text: str) -> re.Pattern[str]:
-    """Baut aus dem Satztext ein Muster; ein Umbruch je Lücke ist erlaubt."""
-    kopf, rest = text.split(WERT_PLATZHALTER)
-    return re.compile(
-        TRENNER.join(re.escape(teil) for teil in kopf.split())
-        + r"([\d,]+)" + TRENNER
-        + TRENNER.join(re.escape(teil) for teil in rest.split()))
+ZAHL_MUSTER = r"(?:\d{1,3}(?:\.\d{3})+|\d+)(?:,\d{2})?"
+PLATZHALTER = re.compile(r"\{\w+\}")
+
+
+def _literal_muster(text: str, trenner: str) -> str:
+    """Escaped Textteile; jeder Leerraum erlaubt den passenden Trenner."""
+    teile: list[str] = []
+    for stueck in re.split(r"(\s+)", text):
+        if not stueck:
+            continue
+        teile.append(trenner if stueck.isspace() else re.escape(stueck))
+    return "".join(teile)
+
+
+def satz_muster(text: str,
+                trenner: str = TRENNER) -> re.Pattern[str]:
+    """Baut aus einer Vorlage ein Muster; ``trenner`` füllt jede Lücke."""
+    teile: list[str] = []
+    position = 0
+    for treffer in PLATZHALTER.finditer(text):
+        teile.append(_literal_muster(text[position:treffer.start()], trenner))
+        teile.append(f"({ZAHL_MUSTER})")
+        position = treffer.end()
+    teile.append(_literal_muster(text[position:], trenner))
+    return re.compile("".join(teile))
+
+
+def zeilen_muster(text: str) -> re.Pattern[str]:
+    """Baut aus einer Vorlage ein Muster für eine ganze Zeile."""
+    return re.compile("^" + satz_muster(text, ZEILEN_TRENNER).pattern + "$",
+                      re.MULTILINE)
+
+
+def pruefe_satz(text: str, muster: re.Pattern[str], soll: str, fehler: str,
+                meldung: str = "erwartet `{soll}`, gefunden `{gefunden}`",
+                wert_gruppe: int = 0) -> list[str]:
+    """Prüft eine Zeile gegen den Solltext und meldet jede Abweichung."""
+    treffer = muster.search(text)
+    if treffer is None:
+        return [fehler]
+    gefunden = treffer.group(wert_gruppe)
+    if gefunden != soll:
+        return [meldung.format(soll=soll, gefunden=gefunden)]
+    return []
 
 
 WINDOWS_SATZ_MUSTER = satz_muster(SATZ_WINDOWS)
-SUITE_MUSTER = re.compile(
-    r"^\| Suite \| ([\d.]+) Tests, [\d.]+,\d\d s Wanduhrzeit "
-    r"\(Lauf mit Coverage\) \|$", re.MULTILINE)
-UNTER50_MUSTER = re.compile(
-    r"^\S+ Dateien mit mindestens 40 Statements liegen unter "
-    r"50 % Coverage\.$", re.MULTILINE)
-FUNKTIONEN_MUSTER = re.compile(
-    rf"^\d+ Funktionen in `orakel/` sind mindestens "
-    rf"{MINDESTLAENGE} Zeilen lang\.$", re.MULTILINE)
+SUITE_MUSTER = zeilen_muster(SATZ_SUITE)
+UNTER50_MUSTER = zeilen_muster(SATZ_UNTER50)
+FUNKTIONEN_MUSTER = zeilen_muster(SATZ_FUNKTIONEN)
 
 
 def zahl(wert: int) -> str:
@@ -117,18 +155,14 @@ def komma2(wert: float) -> str:
 
 
 def suite_zeile(tests: int, dauer: float) -> str:
-    return (f"| Suite | {zahl(tests)} Tests, {komma2(dauer)} s "
-            "Wanduhrzeit (Lauf mit Coverage) |")
+    return SATZ_SUITE.format(tests=zahl(tests), dauer=komma2(dauer))
 
 
 def pruefe_suite(text: str, tests: int) -> list[str]:
     """Prüft die Suite-Zeile gegen die Testzahl aus dem JUnit-Bericht."""
-    treffer = SUITE_MUSTER.search(text)
-    if treffer is None:
-        return [SUITE_FEHLER]
-    if treffer.group(1) != zahl(tests):
-        return [f"Suite nennt {treffer.group(1)} Tests, gemessen {zahl(tests)}."]
-    return []
+    return pruefe_satz(
+        text, SUITE_MUSTER, zahl(tests), SUITE_FEHLER,
+        "Suite nennt {gefunden} Tests, gemessen {soll}.", wert_gruppe=1)
 
 
 def datum_lang(tag: date) -> str:
@@ -332,19 +366,13 @@ def anzahl_lange(funktionen: list[Funktion]) -> int:
 
 
 def funktionen_satz(anzahl: int) -> str:
-    return (f"{anzahl} Funktionen in `orakel/` sind mindestens "
-            f"{MINDESTLAENGE} Zeilen lang.")
+    return SATZ_FUNKTIONEN.format(anzahl=anzahl, laenge=MINDESTLAENGE)
 
 
 def pruefe_funktionen(text: str, anzahl: int) -> list[str]:
     """Prüft den Satz zur Zahl der langen Funktionen."""
-    satz = funktionen_satz(anzahl)
-    treffer = FUNKTIONEN_MUSTER.search(text)
-    if treffer is None:
-        return [FUNKTIONEN_FEHLER]
-    if treffer.group(0) != satz:
-        return [f"erwartet `{satz}`, gefunden `{treffer.group(0)}`"]
-    return []
+    return pruefe_satz(text, FUNKTIONEN_MUSTER, funktionen_satz(anzahl),
+                       FUNKTIONEN_FEHLER)
 
 
 def ersetze_zeile(text: str, praefix: str, neu: str) -> str:
@@ -447,19 +475,13 @@ def unter50_anzahl(cov: Coverage) -> int:
 
 
 def unter50_satz(anzahl: int) -> str:
-    return (f"{anzahl} Dateien mit mindestens 40 Statements "
-            "liegen unter 50 % Coverage.")
+    return SATZ_UNTER50.format(anzahl=anzahl)
 
 
 def pruefe_unter50(text: str, anzahl: int) -> list[str]:
     """Prüft den Satz zu den Dateien unter 50 % Coverage."""
-    satz = unter50_satz(anzahl)
-    treffer = UNTER50_MUSTER.search(text)
-    if treffer is None:
-        return [UNTER50_FEHLER]
-    if treffer.group(0) != satz:
-        return [f"erwartet `{satz}`, gefunden `{treffer.group(0)}`"]
-    return []
+    return pruefe_satz(text, UNTER50_MUSTER, unter50_satz(anzahl),
+                       UNTER50_FEHLER)
 
 
 def schreibe_prosa(text: str, cov: Coverage | None, tag: date,

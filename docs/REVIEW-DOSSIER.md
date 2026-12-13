@@ -433,7 +433,7 @@ Details: [ARCHITEKTUR-KERN.md](ARCHITEKTUR-KERN.md).
 | Python | 3.12.10 im lokalen `.venv` |
 | CPUs | 14 |
 | Messzeitpunkt | 13.12.2026, Windows lokal; Linux aus dem Coverage-Job der CI |
-| Suite | 1.367 Tests, 297,12 s Wanduhrzeit (Lauf mit Coverage) |
+| Suite | 1.368 Tests, 300,80 s Wanduhrzeit (Lauf mit Coverage) |
 | Datenbank | SQLite, WAL, ein schreibender Prozess |
 
 Die Laufzeit ist maschinen- und cacheabhängig. Sie ist keine Zusage für CI
@@ -449,16 +449,16 @@ aus dem Coverage-Job der CI. Coverage zählt Statements, nicht Verhalten.
 
 | Kennzahl | Wert |
 |---|---|
-| Tests | **1.367 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
+| Tests | **1.368 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
 | Testdateien | 105 |
-| Statements gesamt (`orakel/` + `scripts/`) | 21.579 |
-| Coverage gesamt (Linux/CI) | **81,12 %** |
-| Coverage gesamt (Windows/lokal) | **81,16 %** |
+| Statements gesamt (`orakel/` + `scripts/`) | 21.591 |
+| Coverage gesamt (Linux/CI) | **81,13 %** |
+| Coverage gesamt (Windows/lokal) | **81,17 %** |
 | Coverage der vier Kernmodule zusammen | **93,76 %** |
 | CI-Untergrenze Kern | 85 % |
 | Skip-/Xfail-Marker in Tests | 0 |
 
-Der Windows-Wert (81,16 %) stammt aus dem lokalen Lauf mit JUnit- und
+Der Windows-Wert (81,17 %) stammt aus dem lokalen Lauf mit JUnit- und
 Coverage-Bericht, der Linux-Wert aus dem Coverage-Job der CI. Die kleine
 Differenz ist plattformbedingt und selbst ein Prüfpunkt; geprüft wird der
 zur Laufzeit passende Wert.
@@ -487,7 +487,7 @@ Niedrige Coverage außerhalb des Kerns (nur Dateien ab 40 Statements):
 | `orakel/nexus/__main__.py` | 59,0 % | 178 | 73 |
 | `orakel/sekretariat.py` | 60,8 % | 457 | 179 |
 | `scripts/baue_review_paket.py` | 60,8 % | 773 | 303 |
-| `scripts/generiere_messzahlen.py` | 60,9 % | 435 | 170 |
+| `scripts/generiere_messzahlen.py` | 62,0 % | 447 | 170 |
 | `scripts/nexus_claim_baseline.py` | 67,2 % | 195 | 64 |
 | `orakel/company/handlers.py` | 68,7 % | 246 | 77 |
 | `orakel/__main__.py` | 70,3 % | 1059 | 314 |
@@ -496,7 +496,6 @@ Niedrige Coverage außerhalb des Kerns (nur Dateien ab 40 Statements):
 | `scripts/soak_monitor.py` | 74,6 % | 276 | 70 |
 | `scripts/transport_client.py` | 76,7 % | 970 | 226 |
 | `orakel/spider.py` | 80,7 % | 384 | 74 |
-| `orakel/paper_diagnose.py` | 81,5 % | 314 | 58 |
 | `scripts/pruefe_doku_drift.py` | 84,8 % | 395 | 60 |
 
 Die Tabelle nennt alle Dateien ab 40 Statements unter 61 % Coverage sowie
@@ -535,7 +534,7 @@ Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
 |---|---|
 | Versionierte Dateien (Mess-Commit) | 426 |
 | Python-Dateien | 216 |
-| Python-Zeilen | 67.568 |
+| Python-Zeilen | 67.595 |
 | Testdateien | 105 |
 | JavaScript-Dateien (`.js`) / ES-Module (`.mjs`) | 26 / 16 |
 | CSS / HTML | 10 / 11 (von den 11 HTML-Dateien sind 10 Test-Fixtures unter `tests/fixtures/crawler_site/`; Anwendungscode ist nur `orakel/web/static/index.html`) |
