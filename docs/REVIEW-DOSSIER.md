@@ -443,10 +443,10 @@ oder Produktion.
 
 ## 4. Gemessene Fakten
 
-Alle Werte wurden am 11.12.2026 mit den Befehlen aus Abschnitt 8 auf dem
-Arbeitsstand dieses Pull Requests erhoben. Der Windows-Wert stammt aus dem
-lokalen Lauf mit JUnit- und Coverage-Bericht; der Linux-Wert aus dem
-Coverage-Job der CI. Coverage zählt Statements, nicht Verhalten.
+Alle Werte wurden am 13.12.2026 mit den Befehlen aus Abschnitt 8 erhoben.
+Der Windows-Wert stammt aus dem lokalen Lauf mit JUnit- und Coverage-
+Bericht, der Linux-Wert aus dem CI-Artefakt zu `58d1885`. Coverage zählt
+Statements, nicht Verhalten.
 
 ### 4.1 Tests und Coverage
 
