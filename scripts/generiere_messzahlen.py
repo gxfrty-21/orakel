@@ -56,8 +56,12 @@ REGEL_NEU_ALT = (
     "die zehn Dateien ab 61 % mit den meisten fehlenden Zeilen."
 )
 
-ROW3 = re.compile(r"^\| `([^`]+)` \| ([\d,]+) % \| (\d+) \|$")
-ROW4 = re.compile(r"^\| `([^`]+)` \| ([\d,]+) % \| (\d+) \| (\d+) \|$")
+ROW3 = re.compile(
+    r"^\| `(?P<pfad>[^`]+)` \| (?P<wert>[\d,]+) % \| "
+    r"(?P<statements>\d+) \|$")
+ROW4 = re.compile(
+    r"^\| `(?P<pfad>[^`]+)` \| (?P<wert>[\d,]+) % \| "
+    r"(?P<statements>\d+) \| (?P<fehlt>\d+) \|$")
 
 MONATE = ("Januar", "Februar", "März", "April", "Mai", "Juni", "Juli",
           "August", "September", "Oktober", "November", "Dezember")
@@ -434,9 +438,9 @@ def pruefe_coverage_block(text: str, kopf: str,
         treffer = muster.match(zeile)
         if treffer is None:
             continue
-        pfad = treffer.group(1)
-        wert = float(treffer.group(2).replace(",", "."))
-        statements = int(treffer.group(3))
+        pfad = treffer.group("pfad")
+        wert = float(treffer.group("wert").replace(",", "."))
+        statements = int(treffer.group("statements"))
         werte.append((pfad, wert))
         if pfad not in soll_map:
             fehler.append(f"{pfad}: nicht in der Messung")
