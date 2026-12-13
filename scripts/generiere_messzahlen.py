@@ -32,6 +32,9 @@ README = WURZEL / "README.md"
 KERN = ("paper", "risk", "backtest", "judge")
 SCHWELLE = 61.0
 OBERGRENZE = 86.0
+# Plattformbedingte Zeilen: Am 13.12.2026 lag die grösste Abweichung zwischen
+# Windows und Linux bei fünf Zeilen (orakel/arbeiter_lock.py: 18 zu 23).
+TOLERANZ_FEHLT = 5
 TOP_DATEIEN = 13
 TOPFUNKTIONEN = 7
 MINDESTLAENGE = 80
@@ -427,11 +430,13 @@ def pruefe_block(text: str, kopf: str, block: str) -> list[str]:
 
 def pruefe_coverage_block(text: str, kopf: str,
                           soll: list[tuple[str, float, int, int]],
-                          toleranz: float) -> list[str]:
-    """Vergleicht Zeilen einer Coverage-Tabelle; Prozentwerte mit Toleranz."""
+                          toleranz: float,
+                          toleranz_fehlt: int = TOLERANZ_FEHLT) -> list[str]:
+    """Vergleicht Zeilen einer Coverage-Tabelle; Werte mit Toleranz."""
     zeilen_liste, start, ende = _bereich(text, kopf)
     muster = ROW4 if kopf == NIEDRIG_KOPF else ROW3
-    soll_map = {eintrag[0]: (eintrag[1], eintrag[2]) for eintrag in soll}
+    soll_map = {eintrag[0]: (eintrag[1], eintrag[2], eintrag[3])
+                for eintrag in soll}
     fehler: list[str] = []
     werte: list[tuple[str, float]] = []
     for zeile in zeilen_liste[start + 2:ende]:
@@ -445,9 +450,14 @@ def pruefe_coverage_block(text: str, kopf: str,
         if pfad not in soll_map:
             fehler.append(f"{pfad}: nicht in der Messung")
             continue
-        soll_wert, soll_statements = soll_map[pfad]
+        soll_wert, soll_statements, soll_fehlt = soll_map[pfad]
         if statements != soll_statements:
             fehler.append(f"{pfad}: {statements} Statements, gemessen {soll_statements}")
+        if kopf == NIEDRIG_KOPF:
+            fehlt = int(treffer.group("fehlt"))
+            if abs(fehlt - soll_fehlt) > toleranz_fehlt:
+                fehler.append(f"{pfad}: {fehlt} fehlende Zeilen, "
+                              f"gemessen {soll_fehlt}")
         if abs(wert - soll_wert) > toleranz:
             fehler.append(f"{pfad}: {prozent1(wert)} %, gemessen {prozent1(soll_wert)} %")
     if kopf == NIEDRIG_KOPF:

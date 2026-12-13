@@ -83,6 +83,18 @@ def test_coverage_tabelle_mit_toleranz():
     assert modul.pruefe_coverage_block(text, modul.NIEDRIG_KOPF, soll, 0.5)
 
 
+def test_prueft_fehlende_zeilen_mit_toleranz():
+    text = ("| Datei | Coverage | Statements | fehlende Zeilen |\n"
+            "|---|---:|---:|---:|\n"
+            "| `a.py` | 50,0 % | 100 | 53 |")
+    soll = [("a.py", 50.0, 100, 50)]
+
+    assert modul.pruefe_coverage_block(text, modul.NIEDRIG_KOPF, soll, 2.0) == []
+    fehler = modul.pruefe_coverage_block(
+        text, modul.NIEDRIG_KOPF, soll, 2.0, toleranz_fehlt=2)
+    assert fehler == ["a.py: 53 fehlende Zeilen, gemessen 50"]
+
+
 def test_meldet_unsortierte_coverage_tabelle():
     text = ("| Datei | Coverage | Statements | fehlende Zeilen |\n"
             "|---|---:|---:|---:|\n"
