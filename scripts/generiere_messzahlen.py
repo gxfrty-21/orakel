@@ -74,6 +74,7 @@ SATZ_WINDOWS = ("Der Windows-Wert ({wert} %) stammt aus dem lokalen Lauf mit "
                 "JUnit- und\nCoverage-Bericht, der Linux-Wert aus dem "
                 "Coverage-Job der CI.")
 WERT_PLATZHALTER = "{wert}"
+SATZ_WINDOWS_FEHLER = "Satz zum Windows-Wert fehlt oder weicht ab."
 
 
 def satz_muster(text: str) -> re.Pattern[str]:
@@ -421,7 +422,7 @@ def schreibe_prosa(text: str, cov: Coverage | None, tag: date,
     text = MESSZEITPUNKT_MUSTER.sub(zeit, text, count=1)
     if cov is not None:
         if WINDOWS_SATZ_MUSTER.search(text) is None:
-            raise ValueError("Satz zum Windows-Wert fehlt oder weicht ab.")
+            raise ValueError(SATZ_WINDOWS_FEHLER)
         if plattform == "win32":
             satz = SATZ_WINDOWS.replace(WERT_PLATZHALTER, komma2(cov.prozent))
             text = WINDOWS_SATZ_MUSTER.sub(lambda treffer: satz, text, count=1)
@@ -439,7 +440,7 @@ def pruefe_prosa(text: str, cov: Coverage | None,
         fehler.append("Zeile `| Messzeitpunkt |` fehlt oder weicht ab.")
     treffer = WINDOWS_SATZ_MUSTER.search(text)
     if treffer is None:
-        fehler.append("Satz zum Windows-Wert fehlt oder weicht ab.")
+        fehler.append(SATZ_WINDOWS_FEHLER)
     elif (cov is not None and plattform == "win32"
           and treffer.group(1) != komma2(cov.prozent)):
         fehler.append(f"Windows-Satz nennt {treffer.group(1)} %, "
