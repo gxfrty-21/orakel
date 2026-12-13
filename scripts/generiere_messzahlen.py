@@ -110,8 +110,9 @@ def satz_muster(text: str,
     teile: list[str] = []
     position = 0
     for treffer in PLATZHALTER.finditer(text):
+        name = treffer.group(0)[1:-1]
         teile.append(_literal_muster(text[position:treffer.start()], trenner))
-        teile.append(f"({ZAHL_MUSTER})")
+        teile.append(f"(?P<{name}>{ZAHL_MUSTER})")
         position = treffer.end()
     teile.append(_literal_muster(text[position:], trenner))
     return re.compile("".join(teile))
@@ -125,7 +126,7 @@ def zeilen_muster(text: str) -> re.Pattern[str]:
 
 def pruefe_satz(text: str, muster: re.Pattern[str], soll: str, fehler: str,
                 meldung: str = "erwartet `{soll}`, gefunden `{gefunden}`",
-                wert_gruppe: int = 0) -> list[str]:
+                wert_gruppe: int | str = 0) -> list[str]:
     """Prüft eine Zeile gegen den Solltext und meldet jede Abweichung."""
     treffer = muster.search(text)
     if treffer is None:
@@ -162,7 +163,7 @@ def pruefe_suite(text: str, tests: int) -> list[str]:
     """Prüft die Suite-Zeile gegen die Testzahl aus dem JUnit-Bericht."""
     return pruefe_satz(
         text, SUITE_MUSTER, zahl(tests), SUITE_FEHLER,
-        "Suite nennt {gefunden} Tests, gemessen {soll}.", wert_gruppe=1)
+        "Suite nennt {gefunden} Tests, gemessen {soll}.", wert_gruppe="tests")
 
 
 def datum_lang(tag: date) -> str:

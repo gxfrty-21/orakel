@@ -224,7 +224,11 @@ def test_schreibt_suite_zeile():
 
 def test_prueft_suite_zeile():
     zeile = modul.suite_zeile(1364, 310.32)
+    treffer = modul.SUITE_MUSTER.search(zeile)
 
+    assert treffer is not None
+    assert treffer.group("tests") == "1.364"
+    assert treffer.group("dauer") == "310,32"
     assert modul.pruefe_suite(zeile, 1364) == []
     assert modul.pruefe_suite(zeile, 1365) == [
         "Suite nennt 1.364 Tests, gemessen 1.365."]
