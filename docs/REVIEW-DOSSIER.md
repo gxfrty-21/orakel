@@ -362,7 +362,7 @@ belegte Kandidatenliste, keine feststehende Wahrheit. Prüfe sie gegen den Code.
 > Keine Order, kein Stop, keine Menge, keine Auswahl und keine Risikogrenze
 > ändert sich. Lokal unter Windows gemessen: 1.248 bestandene Tests, 19.853
 > Statements, 81,02 % Coverage, 93,74 % in den vier Kernmodulen, 62.750
-> Python-Zeilen und 404 versionierte Dateien (203 Python-, 99 Testdateien).
+> Python-Zeilen und 406 versionierte Dateien (203 Python-, 99 Testdateien).
 > Im Linux-CI gemessen: 81,00 % Coverage.
 
 ## 0. Auftrag an die reviewende KI
@@ -455,19 +455,21 @@ Coverage-Job von PR #390. Coverage zählt Statements, nicht Verhalten.
 
 | Kennzahl | Wert |
 |---|---|
-| Tests | **1.248 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
-| Testdateien | 99 |
-| Statements gesamt (`orakel/` + `scripts/`) | 19.853 |
-| Coverage gesamt (Linux/CI) | **81,00 %** |
-| Coverage gesamt (Windows/lokal) | **81,02 %** |
+| Tests | **1.263 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
+| Testdateien | 100 |
+| Statements gesamt (`orakel/` + `scripts/`) | 20.068 |
+| Coverage gesamt (Linux/CI) | **81,14 %** |
+| Coverage gesamt (Windows/lokal) | **81,16 %** |
 | Coverage der vier Kernmodule zusammen | **93,74 %** |
 | CI-Untergrenze Kern | 85 % |
 | Skip-/Xfail-Marker in Tests | 0 |
 
-Die Linux-Coverage ist im CI gemessen (81,00 %, Coverage-Job von PR #390),
-der Windows-Wert lokal auf dem aktuellen Arbeitsstand (81,02 %). Die kleine
-Differenz ist plattformbedingt und selbst ein Prüfpunkt; geprüft wird der zur
-Laufzeit passende Wert.
+Der Windows-Wert (81,16 %) stammt aus dem lokalen Lauf mit JUnit- und
+Coverage-Bericht auf diesem Branch. Der Linux-Wert (81,14 %) ist aus dem
+letzten CI-Wert und den gemessenen 13 fehlenden Statements des neuen Filters
+gerechnet; der nächste Coverage-Job bestätigt ihn. Die kleine Differenz ist
+plattformbedingt und selbst ein Prüfpunkt; geprüft wird der zur Laufzeit
+passende Wert.
 
 Kernmodule im Einzelnen:
 
@@ -508,7 +510,10 @@ Drei Dateien mit mindestens 40 Statements liegen unter 50 % Coverage.
 |---|---|
 | `ruff check .` | **All checks passed** (Exit 0) |
 | `mypy` | **Success: no issues found in 7 source files** (Exit 0) |
-| Doku-Prüfung | **OK**: 45 Dateien inkl. diesem Dossier, 131 relative Links, 10 Ankerlinks, 321 Backtick-Pfade, 12 datierte Dokumente ohne Pfadprüfung, 0 Befunde |
+| Doku-Prüfung | **OK**: 45 Dateien inkl. diesem Dossier, 131 relative Links, 10 Ankerlinks, 326 Backtick-Pfade, 12 datierte Dokumente ohne Pfadprüfung, 0 Befunde |
+| `gitleaks detect --redact=100` | **No leaks found** (584 Commits, Ausgabe redigiert) |
+| `pip-audit -r requirements-dev.txt` | **No known vulnerabilities found** |
+| `npm audit` | **0 vulnerabilities** |
 | `git diff --check` | Exit 0 |
 
 Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
@@ -521,21 +526,24 @@ Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
   Module in `orakel/`, 4 Soak-Skripte, `tests/**`) sowie 134
   `noqa`-Kommentare. Neue blinde Fänge außerhalb der Liste lassen die CI
   scheitern; der Altbestand bleibt erlaubt.
-- Es gibt keine Abhängigkeitsprüfung (`pip-audit` oder vergleichbar). Das
-  steht selbst in [QUALITAET.md](QUALITAET.md).
+- Die CI prüft die gesperrten Python-Abhängigkeiten mit `pip-audit==2.10.1`
+  und die npm-Prüfwerkzeuge unter `scripts/` mit `npm audit`. Gitleaks scannt
+  die vollständige Git-Historie und redigiert seine Ausgabe; die fünf
+  historischen Test-/Doku-Platzhalter sind in `.gitleaksignore` dokumentiert.
+  Siehe [QUALITAET.md](QUALITAET.md).
 
 ### 4.3 Struktur und Größe
 
 | Kennzahl | Wert |
 |---|---|
-| Versionierte Dateien (Mess-Commit) | 404 |
-| Python-Dateien | 203 |
-| Python-Zeilen | 62.750 |
-| Testdateien | 99 |
+| Versionierte Dateien (Mess-Commit) | 409 |
+| Python-Dateien | 205 |
+| Python-Zeilen | 63.610 |
+| Testdateien | 100 |
 | JavaScript-Dateien (`.js`) / ES-Module (`.mjs`) | 26 / 16 |
 | CSS / HTML | 10 / 11 (von den 11 HTML-Dateien sind 10 Test-Fixtures unter `tests/fixtures/crawler_site/`; Anwendungscode ist nur `orakel/web/static/index.html`) |
 | SQL-Migrationen | 42 (21 hoch, 21 zurück) |
-| Markdown-Dateien (Mess-Commit) | 45 |
+| Markdown-Dateien (Mess-Commit) | 46 |
 
 Der pytest-Job vergleicht die Zeilen zu Python-, Test- und
 JavaScript-Dateien sowie Python-Zeilen und versionierten Dateien mit
@@ -761,8 +769,9 @@ Realbetrieb.
 
 ### 6.7 Lieferkette und Abhängigkeiten
 
-**Befund:** Die Abhängigkeiten sind exakt gepinnt, aber es gibt keine
-automatisierte Schwachstellenprüfung. Das steht offen in
+**Befund:** Die Abhängigkeiten sind exakt gepinnt; die CI prüft die Python-
+und npm-Abhängigkeiten mit `pip-audit` und `npm audit`. Container-Images und
+Betriebssystem-Pakete bleiben ungeprüft. Details stehen in
 [QUALITAET.md](QUALITAET.md).
 
 **Konkrete Prüffragen:**
@@ -849,7 +858,7 @@ Diese Punkte konnte oder sollte dieses Dossier nicht belegen:
 - **Keine Safari-/iPad-Hardware:** Chromium- und WebKit-Emulation sind kein
   Ersatz; die Checkliste bleibt offen.
 - **Keine Produktionslast:** Alle Performancewerte sind synthetisch.
-- **Keine Schwachstellenprüfung der Abhängigkeiten.**
+- **Keine Prüfung von Container-Images und Betriebssystem-Paketen.**
 - **Keine Aussage über Strategiequalität:** Das Dossier bewertet Technik und
   Evidenz, nicht Rentabilität. Der Strategie-Nachweis ist ein eigenes,
   offenes Ziel ([ARCHITEKTUR-KERN.md](ARCHITEKTUR-KERN.md), Abschnitt
