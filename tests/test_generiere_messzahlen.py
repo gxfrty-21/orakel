@@ -2,7 +2,10 @@ from __future__ import annotations
 
 import importlib.util
 import sys
+from datetime import date
 from pathlib import Path
+
+import pytest
 
 PFAD = Path(__file__).resolve().parents[1] / "scripts" / "generiere_messzahlen.py"
 _spezifikation = importlib.util.spec_from_file_location("generiere_messzahlen", PFAD)
@@ -112,3 +115,57 @@ def test_messzahlen_nennen_markdown_zahl():
 
     assert zeilen["| Markdown-Dateien (Mess-Commit) | "] == (
         "| Markdown-Dateien (Mess-Commit) | 2 |")
+
+
+def _prosa() -> str:
+    return ("**Stand:** 13. Dezember 2026, Windows-Messstand lokal; der "
+            "Linux-Wert kommt aus dem Coverage-Job der CI.\n"
+            "| Messzeitpunkt | 13.12.2026, Windows lokal; Linux aus dem "
+            "Coverage-Job der CI |\n"
+            "Der Windows-Wert (80,99 %) stammt aus dem lokalen Lauf mit "
+            "JUnit- und\nCoverage-Bericht, der Linux-Wert aus dem "
+            "Coverage-Job der CI.\n")
+
+
+def test_formatiert_datum():
+    tag = date(2026, 3, 1)
+
+    assert modul.datum_lang(tag) == "1. März 2026"
+    assert modul.datum_kurz(tag) == "01.03.2026"
+
+
+def test_prueft_prosa_ohne_coverage():
+    assert modul.pruefe_prosa(_prosa(), None) == []
+
+    assert modul.pruefe_prosa(_prosa().replace("Windows-Messstand", "Stand"),
+                              None)
+
+
+def test_prueft_windows_satz():
+    cov = modul.Coverage(100, 80.99, 90.0, {})
+
+    assert modul.pruefe_prosa(_prosa(), cov, "win32") == []
+    falsch = _prosa().replace("80,99 %", "81,00 %")
+    fehler = modul.pruefe_prosa(falsch, cov, "win32")
+    assert any("80,99" in meldung for meldung in fehler)
+    assert modul.pruefe_prosa(falsch, cov, "linux") == []
+
+
+def test_schreibt_prosa():
+    cov = modul.Coverage(100, 80.99, 90.0, {})
+
+    neu = modul.schreibe_prosa(_prosa(), cov, date(2027, 1, 2))
+
+    assert "**Stand:** 2. Januar 2027, Windows-Messstand lokal" in neu
+    assert "| Messzeitpunkt | 02.01.2027, Windows lokal" in neu
+    with pytest.raises(ValueError):
+        modul.schreibe_prosa("kein Dossier", cov, date(2027, 1, 2))
+
+
+def test_schreibt_windows_satz_nur_auf_windows():
+    cov = modul.Coverage(100, 80.95, 90.0, {})
+
+    text = modul.schreibe_prosa(_prosa(), cov, date(2027, 1, 2), "linux")
+
+    assert "Der Windows-Wert (80,99 %) stammt" in text
+    assert "80,95 %" not in text

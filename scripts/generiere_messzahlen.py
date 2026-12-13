@@ -8,6 +8,8 @@ schreibt es die gemessenen Werte neu.
 
 Erzeugt werden die Kopfzahlen, die Kernmodul-Tabelle, die Tabelle der
 niedrigen Coverage, die größten Python-Dateien und die längsten Funktionen.
+Dazu kommen die Stand-Zeile, der Messzeitpunkt und der Windows-Satz in
+Abschnitt 4.1.
 """
 from __future__ import annotations
 
@@ -19,6 +21,7 @@ import subprocess
 import sys
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass
+from datetime import date
 from pathlib import Path
 
 WURZEL = Path(__file__).resolve().parents[1]
@@ -55,6 +58,21 @@ REGEL_NEU_ALT = (
 ROW3 = re.compile(r"^\| `([^`]+)` \| ([\d,]+) % \| (\d+) \|$")
 ROW4 = re.compile(r"^\| `([^`]+)` \| ([\d,]+) % \| (\d+) \| (\d+) \|$")
 
+MONATE = ("Januar", "Februar", "März", "April", "Mai", "Juni", "Juli",
+          "August", "September", "Oktober", "November", "Dezember")
+STAND_TEXT = "Windows-Messstand lokal; der Linux-Wert kommt aus dem Coverage-Job der CI."
+MESSZEITPUNKT_TEXT = "Windows lokal; Linux aus dem Coverage-Job der CI"
+STAND_MUSTER = re.compile(
+    r"^\*\*Stand:\*\* \d{1,2}\. [A-ZÄÖÜ][a-zäöü]+ \d{4}, "
+    + re.escape(STAND_TEXT) + r"$", re.MULTILINE)
+MESSZEITPUNKT_MUSTER = re.compile(
+    r"^\| Messzeitpunkt \| \d{1,2}\.\d{1,2}\.\d{4}, "
+    + re.escape(MESSZEITPUNKT_TEXT) + r" \|$", re.MULTILINE)
+WINDOWS_SATZ_MUSTER = re.compile(
+    r"Der Windows-Wert \(([\d,]+) %\) stammt aus dem lokalen Lauf mit "
+    r"JUnit- und\nCoverage-Bericht, der Linux-Wert aus dem Coverage-Job "
+    r"der CI\.")
+
 
 def zahl(wert: int) -> str:
     return f"{wert:,}".replace(",", ".")
@@ -66,6 +84,14 @@ def prozent1(wert: float) -> str:
 
 def prozent2(wert: float) -> str:
     return f"{wert:.2f}".replace(".", ",")
+
+
+def datum_lang(tag: date) -> str:
+    return f"{tag.day}. {MONATE[tag.month - 1]} {tag.year}"
+
+
+def datum_kurz(tag: date) -> str:
+    return f"{tag.day:02d}.{tag.month:02d}.{tag.year}"
 
 
 def plattform_label() -> str:
@@ -343,6 +369,48 @@ def unter50_anzahl(cov: Coverage) -> int:
                and float(summary.get("percent_covered") or 0.0) < 50.0)
 
 
+def schreibe_prosa(text: str, cov: Coverage | None, tag: date,
+                   plattform: str | None = None) -> str:
+    """Setzt Stand-Zeile, Messzeitpunkt und den Windows-Satz auf den Messlauf."""
+    plattform = sys.platform if plattform is None else plattform
+    if STAND_MUSTER.search(text) is None:
+        raise ValueError("Zeile `**Stand:**` fehlt oder weicht ab.")
+    stand = f"**Stand:** {datum_lang(tag)}, {STAND_TEXT}"
+    text = STAND_MUSTER.sub(stand, text, count=1)
+    if MESSZEITPUNKT_MUSTER.search(text) is None:
+        raise ValueError("Zeile `| Messzeitpunkt |` fehlt oder weicht ab.")
+    zeit = f"| Messzeitpunkt | {datum_kurz(tag)}, {MESSZEITPUNKT_TEXT} |"
+    text = MESSZEITPUNKT_MUSTER.sub(zeit, text, count=1)
+    if cov is not None:
+        if WINDOWS_SATZ_MUSTER.search(text) is None:
+            raise ValueError("Satz zum Windows-Wert fehlt oder weicht ab.")
+        if plattform == "win32":
+            text = WINDOWS_SATZ_MUSTER.sub(
+                f"Der Windows-Wert ({prozent2(cov.prozent)} %) stammt aus dem "
+                "lokalen Lauf mit JUnit- und\nCoverage-Bericht, der Linux-Wert "
+                "aus dem Coverage-Job der CI.", text, count=1)
+    return text
+
+
+def pruefe_prosa(text: str, cov: Coverage | None,
+                 plattform: str | None = None) -> list[str]:
+    """Prüft Stand-Zeile, Messzeitpunkt und Windows-Satz."""
+    plattform = sys.platform if plattform is None else plattform
+    fehler: list[str] = []
+    if STAND_MUSTER.search(text) is None:
+        fehler.append("Zeile `**Stand:**` fehlt oder weicht ab.")
+    if MESSZEITPUNKT_MUSTER.search(text) is None:
+        fehler.append("Zeile `| Messzeitpunkt |` fehlt oder weicht ab.")
+    treffer = WINDOWS_SATZ_MUSTER.search(text)
+    if treffer is None:
+        fehler.append("Satz zum Windows-Wert fehlt oder weicht ab.")
+    elif (cov is not None and plattform == "win32"
+          and treffer.group(1) != prozent2(cov.prozent)):
+        fehler.append(f"Windows-Satz nennt {treffer.group(1)} %, "
+                      f"gemessen {prozent2(cov.prozent)} %.")
+    return fehler
+
+
 def _soll_zeilen(tests: int | None, cov: Coverage | None,
                  werte: dict[str, int]) -> list[tuple[str, str]]:
     zeilen_liste: list[tuple[str, str]] = []
@@ -490,6 +558,11 @@ def main(argv: list[str] | None = None) -> int:
                 elif treffer.group(1) != zahl(tests):
                     fehler.append(f"Dossier: Suite nennt {treffer.group(1)} Tests, "
                                   f"gemessen {zahl(tests)}.")
+            if args.schreiben:
+                neu = schreibe_prosa(neu, cov, date.today())
+            else:
+                fehler += [f"Dossier: {meldung}"
+                           for meldung in pruefe_prosa(text, cov)]
             anzahl = anzahl_lange(funktionen)
             satz = (f"{anzahl} Funktionen in `orakel/` sind mindestens "
                     f"{MINDESTLAENGE} Zeilen lang.")
