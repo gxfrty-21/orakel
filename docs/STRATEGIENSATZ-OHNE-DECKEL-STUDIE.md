@@ -17,7 +17,7 @@ Halten, beide auf INTC. Projektregeln, Paper-Sperre und
 - **Aktiv bleiben:** 1 % Risiko je Trade, 10 % Mindestbargeld, 100 %
   Brutto-Deckel, alle Richter-Gates, dieselben Kosten und derselbe Kostentest
   1×/2×/4×/8×.
-- **Befehl (Skript nicht versioniert):**
+- **Befehl (Skript versioniert):**
   `PYTHONUTF8=1 .venv/Scripts/python.exe scripts/strategiensatz_pruefung.py --positionsdeckel-pct 100`
 - **Ergebnisdateien:** `artifacts/strategiensatz-deckel-100/strategiensatz-pruefung.json`
   und `.md` (nicht versioniert).
