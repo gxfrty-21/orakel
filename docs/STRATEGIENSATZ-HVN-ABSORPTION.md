@@ -122,6 +122,7 @@ verlangen. Das ist mit der Vorgabe „Richter unverändert“ nicht vereinbar.
 | `touch_fenster` | 20 | Fenster für die Heatmap |
 | `min_touches` | 2 | minimale Zonen-Berührungen |
 | `stop_puffer_atr` | 0.25 | Stop-Puffer |
+| `zonen_puffer_atr` | 0.25 | Puffer über der Zonenoberkante (fest im Code) |
 | `tp_r` | 2.0 | Ziel als R-Vielfaches |
 | `max_hold` | 24 | maximale Haltedauer |
 
@@ -132,6 +133,9 @@ Das sind **6 Kombinationen** aus 3 Profilfenstern × 2 Volumenspikes. Die
 
 - 8 H1-Symbole: AAPL, AMD, AMZN, CSCO, INTC, IWM, JPM, KO.
 - Derselbe Walk-Forward-/Holdout-Split wie im H1-Strategiensatz.
+- Der Holdout dieser 8 Werte ist verbraucht, wie im
+  [Prüfplan](STRATEGIENSATZ-STUFE1-PRUEFPLAN.md) festgehalten. Die Zahlen
+  sind deshalb keine frische Evidenz.
 - `max_position_pct` aus der unveränderten `config.toml` (20 %).
 - Kostenstufen 1×, 2×, 4×, 8×.
 - Richter, Gates und Schwellen unverändert; `order_freigabe = false`.
