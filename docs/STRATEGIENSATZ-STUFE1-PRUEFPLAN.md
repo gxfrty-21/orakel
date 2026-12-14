@@ -7,7 +7,7 @@ Mindestgrösse, kein Signifikanztest.
 
 ## 1. Zweck und Grenzen
 
-Die Frage: Hat eine der 7 H1-Strategien auf dem Stufe-1-Universum einen
+Die Frage: Hat eine der 8 H1-Strategien auf dem Stufe-1-Universum einen
 Vorteil, der die Gates des Richters besteht? Der Holdout der 8 alten Werte ist
 verbraucht. Er wurde mehrfach geöffnet: für den Level-Reentry-Bericht, den
 [Hauptbericht](STRATEGIENSATZ-H1-PRUEFUNG.md), die
@@ -51,7 +51,7 @@ Die Werte stehen in `config.toml` (`[validierung]`) und im Richter
   versiegelten Fenster (rund ein Jahr). Symbole darunter laufen nur beschreibend
   mit. Begründung: 8.000 Kerzen bieten Raum für fünf Walk-Forward-Fenster mit je
   mindestens 50 Kerzen und für die 25 geforderten Walk-Forward-Trades. 1.500
-  Kerzen reichen bei einem Median der Haltedauer von rund 27 Kerzen (34
+  Kerzen reichen bei einem Median der Haltedauer von rund 27 Kerzen (40
   Kandidaten des Hauptberichts) für weit mehr als die 10 geforderten
   Holdout-Trades.
 - **Ausgeschlossen:** AAPL, AMD, AMZN, CSCO, INTC, IWM, JPM, KO. Ihr Fenster ab
@@ -108,7 +108,7 @@ Die Gates bleiben dabei unverändert.
 
 ## 5. Mehrfachtests
 
-Bei 7 Strategien und mehreren Tausend Symbolen entstehen sehr viele Tests. Ohne
+Bei 8 Strategien und mehreren Tausend Symbolen entstehen sehr viele Tests. Ohne
 Vorabregel wäre jeder Treffer verdächtig.
 
 - **Bestätigung nur auf B**, nur für die eingefrorene Liste. Kein Nachrücken,
@@ -122,7 +122,7 @@ Vorabregel wäre jeder Treffer verdächtig.
   ersten Blick auf B nicht gesenkt.
 - **Kein p-Wert über die bestandenen Kandidaten.** Eine Fisher-Kombination
   wäre eine Auswahlverzerrung. Das Gate `p ≤ 0,10` gilt weiter je Kandidat.
-- **Sieben Strategien, sieben Chancen.** Deshalb zählt je Strategie die Quote,
+- **Acht Strategien, acht Chancen.** Deshalb zählt je Strategie die Quote,
   nie ein einzelner Treffer.
 - **BH-FDR q = 0,10** über alle Kandidaten nur als explorative Zusatzauswertung,
   nicht als Erfolgskriterium.
@@ -162,5 +162,5 @@ Vorabregel wäre jeder Treffer verdächtig.
   h1_gesamt` und Phase `m1` oder `fertig`. Den Fortschritt findet er über
   `--daten`. Ein abgebrochener, unvollständiger Abruf und eine fehlende
   Fortschrittsdatei sperren den Lauf.
-- Der Plan gilt nur für H1 und diese 7 Strategien. Andere Zeitrahmen und neue
+- Der Plan gilt nur für H1 und diese 8 Strategien. Andere Zeitrahmen und neue
   Strategien brauchen einen eigenen Plan.

@@ -281,6 +281,218 @@ def _level_reentry(df: pd.DataFrame, p: dict[str, Any]) -> Signalplan:
     return Signalplan(ziel=ziel, stop=stop, reentry_sperre=False)
 
 
+def _hvn_zone(
+    hoch: np.ndarray, tief: np.ndarray, volumen: np.ndarray,
+    ende: int, fenster: int, breite: float,
+) -> tuple[float, float] | None:
+    """Volumenprofil-Zone aus den ``fenster`` Kerzen vor ``ende``.
+
+    Das Tick-Volumen jeder Kerze wird gleichmässig auf die Preisfelder
+    verteilt, die ihre Spanne berührt. Die Zone ist das Feld mit dem höchsten
+    kumulierten Volumen; bei Gleichstand gewinnt das tiefere Feld. Alle Daten
+    liegen vor ``ende``, also vor der Signal-Kerze.
+    """
+    if ende < fenster or fenster < 2 or breite <= 0:
+        return None
+    h = hoch[ende - fenster:ende]
+    t = tief[ende - fenster:ende]
+    v = volumen[ende - fenster:ende]
+    gueltig = np.isfinite(h) & np.isfinite(t) & np.isfinite(v)
+    if not np.any(gueltig):
+        return None
+    h, t, v = h[gueltig], t[gueltig], v[gueltig]
+    unten, oben = float(np.min(t)), float(np.max(h))
+    if not np.isfinite(unten) or not np.isfinite(oben) or oben <= unten:
+        return None
+    anzahl = int(np.ceil((oben - unten) / breite))
+    if anzahl < 1:
+        return None
+    if anzahl > 200:
+        # Sehr breite Spanne: Breite so vergrössern, dass höchstens 200
+        # Felder entstehen. Die Zone wird dadurch breiter, nicht feiner.
+        breite = (oben - unten) / 200
+        anzahl = 200
+    historie = np.zeros(anzahl, dtype=float)
+    for j in range(len(h)):
+        von = int(np.floor((t[j] - unten) / breite))
+        bis = int(np.floor((h[j] - unten) / breite))
+        von = max(0, min(anzahl - 1, von))
+        bis = max(0, min(anzahl - 1, bis))
+        if bis < von:
+            continue
+        historie[von:bis + 1] += float(v[j]) / (bis - von + 1)
+    if float(historie.sum()) <= 0:
+        return None
+    bester = int(np.argmax(historie))
+    mitte = unten + (bester + 0.5) * breite
+    return mitte - breite / 2, mitte + breite / 2
+
+
+def _hvn_absorption(df: pd.DataFrame, p: dict[str, Any]) -> Signalplan:
+    """Orderflow-Näherung mit HVN, Imbalance, Absorption und Heatmap.
+
+    Ausschliesslich Long und kausal. Die Short-Regeln sind gespiegelt, aber
+    der unveränderte Richter ist long-only und führt sie nicht aus.
+
+    - HVN: Volumenprofil der letzten ``profil_fenster`` Kerzen; die Zone ist
+      das Preisfeld mit dem höchsten Tick-Volumen, Breite ``zone_atr`` × ATR(14).
+    - Heatmap: mindestens ``min_touches`` Berührungen der Zone in den letzten
+      ``touch_fenster`` Kerzen.
+    - Imbalance: in den letzten ``setup_fenster`` Kerzen gibt es eine bärische
+      Kerze mit Körperanteil ``>= imbalance_body``, die die Zone berührt.
+    - Absorption: aktuelle Kerze mit Tick-Volumen ``>= absorp_vol`` × dem
+      Durchschnitt der letzten 20 Kerzen, Körperanteil ``<= absorp_body``,
+      unterem Dochtanteil ``>= absorp_wick``, Schluss über dem Eröffnungskurs
+      und zurück in oder über der Zone.
+    - Spread-Filter: aktueller Spread höchstens 1,5 × dem Median der letzten
+      40 Kerzen. Fehlt der Spread oder ist der Median null, wird nicht gefiltert.
+    - Einstieg: Signal am Kerzenschluss, Ausführung zur folgenden Eröffnung.
+    - Stop: unter dem Einstiegstief bzw. der Zone minus ``stop_puffer_atr`` × ATR.
+    - Ziel: ``tp_r`` × Risiko, erkannt am Schlusskurs; ``max_hold`` Kerzen.
+    """
+    n = len(df)
+    ziel = np.zeros(n, dtype=float)
+    stop = np.full(n, np.nan, dtype=float)
+    if n < 3:
+        return Signalplan(ziel=ziel, stop=stop, reentry_sperre=False)
+
+    profil = max(2, int(p["profil_fenster"]))
+    zone_atr = max(0.05, float(p["zone_atr"]))
+    absorp_vol = max(0.0, float(p["absorp_vol"]))
+    imbalance_body = max(0.0, min(1.0, float(p["imbalance_body"])))
+    absorp_body = max(0.0, min(1.0, float(p["absorp_body"])))
+    absorp_wick = max(0.0, min(1.0, float(p["absorp_wick"])))
+    setup_fenster = max(1, int(p["setup_fenster"]))
+    touch_fenster = max(1, int(p["touch_fenster"]))
+    min_touches = max(1, int(p["min_touches"]))
+    stop_puffer_atr = max(0.0, float(p["stop_puffer_atr"]))
+    tp_r = max(0.1, float(p["tp_r"]))
+    max_hold = max(1, int(p["max_hold"]))
+
+    # Feste Fenster der Näherung. Nur die Rasterwerte oben sind optimierbar.
+    volumen_fenster = 20
+    spread_fenster = 40
+    spread_faktor = 1.5
+    zonen_puffer_atr = 0.25
+
+    offen = df["open"].to_numpy(dtype=float)
+    hoch = df["high"].to_numpy(dtype=float)
+    tief = df["low"].to_numpy(dtype=float)
+    close = df["close"].to_numpy(dtype=float)
+    volumen_serie = (
+        df["tick_volume"] if "tick_volume" in df.columns else df["volume"]
+    )
+    volumen_serie = volumen_serie.fillna(0.0)
+    volumen = volumen_serie.to_numpy(dtype=float)
+    if "spread" in df:
+        spread = df["spread"].fillna(0.0).to_numpy(dtype=float)
+    else:
+        spread = np.zeros(n, dtype=float)
+
+    spanne = np.maximum(hoch - tief, 1e-12)
+    koerper = np.abs(close - offen) / spanne
+    docht_unten = (np.minimum(offen, close) - tief) / spanne
+    atr_werte = atr(df, 14).to_numpy(dtype=float)
+    vol_avg = (
+        volumen_serie.rolling(volumen_fenster, min_periods=volumen_fenster)
+        .mean().shift(1).to_numpy(dtype=float)
+    )
+    spread_median = (
+        df["spread"].fillna(0.0)
+        .rolling(spread_fenster, min_periods=10).median().shift(1)
+        .to_numpy(dtype=float)
+        if "spread" in df else np.full(n, np.nan, dtype=float)
+    )
+    spread_ok = np.ones(n, dtype=bool)
+    spread_gueltig = np.isfinite(spread_median) & (spread_median > 0)
+    spread_ok[spread_gueltig] = (
+        spread[spread_gueltig] <= spread_faktor * spread_median[spread_gueltig]
+    )
+
+    in_position = False
+    positions_stop = np.nan
+    ziel_preis = np.nan
+    entry_bar = -1
+
+    for i in range(max(profil, 20, 40) + 1, n):
+        if in_position:
+            if tief[i] <= positions_stop:
+                in_position = False
+                continue
+            if close[i] >= ziel_preis:
+                in_position = False
+                continue
+            if i - entry_bar >= max_hold:
+                in_position = False
+                continue
+            ziel[i] = 1.0
+            stop[i] = positions_stop
+            continue
+
+        if not spread_ok[i]:
+            continue
+        if not np.isfinite(vol_avg[i]) or vol_avg[i] <= 0:
+            continue
+        if volumen[i] < absorp_vol * vol_avg[i]:
+            continue
+        if koerper[i] > absorp_body or docht_unten[i] < absorp_wick:
+            continue
+        if close[i] <= offen[i]:
+            continue
+        if not np.isfinite(atr_werte[i - 1]) or atr_werte[i - 1] <= 0:
+            continue
+
+        zone = _hvn_zone(
+            hoch, tief, volumen, i, profil, zone_atr * atr_werte[i - 1],
+        )
+        if zone is None:
+            continue
+        zone_unten, zone_oben = zone
+        if close[i - 1] <= zone_oben:
+            continue
+        if tief[i] > zone_oben or hoch[i] < zone_unten:
+            continue
+        if close[i] < zone_unten or close[i] > zone_oben + zonen_puffer_atr * atr_werte[i]:
+            continue
+
+        beruehrungen = 0
+        for j in range(max(0, i - touch_fenster), i):
+            if tief[j] <= zone_oben and hoch[j] >= zone_unten:
+                beruehrungen += 1
+        if beruehrungen < min_touches:
+            continue
+
+        imbalance = False
+        for j in range(max(0, i - setup_fenster), i):
+            if (
+                close[j] < offen[j]
+                and koerper[j] >= imbalance_body
+                and tief[j] <= zone_oben
+                and hoch[j] >= zone_unten
+            ):
+                imbalance = True
+                break
+        if not imbalance:
+            continue
+
+        stop_wert = min(tief[i], zone_unten) - stop_puffer_atr * atr_werte[i]
+        if (
+            not np.isfinite(stop_wert)
+            or stop_wert <= 0
+            or stop_wert >= close[i]
+        ):
+            continue
+
+        ziel[i] = 1.0
+        stop[i] = stop_wert
+        positions_stop = stop_wert
+        ziel_preis = close[i] + tp_r * (close[i] - stop_wert)
+        entry_bar = i
+        in_position = True
+
+    return Signalplan(ziel=ziel, stop=stop, reentry_sperre=False)
+
+
 @dataclass(frozen=True, slots=True)
 class Strategie:
     name: str
@@ -325,6 +537,7 @@ def strategien(cfg: Any, *, zeitrahmen: str | None = None) -> dict[str, Strategi
     h1_aktiv = richter == "H1" and raster == "H1"
     retest_grid = []
     level_grid = []
+    hvn_grid = []
     if h1_aktiv:
         retest_grid = [
             {"lookback": lookback, "retest_fenster": fenster, "stop_puffer_pct": puffer}
@@ -339,6 +552,34 @@ def strategien(cfg: Any, *, zeitrahmen: str | None = None) -> dict[str, Strategi
             for lookback in r.get("level_reentry_lookback", ())
             for puffer in r.get("level_reentry_stop_puffer_pct", ())
             for abstand in r.get("level_reentry_abstand_atr", ())
+        ]
+        hvn_grid = [
+            {
+                "profil_fenster": n,
+                "zone_atr": zone,
+                "absorp_vol": vol,
+                "imbalance_body": imbalance,
+                "absorp_body": body,
+                "absorp_wick": wick,
+                "setup_fenster": setup,
+                "touch_fenster": touch,
+                "min_touches": min_touch,
+                "stop_puffer_atr": puffer,
+                "tp_r": tp,
+                "max_hold": hold,
+            }
+            for n in r.get("hvn_profil_fenster", ())
+            for zone in r.get("hvn_zone_atr", ())
+            for vol in r.get("hvn_absorp_vol", ())
+            for imbalance in r.get("hvn_imbalance_body", ())
+            for body in r.get("hvn_absorp_body", ())
+            for wick in r.get("hvn_absorp_wick", ())
+            for setup in r.get("hvn_setup_fenster", ())
+            for touch in r.get("hvn_touch_fenster", ())
+            for min_touch in r.get("hvn_min_touches", ())
+            for puffer in r.get("hvn_stop_puffer_atr", ())
+            for tp in r.get("hvn_tp_r", ())
+            for hold in r.get("hvn_max_hold", ())
         ]
 
     auswahl = {
@@ -394,6 +635,19 @@ def strategien(cfg: Any, *, zeitrahmen: str | None = None) -> dict[str, Strategi
             warmup=60,
             rechner=_h1_retest,
             grid=tuple(retest_grid),
+        )
+    if hvn_grid:
+        auswahl["hvn_absorption"] = Strategie(
+            name="hvn_absorption",
+            beschreibung="Orderflow-Näherung: HVN-Zone aus dem Tick-Volumen-Profil, "
+                         "bärischer Impuls in die Zone, mehrere Zonen-Tests und eine "
+                         "Absorptionskerze mit Volumenspike, kleinem Körper und langem "
+                         "unterem Docht. Long, Stop unter Tief/Zone, Ziel als R-Vielfaches, "
+                         "maximale Haltedauer. Short-Regeln sind gespiegelt, werden aber "
+                         "vom long-only Richter nicht ausgeführt.",
+            warmup=120,
+            rechner=_hvn_absorption,
+            grid=tuple(hvn_grid),
         )
     if level_grid:
         auswahl["level_reentry"] = Strategie(

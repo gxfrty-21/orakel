@@ -147,6 +147,10 @@
       "ziel": "dateien/docs/STRATEGIENSATZ-H1-PRUEFUNG.md"
     },
     {
+      "quelle": "docs/STRATEGIENSATZ-HVN-ABSORPTION.md",
+      "ziel": "dateien/docs/STRATEGIENSATZ-HVN-ABSORPTION.md"
+    },
+    {
       "quelle": "docs/STRATEGIENSATZ-OHNE-DECKEL-STUDIE.md",
       "ziel": "dateien/docs/STRATEGIENSATZ-OHNE-DECKEL-STUDIE.md"
     },
@@ -1633,6 +1637,10 @@
     {
       "quelle": "tests/test_spider.py",
       "ziel": "dateien/tests/test_spider.py"
+    },
+    {
+      "quelle": "tests/test_hvn_absorption.py",
+      "ziel": "dateien/tests/test_hvn_absorption.py"
     },
     {
       "quelle": "tests/test_level_reentry.py",
