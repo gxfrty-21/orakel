@@ -1,6 +1,6 @@
 # Review-Dossier Orakel
 
-**Stand:** 13. Dezember 2026, Windows-Messstand lokal; der Linux-Wert kommt aus dem Coverage-Job der CI.
+**Stand:** 14. Dezember 2026, Windows-Messstand lokal; der Linux-Wert kommt aus dem Coverage-Job der CI.
 **Zweck:** Eine externe KI soll das Repository realistisch einschätzen und die
 schwächsten Bereiche identifizieren. Dieses Dossier liefert dafür Architektur,
 Randbedingungen, gemessene Zahlen, Dateipfade und konkrete Prüfaufträge.
@@ -432,8 +432,8 @@ Details: [ARCHITEKTUR-KERN.md](ARCHITEKTUR-KERN.md).
 | Betriebssystem | Windows 11 (Build 10.0.26300), AMD64 |
 | Python | 3.12.10 im lokalen `.venv` |
 | CPUs | 14 |
-| Messzeitpunkt | 13.12.2026, Windows lokal; Linux aus dem Coverage-Job der CI |
-| Suite | 1.393 Tests, 287,03 s Wanduhrzeit (Lauf mit Coverage) |
+| Messzeitpunkt | 14.12.2026, Windows lokal; Linux aus dem Coverage-Job der CI |
+| Suite | 1.411 Tests, 288,59 s Wanduhrzeit (Lauf mit Coverage) |
 | Datenbank | SQLite, WAL, ein schreibender Prozess |
 
 Die Laufzeit ist maschinen- und cacheabhängig. Sie ist keine Zusage für CI
@@ -449,16 +449,16 @@ aus dem Coverage-Job der CI. Coverage zählt Statements, nicht Verhalten.
 
 | Kennzahl | Wert |
 |---|---|
-| Tests | **1.393 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
-| Testdateien | 108 |
-| Statements gesamt (`orakel/` + `scripts/`) | 22.125 |
+| Tests | **1.411 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
+| Testdateien | 109 |
+| Statements gesamt (`orakel/` + `scripts/`) | 22.270 |
 | Coverage gesamt (Linux/CI) | **80,04 %** |
-| Coverage gesamt (Windows/lokal) | **80,09 %** |
+| Coverage gesamt (Windows/lokal) | **80,40 %** |
 | Coverage der vier Kernmodule zusammen | **93,76 %** |
 | CI-Untergrenze Kern | 85 % |
 | Skip-/Xfail-Marker in Tests | 0 |
 
-Der Windows-Wert (80,09 %) stammt aus dem lokalen Lauf mit JUnit- und
+Der Windows-Wert (80,40 %) stammt aus dem lokalen Lauf mit JUnit- und
 Coverage-Bericht, der Linux-Wert aus dem Coverage-Job der CI. Die kleine
 Differenz ist plattformbedingt und selbst ein Prüfpunkt; geprüft wird der
 zur Laufzeit passende Wert.
@@ -479,8 +479,8 @@ Niedrige Coverage außerhalb des Kerns (nur Dateien ab 40 Statements):
 | `scripts/backoff_fehlerfall.py` | 0,0 % | 86 | 86 |
 | `scripts/seed_trade_panel.py` | 0,0 % | 85 | 85 |
 | `scripts/seed_widerspruch.py` | 0,0 % | 53 | 53 |
-| `scripts/strategiensatz_pruefung.py` | 24,7 % | 340 | 256 |
-| `scripts/level_reentry_pruefung.py` | 34,1 % | 129 | 85 |
+| `scripts/level_reentry_pruefung.py` | 33,1 % | 133 | 89 |
+| `scripts/strategiensatz_pruefung.py` | 42,9 % | 340 | 194 |
 | `scripts/messe_synthetisch.py` | 50,0 % | 274 | 137 |
 | `scripts/pruefe_doku.py` | 50,5 % | 390 | 193 |
 | `scripts/soak_abnahme.py` | 50,6 % | 261 | 129 |
@@ -538,14 +538,14 @@ Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
 
 | Kennzahl | Wert |
 |---|---|
-| Versionierte Dateien (Mess-Commit) | 431 |
-| Python-Dateien | 221 |
-| Python-Zeilen | 69.481 |
-| Testdateien | 108 |
+| Versionierte Dateien (Mess-Commit) | 433 |
+| Python-Dateien | 222 |
+| Python-Zeilen | 70.085 |
+| Testdateien | 109 |
 | JavaScript-Dateien (`.js`) / ES-Module (`.mjs`) | 26 / 16 |
 | CSS / HTML | 10 / 11 (von den 11 HTML-Dateien sind 10 Test-Fixtures unter `tests/fixtures/crawler_site/`; Anwendungscode ist nur `orakel/web/static/index.html`) |
 | SQL-Migrationen | 42 (21 hoch, 21 zurück) |
-| Markdown-Dateien (Mess-Commit) | 52 |
+| Markdown-Dateien (Mess-Commit) | 53 |
 
 Der pytest-Job vergleicht die Zeilen zu Python-, Test- und
 JavaScript-Dateien sowie Python-Zeilen und versionierten Dateien mit
@@ -585,7 +585,7 @@ Längste Funktionen (nur `orakel/`):
 | `berechne()` | 228 | `orakel/company/learning.py:586` |
 | `backtest()` | 223 | `orakel/kern/backtest.py:28` |
 
-48 Funktionen in `orakel/` sind mindestens 80 Zeilen lang.
+49 Funktionen in `orakel/` sind mindestens 80 Zeilen lang.
 
 ### 4.4 CI und Repository-Zustand
 

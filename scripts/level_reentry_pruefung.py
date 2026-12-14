@@ -87,10 +87,20 @@ def finde_datei(ordner: Path, symbol: str) -> Path:
 
 
 def lade(df_pfad: Path) -> pd.DataFrame:
+    """Lädt H1-Kerzen und behält den Spread.
+
+    Der Loader wird auch vom H1-Strategiensatz genutzt; dort braucht
+    ``hvn_absorption`` die Spread-Spalte. Ohne Spread bleiben die übrigen
+    Strategien unverändert.
+    """
     df = pd.read_csv(df_pfad)
     df = df.rename(columns={"tick_volume": "volume"})
     df["ts"] = pd.to_datetime(df["ts"], utc=True)
-    df = df[["ts", "open", "high", "low", "close", "volume"]]
+    spalten = ["ts", "open", "high", "low", "close", "volume"]
+    if "spread" in df.columns:
+        df["spread"] = pd.to_numeric(df["spread"], errors="coerce").fillna(0.0)
+        spalten.append("spread")
+    df = df[spalten]
     df = df.dropna().drop_duplicates(subset="ts", keep="last")
     return df.sort_values("ts").reset_index(drop=True)
 

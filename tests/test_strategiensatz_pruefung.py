@@ -103,6 +103,78 @@ def test_mehrfachtest_abschnitt_ohne_p_werte_ist_leer():
     assert MODUL.mehrfachtest_abschnitt(MODUL.mehrfachtest([], 0.10)) == []
 
 
+def _bericht_fuer_markdown(mehrfach: dict) -> dict:
+    """Minimaler Bericht, der den Markdown-Renderer ohne Datenbank trägt."""
+    return {
+        "datenquelle": "Testdaten",
+        "stand": "2026-12-13",
+        "zusammenfassung": {
+            "symbole": 1,
+            "strategien": 1,
+            "kandidaten": 1,
+            "bestanden": 0,
+            "abgelehnt": 1,
+            "holdout_positiv": 0,
+            "holdout_schlaegt_kaufen_halten": 0,
+            "je_strategie": [{
+                "strategie": "ema_cross",
+                "kandidaten": 1,
+                "bestanden": 0,
+                "holdout_positiv": 0,
+                "holdout_mit_zahlen": 0,
+                "holdout_schlaegt_kaufen_halten": 0,
+                "achtfach_holdout_positiv": 0,
+                "walk_forward_trades": 0,
+            }],
+            "mehrfachtest": mehrfach,
+        },
+        "kandidaten": [{
+            "strategie": "ema_cross",
+            "symbol": "AAPL",
+            "parameter": None,
+            "urteil": "abgelehnt",
+            "gruende": [],
+            "holdout": {
+                "kennzahlen": {
+                    "trades": 0,
+                    "rendite_pct": None,
+                    "profit_factor": None,
+                    "zeit_im_markt_pct": None,
+                },
+                "kaufen_halten_pct": None,
+                "mehrwert_gegen_kaufen_halten_pct": None,
+            },
+            "walk_forward": {
+                "kennzahlen": {"trades": 0},
+                "fenster_bestanden_pct": 0,
+            },
+            "beschreibung": "Teststrategie",
+            "kosten_stress": [],
+        }],
+    }
+
+
+def test_rendere_markdown_zeigt_den_mehrfachtest_abschnitt():
+    mehrfach = MODUL.mehrfachtest_zusammenfassung(P_WERTE, 0.10, 152, 20)
+    text = MODUL.rendere_markdown(_bericht_fuer_markdown(mehrfach))
+
+    assert "## Mehrfachtest" in text
+    assert "zählen **34** p-Werte" in text
+    assert "**152** Parameterkombinationen" in text
+    assert "| 34 gemessene p-Werte | 34 | 17 | 21 |" in text
+    assert "| 152 Kombinationen (fehlende p = 1) | 152 | 17 | 17 |" in text
+    assert "BH (q = 0.10): **21 von 34**" in text
+    assert "Über alle 152 Kombinationen" in text
+    assert "untere Schranke" in text
+
+
+def test_rendere_markdown_ohne_p_werte_hat_keinen_mehrfachtest():
+    leer = MODUL.mehrfachtest([], 0.10)
+    text = MODUL.rendere_markdown(_bericht_fuer_markdown(leer))
+
+    assert "## Mehrfachtest" not in text
+
+
 def test_mehrfachtest_tabelle_zeigt_beide_familien():
     mehrfach = MODUL.mehrfachtest(P_WERTE, 0.10)
     mehrfach["familie"] = MODUL.mehrfachtest_familie(P_WERTE, 0.10, 152)
