@@ -1,8 +1,9 @@
 # Review-Dossier Orakel
 
-**Stand:** 13. Dezember 2026, Windows-Messstand auf diesem Branch; `main` steht
-auf `63dcacf` (Merge-Commit aus PR #388). Der Linux-Wert stammt aus dem
-CI-Artefakt zu `417fb94`, fortgeschrieben um die neuen Statements.
+**Stand:** 15. Dezember 2026, Windows-Messstand auf dem sauberen Stand dieses
+Branches (Basis `9028640`, mit bereinigtem `scripts/gewinner_belastbarkeit.py`);
+`main` steht auf `63dcacf` (Merge-Commit aus PR #388). Der Linux-Wert stammt aus
+dem CI-Artefakt zu `417fb94`, fortgeschrieben um die neuen Statements.
 **Zweck:** Eine externe KI soll das Repository realistisch einschätzen und die
 schwächsten Bereiche identifizieren. Dieses Dossier liefert dafür Architektur,
 Randbedingungen, gemessene Zahlen, Dateipfade und konkrete Prüfaufträge.
@@ -437,8 +438,8 @@ Details: [ARCHITEKTUR-KERN.md](ARCHITEKTUR-KERN.md).
 | Betriebssystem | Windows 11 (Build 10.0.26300), AMD64 |
 | Python | 3.12.10 im lokalen `.venv` |
 | CPUs | 14 |
-| Messzeitpunkt | 13.12.2026, Windows lokal; Linux aus dem CI-Artefakt zu `417fb94` |
-| Suite | 1.263 Tests, 277,85 s Wanduhrzeit (Lauf mit Coverage) |
+| Messzeitpunkt | 15.12.2026, Windows lokal; Linux aus CI-Artefakt `417fb94` fortgeschrieben |
+| Suite | 1.273 Tests, 393,03 s Wanduhrzeit (Lauf mit Coverage) |
 | Datenbank | SQLite, WAL, ein schreibender Prozess |
 
 Die Laufzeit ist maschinen- und cacheabhängig. Sie ist keine Zusage für CI
@@ -446,30 +447,33 @@ oder Produktion.
 
 ## 4. Gemessene Fakten
 
-Alle Werte wurden am 13.12.2026 mit den Befehlen aus Abschnitt 8 auf dem
-Arbeitsstand dieses Branches erhoben. Der Windows-Wert stammt aus dem lokalen
-Lauf mit JUnit- und Coverage-Bericht; der Linux-Wert aus dem CI-Artefakt zu
-`417fb94`, fortgeschrieben um die neuen Statements. Coverage zählt Statements,
-nicht Verhalten.
+Die Test- und Coverage-Werte wurden am 15.12.2026 mit den Befehlen aus
+Abschnitt 8 auf dem sauberen Stand dieses Branches (Basis `9028640`, mit
+bereinigtem `scripts/gewinner_belastbarkeit.py`) erhoben; die Strukturzahlen
+zählen die Studien-Skripte und -Tests aus dem Commit nach der Bereinigung mit.
+Der Windows-Wert stammt aus dem lokalen Lauf mit JUnit- und Coverage-Bericht;
+der Linux-Wert aus dem CI-Artefakt zu `417fb94`, fortgeschrieben um die neuen
+Statements. Coverage zählt Statements, nicht Verhalten.
 
 ### 4.1 Tests und Coverage
 
 | Kennzahl | Wert |
 |---|---|
-| Tests | **1.263 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
-| Testdateien | 101 |
-| Statements gesamt (`orakel/` + `scripts/`) | 20.068 |
-| Coverage gesamt (Linux/CI) | **81,13 %** |
-| Coverage gesamt (Windows/lokal) | **81,16 %** |
+| Tests | **1.273 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
+| Testdateien | 105 |
+| Statements gesamt (`orakel/` + `scripts/`) | 20.334 |
+| Coverage gesamt (Linux/CI) | **80,75 %** |
+| Coverage gesamt (Windows/lokal) | **80,78 %** |
 | Coverage der vier Kernmodule zusammen | **93,74 %** |
 | CI-Untergrenze Kern | 85 % |
 | Skip-/Xfail-Marker in Tests | 0 |
 
-Der Windows-Wert (81,16 %) stammt aus dem lokalen Lauf mit JUnit- und
-Coverage-Bericht auf diesem Branch. Der Linux-Wert (81,13 %) ist aus dem
-CI-Artefakt zu `417fb94` (19.853 Statements, 3.773 fehlend) und den gemessenen
-13 fehlenden Statements des neuen Filters gerechnet: 3.786 fehlende von 20.068
-Statements ergeben 81,1341 %. Der nächste Coverage-Job bestätigt den Wert. Die
+Der Windows-Wert (80,78 %) stammt aus dem lokalen Lauf mit JUnit- und
+Coverage-Bericht auf dem sauberen Stand dieses Branches: 3.909 von 20.334
+Statements fehlen (128 im neuen Belastbarkeitsskript). Der Linux-Wert (80,75 %)
+ist aus dem CI-Artefakt zu `417fb94` (19.853 Statements, 3.773 fehlend) und 141
+seither fehlenden Statements (13 Filter, 128 Skript) gerechnet: 3.914 fehlende
+von 20.334 ergeben 80,7515 %. Der nächste Coverage-Job bestätigt den Wert. Die
 kleine Differenz ist plattformbedingt und selbst ein Prüfpunkt; geprüft wird
 der zur Laufzeit passende Wert.
 
@@ -538,10 +542,10 @@ Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
 
 | Kennzahl | Wert |
 |---|---|
-| Versionierte Dateien (Mess-Commit) | 417 |
-| Python-Dateien | 207 |
-| Python-Zeilen | 64.624 |
-| Testdateien | 101 |
+| Versionierte Dateien (Mess-Commit) | 424 |
+| Python-Dateien | 214 |
+| Python-Zeilen | 67.331 |
+| Testdateien | 105 |
 | JavaScript-Dateien (`.js`) / ES-Module (`.mjs`) | 26 / 16 |
 | CSS / HTML | 10 / 11 (von den 11 HTML-Dateien sind 10 Test-Fixtures unter `tests/fixtures/crawler_site/`; Anwendungscode ist nur `orakel/web/static/index.html`) |
 | SQL-Migrationen | 42 (21 hoch, 21 zurück) |

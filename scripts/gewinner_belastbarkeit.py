@@ -97,8 +97,7 @@ def finde_datei(ordner: Path, symbol: str) -> Path:
 
 
 def lade(df_pfad: Path) -> pd.DataFrame:
-    df = pd.read_csv(df_pfad)
-    df = df.rename(columns={"tick_volume": "volume"})
+    df = pd.read_csv(df_pfad).rename(columns={"tick_volume": "volume"})
     df["ts"] = pd.to_datetime(df["ts"], utc=True)
     df = df[["ts", "open", "high", "low", "close", "volume"]]
     df = df.dropna().drop_duplicates(subset="ts", keep="last")
@@ -352,24 +351,20 @@ def trade_bootstrap(
     br = np.asarray(bench_rets_pct, dtype=float)
     mehrwert = (tr - br)[idx].mean(axis=1)
 
-    def _ci(werte: np.ndarray) -> list[float]:
-        unten, oben = np.percentile(werte, [2.5, 97.5])
-        return [round(float(unten), 2), round(float(oben), 2)]
-
+    unten, oben = np.percentile(mehrwert, [2.5, 97.5])
     return {
         "trades": n,
         "laeufe": laeufe,
         "mittel_mehrwert_pct": round(float((tr - br).mean()), 2),
-        "ci_mehrwert_pct": _ci(mehrwert),
+        "ci_mehrwert_pct": [round(float(unten), 2), round(float(oben), 2)],
         "anteil_mehrwert_le0": round(float((mehrwert <= 0).mean()), 4),
     }
 
 
 def _reproduziert(report_k: dict[str, Any], k: dict[str, Any]) -> bool:
     """Die frischen Holdout-Zahlen müssen die Berichtszahlen treffen."""
-    for name in ("trades",):
-        if int(report_k.get(name) or 0) != int(k.get(name) or 0):
-            return False
+    if int(report_k.get("trades") or 0) != int(k.get("trades") or 0):
+        return False
     for name in ("rendite_pct", "max_drawdown_pct", "sharpe"):
         alt, neu = report_k.get(name), k.get(name)
         if alt is None and neu is None:
@@ -578,12 +573,8 @@ def _zahl(wert: Any, stellen: int = 2) -> str:
 
 
 def _pp(wert: Any) -> str:
-    if wert is None:
-        return "–"
-    x = float(wert)
-    if abs(x) < 0.005:
-        x = 0.0
-    return f"{x:+.2f}"
+    text = _zahl(wert)
+    return text if text == "–" or text.startswith("-") else f"+{text}"
 
 
 def _tabelle_gewinner(lauf: dict[str, Any]) -> list[str]:
