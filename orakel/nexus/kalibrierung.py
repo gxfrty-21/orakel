@@ -17,6 +17,8 @@ import re
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
+from ..config import Config
+from ..datenakte import daten_gate_grund, lade_freie_reihe
 from ..kern.db import Facts
 
 ERWARTUNGEN = ("steigt", "sinkt", "unveraendert")
@@ -88,6 +90,7 @@ def prognose_anlegen(
     mission_kennung: str | None = None,
     claim_id: int | None = None,
     jetzt_wert: datetime | None = None,
+    cfg: Config | None = None,
 ) -> dict[str, Any]:
     """Legt eine marktgebundene, gegen echte Kerzen prüfbare Prognose an."""
     aussage = re.sub(r"\s+", " ", str(aussage or "")).strip()
@@ -110,10 +113,16 @@ def prognose_anlegen(
     except (TypeError, ValueError) as exc:
         raise ValueError("Toleranz muss eine nichtnegative Zahl sein.") from exc
 
-    kerzen = db.kerzen(symbol, "M15")
-    if not kerzen:
+    if cfg is None:
+        raise ValueError("Daten-Gate nicht prüfbar: Konfiguration fehlt.")
+    df, gate = lade_freie_reihe(db, cfg, symbol, "M15")
+    if df is None:
+        raise ValueError(
+            f"Daten-Gate gesperrt für {symbol} M15: {daten_gate_grund(gate)}"
+        )
+    if df.empty:
         raise ValueError(f"Keine M15-Kerzen für {symbol} vorhanden.")
-    basiswert = float(kerzen[-1]["close"])
+    basiswert = float(df["close"].iloc[-1])
     if basiswert <= 0:
         raise ValueError(f"Ungültiger letzter Kurs für {symbol}.")
 
@@ -203,11 +212,17 @@ def prognosen_aus_intel(db: Facts, jetzt_wert: datetime | None = None) -> dict[s
     return zaehler
 
 
-def pruefe_prognosen(db: Facts, jetzt_wert: datetime | None = None) -> int:
+def pruefe_prognosen(
+    db: Facts, jetzt_wert: datetime | None = None, *,
+    cfg: Config | None = None,
+) -> int:
     """Prüft fällige manuelle Marktprognosen gegen die erste Kerze nach Fälligkeit."""
+    if cfg is None:
+        return 0
     jetzt = _jetzt(jetzt_wert)
     zeit = _iso(jetzt)
     geprueft = 0
+    kerzen_cache: dict[str, list[dict[str, Any]] | None] = {}
     for forecast in db.nexus_forecasts(MAX_PROGNOSEN):
         if forecast.get("auftrag_id") is not None:
             continue
@@ -224,8 +239,22 @@ def pruefe_prognosen(db: Facts, jetzt_wert: datetime | None = None) -> int:
         faellig = _zeit(forecast.get("faellig_am"))
         if faellig is None or faellig > jetzt:
             continue
+        if symbol not in kerzen_cache:
+            df, gate = lade_freie_reihe(db, cfg, symbol, "M15")
+            if df is None:
+                db.ereignis(
+                    "warnung", "Nexus",
+                    f"Prognose-Prüfung {symbol} M15: Daten-Gate gesperrt — "
+                    f"{daten_gate_grund(gate)}",
+                )
+                kerzen_cache[symbol] = None
+            else:
+                kerzen_cache[symbol] = df.to_dict("records")
+        kerzen = kerzen_cache.get(symbol)
+        if kerzen is None:
+            continue
         ziel = None
-        for kerze in db.kerzen(symbol, "M15"):
+        for kerze in kerzen:
             kerzenzeit = _zeit(kerze["ts"])
             if kerzenzeit is None or kerzenzeit < faellig:
                 continue
@@ -349,11 +378,14 @@ def kalibrierung_statistik(db: Facts) -> dict[str, Any]:
     }
 
 
-def kalibrierung_auffrischen(db: Facts, jetzt_wert: datetime | None = None) -> dict[str, Any]:
+def kalibrierung_auffrischen(
+    db: Facts, jetzt_wert: datetime | None = None, *,
+    cfg: Config | None = None,
+) -> dict[str, Any]:
     """Synchronisiert Intel-Prognosen und prüft fällige manuelle Marktprognosen."""
     jetzt = _jetzt(jetzt_wert)
     intel = prognosen_aus_intel(db, jetzt)
-    geprueft = pruefe_prognosen(db, jetzt)
+    geprueft = pruefe_prognosen(db, jetzt, cfg=cfg)
     return {
         "intel": intel,
         "neu_geprueft": geprueft,

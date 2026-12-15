@@ -8,17 +8,21 @@ schreibt es die gemessenen Werte neu.
 
 Erzeugt werden die Kopfzahlen, die Kernmodul-Tabelle, die Tabelle der
 niedrigen Coverage, die größten Python-Dateien und die längsten Funktionen.
+Dazu kommen die Stand-Zeile, der Messzeitpunkt und der Windows-Satz in
+Abschnitt 4.1.
 """
 from __future__ import annotations
 
 import argparse
 import ast
 import json
+import math
 import re
 import subprocess
 import sys
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass
+from datetime import date
 from pathlib import Path
 
 WURZEL = Path(__file__).resolve().parents[1]
@@ -28,6 +32,9 @@ README = WURZEL / "README.md"
 KERN = ("paper", "risk", "backtest", "judge")
 SCHWELLE = 61.0
 OBERGRENZE = 86.0
+# Plattformbedingte Zeilen: Am 13.12.2026 lag die grösste Abweichung zwischen
+# Windows und Linux bei fünf Zeilen (orakel/arbeiter_lock.py: 18 zu 23).
+TOLERANZ_FEHLT = 5
 TOP_DATEIEN = 13
 TOPFUNKTIONEN = 7
 MINDESTLAENGE = 80
@@ -52,8 +59,95 @@ REGEL_NEU_ALT = (
     "die zehn Dateien ab 61 % mit den meisten fehlenden Zeilen."
 )
 
-ROW3 = re.compile(r"^\| `([^`]+)` \| ([\d,]+) % \| (\d+) \|$")
-ROW4 = re.compile(r"^\| `([^`]+)` \| ([\d,]+) % \| (\d+) \| (\d+) \|$")
+ROW3 = re.compile(
+    r"^\| `(?P<pfad>[^`]+)` \| (?P<wert>[\d,]+) % \| "
+    r"(?P<statements>\d+) \|$")
+ROW4 = re.compile(
+    r"^\| `(?P<pfad>[^`]+)` \| (?P<wert>[\d,]+) % \| "
+    r"(?P<statements>\d+) \| (?P<fehlt>\d+) \|$")
+
+MONATE = ("Januar", "Februar", "März", "April", "Mai", "Juni", "Juli",
+          "August", "September", "Oktober", "November", "Dezember")
+STAND_TEXT = "Windows-Messstand lokal; der Linux-Wert kommt aus dem Coverage-Job der CI."
+MESSZEITPUNKT_TEXT = "Windows lokal; Linux aus dem Coverage-Job der CI"
+STAND_MUSTER = re.compile(
+    r"^\*\*Stand:\*\* \d{1,2}\. [A-ZÄÖÜ][a-zäöü]+ \d{4}, "
+    + re.escape(STAND_TEXT) + r"$", re.MULTILINE)
+MESSZEITPUNKT_MUSTER = re.compile(
+    r"^\| Messzeitpunkt \| \d{1,2}\.\d{1,2}\.\d{4}, "
+    + re.escape(MESSZEITPUNKT_TEXT) + r" \|$", re.MULTILINE)
+TRENNER = r"(?:[ \t]+|\n)"
+ZEILEN_TRENNER = r"[ \t]+"
+SATZ_WINDOWS = ("Der Windows-Wert ({wert} %) stammt aus dem lokalen Lauf mit "
+                "JUnit- und\nCoverage-Bericht, der Linux-Wert aus dem "
+                "Coverage-Job der CI.")
+WERT_PLATZHALTER = "{wert}"
+SATZ_SUITE = ("| Suite | {tests} Tests, {dauer} s Wanduhrzeit "
+              "(Lauf mit Coverage) |")
+SATZ_UNTER50 = ("{anzahl} Dateien mit mindestens 40 Statements "
+                "liegen unter 50 % Coverage.")
+SATZ_FUNKTIONEN = ("{anzahl} Funktionen in `orakel/` sind mindestens "
+                   "{laenge} Zeilen lang.")
+SATZ_WINDOWS_FEHLER = "Satz zum Windows-Wert fehlt oder weicht ab."
+STAND_FEHLER = "Zeile `**Stand:**` fehlt oder weicht ab."
+MESSZEITPUNKT_FEHLER = "Zeile `| Messzeitpunkt |` fehlt oder weicht ab."
+SUITE_FEHLER = "Zeile `| Suite |` fehlt oder weicht ab."
+DOSSIER_PRAEFIX = "Dossier: "
+UNTER50_FEHLER = "Satz zu Dateien unter 50 % fehlt."
+FUNKTIONEN_FEHLER = "Satz zur Funktionszahl fehlt."
+
+
+ZAHL_MUSTER = r"(?:\d{1,3}(?:\.\d{3})+|\d+)(?:,\d{2})?"
+PLATZHALTER = re.compile(r"\{\w+\}")
+
+
+def _literal_muster(text: str, trenner: str) -> str:
+    """Escaped Textteile; jeder Leerraum erlaubt den passenden Trenner."""
+    teile: list[str] = []
+    for stueck in re.split(r"(\s+)", text):
+        if not stueck:
+            continue
+        teile.append(trenner if stueck.isspace() else re.escape(stueck))
+    return "".join(teile)
+
+
+def satz_muster(text: str,
+                trenner: str = TRENNER) -> re.Pattern[str]:
+    """Baut aus einer Vorlage ein Muster; ``trenner`` füllt jede Lücke."""
+    teile: list[str] = []
+    position = 0
+    for treffer in PLATZHALTER.finditer(text):
+        name = treffer.group(0)[1:-1]
+        teile.append(_literal_muster(text[position:treffer.start()], trenner))
+        teile.append(f"(?P<{name}>{ZAHL_MUSTER})")
+        position = treffer.end()
+    teile.append(_literal_muster(text[position:], trenner))
+    return re.compile("".join(teile))
+
+
+def zeilen_muster(text: str) -> re.Pattern[str]:
+    """Baut aus einer Vorlage ein Muster für eine ganze Zeile."""
+    return re.compile("^" + satz_muster(text, ZEILEN_TRENNER).pattern + "$",
+                      re.MULTILINE)
+
+
+def pruefe_satz(text: str, muster: re.Pattern[str], soll: str, fehler: str,
+                meldung: str = "erwartet `{soll}`, gefunden `{gefunden}`",
+                wert_gruppe: int | str = 0) -> list[str]:
+    """Prüft eine Zeile gegen den Solltext und meldet jede Abweichung."""
+    treffer = muster.search(text)
+    if treffer is None:
+        return [fehler]
+    gefunden = treffer.group(wert_gruppe)
+    if gefunden != soll:
+        return [meldung.format(soll=soll, gefunden=gefunden)]
+    return []
+
+
+WINDOWS_SATZ_MUSTER = satz_muster(SATZ_WINDOWS)
+SUITE_MUSTER = zeilen_muster(SATZ_SUITE)
+UNTER50_MUSTER = zeilen_muster(SATZ_UNTER50)
+FUNKTIONEN_MUSTER = zeilen_muster(SATZ_FUNKTIONEN)
 
 
 def zahl(wert: int) -> str:
@@ -64,8 +158,27 @@ def prozent1(wert: float) -> str:
     return f"{wert:.1f}".replace(".", ",")
 
 
-def prozent2(wert: float) -> str:
+def komma2(wert: float) -> str:
     return f"{wert:.2f}".replace(".", ",")
+
+
+def suite_zeile(tests: int, dauer: float) -> str:
+    return SATZ_SUITE.format(tests=zahl(tests), dauer=komma2(dauer))
+
+
+def pruefe_suite(text: str, tests: int) -> list[str]:
+    """Prüft die Suite-Zeile gegen die Testzahl aus dem JUnit-Bericht."""
+    return pruefe_satz(
+        text, SUITE_MUSTER, zahl(tests), SUITE_FEHLER,
+        "Suite nennt {gefunden} Tests, gemessen {soll}.", wert_gruppe="tests")
+
+
+def datum_lang(tag: date) -> str:
+    return f"{tag.day}. {MONATE[tag.month - 1]} {tag.year}"
+
+
+def datum_kurz(tag: date) -> str:
+    return f"{tag.day:02d}.{tag.month:02d}.{tag.year}"
 
 
 def plattform_label() -> str:
@@ -96,15 +209,31 @@ def _prozent(statements: int, verfehlt: int) -> float:
     return round((statements - verfehlt) / statements * 100, 2)
 
 
-def bestandene_aus_junit(pfad: Path) -> int:
-    """Summiert bestandene Tests; übersprungene und fehlerhafte zählen nicht."""
+def lese_junit(pfad: Path) -> tuple[int, float]:
+    """Liest bestandene Tests und Gesamtlaufzeit aus dem JUnit-Bericht."""
     try:
-        wurzel = ET.parse(pfad).getroot()  # noqa: S314 - eigener CI-Bericht
+        wurzel = ET.parse(pfad).getroot()  # noqa: S314 - eigener JUnit-Bericht
     except FileNotFoundError as fehler:
         raise ValueError(f"JUnit-Bericht fehlt: {pfad}") from fehler
     suiten = [wurzel] if wurzel.tag == "testsuite" else wurzel.findall("testsuite")
     if not suiten:
         raise ValueError(f"JUnit-Bericht enthält keine testsuite: {pfad}")
+    zeiten: list[float] = []
+    for suite in suiten:
+        zeit = suite.get("time")
+        if zeit is None:
+            raise ValueError(f"JUnit-Bericht nennt keine Laufzeit: {pfad}")
+        try:
+            wert = float(zeit)
+        except ValueError as fehler:
+            raise ValueError(
+                f"JUnit-Bericht nennt keine gültige Laufzeit: {pfad}") from fehler
+        if not math.isfinite(wert):
+            raise ValueError(f"JUnit-Bericht nennt keine gültige Laufzeit: {pfad}")
+        zeiten.append(wert)
+    dauer = sum(zeiten)
+    if dauer <= 0:
+        raise ValueError(f"JUnit-Bericht nennt keine Laufzeit: {pfad}")
     bestanden = 0
     for suite in suiten:
         tests = int(suite.get("tests") or 0)
@@ -112,7 +241,7 @@ def bestandene_aus_junit(pfad: Path) -> int:
                            + int(suite.get("errors") or 0)
                            + int(suite.get("skipped") or 0))
         bestanden += max(0, tests - nicht_bestanden)
-    return bestanden
+    return bestanden, dauer
 
 
 def lade_coverage(pfad: Path) -> Coverage:
@@ -162,6 +291,7 @@ def struktur(dateien: list[str]) -> dict[str, int]:
         "testdateien": sum(1 for pfad in python if pfad.split("/")[0] == "tests"),
         "js": sum(1 for pfad in dateien if pfad.endswith(".js")),
         "mjs": sum(1 for pfad in dateien if pfad.endswith(".mjs")),
+        "markdown": sum(1 for pfad in dateien if pfad.endswith(".md")),
         "python_zeilen": sum(zeilen(pfad) for pfad in python),
     }
 
@@ -243,6 +373,16 @@ def anzahl_lange(funktionen: list[Funktion]) -> int:
     return sum(1 for funktion in funktionen if funktion.laenge >= MINDESTLAENGE)
 
 
+def funktionen_satz(anzahl: int) -> str:
+    return SATZ_FUNKTIONEN.format(anzahl=anzahl, laenge=MINDESTLAENGE)
+
+
+def pruefe_funktionen(text: str, anzahl: int) -> list[str]:
+    """Prüft den Satz zur Zahl der langen Funktionen."""
+    return pruefe_satz(text, FUNKTIONEN_MUSTER, funktionen_satz(anzahl),
+                       FUNKTIONEN_FEHLER)
+
+
 def ersetze_zeile(text: str, praefix: str, neu: str) -> str:
     zeilen_liste = text.split("\n")
     treffer = 0
@@ -306,27 +446,34 @@ def pruefe_block(text: str, kopf: str, block: str) -> list[str]:
 
 def pruefe_coverage_block(text: str, kopf: str,
                           soll: list[tuple[str, float, int, int]],
-                          toleranz: float) -> list[str]:
-    """Vergleicht Zeilen einer Coverage-Tabelle; Prozentwerte mit Toleranz."""
+                          toleranz: float,
+                          toleranz_fehlt: int = TOLERANZ_FEHLT) -> list[str]:
+    """Vergleicht Zeilen einer Coverage-Tabelle; Werte mit Toleranz."""
     zeilen_liste, start, ende = _bereich(text, kopf)
     muster = ROW4 if kopf == NIEDRIG_KOPF else ROW3
-    soll_map = {eintrag[0]: (eintrag[1], eintrag[2]) for eintrag in soll}
+    soll_map = {eintrag[0]: (eintrag[1], eintrag[2], eintrag[3])
+                for eintrag in soll}
     fehler: list[str] = []
     werte: list[tuple[str, float]] = []
     for zeile in zeilen_liste[start + 2:ende]:
         treffer = muster.match(zeile)
         if treffer is None:
             continue
-        pfad = treffer.group(1)
-        wert = float(treffer.group(2).replace(",", "."))
-        statements = int(treffer.group(3))
+        pfad = treffer.group("pfad")
+        wert = float(treffer.group("wert").replace(",", "."))
+        statements = int(treffer.group("statements"))
         werte.append((pfad, wert))
         if pfad not in soll_map:
             fehler.append(f"{pfad}: nicht in der Messung")
             continue
-        soll_wert, soll_statements = soll_map[pfad]
+        soll_wert, soll_statements, soll_fehlt = soll_map[pfad]
         if statements != soll_statements:
             fehler.append(f"{pfad}: {statements} Statements, gemessen {soll_statements}")
+        if kopf == NIEDRIG_KOPF:
+            fehlt = int(treffer.group("fehlt"))
+            if abs(fehlt - soll_fehlt) > toleranz_fehlt:
+                fehler.append(f"{pfad}: {fehlt} fehlende Zeilen, "
+                              f"gemessen {soll_fehlt}")
         if abs(wert - soll_wert) > toleranz:
             fehler.append(f"{pfad}: {prozent1(wert)} %, gemessen {prozent1(soll_wert)} %")
     if kopf == NIEDRIG_KOPF:
@@ -358,6 +505,56 @@ def unter50_anzahl(cov: Coverage) -> int:
                and float(summary.get("percent_covered") or 0.0) < 50.0)
 
 
+def unter50_satz(anzahl: int) -> str:
+    return SATZ_UNTER50.format(anzahl=anzahl)
+
+
+def pruefe_unter50(text: str, anzahl: int) -> list[str]:
+    """Prüft den Satz zu den Dateien unter 50 % Coverage."""
+    return pruefe_satz(text, UNTER50_MUSTER, unter50_satz(anzahl),
+                       UNTER50_FEHLER)
+
+
+def schreibe_prosa(text: str, cov: Coverage | None, tag: date,
+                   plattform: str | None = None) -> str:
+    """Setzt Stand-Zeile, Messzeitpunkt und den Windows-Satz auf den Messlauf."""
+    plattform = sys.platform if plattform is None else plattform
+    if STAND_MUSTER.search(text) is None:
+        raise ValueError(STAND_FEHLER)
+    stand = f"**Stand:** {datum_lang(tag)}, {STAND_TEXT}"
+    text = STAND_MUSTER.sub(stand, text, count=1)
+    if MESSZEITPUNKT_MUSTER.search(text) is None:
+        raise ValueError(MESSZEITPUNKT_FEHLER)
+    zeit = f"| Messzeitpunkt | {datum_kurz(tag)}, {MESSZEITPUNKT_TEXT} |"
+    text = MESSZEITPUNKT_MUSTER.sub(zeit, text, count=1)
+    if cov is not None:
+        if WINDOWS_SATZ_MUSTER.search(text) is None:
+            raise ValueError(SATZ_WINDOWS_FEHLER)
+        if plattform == "win32":
+            satz = SATZ_WINDOWS.replace(WERT_PLATZHALTER, komma2(cov.prozent))
+            text = WINDOWS_SATZ_MUSTER.sub(lambda treffer: satz, text, count=1)
+    return text
+
+
+def pruefe_prosa(text: str, cov: Coverage | None,
+                 plattform: str | None = None) -> list[str]:
+    """Prüft Stand-Zeile, Messzeitpunkt und Windows-Satz."""
+    plattform = sys.platform if plattform is None else plattform
+    fehler: list[str] = []
+    if STAND_MUSTER.search(text) is None:
+        fehler.append(STAND_FEHLER)
+    if MESSZEITPUNKT_MUSTER.search(text) is None:
+        fehler.append(MESSZEITPUNKT_FEHLER)
+    treffer = WINDOWS_SATZ_MUSTER.search(text)
+    if treffer is None:
+        fehler.append(SATZ_WINDOWS_FEHLER)
+    elif (cov is not None and plattform == "win32"
+          and treffer.group("wert") != komma2(cov.prozent)):
+        fehler.append(f"Windows-Satz nennt {treffer.group('wert')} %, "
+                      f"gemessen {komma2(cov.prozent)} %.")
+    return fehler
+
+
 def _soll_zeilen(tests: int | None, cov: Coverage | None,
                  werte: dict[str, int]) -> list[tuple[str, str]]:
     zeilen_liste: list[tuple[str, str]] = []
@@ -373,10 +570,10 @@ def _soll_zeilen(tests: int | None, cov: Coverage | None,
              f"| Statements gesamt (`orakel/` + `scripts/`) | {zahl(cov.statements)} |"))
         label = plattform_label()
         zeilen_liste.append((f"| {label} | ",
-                             f"| {label} | **{prozent2(cov.prozent)} %** |"))
+                             f"| {label} | **{komma2(cov.prozent)} %** |"))
         zeilen_liste.append(
             ("| Coverage der vier Kernmodule zusammen | ",
-             f"| Coverage der vier Kernmodule zusammen | **{prozent2(cov.kern_prozent)} %** |"))
+             f"| Coverage der vier Kernmodule zusammen | **{komma2(cov.kern_prozent)} %** |"))
     zeilen_liste += [
         ("| Versionierte Dateien (Mess-Commit) | ",
          f"| Versionierte Dateien (Mess-Commit) | {zahl(werte['dateien'])} |"),
@@ -384,6 +581,8 @@ def _soll_zeilen(tests: int | None, cov: Coverage | None,
         ("| Python-Zeilen | ", f"| Python-Zeilen | {zahl(werte['python_zeilen'])} |"),
         ("| JavaScript-Dateien (`.js`) / ES-Module (`.mjs`) | ",
          f"| JavaScript-Dateien (`.js`) / ES-Module (`.mjs`) | {werte['js']} / {werte['mjs']} |"),
+        ("| Markdown-Dateien (Mess-Commit) | ",
+         f"| Markdown-Dateien (Mess-Commit) | {zahl(werte['markdown'])} |"),
     ]
     return zeilen_liste
 
@@ -401,10 +600,10 @@ def _soll_zeilen_readme(tests: int | None, cov: Coverage | None,
              f"| Statements gesamt (`orakel/` + `scripts/`) | {zahl(cov.statements)} |"))
         label = plattform_label()
         zeilen_liste.append((f"| {label} | ",
-                             f"| {label} | **{prozent2(cov.prozent)} %** |"))
+                             f"| {label} | **{komma2(cov.prozent)} %** |"))
         zeilen_liste.append(
             ("| Coverage der vier Kernmodule zusammen | ",
-             f"| Coverage der vier Kernmodule zusammen | **{prozent2(cov.kern_prozent)} %** |"))
+             f"| Coverage der vier Kernmodule zusammen | **{komma2(cov.kern_prozent)} %** |"))
     zeilen_liste += [
         ("| Versionierte Dateien (Mess-Commit) | ",
          f"| Versionierte Dateien (Mess-Commit) | {zahl(werte['dateien'])} |"),
@@ -425,7 +624,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     if not args.junit and not args.coverage:
         parser.error("--junit oder --coverage angeben")
-    tests = bestandene_aus_junit(Path(args.junit)) if args.junit else None
+    tests, dauer = lese_junit(Path(args.junit)) if args.junit else (None, None)
     cov = lade_coverage(Path(args.coverage)) if args.coverage else None
     dateien = git_dateien()
     werte = struktur(dateien)
@@ -472,60 +671,45 @@ def main(argv: list[str] | None = None) -> int:
                     else:
                         soll_rows = niedrige_zeilen(cov)
                     toleranz = 2.0 if kopf == NIEDRIG_KOPF else 1.0
-                    fehler += [f"Dossier: {meldung}" for meldung in
+                    fehler += [f"{DOSSIER_PRAEFIX}{meldung}" for meldung in
                                pruefe_coverage_block(text, kopf, soll_rows, toleranz)]
                 else:
-                    fehler += [f"Dossier: {meldung}"
+                    fehler += [f"{DOSSIER_PRAEFIX}{meldung}"
                                for meldung in pruefe_block(text, kopf, block)]
             if cov is not None:
                 if args.schreiben:
                     neu = _regel_schreiben(neu)
                 else:
-                    fehler += [f"Dossier: {meldung}" for meldung in _regel_pruefen(text)]
-                unter50 = (f"{unter50_anzahl(cov)} Dateien mit mindestens 40 Statements "
-                           "liegen unter 50 % Coverage.")
-                unter50_muster = re.compile(
-                    r"^\S+ Dateien mit mindestens 40 Statements liegen unter "
-                    r"50 % Coverage\.$", re.MULTILINE)
+                    fehler += [f"{DOSSIER_PRAEFIX}{meldung}" for meldung in _regel_pruefen(text)]
+                anzahl_unter50 = unter50_anzahl(cov)
                 if args.schreiben:
-                    if not unter50_muster.search(neu):
-                        raise ValueError("Satz zu Dateien unter 50 % fehlt.")
-                    neu = unter50_muster.sub(unter50, neu, count=1)
+                    if not UNTER50_MUSTER.search(neu):
+                        raise ValueError(UNTER50_FEHLER)
+                    neu = UNTER50_MUSTER.sub(unter50_satz(anzahl_unter50), neu, count=1)
                 else:
-                    treffer = unter50_muster.search(text)
-                    if treffer is None:
-                        fehler.append("Dossier: Satz zu Dateien unter 50 % fehlt.")
-                    elif treffer.group(0) != unter50:
-                        fehler.append(f"Dossier: erwartet `{unter50}`, "
-                                      f"gefunden `{treffer.group(0)}`")
-            if tests is not None:
-                suite = re.compile(r"^\| Suite \| ([\d.]+) Tests,", re.MULTILINE)
-                treffer = suite.search(text)
+                    fehler += [f"{DOSSIER_PRAEFIX}{meldung}"
+                               for meldung in pruefe_unter50(text, anzahl_unter50)]
+            if tests is not None and dauer is not None:
                 if args.schreiben:
-                    if not suite.search(neu):
-                        raise ValueError("Zeile `| Suite |` fehlt.")
-                    neu = suite.sub(lambda m: f"| Suite | {zahl(tests)} Tests,", neu, count=1)
-                elif treffer is None:
-                    fehler.append("Dossier: Zeile `| Suite |` fehlt.")
-                elif treffer.group(1) != zahl(tests):
-                    fehler.append(f"Dossier: Suite nennt {treffer.group(1)} Tests, "
-                                  f"gemessen {zahl(tests)}.")
-            anzahl = anzahl_lange(funktionen)
-            satz = (f"{anzahl} Funktionen in `orakel/` sind mindestens "
-                    f"{MINDESTLAENGE} Zeilen lang.")
-            muster = re.compile(r"^\d+ Funktionen in `orakel/` sind mindestens "
-                                rf"{MINDESTLAENGE} Zeilen lang\.$", re.MULTILINE)
+                    if SUITE_MUSTER.search(text) is None:
+                        raise ValueError(SUITE_FEHLER)
+                    neu = SUITE_MUSTER.sub(suite_zeile(tests, dauer), neu, count=1)
+                else:
+                    fehler += [f"{DOSSIER_PRAEFIX}{meldung}"
+                               for meldung in pruefe_suite(text, tests)]
             if args.schreiben:
-                if not muster.search(neu):
-                    raise ValueError("Satz zur Funktionszahl fehlt.")
-                neu = muster.sub(satz, neu, count=1)
+                neu = schreibe_prosa(neu, cov, date.today())
             else:
-                treffer = muster.search(text)
-                if treffer is None:
-                    fehler.append("Dossier: Satz zur Funktionszahl fehlt.")
-                elif treffer.group(0) != satz:
-                    fehler.append(f"Dossier: erwartet `{satz}`, "
-                                  f"gefunden `{treffer.group(0)}`")
+                fehler += [f"{DOSSIER_PRAEFIX}{meldung}"
+                           for meldung in pruefe_prosa(text, cov)]
+            anzahl = anzahl_lange(funktionen)
+            if args.schreiben:
+                if not FUNKTIONEN_MUSTER.search(neu):
+                    raise ValueError(FUNKTIONEN_FEHLER)
+                neu = FUNKTIONEN_MUSTER.sub(funktionen_satz(anzahl), neu, count=1)
+            else:
+                fehler += [f"{DOSSIER_PRAEFIX}{meldung}"
+                           for meldung in pruefe_funktionen(text, anzahl)]
         if args.schreiben:
             pfad.write_text(neu, encoding="utf-8")
 

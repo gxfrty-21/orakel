@@ -7,6 +7,7 @@ import sqlite3
 import pytest
 
 from orakel.config import RisikoGrenzen
+from orakel.datenakte import erstelle_datenakte
 from orakel.evidenz import fingerabdruck_aus_df
 from orakel.holdout import HoldoutProtokoll, parameter_hash
 from orakel.kern.db import Facts
@@ -289,6 +290,7 @@ def _pipeline_lauf(cfg, kerzen, monkeypatch, tmp_path):
 
     db = Facts(cfg.db_pfad)
     db.kerzen_speichern_df("TEST", "M15", kerzen)
+    erstelle_datenakte(db, cfg, "TEST", "M15")
     gewaehlte = strategien(cfg)["ema_cross"]
 
     class Urteil:
@@ -376,6 +378,7 @@ def test_bericht_meldet_protokollfehler_und_endet_mit_zwei(
 
     db = Facts(cfg.db_pfad)
     db.kerzen_speichern_df("TEST", "M15", kerzen)
+    erstelle_datenakte(db, cfg, "TEST", "M15")
     monkeypatch.setattr(cli, "_cfg", lambda _pfad: cfg)
 
     def kaputt(*_args, **_kwargs):

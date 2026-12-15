@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from orakel import __main__ as cli
+from orakel.datenakte import erstelle_datenakte
 from orakel.kern.data import synthetische_kerzen
 from orakel.kern.db import Facts
 
@@ -8,6 +9,7 @@ from orakel.kern.db import Facts
 def _kandidat_anlegen(cfg, kerzen) -> int:
     db = Facts(cfg.db_pfad)
     db.kerzen_speichern_df("TEST", "M15", kerzen)
+    erstelle_datenakte(db, cfg, "TEST", "M15")
     return db.validierung_speichern(
         symbol="TEST",
         strategie="donchian",
@@ -29,6 +31,7 @@ def _h1_kandidat_anlegen(cfg) -> int:
     db = Facts(cfg.db_pfad)
     df = synthetische_kerzen("TEST", kerzen=400, seed=3, timeframe_minuten=60)
     db.kerzen_speichern_df("TEST", "H1", df)
+    erstelle_datenakte(db, cfg, "TEST", "H1")
     return db.validierung_speichern(
         symbol="TEST",
         strategie="h1_retest",
@@ -71,6 +74,23 @@ def test_robustheit_cli_laedt_kandidat_und_gibt_kennzahlen_aus(
     assert "Basis: Drawdown" in ausgabe
     assert "Drawdown: p50" in ausgabe
     assert "Profit Factor: p50" in ausgabe
+
+
+def test_robustheit_cli_verweigert_gesperrtes_paar(cfg, monkeypatch, capsys):
+    kandidat = _kandidat_anlegen(cfg, synthetische_kerzen("TEST", kerzen=300, seed=3))
+    db = Facts(cfg.db_pfad)
+    db.kerzen_speichern("TEST", "M15", [{
+        "ts": db.kerzen("TEST", "M15")[-1]["ts"],
+        "open": 1.0, "high": 1.1, "low": 0.9, "close": 1.0, "volume": 1.0,
+    }])
+    monkeypatch.setattr(cli, "_cfg", lambda _pfad: cfg)
+
+    code = cli.main([
+        "robustheit", "--kandidat", str(kandidat), "--laeufe", "1", "--seed", "7",
+    ])
+
+    assert code == 2
+    assert "Daten-Gate" in capsys.readouterr().err
 
 
 def test_robustheit_cli_meldet_unbekannten_kandidaten(cfg, monkeypatch, capsys):

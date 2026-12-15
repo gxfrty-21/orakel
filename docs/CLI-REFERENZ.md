@@ -1,6 +1,6 @@
 # CLI-Referenz
 
-**Stand:** 10. Dezember 2026. Diese Tabelle ist die lesbare Quelle für die
+**Stand:** 15. Dezember 2026. Diese Tabelle ist die lesbare Quelle für die
 Befehle und Optionen aus `orakel/__main__.py`. `scripts/pruefe_doku_drift.py`
 vergleicht sie mit dem Parser und den Befehlsbeispielen in `README.md`; eine
 fehlende oder unbekannte Option ist ein Befund mit Datei und Zeile.
@@ -13,6 +13,7 @@ Optionsliste.
 |---|---|
 | `(global)` | `--config` |
 | `daten` | `--csv`, `--symbol`, `--zeitrahmen`, `--server-zeitzone`, `--server-versatz`, `--server-versatz-stunden`, `--kerzen`, `--frisch`, `--max-alter-stunden` |
+| `datenakte` | `--symbol`, `--zeitrahmen`, `--nur-pruefen`, `--json` |
 | `transport-bootstrap` | `--symbol`, `--zeitrahmen` |
 | `pruefen` | `--modus`, `--quelle`, `--bericht`, `--ohne-konferenz`, `--mit-spider`, `--frisch`, `--max-alter-stunden` |
 | `strategie-bericht` | `--config`, `--db`, `--quelle`, `--symbol`, `--ausgabe` |
@@ -27,6 +28,7 @@ Optionsliste.
 | `familie` | `--db`, `--json` |
 | `holdout` | `--bericht`, `--db`, `--json` |
 | `schattenbuch` | `--db`, `--json` |
+| `experiment` | `--db`, `--registrieren`, `--symbol`, `--strategie`, `--parameter`, `--zeitrahmen`, `--holdout-budget`, `--titel`, `--hypothese`, `--json` |
 | `daemon` | `--mit-spider` |
 | `betrieb` | `--json` |
 | `konferenz` | `--frisch`, `--max-alter-stunden` |

@@ -689,6 +689,16 @@ def _strategie_nachweis(ausgabe: str, commit: str) -> dict:
     with tempfile.TemporaryDirectory(prefix='strategie-') as temp:
         quelle = os.path.join(temp, 'quelle.db')
         shutil.copyfile(seed, quelle)
+        # Das Daten-Gate verlangt für beide Seed-Paare eine Datenakte. Sie wird
+        # nur auf der temporären Kopie gebaut; der versionierte Seed bleibt
+        # unverändert und wird bei jedem Öffnen neu migriert.
+        umgebung = {**os.environ, 'ORAKEL_DB_PFAD': quelle}
+        vorlauf = subprocess.run([sys.executable, '-m', 'orakel', 'datenakte'],  # noqa: S603 - fester Programmaufruf ohne Shell
+                                 cwd=WURZEL, capture_output=True, text=True,
+                                 env=umgebung)
+        if vorlauf.returncode != 0:
+            raise Abweichung(f'Datenakte endete mit Exit {vorlauf.returncode}: '
+                             f'{letzte_zeile(vorlauf.stdout + vorlauf.stderr)}')
         lauf = subprocess.run([sys.executable, '-m', 'orakel', 'strategie-bericht',  # noqa: S603 - fester Programmaufruf ohne Shell
                                '--db', quelle,
                                '--quelle', 'seed/orakel-seed.db (Simulation, keine Marktaussage)',
@@ -704,7 +714,8 @@ def _strategie_nachweis(ausgabe: str, commit: str) -> dict:
         'name': 'strategie',
         'target': 'belege/evidenz-strategie.log',
         'commit': commit,
-        'befehl': 'python -m orakel strategie-bericht --db seed/orakel-seed.db '
+        'befehl': 'ORAKEL_DB_PFAD=seed/orakel-seed.db python -m orakel datenakte && '
+                  'python -m orakel strategie-bericht --db seed/orakel-seed.db '
                   '--ausgabe belege',
         'exit_code': lauf.returncode,
         'sha256': sha256_datei(log_pfad),

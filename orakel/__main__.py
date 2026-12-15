@@ -36,6 +36,7 @@ from .paper_nachweis import MIN_TRADES as NACHTWEIS_MIN_TRADES
 from .paper_nachweis import SCHEMA as NACHTWEIS_SCHEMA
 from .kern.robustheit import STANDARD_LAEUFE, STANDARD_SEED
 from .knowledge import Vault
+from .monitoring import initialisiere_sentry
 
 
 def _cfg(pfad: str):
@@ -250,6 +251,73 @@ def cmd_daten(args: argparse.Namespace) -> int:
     return 0
 
 
+def _datenakte_paare(
+    db: Facts, symbole: list[str] | None, zeitrahmen: str | None,
+) -> list[tuple[str, str]]:
+    """Wählt die Paare für ``datenakte`` aus dem Bestand oder der Anfrage.
+
+    Ein explizites Paar aus Symbol und Zeitrahmen wird auch ohne Kerzen
+    gewählt, damit eine gesperrte Leerakte entstehen kann. Filtert nur Symbol
+    oder nur Zeitrahmen, wählen sie aus dem vorhandenen Kerzenbestand.
+    """
+    verfuegbar = [
+        (str(zeile["symbol"]), str(zeile["zeitrahmen"]))
+        for zeile in db.kerzen_uebersicht()
+    ]
+    if symbole and zeitrahmen:
+        namen = [str(s).strip().upper() for s in symbole if str(s).strip()]
+        return [(name, zeitrahmen.upper()) for name in dict.fromkeys(namen)]
+    if symbole:
+        namen = {str(s).strip().upper() for s in symbole if str(s).strip()}
+        return [(symbol, tf) for symbol, tf in verfuegbar if symbol in namen]
+    if zeitrahmen:
+        return [(symbol, tf) for symbol, tf in verfuegbar if tf == zeitrahmen.upper()]
+    return verfuegbar
+
+
+def cmd_datenakte(args: argparse.Namespace) -> int:
+    """Baut Datenakten je Symbol und Zeitrahmen und prüft das Daten-Gate."""
+    from .datenakte import daten_gate
+
+    cfg = _cfg(args.config)
+    if (code := _schema_pruefen(cfg)) is not None:
+        return code
+    db = Facts(cfg.db_pfad)
+    paare = _datenakte_paare(db, args.symbol, args.zeitrahmen)
+    if not paare:
+        print("Keine Kerzen für eine Datenakte gefunden.", file=sys.stderr)
+        return 1
+    ergebnisse: list[dict] = []
+    for symbol, tf in paare:
+        try:
+            ergebnis = daten_gate(
+                db, cfg, symbol, tf,
+                aktualisiere=not args.nur_pruefen,
+            )
+        except ValueError as fehler:
+            print(f"FEHLER {symbol} {tf}: {fehler}", file=sys.stderr)
+            return 2
+        ergebnisse.append(ergebnis)
+        if not args.json:
+            if ergebnis["frei"]:
+                akte = ergebnis.get("akte") or {}
+                print(
+                    f"FREI {symbol} {tf}: {akte.get('kerzen', 0)} Kerzen, "
+                    f"Hash {str(akte.get('daten_hash') or '')[:12]}…"
+                )
+            else:
+                text = "; ".join(
+                    str(grund["text"]) for grund in ergebnis["gruende"]
+                )
+                print(f"GESPERRT {symbol} {tf}: {text}")
+    if args.json:
+        print(json.dumps({
+            "schema": "daten-gate-liste.v1",
+            "ergebnisse": ergebnisse,
+        }, ensure_ascii=False, indent=2))
+    return 0 if all(ergebnis["frei"] for ergebnis in ergebnisse) else 1
+
+
 def cmd_transport_bootstrap(args: argparse.Namespace) -> int:
     """Setzt den Bootstrap-Marker nach dem kontrollierten CLI-Import."""
     from . import transport
@@ -298,6 +366,7 @@ def cmd_pruefen(args: argparse.Namespace) -> int:
 def cmd_strategie_bericht(args: argparse.Namespace) -> int:
     from .strategiebericht import erstelle_bericht, schreibe_bericht
     from .evidenz import code_commit
+    from .datenakte import daten_gate_grund, lade_freie_reihe
 
     cfg = _cfg(args.config)
     db = Facts(Path(args.db) if args.db else cfg.db_pfad)
@@ -307,8 +376,17 @@ def cmd_strategie_bericht(args: argparse.Namespace) -> int:
     # Dieselbe Reihe, Jahresbasis und Mindestzahl wie im Richter, nicht fest M15.
     urteil_cfg = cfg.fuer_zeitrahmen(zeitrahmen)
     mindestens = cfg.min_kerzen_fuer(zeitrahmen)
-    daten = {symbol: df_aus_db(db.kerzen(symbol, zeitrahmen)) for symbol in symbole}
-    daten = {symbol: df for symbol, df in daten.items() if len(df) >= mindestens}
+    daten: dict[str, pd.DataFrame] = {}
+    for symbol in symbole:
+        df, gate = lade_freie_reihe(db, cfg, symbol, zeitrahmen)
+        if df is None:
+            grund = daten_gate_grund(gate)
+            text = f"{symbol} {zeitrahmen}: Daten-Gate gesperrt — {grund}"
+            print(f"FEHLER {text}", file=sys.stderr)
+            db.ereignis("warnung", "Strategiebericht", text)
+            continue
+        if len(df) >= mindestens:
+            daten[symbol] = df
     if not daten:
         print(f"Keine {zeitrahmen}-Kerzen mit mindestens {mindestens} Bars — "
               "Bericht nicht erstellt.")
@@ -380,7 +458,13 @@ def cmd_robustheit(args: argparse.Namespace) -> int:
         return 2
 
     symbol = str(zeile["symbol"])
-    df = df_aus_db(db.kerzen(symbol, zeitrahmen))
+    from .datenakte import daten_gate_grund, lade_freie_reihe
+
+    df, gate = lade_freie_reihe(db, cfg, symbol, zeitrahmen)
+    if df is None:
+        print(f"FEHLER {symbol} {zeitrahmen}: Daten-Gate gesperrt — "
+              f"{daten_gate_grund(gate)}", file=sys.stderr)
+        return 2
     mindestens = cfg.min_kerzen_fuer(zeitrahmen)
     if len(df) < mindestens:
         print(f"FEHLER {symbol} {zeitrahmen}: {len(df)} Kerzen, "
@@ -1197,6 +1281,94 @@ def cmd_schattenbuch(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_experiment(args: argparse.Namespace) -> int:
+    """Registriert ein Experiment oder zeigt das Evidenzregister."""
+    from .experimente import SCHEMA, bericht, registriere
+
+    cfg = _cfg(args.config)
+    db_pfad = Path(args.db) if args.db else cfg.db_pfad
+    if not db_pfad.is_file():
+        print(f"FEHLER Datenbank nicht gefunden: {db_pfad}", file=sys.stderr)
+        return 2
+    db = Facts(db_pfad)
+
+    if args.registrieren:
+        if (not args.symbol or not args.strategie
+                or args.parameter is None or args.holdout_budget is None):
+            print(
+                "FEHLER --registrieren braucht --symbol, --strategie, "
+                "--parameter und --holdout-budget.",
+                file=sys.stderr,
+            )
+            return 1
+        try:
+            parameter = json.loads(args.parameter)
+            eintrag = registriere(
+                db, cfg, symbol=args.symbol, strategie=args.strategie,
+                parameter=parameter, holdout_budget=args.holdout_budget,
+                zeitrahmen=args.zeitrahmen, titel=args.titel,
+                hypothese=args.hypothese,
+            )
+        except (TypeError, ValueError, sqlite3.Error) as fehler:
+            print(f"FEHLER Registrierung: {fehler}", file=sys.stderr)
+            return 1
+        if args.json:
+            print(json.dumps({"schema": SCHEMA, "registriert": eintrag},
+                             ensure_ascii=True, indent=2))
+            return 0
+        _utf8_ausgabe()
+        print(f"Experiment registriert: #{eintrag['id']} {eintrag['symbol']} "
+              f"{eintrag['strategie']} ({eintrag['paper_schluessel']}, "
+              f"{eintrag['zeitrahmen']})")
+        print(f"  Gates eingefroren: {len(eintrag['gates']) - 1} Schwellen, "
+              f"Hash {eintrag['gates_hash'][:16]}...; Status {eintrag['status']}")
+        print(f"  Holdout-Budget {eintrag['holdout_budget']} Oeffnung(en)")
+        for grund in eintrag["pruefung"]["gruende"]:
+            print(f"  {grund['text']}")
+        return 0
+
+    try:
+        ergebnis = bericht(db, cfg)
+    except (OSError, TypeError, ValueError, sqlite3.Error) as fehler:
+        print(f"FEHLER Experimentregister: {fehler}", file=sys.stderr)
+        return 2
+    if args.json:
+        print(json.dumps(ergebnis, ensure_ascii=True, indent=2))
+        return 0
+    _utf8_ausgabe()
+    z = ergebnis["zusammenfassung"]
+    print("Experiment- und Evidenzregister - keine Orderaenderung; Bericht schreibt keine Anwendungszeile")
+    print(f"Experimente {z['experimente']}: gueltig {z['gueltig']}, "
+          f"gesperrt {z['gesperrt']}; Holdout {z['holdout_oeffnungen']} "
+          f"Oeffnungen bei Budget {z['holdout_budget']}; Schatten "
+          f"{z['schatten_kandidaten']}, Paper {z['paper_nachweise']}")
+    zeilen = ergebnis["experimente"]
+    if not zeilen:
+        print("Kein Experiment registriert.")
+        print("Registrieren: python -m orakel experiment --registrieren "
+              "--symbol SYMBOL --strategie NAME --parameter '{\"fast\":10}' "
+              "--holdout-budget 1")
+        return 0
+    print(f"{'ID':>3} {'Symbol':<8} {'Strategie':<18} {'TF':<4} {'Budget':>6} "
+          f"{'Oeffn.':>6} {'Status':<8} {'Schatten':>8} {'Paper':>5}")
+    for eintrag in zeilen:
+        print(f"{eintrag['id']:>3} {eintrag['symbol'][:8]:<8} "
+              f"{eintrag['strategie'][:18]:<18} "
+              f"{eintrag['zeitrahmen'][:4]:<4} "
+              f"{eintrag['holdout_budget']:>6} "
+              f"{eintrag['holdout']['oeffnungen']:>6} "
+              f"{eintrag['status']:<8} "
+              f"{eintrag['schattenbuch']['kandidaten']:>8} "
+              f"{eintrag['paper_nachweis']['nachweise']:>5}")
+        for grund in eintrag["pruefung"]["gruende"]:
+            print(f"  {grund['text']}")
+    print("Hinweis: Gates und Holdout-Budget sind bei der Registrierung "
+          "eingefroren; das Budget sperrt keine Holdout-Oeffnung im Richter- "
+          "oder Protokollpfad. Der Bericht aendert keine Richter-Regel, keine "
+          "Order, keine Auswahl, keine Grenze und nicht order_freigabe.")
+    return 0
+
+
 def cmd_daemon(args: argparse.Namespace) -> int:
     from .arbeiter_lock import ArbeiterLock
     from .betrieb import Betrieb
@@ -1454,6 +1626,20 @@ def baue_parser() -> argparse.ArgumentParser:
                    help="Frischegrenze überschreiben (impliziert --frisch)")
     d.set_defaults(func=cmd_daten)
 
+    dak = sub.add_parser(
+        "datenakte",
+        help="Datenakte je Symbol und Zeitrahmen bauen und das Daten-Gate prüfen",
+    )
+    dak.add_argument("--symbol", nargs="+", default=None,
+                     help="nur diese Symbole; mit --zeitrahmen auch ohne Kerzen "
+                          "als Paar; ohne Angabe alle vorhandenen Kerzenreihen")
+    dak.add_argument("--zeitrahmen", choices=ZEITRAHMEN, default=None,
+                     help="nur dieser Zeitrahmen; ohne Angabe alle vorhandenen")
+    dak.add_argument("--nur-pruefen", action="store_true",
+                     help="Datenakte nicht neu bauen, nur das Gate prüfen")
+    dak.add_argument("--json", action="store_true", help="Ergebnisse als JSON ausgeben")
+    dak.set_defaults(func=cmd_datenakte)
+
     tb = sub.add_parser(
         "transport-bootstrap",
         help="Bootstrap-Marker für den HTTPS-Transport nach dem CLI-Import setzen",
@@ -1615,6 +1801,29 @@ def baue_parser() -> argparse.ArgumentParser:
                     help="vollständige Ausgabe als JSON")
     sb.set_defaults(func=cmd_schattenbuch)
 
+    ex = sub.add_parser(
+        "experiment",
+        help="Experiment- und Evidenzregister: vorab Gates, Holdout-Budget und Evidenz je Kandidat",
+    )
+    ex.add_argument("--db", default=None,
+                    help="Datenbank (Standard: config.toml/ORAKEL_DB_PFAD)")
+    ex.add_argument("--registrieren", action="store_true",
+                    help="Gates und Holdout-Budget fuer einen Kandidaten vorab einfrieren")
+    ex.add_argument("--symbol", default=None, help="Symbol des Kandidaten")
+    ex.add_argument("--strategie", default=None,
+                    help="Strategiename ohne Parameter")
+    ex.add_argument("--parameter", default=None, metavar="JSON",
+                    help="Parameter als JSON-Objekt, z. B. '{\"fast\":10,\"slow\":50}'")
+    ex.add_argument("--zeitrahmen", choices=ZEITRAHMEN, default="M15",
+                    help="Zeitrahmen (Standard: M15)")
+    ex.add_argument("--holdout-budget", type=int, default=None,
+                    help="erlaubte Holdout-Oeffnungen fuer diesen Kandidaten (>= 0)")
+    ex.add_argument("--titel", default="", help="Titel des Experiments")
+    ex.add_argument("--hypothese", default="", help="Hypothese des Experiments")
+    ex.add_argument("--json", action="store_true",
+                    help="vollständige Ausgabe als JSON")
+    ex.set_defaults(func=cmd_experiment)
+
     da = sub.add_parser("daemon", help="Dauerbetrieb: Paper-Takt und Mitternachtskonferenz")
     da.add_argument("--mit-spider", action="store_true")
     da.set_defaults(func=cmd_daemon)
@@ -1664,6 +1873,7 @@ def baue_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
+    initialisiere_sentry()
     p = baue_parser()
     werte = sys.argv[1:] if argv is None else argv
     args = p.parse_args(_normalisiere_server_versatz(list(werte)))

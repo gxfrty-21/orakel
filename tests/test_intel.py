@@ -8,6 +8,7 @@ import pandas as pd
 import pytest
 
 from orakel.kern.db import Facts
+from orakel.datenakte import erstelle_datenakte
 from orakel.intel import (IntelNetz, _thema, auftrag_aendern, lage, relevanz,
                           weiterleitung_aendern)
 from orakel.knowledge import Vault
@@ -79,6 +80,15 @@ def test_forschungsauftrag_hat_alle_felder_und_notiz(cfg):
     n = netz(cfg)
     ids = [artikel(n.db, f"EZB Meldung {i}", f"https://a.example/e{i}") for i in range(3)]
     ids.append(artikel(n.db, "EZB Zweitquelle", "https://b.example/e1"))
+    ts = pd.date_range(pd.Timestamp.now(tz="UTC").floor("15min"), periods=120,
+                       freq="15min", tz="UTC")
+    close = [100.0 + i * 0.05 for i in range(120)]
+    n.db.kerzen_speichern("EURUSD", "M15", pd.DataFrame({
+        "ts": ts, "open": close, "close": close,
+        "high": [c + 0.1 for c in close], "low": [c - 0.1 for c in close],
+        "volume": 1.0,
+    }).to_dict("records"))
+    erstelle_datenakte(n.db, cfg, "EURUSD", "M15")
     ergebnis = n.verarbeite(ids)
 
     assert ergebnis["auftraege"], "Bei 4 Meldungen aus 2 Quellen muss ein Auftrag entstehen"
@@ -142,10 +152,51 @@ def test_lernschleife_marktauftrag_nutzt_kerzen(cfg):
                        "high": [c + 0.1 for c in close], "low": [c - 0.1 for c in close],
                        "volume": 1.0})
     n.db.kerzen_speichern("EURUSD", "M15", df.to_dict("records"))
+    erstelle_datenakte(n.db, cfg, "EURUSD", "M15")
 
     ergebnis = n.lernschleife()
     assert ergebnis["bestaetigt"] == 1
     assert n.db.intel_auftrag(kennung)["status"] == "bestätigt"
+
+
+def test_gesperrtes_paar_erzeugt_keinen_marktauftrag(cfg):
+    n = netz(cfg)
+    ids = [artikel(n.db, f"EZB Meldung {i}", f"https://a.example/g{i}") for i in range(3)]
+    ids.append(artikel(n.db, "EZB Zweitquelle", "https://b.example/g1"))
+    ts = pd.date_range(pd.Timestamp.now(tz="UTC").floor("15min"), periods=120,
+                       freq="15min", tz="UTC")
+    close = [100.0 + i * 0.05 for i in range(120)]
+    n.db.kerzen_speichern("EURUSD", "M15", pd.DataFrame({
+        "ts": ts, "open": close, "close": close,
+        "high": [c + 0.1 for c in close], "low": [c - 0.1 for c in close],
+        "volume": 1.0,
+    }).to_dict("records"))
+
+    ergebnis = n.verarbeite(ids)
+
+    assert ergebnis["weiterleitungen"] >= 1
+    assert ergebnis["auftraege"] == []
+    assert any("Daten-Gate" in e["text"] for e in n.db.ereignisse(20))
+
+
+def test_lernschleife_laesst_marktauftrag_bei_gesperrtem_paar_offen(cfg):
+    n = netz(cfg)
+    kennung = n.auftrag(abteilung="D", titel="Meldungslage", art="markt",
+                        bezug_symbol="EURUSD", kurs_bei_erstellung=100.0,
+                        atr_bei_erstellung=0.5, problem="p", hypothese="h")
+    ts = pd.date_range(pd.Timestamp.now(tz="UTC") + pd.Timedelta(minutes=15),
+                       periods=100, freq="15min")
+    close = [100 + i * 0.02 for i in range(100)]
+    df = pd.DataFrame({"ts": ts, "open": close, "close": close,
+                       "high": [c + 0.1 for c in close], "low": [c - 0.1 for c in close],
+                       "volume": 1.0})
+    n.db.kerzen_speichern("EURUSD", "M15", df.to_dict("records"))
+
+    ergebnis = n.lernschleife()
+
+    assert ergebnis["offen"] == 1
+    assert n.db.intel_auftrag(kennung)["status"] == "offen"
+    assert any("Daten-Gate" in e["text"] for e in n.db.ereignisse(20))
 
 
 def test_quellenstatistik_kommt_aus_den_artikeln(cfg):

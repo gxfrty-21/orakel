@@ -22,6 +22,7 @@ from urllib.parse import urlparse
 
 from . import latenz
 from .config import Config
+from .datenakte import daten_gate_grund, lade_freie_reihe
 from .kern.db import Facts, jetzt
 from .knowledge import Vault
 
@@ -300,7 +301,15 @@ class IntelNetz:
             serioes = [a for a in eintraege if float(a["qualitaet"]) >= 0.5]
             if not serioes:
                 continue
-            kerzen = self.db.kerzen(sym, "M15")
+            df, gate = lade_freie_reihe(self.db, self.cfg, sym, "M15")
+            if df is None:
+                self.db.ereignis(
+                    "warnung", "Intel",
+                    f"{sym} M15: kein Marktauftrag — Daten-Gate gesperrt: "
+                    f"{daten_gate_grund(gate)}",
+                )
+                continue
+            kerzen = df.to_dict("records")
             kurs = float(kerzen[-1]["close"]) if kerzen else None
             atr = _atr(kerzen)
             kennung = self.auftrag(
@@ -415,7 +424,25 @@ class IntelNetz:
                         ergebnis["widerlegt"] += 1
                     continue
             elif o["art"] == "markt" and o["bezug_symbol"] and o["kurs_bei_erstellung"]:
-                kerzen = [k for k in self.db.kerzen(o["bezug_symbol"], "M15")
+                df, gate = lade_freie_reihe(
+                    self.db, self.cfg, str(o["bezug_symbol"]), "M15"
+                )
+                if df is None:
+                    self.db.ereignis(
+                        "warnung", "Intel",
+                        f"Marktauftrag {o['kennung']}: Daten-Gate gesperrt — "
+                        f"{daten_gate_grund(gate)}; keine Auswertung",
+                    )
+                    if alter > VERFALL_TAGE:
+                        self._abschluss(
+                            o, "verworfen",
+                            f"Nach {VERFALL_TAGE} Tagen keine prüfbare Untersuchung.",
+                        )
+                        ergebnis["verworfen"] += 1
+                    else:
+                        ergebnis["offen"] += 1
+                    continue
+                kerzen = [k for k in df.to_dict("records")
                           if _nach(k["ts"], o["zeit"])]
                 if len(kerzen) >= MARKT_KERZEN:
                     atr = float(o["atr_bei_erstellung"] or 0.0)

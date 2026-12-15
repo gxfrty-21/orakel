@@ -1,7 +1,6 @@
 # Review-Dossier Orakel
 
-**Stand:** 11. Dezember 2026, Windows-Messstand `87dd4e5` (Branch von PR
-#398). Die Linux-Coverage ist im Coverage-Job dieses Pull Requests gemessen.
+**Stand:** 15. Dezember 2026, Windows-Messstand lokal; der Linux-Wert kommt aus dem Coverage-Job der CI.
 **Zweck:** Eine externe KI soll das Repository realistisch einschätzen und die
 schwächsten Bereiche identifizieren. Dieses Dossier liefert dafür Architektur,
 Randbedingungen, gemessene Zahlen, Dateipfade und konkrete Prüfaufträge.
@@ -361,6 +360,56 @@ belegte Kandidatenliste, keine feststehende Wahrheit. Prüfe sie gegen den Code.
 > Keine Order, kein Stop, keine Menge, keine Auswahl und keine Risikogrenze
 > ändert sich. Die gemessenen Werte stehen in Abschnitt 4.1.
 
+> **Nachtrag 15.12.2026 (Datenakte und Daten-Gate):** Migration
+> `0022_datenakten.sql` und `orakel/datenakte.py` führen je Symbol und
+> Zeitrahmen eine Datenakte in `datenakten` und ein fail-closed Gate. Die Akte
+> hält Kerzen-Hash, Kerzenzahl, Zeitraum, den Qualitätsblock aus `pruefe_daten`,
+> die geltenden Regeln aus `[daten]` und die passenden Importbuchungen aus
+> `datenimporte` fest. Das Gate gibt nur frei, wenn Akte, Kerzen-Hash und
+> Regeln zur aktuellen Reihe passen und die Qualität bestanden ist; es prüft
+> die Qualität bei jedem Lauf neu an der aktuellen Reihe und gleicht die
+> SQL-Spalten gegen das JSON ab. Widersprüche und ungültige Fehlerlisten
+> sperren. Warnungen sperren nicht, weil die bestehenden Datenregeln sie als
+> Warnung führen. `orakel datenakte` baut und prüft die Akten, optional je Paar
+> mit `--symbol` und `--zeitrahmen` oder nur prüfend mit `--nur-pruefen`. Keine
+> Order-, Stop-, Mengen-, Risiko-, Paper- oder Freigaberegel ändert sich; die
+> Akte enthält keine Zugangsdaten. Die Messwerte stehen in Abschnitt 4.1.
+
+> **Nachtrag 15.12.2026 (Daten-Gate verdrahtet):** Das Daten-Gate aus
+> `orakel/datenakte.py` ist mit den bestehenden Datenverbrauchspfaden
+> verbunden: Pipeline, Schattenbuch, Paper-Takt, Strategie-Bericht, Robustheit,
+> Intel, Company-Marktzeilen und Nexus-Kalibrierung lesen nur noch freie Paare.
+> Ist ein Paar gesperrt, entfällt es aus Richter, Holdout, Plan, Korrelation und
+> neuen Einstiegen; offene Paper-Positionen behalten für Stop, Signal und
+> Bewertung die unveränderten Paper-Regeln, sperren aber neue Einstiege global
+> und fliessen nicht in die Korrelation ein. Das Schattenbuch bewahrt bestehende
+> Trades, Kennzahlen und Auswertungszeitpunkt bei einer Gate-Sperre. Die
+> Nexus-Kalibrierung verlangt eine Konfiguration und prüft ohne sie keine
+> Marktprognosen (fail-closed). Richter-, Risiko-, Freigabe-, Policy-, Audit-
+> und Paper-Regeln sind unverändert; `order_freigabe` bleibt `false`. Tests:
+> `tests/test_datenakte.py` sowie Gate- und Negativtests in
+> `tests/test_pipeline.py`, `tests/test_paper_datenqualitaet.py`,
+> `tests/test_schattenbuch.py`, `tests/test_robustheit_cli.py`,
+> `tests/test_strategiebericht.py`, `tests/test_intel.py`, `tests/test_company.py`
+> und `tests/test_nexus_kalibrierung.py`.
+
+> **Nachtrag 15.12.2026 (Experiment- und Evidenzregister):** Migration
+> `0023_experimentregister.sql` und `orakel/experimente.py` frieren je Kandidat
+> (`Symbol`, `Strategie`, `Parameter-Hash`) die Gates aus `[validierung]` samt
+> Hash und ein Holdout-Budget ein. Die Zeile in `experimente` ist eindeutig und
+> durch SQLite-Trigger gegen UPDATE, DELETE und REPLACE geschützt; der ganze
+> Abschnitt `[validierung]` wird samt unbekannter numerischer Schlüssel
+> eingefroren. `python -m orakel experiment` verbindet je Kandidat die
+> Holdout-Öffnungen, das Schattenbuch und den Paper-Nachweis, zeigt Restbudget,
+> Status und Grundcodes und zählt Evidenz ohne registrierten Kandidaten unter
+> `nicht_registriert`. Geänderte oder manipulierte Gates, ein überschrittenes
+> Budget, Evidenz vor der Registrierung und nicht lesbare Evidenzzeitstempel
+> sperren fail-closed. Der Zeitrahmen ist beschreibend und nicht Teil der
+> Kandidatenidentität; das Budget ist eine Registergrenze und sperrt keine
+> Holdout-Öffnung im Richter- oder Protokollpfad. Richter-Regeln, Paper-Sperre,
+> Order-, Auswahl- und Risikopfade bleiben unverändert; `order_freigabe` bleibt
+> `false`. Tests: `tests/test_experimente.py`.
+
 ## 0. Auftrag an die reviewende KI
 
 Lies zuerst dieses Dossier, dann die in Abschnitt 7 genannten Dateien. Bewerte
@@ -405,6 +454,8 @@ Web-Dashboard und mehreren additiven Schichten:
 | Schicht | Pfad | Aufgabe |
 |---|---|---|
 | Handelskern | `orakel/kern/` | Daten, Backtest, Richter, Risiko, Paper-Takt, Metriken |
+| Datenakte | `orakel/datenakte.py` | Datenakte und Daten-Gate je Symbol und Zeitrahmen, additiv |
+| Evidenzregister | `orakel/experimente.py` | Experiment- und Evidenzregister: vorab Gates und Holdout-Budget, Evidenz je Kandidat |
 | Konfiguration | `orakel/config.py` | TOML, Grenzen, Laufzeitpfade |
 | Oberfläche | `orakel/web.py`, `orakel/web/` | FastAPI-Endpunkte, Dashboard, Statik |
 | Betrieb | `orakel/betrieb.py`, `orakel/scheduler.py`, `orakel/watchdog.py` | Takt, Wartung, Wächter |
@@ -421,9 +472,10 @@ MT5/CSV -> datenimport -> SQLite (kerzen, datenimporte)
         -> Bericht/Dashboard
 ```
 
-Die Architekturgrenze ist erzwungen: Der Kern darf nur `orakel.kern.*` und
-`orakel.config` importieren. Geprüft wird sie durch `.importlinter` im
-CI-Job **Architektur** und zusätzlich durch `tests/test_architektur.py`.
+Die Architekturgrenze ist erzwungen: Der Kern darf nur `orakel.kern.*`, die
+gemeinsame Basis `orakel.config` und für das Daten-Gate `orakel.datenakte`
+importieren. Geprüft wird sie durch `.importlinter` im CI-Job **Architektur**
+und zusätzlich durch `tests/test_architektur.py`.
 Details: [ARCHITEKTUR-KERN.md](ARCHITEKTUR-KERN.md).
 
 ## 3. Messumgebung
@@ -433,8 +485,8 @@ Details: [ARCHITEKTUR-KERN.md](ARCHITEKTUR-KERN.md).
 | Betriebssystem | Windows 11 (Build 10.0.26300), AMD64 |
 | Python | 3.12.10 im lokalen `.venv` |
 | CPUs | 14 |
-| Messzeitpunkt | 11.12.2026, Windows lokal nach Merge #391–#394; Linux im Coverage-Job dieses Branches |
-| Suite | 1.329 Tests, 548,08 s Wanduhrzeit (Lauf mit Coverage) |
+| Messzeitpunkt | 15.12.2026, Windows lokal; Linux aus dem Coverage-Job der CI |
+| Suite | 1.507 Tests, 369,12 s Wanduhrzeit (Lauf mit Coverage) |
 | Datenbank | SQLite, WAL, ein schreibender Prozess |
 
 Die Laufzeit ist maschinen- und cacheabhängig. Sie ist keine Zusage für CI
@@ -442,39 +494,40 @@ oder Produktion.
 
 ## 4. Gemessene Fakten
 
-Alle Werte wurden am 11.12.2026 mit den Befehlen aus Abschnitt 8 auf dem
-Arbeitsstand dieses Pull Requests erhoben. Der Windows-Wert stammt aus dem
-lokalen Lauf mit JUnit- und Coverage-Bericht; der Linux-Wert aus dem
-Coverage-Job der CI. Coverage zählt Statements, nicht Verhalten.
+Alle Werte wurden mit den Befehlen aus Abschnitt 8 erhoben. Der Windows-Wert
+stammt aus dem lokalen Lauf mit JUnit- und Coverage-Bericht, der Linux-Wert
+aus dem Coverage-Job der CI. Coverage zählt Statements, nicht Verhalten.
 
 ### 4.1 Tests und Coverage
 
 | Kennzahl | Wert |
 |---|---|
-| Tests | **1.329 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
-| Testdateien | 104 |
-| Statements gesamt (`orakel/` + `scripts/`) | 21.245 |
-| Coverage gesamt (Linux/CI) | **80,73 %** |
-| Coverage gesamt (Windows/lokal) | **80,77 %** |
-| Coverage der vier Kernmodule zusammen | **93,74 %** |
+| Tests | **1.507 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
+| Testdateien | 114 |
+| Statements gesamt (`orakel/` + `scripts/`) | 23.578 |
+| Coverage gesamt (Linux/CI) | **80,28 %** |
+| Coverage gesamt (Windows/lokal) | **80,32 %** |
+| Coverage der vier Kernmodule zusammen | **93,97 %** |
 | CI-Untergrenze Kern | 85 % |
 | Skip-/Xfail-Marker in Tests | 0 |
 
-Die Linux-Coverage ist im CI gemessen, der Windows-Wert lokal; beide stehen in
-der Tabelle oben. Die kleine Differenz ist plattformbedingt und selbst ein
-Prüfpunkt; geprüft wird der zur Laufzeit passende Wert. Den Windows-Wert
-misst der Workflow `Windows-Messung` nach (wöchentlich und bei Änderungen
-an den Messdateien); dabei sind 0,1 Prozentpunkte Abweichung erlaubt, weil
-der Runner einzelne Zeilen anders trifft als der lokale Rechner.
+Der Windows-Wert (80,32 %) stammt aus dem lokalen Lauf mit JUnit- und
+Coverage-Bericht, der Linux-Wert aus dem Coverage-Job der CI. Die kleine
+Differenz ist plattformbedingt und selbst ein Prüfpunkt; geprüft wird der
+zur Laufzeit passende Wert.
+Den Windows-Wert misst der Workflow `Windows-Messung` nach
+(wöchentlich und bei Änderungen an den Messdateien); dabei sind 0,1
+Prozentpunkte Abweichung erlaubt, weil der Runner einzelne Zeilen anders
+trifft als der lokale Rechner.
 
 Kernmodule im Einzelnen:
 
 | Modul | Coverage | Statements |
 |---|---:|---:|
-| `orakel/kern/paper.py` | 94,3 % | 296 |
+| `orakel/kern/paper.py` | 94,5 % | 327 |
 | `orakel/kern/risk.py` | 87,9 % | 99 |
-| `orakel/kern/backtest.py` | 96,8 % | 158 |
-| `orakel/kern/judge.py` | 93,6 % | 326 |
+| `orakel/kern/backtest.py` | 96,9 % | 160 |
+| `orakel/kern/judge.py` | 93,9 % | 343 |
 
 Niedrige Coverage außerhalb des Kerns (nur Dateien ab 40 Statements):
 
@@ -483,38 +536,45 @@ Niedrige Coverage außerhalb des Kerns (nur Dateien ab 40 Statements):
 | `scripts/backoff_fehlerfall.py` | 0,0 % | 86 | 86 |
 | `scripts/seed_trade_panel.py` | 0,0 % | 85 | 85 |
 | `scripts/seed_widerspruch.py` | 0,0 % | 53 | 53 |
-| `scripts/generiere_messzahlen.py` | 43,4 % | 362 | 205 |
+| `scripts/deckel_festparameter.py` | 30,9 % | 236 | 163 |
+| `scripts/strategiensatz_pruefung.py` | 42,9 % | 340 | 194 |
 | `scripts/messe_synthetisch.py` | 50,0 % | 274 | 137 |
 | `scripts/pruefe_doku.py` | 50,5 % | 390 | 193 |
 | `scripts/soak_abnahme.py` | 50,6 % | 261 | 129 |
+| `scripts/level_reentry_pruefung.py` | 53,5 % | 142 | 66 |
 | `orakel/watchdog.py` | 54,8 % | 93 | 42 |
 | `scripts/soak_probe.py` | 57,4 % | 68 | 29 |
-| `orakel/nexus/__main__.py` | 59,0 % | 178 | 73 |
+| `orakel/nexus/__main__.py` | 58,9 % | 180 | 74 |
+| `scripts/gewinner_belastbarkeit.py` | 59,8 % | 266 | 107 |
 | `orakel/sekretariat.py` | 60,8 % | 457 | 179 |
-| `scripts/baue_review_paket.py` | 60,8 % | 773 | 303 |
+| `scripts/baue_review_paket.py` | 60,9 % | 777 | 304 |
+| `scripts/generiere_messzahlen.py` | 62,7 % | 469 | 175 |
 | `scripts/nexus_claim_baseline.py` | 67,2 % | 195 | 64 |
-| `orakel/company/handlers.py` | 68,7 % | 246 | 77 |
-| `orakel/__main__.py` | 70,3 % | 1059 | 314 |
-| `orakel/web.py` | 71,2 % | 775 | 223 |
+| `orakel/web.py` | 71,3 % | 777 | 223 |
+| `orakel/__main__.py` | 72,7 % | 1183 | 323 |
+| `orakel/company/handlers.py` | 73,8 % | 252 | 66 |
 | `orakel/agents.py` | 74,3 % | 268 | 69 |
 | `scripts/soak_monitor.py` | 74,6 % | 276 | 70 |
 | `scripts/transport_client.py` | 76,7 % | 970 | 226 |
 | `orakel/spider.py` | 80,7 % | 384 | 74 |
-| `orakel/paper_diagnose.py` | 81,5 % | 314 | 58 |
 | `scripts/pruefe_doku_drift.py` | 84,8 % | 395 | 60 |
 
 Die Tabelle nennt alle Dateien ab 40 Statements unter 61 % Coverage sowie
-die zehn Dateien unter 86 % mit den meisten fehlenden Zeilen.
+die zehn Dateien unter 86 % mit den meisten fehlenden Zeilen. Alle vier
+Spalten prüft `scripts/generiere_messzahlen.py` gegen die Messung. Für die
+fehlenden Zeilen sind fünf Zeilen Abweichung erlaubt; mehr Unterschied zwischen
+Windows und Linux gab es am 13.12.2026 in keiner Datei (grösster Fall:
+`orakel/arbeiter_lock.py`, 18 zu 23).
 
-4 Dateien mit mindestens 40 Statements liegen unter 50 % Coverage.
+5 Dateien mit mindestens 40 Statements liegen unter 50 % Coverage.
 
 ### 4.2 Statische Prüfungen
 
 | Prüfung | Ergebnis |
 |---|---|
 | `ruff check .` | **All checks passed** (Exit 0) |
-| `mypy` | **Success: no issues found in 7 source files** (Exit 0) |
-| Doku-Prüfung | **OK**: 47 Dateien inkl. diesem Dossier, 137 relative Links, 10 Ankerlinks, 330 Backtick-Pfade, 12 datierte Dokumente ohne Pfadprüfung, 0 Befunde |
+| `mypy` | **Success: no issues found in 8 source files** (Exit 0) |
+| Doku-Prüfung | **OK**: 55 Dateien inkl. diesem Dossier, 155 relative Links, 10 Ankerlinks, 379 Backtick-Pfade, 12 datierte Dokumente ohne Pfadprüfung, 0 Befunde |
 | Doku-Drift | **OK**: CLI, API-Routen, Umgebungsvariablen und Kopfzahlen stimmen überein |
 | `pip-audit` | **No known vulnerabilities found** (Exit 0) |
 | `git diff --check` | Exit 0 |
@@ -522,11 +582,11 @@ die zehn Dateien unter 86 % mit den meisten fehlenden Zeilen.
 Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
 
 - mypy prüft nur die vier entscheidenden Kernmodule (`paper.py`, `risk.py`,
-  `backtest.py`, `judge.py`) und die drei Evidenzmodule (`evidenz.py`,
-  `holdout.py`, `evidenz_takt.py`) samt deren Kernimporten. Web, Company,
-  Nexus, Scheduler und Skripte bleiben außen vor.
+  `backtest.py`, `judge.py`) und die vier Evidenzmodule (`evidenz.py`,
+  `holdout.py`, `evidenz_takt.py`, `experimente.py`) samt deren Kernimporten.
+  Web, Company, Nexus, Scheduler und Skripte bleiben außen vor.
 - ruff nutzt eine **Schuldenliste**: 24 `per-file-ignores`-Einträge (19
-  Module in `orakel/`, 4 Soak-Skripte, `tests/**`) sowie 134
+  Module in `orakel/`, 4 Soak-Skripte, `tests/**`) sowie 179
   `noqa`-Kommentare. Neue blinde Fänge außerhalb der Liste lassen die CI
   scheitern; der Altbestand bleibt erlaubt.
 - Die Abhängigkeitsprüfung ist ein eigener, nicht blockierender CI-Job
@@ -537,14 +597,14 @@ Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
 
 | Kennzahl | Wert |
 |---|---|
-| Versionierte Dateien (Mess-Commit) | 418 |
-| Python-Dateien | 214 |
-| Python-Zeilen | 66.197 |
-| Testdateien | 104 |
+| Versionierte Dateien (Mess-Commit) | 451 |
+| Python-Dateien | 232 |
+| Python-Zeilen | 76.110 |
+| Testdateien | 114 |
 | JavaScript-Dateien (`.js`) / ES-Module (`.mjs`) | 26 / 16 |
 | CSS / HTML | 10 / 11 (von den 11 HTML-Dateien sind 10 Test-Fixtures unter `tests/fixtures/crawler_site/`; Anwendungscode ist nur `orakel/web/static/index.html`) |
 | SQL-Migrationen | 42 (21 hoch, 21 zurück) |
-| Markdown-Dateien (Mess-Commit) | 45 |
+| Markdown-Dateien (Mess-Commit) | 55 |
 
 Der pytest-Job vergleicht die Zeilen zu Python-, Test- und
 JavaScript-Dateien sowie Python-Zeilen und versionierten Dateien mit
@@ -555,36 +615,36 @@ Größte Python-Dateien:
 
 | Datei | Zeilen |
 |---|---:|
-| `orakel/kern/db.py` | 2.009 |
-| `orakel/__main__.py` | 1.674 |
-| `orakel/web.py` | 1.367 |
+| `orakel/kern/db.py` | 2.204 |
+| `orakel/__main__.py` | 1.884 |
+| `orakel/web.py` | 1.370 |
 | `scripts/transport_client.py` | 1.349 |
-| `scripts/baue_review_paket.py` | 1.312 |
+| `scripts/baue_review_paket.py` | 1.323 |
 | `tests/test_data.py` | 1.218 |
-| `tests/test_schattenbuch.py` | 909 |
+| `scripts/strategiensatz_pruefung.py` | 1.027 |
+| `tests/test_schattenbuch.py` | 959 |
 | `orakel/company/learning.py` | 907 |
 | `orakel/betrieb.py` | 878 |
-| `tests/test_company.py` | 811 |
+| `tests/test_company.py` | 828 |
 | `scripts/pruefe_doku.py` | 803 |
-| `orakel/sekretariat.py` | 792 |
-| `tests/test_review_paket.py` | 768 |
+| `orakel/strategiebericht.py` | 794 |
 
-Die beiden Paketskripte haben 1.312 (`scripts/baue_review_paket.py`) und
-281 (`scripts/erzeuge_review_dokumente.py`) Zeilen, zusammen 1.593.
+Die beiden Paketskripte haben 1.323 (`scripts/baue_review_paket.py`) und
+281 (`scripts/erzeuge_review_dokumente.py`) Zeilen, zusammen 1.604.
 
 Längste Funktionen (nur `orakel/`):
 
 | Funktion | Zeilen | Ort |
 |---|---:|---|
-| `create_app()` | 994 | `orakel/web.py:374` |
+| `create_app()` | 996 | `orakel/web.py:375` |
 | `baue_globe()` | 421 | `orakel/globe.py:266` |
-| `lauf()` | 341 | `orakel/pipeline.py:243` |
-| `tick()` | 329 | `orakel/kern/paper.py:275` |
-| `baue_parser()` | 236 | `orakel/__main__.py:1428` |
+| `tick()` | 373 | `orakel/kern/paper.py:276` |
+| `lauf()` | 359 | `orakel/pipeline.py:244` |
+| `baue_parser()` | 273 | `orakel/__main__.py:1600` |
+| `rendere_markdown()` | 246 | `orakel/strategiebericht.py:537` |
 | `berechne()` | 228 | `orakel/company/learning.py:586` |
-| `backtest()` | 215 | `orakel/kern/backtest.py:28` |
 
-47 Funktionen in `orakel/` sind mindestens 80 Zeilen lang.
+53 Funktionen in `orakel/` sind mindestens 80 Zeilen lang.
 
 ### 4.4 CI und Repository-Zustand
 
@@ -601,9 +661,9 @@ Längste Funktionen (nur `orakel/`):
   Dossier und PR #315 den Coverage-Bericht im CI; der letzte Check-Lauf steht
   im jeweiligen Pull Request.
 - Offene GitHub-Issues: **eines** (#383, Stand 10.12.2026).
-- Der Messstand ist `87dd4e5` (Branch von PR #398). Der frühere
-  Mess-Commit `67153fb` liegt auf `main`, `f3298d4` auf dem Branch
-  `feature/trade-panel-verlauf`.
+- Der bisherige Messstand war `87dd4e5` (Branch von PR #398); die Tabellen
+  in Abschnitt 4 messen diesen Branch. Der frühere Mess-Commit `67153fb`
+  liegt auf `main`, `f3298d4` auf dem Branch `feature/trade-panel-verlauf`.
 
 ## 5. Was belastbar abgesichert ist
 
@@ -714,8 +774,9 @@ Buchung ist schwer zu bemerken und schwer zu reparieren.
 
 ### 6.4 Typ- und Lint-Schulden außerhalb des Kerns
 
-**Befund:** mypy prüft sechs Dateien: die vier Kernmodule und die beiden
-Evidenzmodule. 24 `per-file-ignores`-Einträge und 134 `noqa`-Kommentare
+**Befund:** mypy prüft acht Dateien: die vier Kernmodule und die vier
+Evidenzmodule (`evidenz.py`, `holdout.py`, `evidenz_takt.py`,
+`experimente.py`). 24 `per-file-ignores`-Einträge und 179 `noqa`-Kommentare
 erlauben breite Fänge und stilles Schlucken im Altbestand.
 Das ist bewusst als Schuldenliste dokumentiert, aber es verdeckt Fehler.
 
@@ -735,8 +796,8 @@ dort später und teurer gefunden.
 
 ### 6.5 Hotspots und Kopplung
 
-**Befund:** `orakel/kern/db.py` hat 2.009 Zeilen, `transport_client.py` 1.349,
-`web.py` 1.367. Die längsten Funktionen liegen bei 994, 421 und 341 Zeilen.
+**Befund:** `orakel/kern/db.py` hat 2.204 Zeilen, `orakel/__main__.py` 1.884,
+`web.py` 1.370. Die längsten Funktionen liegen bei 996, 421 und 373 Zeilen.
 Große Dateien sind nicht automatisch schlecht, erschweren aber Review,
 Testisolation und sichere Änderungen.
 
@@ -809,9 +870,10 @@ auffällig.
 6. `orakel/scheduler.py`, `orakel/lauf_queue.py`, `orakel/sekretariat.py` —
    Hintergrundbetrieb.
 7. `orakel/evidenz.py`, `orakel/holdout.py`, `orakel/evidenz_takt.py`,
-   [EVIDENZ-SCHEMA.md](EVIDENZ-SCHEMA.md), `orakel/kern/db.py`,
-   `orakel/kern/migrationen.py`, [MIGRATIONEN.md](MIGRATIONEN.md) —
-   Prüfpass, Holdout-Protokoll, Datenwahrheit und Schema.
+   `orakel/experimente.py`, [EVIDENZ-SCHEMA.md](EVIDENZ-SCHEMA.md),
+   `orakel/kern/db.py`, `orakel/kern/migrationen.py`,
+   [MIGRATIONEN.md](MIGRATIONEN.md) — Prüfpass, Holdout-Protokoll,
+   Experimentregister, Datenwahrheit und Schema.
 8. [QUALITAET.md](QUALITAET.md), [ROBUSTHEIT.md](ROBUSTHEIT.md),
    [BENCHMARK.md](BENCHMARK.md) — was das Qualitätstor nicht prüft.
 

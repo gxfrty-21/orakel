@@ -111,6 +111,27 @@ roc_period = [20, 40]
 h1_retest_lookback = [20, 40]
 h1_retest_fenster = [5]
 h1_retest_stop_puffer_pct = [0.001]
+# Level-Wiedereinstieg (Reel 3): Kauf an der Unterstützung, Ziel am nächsten
+# Level oben, nach einem Stop erst am nächsten Level wieder einsteigen.
+# Ebenfalls nur bei [basis] richter_zeitrahmen = "H1" aktiv.
+level_reentry_lookback = [20, 40, 55]
+level_reentry_stop_puffer_pct = [0.001]
+level_reentry_abstand_atr = [1.0]
+# Orderflow-Näherung (HVN, Imbalance, Absorption, Heatmap). Nur H1.
+# 6 Kombinationen: drei Profilfenster × zwei Volumenspikes. Die übrigen
+# Werte sind fest und werden nicht optimiert.
+hvn_profil_fenster = [20, 40, 80]
+hvn_zone_atr = [0.75]
+hvn_absorp_vol = [1.01, 1.5]
+hvn_imbalance_body = [0.55]
+hvn_absorp_body = [0.50]
+hvn_absorp_wick = [0.20]
+hvn_setup_fenster = [5]
+hvn_touch_fenster = [20]
+hvn_min_touches = [2]
+hvn_stop_puffer_atr = [0.25]
+hvn_tp_r = [2.0]
+hvn_max_hold = [24]
 
 [paper]
 order_freigabe = false             # harte Policy-Sperre; muss false bleiben.
