@@ -1,6 +1,7 @@
 """Tests für die Belastbarkeitsprüfung der Gewinner."""
 from __future__ import annotations
 
+import hashlib
 import importlib.util
 from pathlib import Path
 
@@ -255,3 +256,98 @@ def test_reproduziert_erkennt_abweichungen():
     assert MODUL._reproduziert(report, dict(report))
     assert not MODUL._reproduziert(report, {**report, "rendite_pct": 10.1})
     assert not MODUL._reproduziert(report, {**report, "trades": 4})
+
+
+def _fingerabdruck(pfad: Path) -> str:
+    return hashlib.sha256(pfad.read_bytes()).hexdigest()
+
+
+def test_h1_config_laedt_h1_ohne_datei_zu_aendern():
+    config = WURZEL / "config.toml"
+    vorher = _fingerabdruck(config)
+    datei = MODUL.load_config(config)
+
+    cfg = MODUL.h1_config(str(config))
+
+    assert cfg.richter_zeitrahmen == "H1"
+    assert cfg["risiko"]["max_position_pct"] == float(
+        datei["risiko"]["max_position_pct"]
+    )
+    assert cfg["risiko"]["risk_per_trade_pct"] == float(
+        datei["risiko"]["risk_per_trade_pct"]
+    )
+    assert cfg["paper"]["order_freigabe"] is False
+    assert _fingerabdruck(config) == vorher
+
+
+def test_h1_config_ueberschreibt_nur_tempwerte():
+    config = WURZEL / "config.toml"
+    vorher = _fingerabdruck(config)
+
+    cfg = MODUL.h1_config(str(config), positionsdeckel_pct=100, risiko_pct=100)
+
+    assert cfg["risiko"]["max_position_pct"] == 100.0
+    assert cfg["risiko"]["risk_per_trade_pct"] == 100.0
+    assert cfg["paper"]["order_freigabe"] is False
+    assert cfg.richter_zeitrahmen == "H1"
+    assert _fingerabdruck(config) == vorher
+
+
+def test_h1_config_meldet_fehlende_risikolinie(tmp_path: Path):
+    config = WURZEL / "config.toml"
+    zeilen = [
+        zeile for zeile in config.read_text(encoding="utf-8").splitlines()
+        if not zeile.startswith("risk_per_trade_pct")
+    ]
+    ziel = tmp_path / "ohne_risiko.toml"
+    ziel.write_text("\n".join(zeilen) + "\n", encoding="utf-8")
+
+    with pytest.raises(SystemExit):
+        MODUL.h1_config(str(ziel), risiko_pct=50)
+
+
+def test_h1_config_meldet_fehlenden_richter_zeitrahmen(tmp_path: Path):
+    config = WURZEL / "config.toml"
+    zeilen = [
+        zeile for zeile in config.read_text(encoding="utf-8").splitlines()
+        if not zeile.startswith("richter_zeitrahmen")
+    ]
+    ziel = tmp_path / "ohne_zeitrahmen.toml"
+    ziel.write_text("\n".join(zeilen) + "\n", encoding="utf-8")
+
+    with pytest.raises(SystemExit):
+        MODUL.h1_config(str(ziel))
+
+
+def test_lade_bereinigt_und_sortiert_gzip(tmp_path: Path):
+    roh = pd.DataFrame(
+        {
+            "ts": [
+                "2024-01-01 02:00",
+                "2024-01-01 00:00",
+                "2024-01-01 01:00",
+                None,
+                "2024-01-01 00:00",
+            ],
+            "tick_volume": [20, 5, 10, 1, 7],
+            "open": [102.0, 100.0, 101.0, 1.0, 100.5],
+            "high": [103.0, 101.0, 102.0, 2.0, 101.5],
+            "low": [101.0, 99.0, 100.0, 0.5, 99.5],
+            "close": [102.5, 100.5, 101.5, 1.5, 101.0],
+            "ignoriert": ["a", "b", "c", "d", "e"],
+        }
+    )
+    pfad = tmp_path / "TEST.csv.gz"
+    roh.to_csv(pfad, index=False, compression="gzip")
+
+    geladen = MODUL.lade(pfad)
+
+    assert list(geladen.columns) == [
+        "ts", "open", "high", "low", "close", "volume"
+    ]
+    assert len(geladen) == 3
+    assert list(geladen["volume"]) == [7, 10, 20]
+    assert list(geladen["open"]) == [100.5, 101.0, 102.0]
+    assert geladen["ts"].iloc[0] == pd.Timestamp("2024-01-01 00:00", tz="UTC")
+    assert geladen["ts"].is_monotonic_increasing
+    assert geladen.index.equals(pd.RangeIndex(3))

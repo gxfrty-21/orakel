@@ -1,9 +1,9 @@
 # Review-Dossier Orakel
 
 **Stand:** 15. Dezember 2026, Windows-Messstand auf dem sauberen Stand dieses
-Branches (Basis `9028640`, mit bereinigtem `scripts/gewinner_belastbarkeit.py`);
-`main` steht auf `63dcacf` (Merge-Commit aus PR #388). Der Linux-Wert stammt aus
-dem CI-Artefakt zu `417fb94`, fortgeschrieben um die neuen Statements.
+Branches (Commit `60603f6`); `main` steht auf `63dcacf` (Merge-Commit aus PR
+#388). Der Linux-Wert ist aus dem Windows-Lauf um fünf plattformbedingte
+fehlende Statements fortgeschrieben.
 **Zweck:** Eine externe KI soll das Repository realistisch einschätzen und die
 schwächsten Bereiche identifizieren. Dieses Dossier liefert dafür Architektur,
 Randbedingungen, gemessene Zahlen, Dateipfade und konkrete Prüfaufträge.
@@ -438,8 +438,8 @@ Details: [ARCHITEKTUR-KERN.md](ARCHITEKTUR-KERN.md).
 | Betriebssystem | Windows 11 (Build 10.0.26300), AMD64 |
 | Python | 3.12.10 im lokalen `.venv` |
 | CPUs | 14 |
-| Messzeitpunkt | 15.12.2026, Windows lokal; Linux aus CI-Artefakt `417fb94` fortgeschrieben |
-| Suite | 1.273 Tests, 393,03 s Wanduhrzeit (Lauf mit Coverage) |
+| Messzeitpunkt | 15.12.2026, Windows lokal; Linux aus dem Windows-Lauf fortgeschrieben |
+| Suite | 1.319 Tests, 431,44 s Wanduhrzeit (Lauf mit Coverage) |
 | Datenbank | SQLite, WAL, ein schreibender Prozess |
 
 Die Laufzeit ist maschinen- und cacheabhängig. Sie ist keine Zusage für CI
@@ -448,34 +448,34 @@ oder Produktion.
 ## 4. Gemessene Fakten
 
 Die Test- und Coverage-Werte wurden am 15.12.2026 mit den Befehlen aus
-Abschnitt 8 auf dem sauberen Stand dieses Branches (Basis `9028640`, mit
-bereinigtem `scripts/gewinner_belastbarkeit.py`) erhoben; die Strukturzahlen
-zählen die Studien-Skripte und -Tests aus dem Commit nach der Bereinigung mit.
-Der Windows-Wert stammt aus dem lokalen Lauf mit JUnit- und Coverage-Bericht;
-der Linux-Wert aus dem CI-Artefakt zu `417fb94`, fortgeschrieben um die neuen
-Statements. Coverage zählt Statements, nicht Verhalten.
+Abschnitt 8 in einem sauberen Worktree des Commits `60603f6` erhoben. Die
+Strukturzahlen in Abschnitt 4.3 zählen die 424 versionierten Dateien gemäß
+`git ls-files`, und die Python-Zeilen messen deren Dateiinhalt. Der
+Windows-Wert stammt aus dem lokalen Lauf mit JUnit- und Coverage-Bericht; der
+Linux-Wert ist nicht neu gemessen, sondern aus dem Windows-Lauf um fünf
+plattformbedingte fehlende Statements fortgeschrieben. Coverage zählt
+Statements, nicht Verhalten.
 
 ### 4.1 Tests und Coverage
 
 | Kennzahl | Wert |
 |---|---|
-| Tests | **1.273 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
+| Tests | **1.319 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
 | Testdateien | 105 |
-| Statements gesamt (`orakel/` + `scripts/`) | 20.334 |
-| Coverage gesamt (Linux/CI) | **80,75 %** |
-| Coverage gesamt (Windows/lokal) | **80,78 %** |
-| Coverage der vier Kernmodule zusammen | **93,74 %** |
+| Statements gesamt (`orakel/` + `scripts/`) | 21.176 |
+| Coverage gesamt (Linux/CI) | **79,52 %** |
+| Coverage gesamt (Windows/lokal) | **79,55 %** |
+| Coverage der vier Kernmodule zusammen | **93,88 %** |
 | CI-Untergrenze Kern | 85 % |
 | Skip-/Xfail-Marker in Tests | 0 |
 
-Der Windows-Wert (80,78 %) stammt aus dem lokalen Lauf mit JUnit- und
-Coverage-Bericht auf dem sauberen Stand dieses Branches: 3.909 von 20.334
-Statements fehlen (128 im neuen Belastbarkeitsskript). Der Linux-Wert (80,75 %)
-ist aus dem CI-Artefakt zu `417fb94` (19.853 Statements, 3.773 fehlend) und 141
-seither fehlenden Statements (13 Filter, 128 Skript) gerechnet: 3.914 fehlende
-von 20.334 ergeben 80,7515 %. Der nächste Coverage-Job bestätigt den Wert. Die
-kleine Differenz ist plattformbedingt und selbst ein Prüfpunkt; geprüft wird
-der zur Laufzeit passende Wert.
+Der Windows-Wert (79,55 %) stammt aus dem lokalen Lauf mit JUnit- und
+Coverage-Bericht auf dem sauberen Commit `60603f6`: 4.331 von 21.176 Statements
+fehlen (107 im Belastbarkeitsskript). Der Linux-Wert (79,52 %) ist aus dem
+Windows-Lauf um die bekannten fünf plattformbedingten fehlenden Statements
+fortgeschrieben: 4.336 fehlende von 21.176 ergeben 79,5240 %. Der nächste
+Coverage-Job bestätigt den Wert. Die kleine Differenz ist plattformbedingt und
+selbst ein Prüfpunkt; geprüft wird der zur Laufzeit passende Wert.
 
 Kernmodule im Einzelnen:
 
@@ -483,8 +483,8 @@ Kernmodule im Einzelnen:
 |---|---:|---:|
 | `orakel/kern/paper.py` | 94,3 % | 296 |
 | `orakel/kern/risk.py` | 87,9 % | 99 |
-| `orakel/kern/backtest.py` | 96,8 % | 158 |
-| `orakel/kern/judge.py` | 93,6 % | 326 |
+| `orakel/kern/backtest.py` | 96,9 % | 160 |
+| `orakel/kern/judge.py` | 93,9 % | 343 |
 
 Niedrige Coverage außerhalb des Kerns (nur Dateien ab 40 Statements):
 
@@ -493,11 +493,15 @@ Niedrige Coverage außerhalb des Kerns (nur Dateien ab 40 Statements):
 | `scripts/backoff_fehlerfall.py` | 0,0 % | 86 | 86 |
 | `scripts/seed_trade_panel.py` | 0,0 % | 85 | 85 |
 | `scripts/seed_widerspruch.py` | 0,0 % | 53 | 53 |
+| `scripts/strategiensatz_pruefung.py` | 26,7 % | 292 | 214 |
+| `scripts/deckel_festparameter.py` | 30,9 % | 236 | 163 |
 | `scripts/messe_synthetisch.py` | 50,0 % | 274 | 137 |
 | `scripts/pruefe_doku.py` | 50,5 % | 390 | 193 |
 | `scripts/soak_abnahme.py` | 50,6 % | 261 | 129 |
 | `orakel/watchdog.py` | 54,8 % | 93 | 42 |
+| `scripts/level_reentry_pruefung.py` | 55,1 % | 138 | 62 |
 | `orakel/sekretariat.py` | 56,2 % | 450 | 197 |
+| `scripts/gewinner_belastbarkeit.py` | 59,8 % | 266 | 107 |
 | `orakel/web.py` | 60,3 % | 634 | 252 |
 | `scripts/soak_startklar.py` | 64,3 % | 115 | 41 |
 | `orakel/company/handlers.py` | 68,7 % | 246 | 77 |
@@ -505,10 +509,10 @@ Niedrige Coverage außerhalb des Kerns (nur Dateien ab 40 Statements):
 | `orakel/agents.py` | 74,3 % | 268 | 69 |
 | `scripts/soak_monitor.py` | 74,6 % | 276 | 70 |
 | `scripts/transport_client.py` | 76,7 % | 970 | 226 |
-| `orakel/pipeline.py` | 83,8 % | 314 | 51 |
+| `orakel/pipeline.py` | 83,4 % | 319 | 53 |
 | `orakel/transport.py` | 85,6 % | 277 | 40 |
 
-Drei Dateien mit mindestens 40 Statements liegen unter 50 % Coverage.
+Fünf Dateien mit mindestens 40 Statements liegen unter 50 % Coverage.
 
 ### 4.2 Statische Prüfungen
 
@@ -516,8 +520,8 @@ Drei Dateien mit mindestens 40 Statements liegen unter 50 % Coverage.
 |---|---|
 | `ruff check .` | **All checks passed** (Exit 0) |
 | `mypy` | **Success: no issues found in 7 source files** (Exit 0) |
-| Doku-Prüfung | **OK**: 45 Dateien inkl. diesem Dossier, 131 relative Links, 10 Ankerlinks, 326 Backtick-Pfade, 12 datierte Dokumente ohne Pfadprüfung, 0 Befunde |
-| `gitleaks detect --redact=100` | **No leaks found** (584 Commits, Ausgabe redigiert) |
+| Doku-Prüfung | **OK**: 52 Dateien inkl. diesem Dossier, 147 relative Links, 10 Ankerlinks, 340 Backtick-Pfade, 12 datierte Dokumente ohne Pfadprüfung, 0 Befunde |
+| `gitleaks detect --redact=100` | **No leaks found** (653 Commits, Ausgabe redigiert) |
 | `pip-audit -r requirements-dev.txt` | **No known vulnerabilities found** |
 | `npm audit` | **0 vulnerabilities** |
 | `git diff --check` | Exit 0 |
@@ -544,7 +548,7 @@ Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
 |---|---|
 | Versionierte Dateien (Mess-Commit) | 424 |
 | Python-Dateien | 214 |
-| Python-Zeilen | 67.331 |
+| Python-Zeilen | 68.268 |
 | Testdateien | 105 |
 | JavaScript-Dateien (`.js`) / ES-Module (`.mjs`) | 26 / 16 |
 | CSS / HTML | 10 / 11 (von den 11 HTML-Dateien sind 10 Test-Fixtures unter `tests/fixtures/crawler_site/`; Anwendungscode ist nur `orakel/web/static/index.html`) |
@@ -561,16 +565,16 @@ Größte Python-Dateien:
 | Datei | Zeilen |
 |---|---:|
 | `orakel/kern/db.py` | 2.009 |
-| `scripts/transport_client.py` | 1.349 |
 | `orakel/__main__.py` | 1.557 |
+| `scripts/transport_client.py` | 1.349 |
 | `scripts/baue_review_paket.py` | 1.312 |
 | `tests/test_data.py` | 1.218 |
 | `orakel/web.py` | 1.088 |
+| `scripts/strategiensatz_pruefung.py` | 968 |
 | `tests/test_schattenbuch.py` | 909 |
 | `orakel/company/learning.py` | 907 |
 | `tests/test_company.py` | 811 |
-| `orakel/sekretariat.py` | 783 |
-| `tests/test_review_paket.py` | 768 |
+| `scripts/pruefe_doku.py` | 803 |
 
 Die beiden Paketskripte haben 1.312 (`scripts/baue_review_paket.py`) und
 281 (`scripts/erzeuge_review_dokumente.py`) Zeilen, zusammen 1.593.
@@ -579,15 +583,18 @@ Längste Funktionen (nur `orakel/`):
 
 | Funktion | Zeilen | Ort |
 |---|---:|---|
-| `create_app()` | 797 | `orakel/web.py:195` |
+| `create_app()` | 835 | `orakel/web.py:254` |
 | `baue_globe()` | 421 | `orakel/globe.py:266` |
-| `tick()` | 329 | `orakel/kern/paper.py:275` |
 | `lauf()` | 341 | `orakel/pipeline.py:243` |
-| `backtest()` | 215 | `orakel/kern/backtest.py:28` |
-| `sicherstellen_daten()` | 179 | `orakel/pipeline.py:41` |
+| `tick()` | 329 | `orakel/kern/paper.py:275` |
+| `rendere_markdown()` | 246 | `orakel/strategiebericht.py:535` |
+| `berechne()` | 228 | `orakel/company/learning.py:586` |
+| `main()` | 224 | `orakel/__main__.py:1330` |
+| `backtest()` | 223 | `orakel/kern/backtest.py:28` |
+| `sicherstellen_daten()` | 179 | `orakel/pipeline.py:43` |
 | `nachtlauf()` | 167 | `orakel/nexus/nacht.py:196` |
 
-41 Funktionen in `orakel/` sind mindestens 80 Zeilen lang.
+48 Funktionen in `orakel/` sind mindestens 80 Zeilen lang.
 
 ### 4.4 CI und Repository-Zustand
 
@@ -611,7 +618,7 @@ Längste Funktionen (nur `orakel/`):
 
 Diese Bereiche sind nicht perfekt, aber deutlich besser belegt als der Rest:
 
-- **Handelskern:** 93,74 % Coverage, mypy, Architekturvertrag und gezielte
+- **Handelskern:** 93,88 % Coverage, mypy, Architekturvertrag und gezielte
   Tests für Backtest, Richter, Risiko und Paper-Takt.
 - **Datenbankmigrationen:** Anwenden, Teilstände, Rollback, Sicherung und
   Altbestände sind in [MIGRATIONEN.md](MIGRATIONEN.md) und
@@ -693,7 +700,7 @@ Daten offenlegen, Aktionen auslösen oder Zahlen falsch anzeigen.
 
 ### 6.3 Hintergrundbetrieb und Company-Lauf — schwache Coverage
 
-**Befund:** `orakel/scheduler.py` hat 42,9 %, `orakel/sekretariat.py` 48,7 %,
+**Befund:** `orakel/scheduler.py` hat 74,3 %, `orakel/sekretariat.py` 56,2 %,
 `orakel/company/handlers.py` 68,7 % Coverage. Der Betrieb läuft im
 Hintergrund, schreibt in SQLite und muss Absturz, Neustart, Doppelstart und
 Backoff aushalten.
@@ -716,8 +723,8 @@ Buchung ist schwer zu bemerken und schwer zu reparieren.
 
 ### 6.4 Typ- und Lint-Schulden außerhalb des Kerns
 
-**Befund:** mypy prüft sechs Dateien: die vier Kernmodule und die beiden
-Evidenzmodule. 24 `per-file-ignores`-Einträge und 134 `noqa`-Kommentare
+**Befund:** mypy prüft sieben Dateien: die vier Kernmodule und die drei
+Evidenzmodule (`evidenz.py`, `holdout.py`, `evidenz_takt.py`). 24 `per-file-ignores`-Einträge und 134 `noqa`-Kommentare
 erlauben breite Fänge und stilles Schlucken im Altbestand.
 Das ist bewusst als Schuldenliste dokumentiert, aber es verdeckt Fehler.
 
@@ -737,8 +744,8 @@ dort später und teurer gefunden.
 
 ### 6.5 Hotspots und Kopplung
 
-**Befund:** `orakel/kern/db.py` hat 1.971 Zeilen, `transport_client.py` 1.349,
-`web.py` 1.088. Die längsten Funktionen liegen bei 835, 421 und 329 Zeilen.
+**Befund:** `orakel/kern/db.py` hat 2.009 Zeilen, `transport_client.py` 1.349,
+`web.py` 1.088. Die längsten Funktionen liegen bei 835, 421 und 341 Zeilen.
 Große Dateien sind nicht automatisch schlecht, erschweren aber Review,
 Testisolation und sichere Änderungen.
 
@@ -846,9 +853,9 @@ Linux/macOS im Projekt:
 git diff --check
 ```
 
-Erwartete Größenordnung auf dieser Maschine: 1.240 Tests in rund 465 s,
-Gesamt-Coverage 80,90 % unter Windows, Kern 93,74 %; im Linux-CI gemessen:
-80,87 %.
+Erwartete Größenordnung auf dieser Maschine: 1.319 Tests in rund 431 s,
+Gesamt-Coverage 79,55 % unter Windows, Kern 93,88 %; für Linux aus dem
+Windows-Lauf 79,52 % fortgeschrieben.
 Die Dossier-Prüfung meldet `Dossier-Zahlen OK`; sie vergleicht Testzahl,
 Python-Zeilen, versionierte Dateien und die Strukturzahlen aus Abschnitt 4.3
 (Python-, Test- und JavaScript-Dateien). Abweichungen sind möglich und selbst
