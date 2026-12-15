@@ -111,6 +111,12 @@ roc_period = [20, 40]
 h1_retest_lookback = [20, 40]
 h1_retest_fenster = [5]
 h1_retest_stop_puffer_pct = [0.001]
+# Level-Wiedereinstieg (Reel 3): Kauf an der Unterstützung, Ziel am nächsten
+# Level oben, nach einem Stop erst am nächsten Level wieder einsteigen.
+# Ebenfalls nur bei [basis] richter_zeitrahmen = "H1" aktiv.
+level_reentry_lookback = [20, 40, 55]
+level_reentry_stop_puffer_pct = [0.001]
+level_reentry_abstand_atr = [1.0]
 
 [paper]
 order_freigabe = false             # harte Policy-Sperre; muss false bleiben.
