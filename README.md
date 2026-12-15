@@ -31,13 +31,27 @@ python -m venv .venv
 # 2) Vollständiger Lauf: Daten → Research → Richter → Risiko → Plan → Bericht
 .venv/bin/python -m orakel pruefen
 
-# 3) Dashboard (Bericht live aus der Fakten-Datenbank)
-.venv/bin/python -m orakel serve --port 8000
+# 3) Dashboard-Vorschau (arbeitet immer auf einer Kopie der orakel.db)
+./scripts/vorschau.sh --port 8000
 
 # 4) Company-Schicht (Phase 1): 103 Profile, Queue, Policy, Audit-Kette
 .venv/bin/python -m orakel unternehmen --status
 .venv/bin/python -m orakel unternehmen
 ```
+
+### Vorschau auf einer Kopie
+
+Für die lokale Vorschau gilt: `scripts/vorschau.sh` startet `orakel serve`
+**nie** direkt auf `orakel.db`. Das Skript kopiert die Datenbank zuerst mit der
+SQLite-Backup-API in ein temporäres Verzeichnis und startet `orakel serve`
+anschliessend ausschliesslich mit `ORAKEL_DB_PFAD` auf dieser Kopie. Die
+Originaldatei wird nur zum Kopieren gelesen. Die Kopie wird beim normalen
+Beenden gelöscht; nach einem harten Abbruch kann sie im Temp-Verzeichnis
+liegen bleiben. `--port` ist optional, Standard ist `8000`.
+
+Die Backup-API ist bewusst gewählt: Ein einfaches Kopieren der Datei kann bei
+aktiver WAL unvollständig sein. Das Skript prüft die Kopie vor dem Start mit
+`PRAGMA integrity_check`.
 
 ### Lange Läufe
 
@@ -163,7 +177,8 @@ sind deshalb **Pflicht**. Fehlen sie, bricht der Containerstart mit
 `orakel-entrypoint: FEHLER: ORAKEL_AUTH_USER und ORAKEL_AUTH_PASS muessen gesetzt sein.`
 ab. Ohne Login läuft der Server ausschliesslich auf Loopback; ein externer
 Bind wird auch bei einem Neustart mit der Altlast `ORAKEL_ALLOW_NO_AUTH=1`
-abgelehnt. Der sichere lokale Startbefehl ist:
+abgelehnt. Der sichere lokale Startbefehl für den normalen Serverbetrieb
+(nicht für die Vorschau) ist:
 
 ```bash
 .venv/bin/python -m orakel serve --host 127.0.0.1 --port 8000
@@ -479,7 +494,7 @@ py -m venv .venv
 .\.venv\Scripts\python.exe scripts\mt5_abruf.py --symbol EURUSD --zeitrahmen M15 --von 2020-01-01
 ```
 
-Geschrieben wird `daten/EURUSD_M15.csv` im selben Format wie `Save as`
+Geschrieben wird die Datei daten/EURUSD_M15.csv im selben Format wie `Save as`
 (`<DATE> <TIME> <OPEN> …`), monatsweise abgefragt, überlappend zusammengeführt
 und aufsteigend sortiert.
 Zusammengeführt wird nur, was in Zeit und Werten gleich ist — die doppelte
@@ -490,7 +505,7 @@ Tick-Daten holt derselbe Abruf mit `--format ticks`:
 .\\.venv\\Scripts\\python.exe scripts\\mt5_abruf.py --symbol EURUSD --format ticks --von 2025-01-01
 ```
 
-Geschrieben wird `daten/EURUSD_ticks.csv` mit
+Geschrieben wird die Datei daten/EURUSD_ticks.csv mit
 `<DATE> <TIME> <MSEC> <BID> <ASK> <LAST> <VOLUME> <VOLUME_REAL> <FLAGS>`,
 ebenfalls monatsweise abgefragt, aufsteigend nach Serverzeit und Millisekunde
 sortiert und von exakten Dubletten befreit. `--zeitrahmen` gilt nur für Kerzen;
@@ -545,8 +560,8 @@ akzeptiert regulär nur abgeschlossene, bereits serverseitig bekannte Reihen
 mit gültigem Bootstrap-Marker; eine exakt gebuchte Datei darf nach
 Totalverlust ausnahmsweise ihren eigenen Block reparieren (siehe unten). Die
 Datei wird zuerst als `.part` unter
-`daten/inbox/` geschrieben und erst nach erfolgreichem Import nach
-`daten/SYMBOL_TF_JJJJMMTT.csv` verschoben; bei einem Fehler bleiben Kerzen und
+daten/inbox/ geschrieben und erst nach erfolgreichem Import nach
+daten/SYMBOL_TF_JJJJMMTT.csv verschoben; bei einem Fehler bleiben Kerzen und
 Ledger unverändert.
 
 Vor dem ersten automatischen Upload die Historie kontrolliert über die CLI
