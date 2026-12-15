@@ -86,6 +86,10 @@ def _hole(args: argparse.Namespace) -> int:
     return 1 if fehler and not gesamt else 0
 
 
+def _konfig():
+    return load_config(os.environ.get("ORAKEL_CONFIG") or "config.toml")
+
+
 def _nacht(args: argparse.Namespace) -> int:
     bericht = nachtlauf(
         args.db,
@@ -97,6 +101,7 @@ def _nacht(args: argparse.Namespace) -> int:
         warnung_url=args.warnung_url,
         warnung_art=args.warnung_art,
         ping_url=args.ping_url,
+        cfg=_konfig(),
     )
     print(json.dumps(bericht, ensure_ascii=False, indent=2))
     return 0 if bericht.get("ok") else 1
@@ -119,7 +124,7 @@ def _graph(args: argparse.Namespace) -> int:
 
 
 def _kalibrierung(args: argparse.Namespace) -> int:
-    ergebnis = kalibrierung_auffrischen(Facts(args.db))
+    ergebnis = kalibrierung_auffrischen(Facts(args.db), cfg=_konfig())
     print(json.dumps(ergebnis, ensure_ascii=False, indent=2))
     return 0
 
@@ -131,6 +136,7 @@ def _prognose(args: argparse.Namespace) -> int:
             zeithorizont=args.zeithorizont, konfidenz=args.konfidenz,
             symbol=args.symbol, toleranz_pct=args.toleranz_pct,
             mission_kennung=args.mission, claim_id=args.claim_id,
+            cfg=_konfig(),
         )
     except ValueError as exc:
         print(json.dumps({"ok": False, "fehler": str(exc)},

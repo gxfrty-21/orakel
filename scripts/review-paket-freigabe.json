@@ -407,12 +407,20 @@
       "ziel": "dateien/orakel/arbeiter_lock.py"
     },
     {
+      "quelle": "orakel/datenakte.py",
+      "ziel": "dateien/orakel/datenakte.py"
+    },
+    {
       "quelle": "orakel/evidenz.py",
       "ziel": "dateien/orakel/evidenz.py"
     },
     {
       "quelle": "orakel/evidenz_takt.py",
       "ziel": "dateien/orakel/evidenz_takt.py"
+    },
+    {
+      "quelle": "orakel/experimente.py",
+      "ziel": "dateien/orakel/experimente.py"
     },
     {
       "quelle": "orakel/zeitlimit.py",
@@ -673,6 +681,22 @@
     {
       "quelle": "orakel/migrations/0021_paper_nachweis_min_monate.sql",
       "ziel": "dateien/orakel/migrations/0021_paper_nachweis_min_monate.sql"
+    },
+    {
+      "quelle": "orakel/migrations/0022_datenakten.down.sql",
+      "ziel": "dateien/orakel/migrations/0022_datenakten.down.sql"
+    },
+    {
+      "quelle": "orakel/migrations/0022_datenakten.sql",
+      "ziel": "dateien/orakel/migrations/0022_datenakten.sql"
+    },
+    {
+      "quelle": "orakel/migrations/0023_experimentregister.down.sql",
+      "ziel": "dateien/orakel/migrations/0023_experimentregister.down.sql"
+    },
+    {
+      "quelle": "orakel/migrations/0023_experimentregister.sql",
+      "ziel": "dateien/orakel/migrations/0023_experimentregister.sql"
     },
     {
       "quelle": "orakel/migrations/0014_latenz.sql",
@@ -1371,6 +1395,10 @@
       "ziel": "dateien/tests/test_data.py"
     },
     {
+      "quelle": "tests/test_datenakte.py",
+      "ziel": "dateien/tests/test_datenakte.py"
+    },
+    {
       "quelle": "tests/test_db_init.py",
       "ziel": "dateien/tests/test_db_init.py"
     },
@@ -1453,6 +1481,10 @@
     {
       "quelle": "tests/test_holdout_bericht.py",
       "ziel": "dateien/tests/test_holdout_bericht.py"
+    },
+    {
+      "quelle": "tests/test_experimente.py",
+      "ziel": "dateien/tests/test_experimente.py"
     },
     {
       "quelle": "tests/test_latenz.py",

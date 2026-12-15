@@ -650,6 +650,55 @@ Lückenschwelle maßgeblich. Fehler und Warnungen stehen im Terminal und im Erei
 bei einem Fehler endet der Befehl mit Exit-Code 1, importiert bleibt die Reihe
 trotzdem.
 
+### Datenakte und Daten-Gate je Symbol und Zeitrahmen
+
+Jedes Paar aus Symbol und Zeitrahmen bekommt in der Tabelle `datenakten` eine
+Datenakte. Sie hält Kerzen-Hash, Kerzenzahl, Zeitraum, den Qualitätsblock aus
+`pruefe_daten`, die geltenden Regeln aus `[daten]` und die Importbuchungen aus
+`datenimporte` fest. Eine Akte gilt nur für genau dieses Paar; ein Fehler in
+einem Paar sperrt die anderen Paare nicht.
+
+Das Daten-Gate prüft fail-closed: Ohne Akte, bei gesperrter Qualität, bei
+geänderten Kerzen oder geänderten Qualitätsregeln ist das Paar gesperrt.
+Es prüft die Qualität bei jedem Aufruf neu an der aktuellen Kerzenreihe und
+vergleicht die SQL-Spalten der Akte mit ihrem JSON; Widersprüche oder
+ungültige Fehlerlisten sperren ebenfalls. Warnungen aus `pruefe_daten`
+(etwa eine alte jüngste Kerze, Lücken oder
+Kurssprünge) sperren nicht, weil die bestehenden Datenregeln sie ebenfalls
+als Warnung führen. Die Frischeregeln des Paper-Takts, die Risikogrenzen und
+`order_freigabe = false` bleiben unverändert; weder Datenakte noch Gate
+enthalten Zugangsdaten oder legen Orders an.
+
+Das Gate ist mit den Datenverbrauchspfaden verdrahtet: Pipeline (Richter,
+Holdout, Validierung, Auswahl, Plan), Paper-Takt (neue Einstiege), Schattenbuch
+(Vorwärtsauswertung), `strategie-bericht`, `robustheit`, Marktaufträge der
+Intelligence und die Markt-Handler der Company lesen Kerzen nur bei freier
+Akte. Gesperrte Paare werden übersprungen; der Grund steht im Bericht,
+Ereignisprotokoll oder auf `stderr`. Ein Daten-Gate-Fehler löst im Paper-Modus
+den bestehenden Risikostopp aus. Offene Paper-Positionen behalten für Stop und
+Signal die unveränderten Paper-Regeln; läuft eine Bestandsposition auf einem
+gesperrten Paar, sind neue Einstiege gesperrt und das Paar fließt nicht in die
+Korrelation ein. Neue Einstiege benötigen eine freie Akte. Nach jedem
+Datenimport oder einer Kerzenänderung muss die Akte mit `orakel datenakte`
+neu gebaut werden, sonst bleibt das Paar gesperrt. Auch die
+Nexus-Prognoseprüfung liest nur freie Paare; ohne Konfiguration prüft sie
+keine Marktprognosen.
+
+```bash
+# Datenakte für alle vorhandenen Paare bauen und das Gate prüfen
+.venv/bin/python -m orakel datenakte
+
+# nur ein Paar, ohne die Akte neu zu bauen
+.venv/bin/python -m orakel datenakte --symbol EURUSD --zeitrahmen M15 --nur-pruefen
+
+# vollständige Ergebnisse als JSON
+.venv/bin/python -m orakel datenakte --json
+```
+
+Mit `--symbol` und `--zeitrahmen` wird auch ein Paar ohne Kerzen als gesperrte
+Akte angelegt; ein einzelner Filter (`--symbol` oder `--zeitrahmen`) wählt nur
+vorhandene Kerzenreihen aus.
+
 Der Windows-Client und der automatische
 Transportlauf sind implementiert; die manuelle Windows-Abnahme steht aus. Die
 automatische Erkennung der Broker-Zeitzone (sie muss als IANA-Zone oder fester
@@ -760,15 +809,15 @@ Drift und wird mit Datei und Zeile gemeldet.
 
 | Kennzahl | Wert |
 |---|---|
-| Tests | **1.400 bestanden** |
-| Python-Zeilen | 71.223 |
-| Statements gesamt (`orakel/` + `scripts/`) | 22.243 |
-| Coverage gesamt (Linux/CI) | **80,01 %** |
-| Coverage gesamt (Windows/lokal) | **80,03 %** |
-| Coverage der vier Kernmodule zusammen | **93,88 %** |
-| Versionierte Dateien (Mess-Commit) | 438 |
-| Python-Dateien | 225 |
-| Testdateien | 110 |
+| Tests | **1.453 bestanden** |
+| Python-Zeilen | 74.383 |
+| Statements gesamt (`orakel/` + `scripts/`) | 22.910 |
+| Coverage gesamt (Linux/CI) | **80,51 %** |
+| Coverage gesamt (Windows/lokal) | **80,53 %** |
+| Coverage der vier Kernmodule zusammen | **93,97 %** |
+| Versionierte Dateien (Mess-Commit) | 446 |
+| Python-Dateien | 229 |
+| Testdateien | 112 |
 | JavaScript-Dateien (`.js`) / ES-Module (`.mjs`) | 26 / 16 |
 
 ## Qualitätstor
@@ -1759,6 +1808,39 @@ ersten Paper-Trade vergangen sind. Die Auswertung liest nur gespeicherte
 
 Paper-Trades und schreibt nur die Evidenztabelle; sie ändert keine Order,
 keinen Stop, keine Menge und keine Risikogrenze.
+
+### Experiment- und Evidenzregister
+
+```bash
+python -m orakel experiment --registrieren --symbol EURUSD --strategie ema_cross \
+  --parameter '{"fast":10,"slow":50}' --holdout-budget 1
+python -m orakel experiment            # Register und Evidenz je Kandidat
+python -m orakel experiment --json     # vollständige Ausgabe
+```
+
+Das Register führt je Kandidat (`Symbol`, `Strategie`, `Parameter-Hash`) eine
+unveränderliche Zeile in `experimente`. Bei der Registrierung werden die
+Validierungs-Gates aus `[validierung]` als Momentaufnahme samt Hash und das
+Holdout-Budget eingefroren. Die Kandidatenidentität ist `(Symbol, Strategie,
+Parameter-Hash)` wie im Evidenz-Schema; der Zeitrahmen wird gespeichert und
+angezeigt, ist aber nicht Teil der Identität, weil Holdout- und
+Paper-Schlüssel keinen Zeitrahmen tragen. Eine zweite Registrierung desselben
+Kandidaten lehnt der Befehl ab; SQLite-Trigger verweigern UPDATE, DELETE und
+REPLACE. Die Auswertung verbindet je Kandidat die Holdout-Öffnungen, die
+Schattenkandidaten und die Paper-Nachweise. Sie nennt Status, Gründe,
+Restbudget und die Evidenzeinträge; Evidenz ohne registrierten Kandidaten steht
+als Zählwert unter `nicht_registriert`. Der Status ist `gueltig` nur solange
+Gates und Hash unverändert sind, das Budget nicht überschritten ist und keine
+Evidenz vor der Registrierung entstanden ist sowie alle Evidenzzeitstempel
+lesbar sind; sonst steht `gesperrt` mit Grundcode (`gates_beschaedigt`,
+`gates_geaendert`, `holdout_budget_ueberschritten`,
+`evidenz_vor_registrierung`, `evidenzzeit_nicht_lesbar`). Das Holdout-Budget
+ist eine Registergrenze und sperrt keine Holdout-Öffnung im Richter- oder
+Protokollpfad; Holdout-Protokoll und Richter-Regeln bleiben unverändert. Der
+Bericht schreibt keine Anwendungszeile (ausstehende Migrationen kann das
+Öffnen der Datenbank wie bei anderen Befehlen anwenden) und ändert keine
+Richter-Regel, keine Order, keine Auswahl, keine Grenze und nicht
+`order_freigabe`.
 
 ### Automatische Evidenz-Auswertung
 

@@ -1166,7 +1166,7 @@ def create_app(cfg_pfad: str = "config.toml", takt: bool = False,
     @app.get("/api/nexus/kalibrierung")
     def nexus_kalibrierung() -> JSONResponse:
         cfg = konfig
-        ergebnis = kalibrierung_auffrischen(Facts(cfg.db_pfad))
+        ergebnis = kalibrierung_auffrischen(Facts(cfg.db_pfad), cfg=cfg)
         return JSONResponse(
             {"ok": True, **ergebnis["statistik"],
              "intel": ergebnis["intel"],
@@ -1208,6 +1208,7 @@ def create_app(cfg_pfad: str = "config.toml", takt: bool = False,
                 toleranz_pct=float(toleranz),
                 mission_kennung=mission_kennung or None,
                 claim_id=claim_id,
+                cfg=cfg,
             )
         except ValueError as exc:
             return JSONResponse({"ok": False, "fehler": _fehler_text(exc), "code": _fehler_code(exc)}, status_code=400)

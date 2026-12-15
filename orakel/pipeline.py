@@ -12,6 +12,7 @@ import pandas as pd
 from . import agents as agenten
 from . import schattenbuch
 from .config import Config, RisikoGrenzen, load_config
+from .datenakte import daten_gate_grund, lade_freie_reihe
 from .evidenz import (
     Pruefpass, code_commit, config_hash_fuer_lauf, fingerabdruck_aus_df,
     strategie_version,
@@ -282,11 +283,30 @@ def lauf(
     lauf_config = config_hash_fuer_lauf(cfg)
 
     for symbol in symbole:
-        df = df_aus_db(db.kerzen(symbol, zeitrahmen))
+        df, gate = lade_freie_reihe(db, cfg, symbol, zeitrahmen)
+        if df is None:
+            grund = daten_gate_grund(gate)
+            text = f"{symbol} {zeitrahmen}: Daten-Gate gesperrt — {grund}"
+            akte = gate.get("akte") or {}
+            qualitaet.append({
+                "symbol": symbol, "ok": False,
+                "kerzen": int(akte.get("kerzen") or 0),
+                "von": akte.get("von"), "bis": akte.get("bis"),
+                "fehler": [f"Daten-Gate gesperrt: {grund}"],
+                "warnungen": [], "jahre": {},
+                "gate": gate,
+            })
+            db.ereignis("fehler", "Daten", text)
+            fehler.append(text)
+            vault.notiz("fehler", f"Datenfehler {symbol}", f"- {text}",
+                        tags=["daten", "fehler", "gate"])
+            continue
         daten[symbol] = df
         fingerabdruecke[symbol] = fingerabdruck_aus_df(df, symbol, zeitrahmen)
         q = pruefe_daten(df, symbol, cfg, timeframe=zeitrahmen)
-        qualitaet.append(q.als_dict())
+        eintrag = q.als_dict()
+        eintrag["gate"] = gate
+        qualitaet.append(eintrag)
         if not q.ok:
             db.ereignis("fehler", "Daten", f"{symbol}: {'; '.join(q.fehler)}")
             fehler.append(f"{symbol}: {'; '.join(q.fehler)}")
@@ -302,8 +322,7 @@ def lauf(
 
     # ---------- Research + Richter: rollierender Walk-Forward ----------
     roh: dict[str, list[tuple[Any, Any]]] = {}
-    for symbol in symbole:
-        df = daten[symbol]
+    for symbol, df in daten.items():
         if len(df) < int(urteil_cfg["daten"]["min_kerzen"]):
             continue
         for strategie in strategien(cfg, zeitrahmen=zeitrahmen).values():

@@ -77,6 +77,9 @@ def test_strategie_bericht_liest_den_richter_zeitrahmen(cfg, tmp_path, monkeypat
         synthetische_kerzen("TEST", kerzen=50, seed=2, timeframe_minuten=60),
     )
     db.kerzen_speichern_df("TEST", "M15", synthetische_kerzen("TEST", kerzen=700, seed=3))
+    from orakel.datenakte import erstelle_datenakte
+
+    erstelle_datenakte(db, cfg, "TEST", "H1")
     aufruf = {}
 
     def fake_bericht(daten, config, grenzen, *, quelle, commit, db, lauf):
@@ -104,6 +107,44 @@ def test_strategie_bericht_liest_den_richter_zeitrahmen(cfg, tmp_path, monkeypat
     assert aufruf["config"]["daten"]["min_kerzen"] == 25
     assert cfg.bars_pro_jahr == 24960
     assert cfg["daten"]["min_kerzen"] == 100
+
+
+def test_strategie_bericht_ueberspringt_gesperrtes_paar(cfg, tmp_path, monkeypatch, capsys):
+    import argparse
+
+    from orakel import __main__ as cli
+    from orakel.datenakte import erstelle_datenakte
+    from orakel.kern.data import synthetische_kerzen
+    from orakel.kern.db import Facts
+    import orakel.strategiebericht as strategiebericht
+
+    db = Facts(cfg.db_pfad)
+    for symbol in ("GOOD", "BAD"):
+        db.kerzen_speichern_df(
+            symbol, "M15", synthetische_kerzen(symbol, kerzen=300, seed=5),
+        )
+    erstelle_datenakte(db, cfg, "GOOD", "M15")
+    aufruf = {}
+
+    def fake_bericht(daten, config, grenzen, *, quelle, commit, db, lauf):
+        aufruf["daten"] = daten
+        return {"zusammenfassung": {
+            "kandidaten": 0, "bestanden": 0, "abgelehnt": 0,
+            "ohne_ausreichende_daten": 0,
+        }}
+
+    monkeypatch.setattr(cli, "_cfg", lambda _pfad: cfg)
+    monkeypatch.setattr(strategiebericht, "erstelle_bericht", fake_bericht)
+    monkeypatch.setattr(
+        strategiebericht, "schreibe_bericht",
+        lambda _bericht, _ordner: (tmp_path / "out.json", tmp_path / "out.md"),
+    )
+    args = argparse.Namespace(config="unbenutzt", db=None, quelle="Test",
+                              symbol=None, ausgabe=str(tmp_path / "out"))
+
+    assert cli.cmd_strategie_bericht(args) == 0
+    assert set(aufruf["daten"]) == {"GOOD"}
+    assert "BAD" in capsys.readouterr().err
 
 
 def test_bericht_nennt_den_h1_zeitrahmen_in_json_und_markdown(cfg, tmp_path):

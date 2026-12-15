@@ -487,6 +487,74 @@ def test_ordner_warnung_nutzt_die_frischegrenze_aus_der_option(cfg):
     assert not any("jüngste Kerze" in zeile["text"] for zeile in db.ereignisse())
 
 
+def test_pipeline_verwendet_gesperrtes_paar_nicht(cfg, monkeypatch, tmp_path):
+    from orakel import pipeline
+    from orakel.datenakte import erstelle_datenakte
+    from orakel.kern.strategies import strategien
+
+    db = Facts(cfg.db_pfad)
+    for symbol in ("GOOD", "BAD"):
+        db.kerzen_speichern_df(
+            symbol, "M15", synthetische_kerzen(symbol, kerzen=300, seed=4),
+        )
+    erstelle_datenakte(db, cfg, "GOOD", "M15")
+    gewaehlte = strategien(cfg)["ema_cross"]
+    gesehen: list[str] = []
+
+    class Urteil:
+        urteil = "abgelehnt"
+        strategie = gewaehlte.name
+        beschreibung = gewaehlte.beschreibung
+        schluessel = "ema_cross|fast=10|slow=50"
+        parameter = {"fast": 10, "slow": 50}
+        trades: list = []
+        gruende = ["Testurteil"]
+        erfuellt: list = []
+        out_of_sample = {"profit_factor": 1.0}
+        holdout: dict = {}
+        holdout_zugriff_id = None
+        gesamt: dict = {}
+        walk_forward_bestanden = 0.0
+
+        def __init__(self, symbol: str) -> None:
+            self.symbol = symbol
+
+        def als_dict(self):
+            return {"symbol": self.symbol, "strategie": self.strategie,
+                    "beschreibung": self.beschreibung, "zeitrahmen": "M15",
+                    "schluessel": self.schluessel, "parameter": self.parameter,
+                    "holdout": self.holdout, "out_of_sample": self.out_of_sample,
+                    "gruende": self.gruende, "trades": []}
+
+    def beurteile(df, symbol, *_args, **_kwargs):
+        gesehen.append(symbol)
+        return Urteil(symbol)
+
+    monkeypatch.setattr(pipeline, "load_config", lambda pfad="config.toml": cfg)
+    monkeypatch.setattr(
+        pipeline, "sicherstellen_daten",
+        lambda cfg, db, quelle=None, **_kwargs: (["GOOD", "BAD"], "synthetisch"),
+    )
+    monkeypatch.setattr(pipeline, "strategien",
+                        lambda *a, **k: {gewaehlte.name: gewaehlte})
+    monkeypatch.setattr(pipeline, "beurteile_walk_forward", beurteile)
+
+    bericht = pipeline.lauf(
+        modus="paper", bericht_pfad=str(tmp_path / "dashboard.json"),
+        mit_agenten=False, mit_konferenz=False, mit_spider=False,
+    )
+
+    assert gesehen == ["GOOD"]
+    assert [u["symbol"] for u in bericht["validierungen"]] == ["GOOD"]
+    assert bericht["auswahl"] == []
+    assert any("Daten-Gate" in f for f in bericht["fehler"])
+    schlecht = next(q for q in bericht["datenqualitaet"] if q["symbol"] == "BAD")
+    assert schlecht["ok"] is False
+    assert "Daten-Gate" in schlecht["fehler"][0]
+    assert db.zustand("risiko_stopp")["grund"].startswith("Datenfehler")
+    assert "Daten-Gate" in db.zustand("risiko_stopp")["grund"]
+
+
 def test_pruefen_gibt_frischeoptionen_an_die_pipeline(monkeypatch):
     from orakel import __main__ as cli
 

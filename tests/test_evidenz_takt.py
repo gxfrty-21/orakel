@@ -13,6 +13,7 @@ from orakel import evidenz_takt
 from orakel import paper_nachweis as pn
 from orakel import schattenbuch as sb
 from orakel.betrieb import Betrieb, _kompakte_details
+from orakel.datenakte import erstelle_datenakte
 from orakel.evidenz import fingerabdruck_aus_df, strategie_version
 from orakel.kern.db import Facts
 from orakel.kern.strategies import Strategie
@@ -254,6 +255,7 @@ def test_echter_kandidat_und_paper_nachweis_schreiben_nur_evidenz(
 ):
     db = Facts(cfg.db_pfad)
     db.kerzen_speichern_df(SYMBOL, RAHMEN, kerzen)
+    erstelle_datenakte(db, cfg, SYMBOL, RAHMEN)
     strategie = _kandidat(db, kerzen)
     pn.registriere(
         db, schluessel="test|x=1", symbol=SYMBOL,
@@ -281,6 +283,7 @@ def test_zwei_aufrufe_teilen_sich_die_kandidaten(cfg, kerzen, monkeypatch):
     """Ein Teil-Durchgang setzt den Marker nicht; der nächste prüft den Rest."""
     db = Facts(cfg.db_pfad)
     db.kerzen_speichern_df(SYMBOL, RAHMEN, kerzen)
+    erstelle_datenakte(db, cfg, SYMBOL, RAHMEN)
     strategie = _kandidat(db, kerzen)
     _kandidat(db, kerzen, parameter={"x": 2}, schluessel="test|x=2")
     monkeypatch.setattr(

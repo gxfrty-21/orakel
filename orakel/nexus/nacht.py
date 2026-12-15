@@ -24,6 +24,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+from ..config import Config
 from ..kern.db import Facts
 from .abruf import Abrufer, CacheEintrag, HttpCache
 from .bewertung import claims_auffrischen
@@ -207,6 +208,7 @@ def nachtlauf(
     warnung_art: str = "json",
     ping_url: str | None = None,
     timeout: float = 10.0,
+    cfg: Config | None = None,
 ) -> dict[str, object]:
     db_pfad = Path(db_pfad)
     jetzt = jetzt or datetime.now(timezone.utc)
@@ -289,7 +291,7 @@ def nachtlauf(
 
     kalibrierung_fehler = False
     try:
-        kalibrierung = kalibrierung_auffrischen(datenbank, jetzt)
+        kalibrierung = kalibrierung_auffrischen(datenbank, jetzt, cfg=cfg)
     except Exception as exc:
         kalibrierung = {"fehler": type(exc).__name__}
         kalibrierung_fehler = True

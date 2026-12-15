@@ -13,6 +13,7 @@ from datetime import datetime, timedelta, timezone
 import pandas as pd
 import pytest
 
+from orakel.datenakte import erstelle_datenakte
 from orakel.kern.db import Facts
 from orakel.kern.paper import handelstag, tick
 
@@ -55,6 +56,7 @@ def konto(cfg, df: pd.DataFrame | None = None, *, symbol: str = "TEST",
 def mit_auswahl(cfg, df: pd.DataFrame, *, symbol: str = "TEST") -> Facts:
     db = Facts(cfg.db_pfad)
     db.kerzen_speichern(symbol, "M15", df.to_dict("records"))
+    erstelle_datenakte(db, cfg, symbol, "M15")
     vid = db.validierung_speichern(
         symbol, "ema_cross", "ema_cross|fast=10,slow=50", {"fast": 10, "slow": 50},
         "bestanden", "Test", {"out_of_sample": {"profit_factor": 1.4}, "gruende": []},
@@ -164,6 +166,7 @@ def test_unsichere_bewertung_blockiert_neue_einstiege(cfg):
                menge=10, einstieg=100.0, stop=40.0)
     frisch = steigend(120)
     db.kerzen_speichern("NEU", "M15", frisch.to_dict("records"))
+    erstelle_datenakte(db, cfg, "NEU", "M15")
     vid = db.validierung_speichern(
         "NEU", "ema_cross", "ema_cross|fast=10,slow=50", {"fast": 10, "slow": 50},
         "bestanden", "Test", {"gruende": []}, lauf="L1",
@@ -316,6 +319,93 @@ def test_mehrere_positionen_mit_fehlendem_kurs(cfg):
     assert ergebnis["datenprobleme"] == {"BBB": "keine Kerzen"}
     assert ergebnis["konto"]["equity"] == pytest.approx(1000.0 + 10 * 120.0 + 5 * 100.0)
     assert ergebnis["konto"]["bewertung_unsicher"] is True
+
+
+def test_gesperrtes_daten_gate_blockiert_neuen_einstieg(cfg):
+    df = steigend(120)
+    db = mit_auswahl(cfg, df)
+    letzte = df.iloc[-1].to_dict()
+    letzte["ts"] = df["ts"].iloc[-1] + pd.Timedelta(minutes=15)
+    letzte["open"] = letzte["close"] = letzte["high"] = letzte["low"] = 100.0
+    db.kerzen_speichern("TEST", "M15", [letzte])
+
+    ergebnis = tick(cfg, db)
+
+    assert db.positionen() == []
+    assert "Daten-Gate" in ergebnis["datenprobleme"]["TEST"]
+    assert any("kein Einstieg" in r["text"] for r in db.ereignisse(10))
+    assert not any(dict(e)["aktion"] == "kaufen" for e in db.entscheide(10))
+
+
+def test_paar_ohne_datenakte_wird_im_paper_takt_nicht_verwendet(cfg):
+    db = Facts(cfg.db_pfad)
+    df = steigend(120)
+    db.kerzen_speichern("TEST", "M15", df.to_dict("records"))
+    vid = db.validierung_speichern(
+        "TEST", "ema_cross", "ema_cross|fast=10,slow=50", {"fast": 10, "slow": 50},
+        "bestanden", "Test", {"gruende": []}, lauf="L1",
+    )
+    db.auswahl_setzen("TEST", "ema_cross|fast=10,slow=50", vid)
+
+    ergebnis = tick(cfg, db)
+
+    assert db.positionen() == []
+    assert "Daten-Gate" in ergebnis["datenprobleme"]["TEST"]
+    assert "Datenakte" in ergebnis["datenprobleme"]["TEST"]
+
+
+def test_gesperrtes_paar_blockiert_einstiege_waehrend_offener_position(cfg):
+    df = steigend(120)
+    db = mit_auswahl(cfg, df)
+    db.position_setzen(
+        "TEST", 10, 100.0, 50.0,
+        json.dumps({"schluessel": "ema_cross", "validierung_id": 0}),
+        "2026-01-01T00:00:00+00:00",
+    )
+    db.kerzen_speichern("AAA", "M15", df.to_dict("records"))
+    erstelle_datenakte(db, cfg, "AAA", "M15")
+    vid = db.validierung_speichern(
+        "AAA", "ema_cross", "ema_cross|fast=10,slow=50", {"fast": 10, "slow": 50},
+        "bestanden", "Test", {"gruende": []}, lauf="L1",
+    )
+    db.auswahl_setzen("AAA", "ema_cross|fast=10,slow=50", vid)
+    letzte = df.iloc[-1].to_dict()
+    letzte["ts"] = df["ts"].iloc[-1] + pd.Timedelta(minutes=15)
+    letzte["open"] = letzte["close"] = letzte["high"] = letzte["low"] = 100.0
+    letzte["high"] = 100.5
+    letzte["low"] = 99.5
+    db.kerzen_speichern("TEST", "M15", [letzte])
+
+    ergebnis = tick(cfg, db)
+
+    assert [p["symbol"] for p in db.positionen()] == ["TEST"]
+    assert any("Daten-Gate gesperrt: TEST" in r for r in ergebnis["einstiege_gesperrt"])
+    assert "Daten-Gate" in ergebnis["datenprobleme"]["TEST"]
+    assert "AAA" not in {p["symbol"] for p in db.positionen()}
+
+
+def test_stop_auf_gesperrtem_paar_bleibt_nach_paper_regel_aktiv(cfg):
+    df = steigend(120)
+    db = mit_auswahl(cfg, df)
+    db.position_setzen(
+        "TEST", 10, 100.0, 95.0,
+        json.dumps({"schluessel": "ema_cross", "validierung_id": 0}),
+        "2026-01-01T00:00:00+00:00",
+    )
+    letzte = df.iloc[-1].to_dict()
+    letzte["ts"] = df["ts"].iloc[-1] + pd.Timedelta(minutes=15)
+    letzte["open"] = 96.0
+    letzte["high"] = 96.5
+    letzte["low"] = 90.0
+    letzte["close"] = 91.0
+    db.kerzen_speichern("TEST", "M15", [letzte])
+
+    ergebnis = tick(cfg, db)
+
+    assert db.positionen() == []
+    assert "Daten-Gate" in ergebnis["datenprobleme"]["TEST"]
+    assert any(dict(e)["aktion"] == "verkaufen" and "Stop" in dict(e)["status"]
+               for e in db.entscheide(10))
 
 
 def test_risikostopp_bleibt_bei_fehlenden_kursen_aktiv(cfg):
