@@ -89,10 +89,11 @@ sind nicht Teil des Qualitätstors aus Ruff, mypy und Coverage:
   Test- und Doku-Platzhalter und stehen als Fingerprints in `.gitleaksignore`.
   Neue Treffer lassen den Job scheitern.
 - `Abhängigkeitsprüfung` prüft die exakt gepinnten Python-Abhängigkeiten mit
-  `pip-audit==2.10.1` und die npm-Prüfwerkzeuge unter `scripts/` mit
-  `npm audit`. `--no-deps` ist zulässig, weil `requirements.txt` und
-  `requirements-dev.txt` keine offenen Versionen enthalten; `--strict` bricht
-  auch bei einer unvollständigen Prüfung ab.
+  `pip-audit==2.10.1` über `requirements-dev.txt` (bindet `requirements.txt`
+  per `-r` ein) und die npm-Prüfwerkzeuge unter `scripts/` mit `npm audit`.
+  `--no-deps` ist zulässig, weil beide Requirements-Dateien keine offenen
+  Versionen enthalten; `--strict` bricht auch bei einer unvollständigen Prüfung
+  ab.
 
 Lokal:
 

@@ -172,9 +172,10 @@ jobs:
           /tmp/gitleaks-bin/gitleaks detect --source . --redact=100 \
             --no-banner --no-color --verbose --exit-code 1
 
-  # Prüft die gesperrten Python-Abhängigkeiten und die npm-Prüfwerkzeuge gegen
-  # bekannte Sicherheitslücken. Die Requirements sind exakt gepinnt; deshalb
-  # darf pip-audit ohne Auflösung arbeiten und meldet keine ungepinnten Pakete.
+  # Prüft die gesperrten Python-Abhängigkeiten über requirements-dev.txt
+  # (enthält requirements.txt per -r) und die npm-Prüfwerkzeuge gegen bekannte
+  # Sicherheitslücken. Die Requirements sind exakt gepinnt; deshalb darf
+  # pip-audit ohne Auflösung arbeiten und meldet keine ungepinnten Pakete.
   abhaengigkeiten:
     name: Abhängigkeitsprüfung
     runs-on: ubuntu-24.04
@@ -199,12 +200,7 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install pip-audit==2.10.1
 
-      - name: Laufzeit-Abhängigkeiten prüfen
-        run: |
-          pip-audit -r requirements.txt --no-deps --disable-pip --strict \
-            --progress-spinner off --timeout 30
-
-      - name: Entwicklungs-Abhängigkeiten prüfen
+      - name: Python-Abhängigkeiten prüfen
         run: |
           pip-audit -r requirements-dev.txt --no-deps --disable-pip --strict \
             --progress-spinner off --timeout 30
