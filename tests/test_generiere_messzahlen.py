@@ -116,7 +116,6 @@ def test_prueft_und_schreibt_auswahlregel():
     assert modul._regel_schreiben(modul.REGEL_NEU) == modul.REGEL_NEU
 
 
-
 def test_prozent_zeile_mit_windows_toleranz():
     text = "| Coverage gesamt (Windows/lokal) | **80,78 %** |"
     praefix = "| Coverage gesamt (Windows/lokal) | "
