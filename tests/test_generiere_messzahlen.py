@@ -138,11 +138,16 @@ def test_prozent_zeile_meldet_fehlende_zeile():
 
 def test_prozent_zeile_meldet_kaputten_prozentwert():
     praefix = "| Coverage gesamt (Windows/lokal) | "
-    text = "| Coverage gesamt (Windows/lokal) | 80,77 % |"
+    kaputt = (
+        "| Coverage gesamt (Windows/lokal) | 80,77 % |",
+        "| Coverage gesamt (Windows/lokal) | **80,1,2 %** |",
+        "| Coverage gesamt (Windows/lokal) | ** %** |",
+    )
 
-    assert modul.pruefe_prozent_zeile(text, praefix, 80.77,
-                                      modul.WINDOWS_TOLERANZ) == [
-        f"Prozentwert fehlt: {text.strip()}"]
+    for text in kaputt:
+        assert modul.pruefe_prozent_zeile(text, praefix, 80.77,
+                                          modul.WINDOWS_TOLERANZ) == [
+            f"Prozentwert fehlt: {text.strip()}"]
 
 
 def test_prozent_zeile_prueft_toleranzgrenze():

@@ -407,7 +407,10 @@ def pruefe_prozent_zeile(text: str, praefix: str, wert: float,
     treffer = re.search(r"\*\*([\d,]+) %\*\*", gefunden[0])
     if treffer is None:
         return [f"Prozentwert fehlt: {gefunden[0].strip()}"]
-    ist = float(treffer.group(1).replace(",", "."))
+    try:
+        ist = float(treffer.group(1).replace(",", "."))
+    except ValueError:
+        return [f"Prozentwert fehlt: {gefunden[0].strip()}"]
     if abs(ist - wert) > toleranz:
         name = praefix.strip().strip("|").strip()
         return [f"{name}: {ist:.2f} %, gemessen {wert:.2f} %"]
