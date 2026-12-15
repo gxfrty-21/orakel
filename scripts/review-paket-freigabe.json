@@ -983,6 +983,10 @@
       "ziel": "dateien/scripts/crawler_auswertung.py"
     },
     {
+      "quelle": "scripts/deckel_festparameter.py",
+      "ziel": "dateien/scripts/deckel_festparameter.py"
+    },
+    {
       "quelle": "scripts/ermittle-doku-aenderungen.sh",
       "ziel": "dateien/scripts/ermittle-doku-aenderungen.sh"
     },
@@ -993,6 +997,10 @@
     {
       "quelle": "scripts/gewinner_belastbarkeit.py",
       "ziel": "dateien/scripts/gewinner_belastbarkeit.py"
+    },
+    {
+      "quelle": "scripts/level_reentry_pruefung.py",
+      "ziel": "dateien/scripts/level_reentry_pruefung.py"
     },
     {
       "quelle": "scripts/messe-globe-frames.mjs",
@@ -1141,6 +1149,10 @@
     {
       "quelle": "scripts/soak_vorstart.py",
       "ziel": "dateien/scripts/soak_vorstart.py"
+    },
+    {
+      "quelle": "scripts/strategiensatz_pruefung.py",
+      "ziel": "dateien/scripts/strategiensatz_pruefung.py"
     },
     {
       "quelle": "scripts/stufe1_universum.py",
@@ -1411,6 +1423,10 @@
       "ziel": "dateien/tests/test_learning.py"
     },
     {
+      "quelle": "tests/test_level_reentry.py",
+      "ziel": "dateien/tests/test_level_reentry.py"
+    },
+    {
       "quelle": "tests/test_markt.py",
       "ziel": "dateien/tests/test_markt.py"
     },
@@ -1593,6 +1609,18 @@
     {
       "quelle": "tests/test_strategiebericht.py",
       "ziel": "dateien/tests/test_strategiebericht.py"
+    },
+    {
+      "quelle": "tests/test_strategiensatz_pruefung.py",
+      "ziel": "dateien/tests/test_strategiensatz_pruefung.py"
+    },
+    {
+      "quelle": "tests/test_studien_config.py",
+      "ziel": "dateien/tests/test_studien_config.py"
+    },
+    {
+      "quelle": "tests/test_studienberichte.py",
+      "ziel": "dateien/tests/test_studienberichte.py"
     },
     {
       "quelle": "tests/test_stufe1_universum.py",
