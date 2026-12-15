@@ -570,7 +570,7 @@ Windows und Linux gab es am 13.12.2026 in keiner Datei (grösster Fall:
 |---|---|
 | `ruff check .` | **All checks passed** (Exit 0) |
 | `mypy` | **Success: no issues found in 8 source files** (Exit 0) |
-| Doku-Prüfung | **OK**: 55 Dateien inkl. diesem Dossier, 155 relative Links, 10 Ankerlinks, 380 Backtick-Pfade, 12 datierte Dokumente ohne Pfadprüfung, 0 Befunde |
+| Doku-Prüfung | **OK**: 55 Dateien inkl. diesem Dossier, 155 relative Links, 10 Ankerlinks, 379 Backtick-Pfade, 12 datierte Dokumente ohne Pfadprüfung, 0 Befunde |
 | Doku-Drift | **OK**: CLI, API-Routen, Umgebungsvariablen und Kopfzahlen stimmen überein |
 | `pip-audit` | **No known vulnerabilities found** (Exit 0) |
 | `git diff --check` | Exit 0 |
@@ -906,10 +906,7 @@ Die aktuellen Werte stehen in Abschnitt 4.1. `scripts/generiere_messzahlen.py`
 schreibt sie mit `--schreiben` aus dem JUnit- und Coverage-Bericht neu und
 prüft ohne den Schalter alle Tabellen; die CI führt die Prüfung im
 Coverage-Job aus. Die Dossier-Prüfung (`pruefe_dossier_zahlen.py`) meldet
-`Dossier-Zahlen OK` für die Kopfzahlen. Liegt das fremde, unversionierte lokale
-Skript `scripts/mt5_stufe1.py` im Arbeitsbaum, den Lauf mit einer temporären
-Coverage-Konfiguration `[run] omit = */scripts/mt5_stufe1.py` starten
-(`--cov-config=...`); die Dossier-Zahlen zählen nur die Projektdateien.
+`Dossier-Zahlen OK` für die Kopfzahlen.
 
 ## 9. Offene Datenlücken
 
