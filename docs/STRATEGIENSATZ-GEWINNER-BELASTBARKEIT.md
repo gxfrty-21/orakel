@@ -291,7 +291,7 @@ PYTHONUTF8=1 .venv/Scripts/python.exe scripts/gewinner_belastbarkeit.py
 PYTHONUTF8=1 .venv/Scripts/python.exe -m pytest -q tests/test_gewinner_belastbarkeit.py
 ```
 
-- Neue Tests: 10 bestanden. Sie decken Gate-Zuordnung (inklusive
+- Neue Tests: zehn bestanden. Sie decken Gate-Zuordnung (inklusive
   `sonstiges`), zeitgleiche Referenz (inklusive Same-Bar-Signal),
   Trade-Benchmark, Bootstrap und Reproduktionsprüfung ab.
 - Alle 25 nachgerechneten Holdout-Zahlen stimmen mit den Berichten überein
