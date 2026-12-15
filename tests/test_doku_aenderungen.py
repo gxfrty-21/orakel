@@ -9,6 +9,7 @@ tatsächlichen Diff begrenzt.
 from __future__ import annotations
 
 import os
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -56,8 +57,10 @@ def _ausfuehren(repo: Path, before_sha: str) -> subprocess.CompletedProcess[str]
             "HEAD_SHA": "",
         }
     )
+    bash = shutil.which("bash")
+    assert bash is not None, "bash fehlt im PATH"
     return subprocess.run(  # noqa: S603 - Programmaufruf mit fester Argumentliste, ohne Shell
-        ["bash", str(SKRIPT)],  # noqa: S607 - Programmname und Argumente sind fest verdrahtet
+        [bash, str(SKRIPT)],  # noqa: S607 - gefundener Programmname, Argumente fest verdrahtet
         cwd=repo,
         env=env,
         capture_output=True,
