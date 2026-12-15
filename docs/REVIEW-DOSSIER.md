@@ -486,7 +486,7 @@ Details: [ARCHITEKTUR-KERN.md](ARCHITEKTUR-KERN.md).
 | Python | 3.12.10 im lokalen `.venv` |
 | CPUs | 14 |
 | Messzeitpunkt | 15.12.2026, Windows lokal; Linux aus dem Coverage-Job der CI |
-| Suite | 1.507 Tests, 369,12 s Wanduhrzeit (Lauf mit Coverage) |
+| Suite | 1.507 Tests, 388,45 s Wanduhrzeit (Lauf mit Coverage) |
 | Datenbank | SQLite, WAL, ein schreibender Prozess |
 
 Die Laufzeit ist maschinen- und cacheabhängig. Sie ist keine Zusage für CI
@@ -504,8 +504,8 @@ aus dem Coverage-Job der CI. Coverage zählt Statements, nicht Verhalten.
 |---|---|
 | Tests | **1.507 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
 | Testdateien | 114 |
-| Statements gesamt (`orakel/` + `scripts/`) | 23.578 |
-| Coverage gesamt (Linux/CI) | **80,28 %** |
+| Statements gesamt (`orakel/` + `scripts/`) | 23.580 |
+| Coverage gesamt (Linux/CI) | **80,27 %** |
 | Coverage gesamt (Windows/lokal) | **80,32 %** |
 | Coverage der vier Kernmodule zusammen | **93,97 %** |
 | CI-Untergrenze Kern | 85 % |
@@ -548,7 +548,7 @@ Niedrige Coverage außerhalb des Kerns (nur Dateien ab 40 Statements):
 | `scripts/gewinner_belastbarkeit.py` | 59,8 % | 266 | 107 |
 | `orakel/sekretariat.py` | 60,8 % | 457 | 179 |
 | `scripts/baue_review_paket.py` | 60,9 % | 777 | 304 |
-| `scripts/generiere_messzahlen.py` | 62,7 % | 469 | 175 |
+| `scripts/generiere_messzahlen.py` | 62,8 % | 471 | 175 |
 | `scripts/nexus_claim_baseline.py` | 67,2 % | 195 | 64 |
 | `orakel/web.py` | 71,3 % | 777 | 223 |
 | `orakel/__main__.py` | 72,7 % | 1183 | 323 |
@@ -599,7 +599,7 @@ Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
 |---|---|
 | Versionierte Dateien (Mess-Commit) | 451 |
 | Python-Dateien | 232 |
-| Python-Zeilen | 76.110 |
+| Python-Zeilen | 76.113 |
 | Testdateien | 114 |
 | JavaScript-Dateien (`.js`) / ES-Module (`.mjs`) | 26 / 16 |
 | CSS / HTML | 10 / 11 (von den 11 HTML-Dateien sind 10 Test-Fixtures unter `tests/fixtures/crawler_site/`; Anwendungscode ist nur `orakel/web/static/index.html`) |

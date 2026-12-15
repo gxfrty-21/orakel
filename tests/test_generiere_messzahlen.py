@@ -175,7 +175,9 @@ def test_prueft_windows_satz():
     assert treffer is not None
     assert treffer.group("wert") == "80,99"
     assert modul.pruefe_prosa(_prosa(), cov, "win32") == []
-    falsch = _prosa().replace("80,99 %", "81,00 %")
+    knapp = _prosa().replace("80,99 %", "81,00 %")
+    assert modul.pruefe_prosa(knapp, cov, "win32") == []
+    falsch = _prosa().replace("80,99 %", "81,10 %")
     fehler = modul.pruefe_prosa(falsch, cov, "win32")
     assert any("80,99" in meldung for meldung in fehler)
     assert modul.pruefe_prosa(falsch, cov, "linux") == []

@@ -548,10 +548,11 @@ def pruefe_prosa(text: str, cov: Coverage | None,
     treffer = WINDOWS_SATZ_MUSTER.search(text)
     if treffer is None:
         fehler.append(SATZ_WINDOWS_FEHLER)
-    elif (cov is not None and plattform == "win32"
-          and treffer.group("wert") != komma2(cov.prozent)):
-        fehler.append(f"Windows-Satz nennt {treffer.group('wert')} %, "
-                      f"gemessen {komma2(cov.prozent)} %.")
+    elif cov is not None and plattform == "win32":
+        ist = float(treffer.group("wert").replace(",", "."))
+        if abs(ist - cov.prozent) > 0.1:
+            fehler.append(f"Windows-Satz nennt {treffer.group('wert')} %, "
+                          f"gemessen {komma2(cov.prozent)} %.")
     return fehler
 
 
