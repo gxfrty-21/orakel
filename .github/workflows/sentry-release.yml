@@ -1,0 +1,116 @@
+name: Sentry-Release
+
+# Legt bei jedem Push auf main eine Sentry-Release mit dem vollständigen
+# Commit-Hash an, ordnet den Commit aus der lokalen Git-Historie zu und
+# schließt die Release ab. Der Container nutzt denselben Commit über
+# RAILWAY_GIT_COMMIT_SHA oder SENTRY_RELEASE als Release-Kennung.
+#
+# Die Sentry-Organisation hat keine GitHub-Repository-Integration; deshalb
+# liest set-commits den Commit lokal aus dem vollständigen Checkout.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sentry-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Sentry-Release
+    # Nur main wird ausgeliefert; andere Branches bekommen keine Release.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      RELEASE_VERSION: ${{ github.sha }}
+      SENTRY_ORG: gianluca-lb
+      SENTRY_PROJECT: orakel
+      SENTRY_CLI_NO_TELEMETRY: "1"
+      # Immer das GitHub-Secret verwenden, nie einen lokalen CLI-Login.
+      SENTRY_FORCE_ENV_TOKEN: "1"
+
+    steps:
+      - name: Repository auschecken
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Sentry-Zugangsdaten prüfen
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${SENTRY_AUTH_TOKEN}" ]; then
+            echo "::error::GitHub-Secret SENTRY_AUTH_TOKEN fehlt; Sentry-Release wird nicht angelegt."
+            exit 1
+          fi
+
+      # Feste Version mit Prüfsumme aus der Sentry-Release-Registry, damit die
+      # CLI-Befehle und die Commit-Zuordnung reproduzierbar bleiben.
+      - name: Sentry CLI 4.8.0 installieren und prüfen
+        env:
+          SENTRY_CLI_VERSION: "4.8.0"
+          SENTRY_CLI_SHA256: "71314067cc08a5083526055ec966b4e52d560d04d0d02c28cbbef1cbd9e7ddcf"
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --location \
+            --output /tmp/sentry.gz \
+            "https://github.com/getsentry/toolkit/releases/download/cli@${SENTRY_CLI_VERSION}/sentry-linux-x64.gz"
+          echo "${SENTRY_CLI_SHA256}  /tmp/sentry.gz" | sha256sum --check -
+          gunzip /tmp/sentry.gz
+          chmod +x /tmp/sentry
+          /tmp/sentry --version
+
+      # create, set-commits und finalize sind idempotent: Ein erneuter Lauf für
+      # denselben Commit aktualisiert die bestehende Release.
+      - name: Sentry-Release anlegen, Commit zuordnen und abschließen
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+        run: |
+          set -euo pipefail
+          release="${SENTRY_ORG}/${RELEASE_VERSION}"
+          source_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/commit/${RELEASE_VERSION}"
+
+          /tmp/sentry release create "$release" --project "$SENTRY_PROJECT" \
+            --ref main --url "$source_url" \
+            --json --fields version,status,ref,url
+          /tmp/sentry release set-commits "$release" --local --initial-depth 1 \
+            --json --fields version,commitCount
+          /tmp/sentry release finalize "$release" \
+            --json --fields version,dateReleased
+          /tmp/sentry release view "$release" --json > /tmp/sentry-release.json
+
+      - name: Release-Zuordnung prüfen
+        run: |
+          set -euo pipefail
+          python3 - "$RELEASE_VERSION" /tmp/sentry-release.json <<'PY'
+          import json
+          import sys
+          from pathlib import Path
+
+          erwartet = sys.argv[1]
+          daten = json.loads(Path(sys.argv[2]).read_text(encoding="utf-8"))
+          if daten.get("version") != erwartet:
+              raise SystemExit(
+                  f"Release-Version passt nicht: {daten.get('version')!r} statt {erwartet!r}"
+              )
+          if int(daten.get("commitCount") or 0) < 1:
+              raise SystemExit("Release enthält keine zugeordneten Commits")
+          letzter = (daten.get("lastCommit") or {}).get("id")
+          if letzter != erwartet:
+              raise SystemExit(
+                  f"Letzter Commit passt nicht: {letzter!r} statt {erwartet!r}"
+              )
+          if not daten.get("dateReleased"):
+              raise SystemExit("Release wurde nicht abgeschlossen")
+          print(
+              f"Sentry-Release geprüft: version={erwartet}, "
+              f"status={daten.get('status')}, commits={daten.get('commitCount')}, "
+              f"dateReleased={daten.get('dateReleased')}"
+          )
+          PY

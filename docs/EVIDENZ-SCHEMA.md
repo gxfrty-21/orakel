@@ -1,12 +1,14 @@
 # Evidenz-Schema und Abnahmekriterien
 
-**Stand:** 10. Dezember 2026.
+**Stand:** 15. Dezember 2026.
 **Geltung:** Verbindlich für jede gespeicherte Strategie-Bewertung und für die
-Evidenzstufen Holdout-Protokoll, Schattenbuch und Paper-Nachweis. Prüfpass,
+Evidenzstufen Holdout-Protokoll, Schattenbuch und Paper-Nachweis sowie das
+Experiment- und Evidenzregister. Prüfpass,
 Holdout-Protokoll und Paper-Nachweis sind mit den Migrationen
 `0015_evidenz.sql`, `0016_holdout.sql` und `0017_paper_nachweis.sql` umgesetzt;
 die Sechs-Monats-Untergrenze des Paper-Nachweises mit
-`0021_paper_nachweis_min_monate.sql`.
+`0021_paper_nachweis_min_monate.sql`. Das Experiment- und Evidenzregister ist
+mit `0023_experimentregister.sql` umgesetzt (Abschnitt 9).
 Das Schattenbuch ist mit `0018_schattenbuch.sql`,
 `0019_schattenbuch_ohne_parameter.sql` und
 `0020_schattenbuch_bericht.sql` umgesetzt: S1 gilt für gespeicherte
@@ -585,7 +587,134 @@ Evidenz, kein Handelseingriff.
   bleibt der Nachweis `unklar` und es gibt keinen Stop. Der Bericht nennt
   `frist_ende` und `mindestdauer_erreicht`.
 
-## 9. Umsetzungsstand und Reihenfolge
+## 9. Experiment- und Evidenzregister
+
+Migration `0023_experimentregister.sql` legt die Tabelle `experimente` an;
+`orakel/experimente.py` führt Registrierung und Bericht. Das Register ändert
+keine Richter-Regel und keine Paper-Sperre; es schreibt keine Order, keine
+Auswahl und keine Risikogrenze und lässt `order_freigabe` unberührt.
+
+### 9.1 Kandidat und Registrierung
+
+Ein Kandidat ist `(symbol, strategie, parameter_hash)`. Der Parameter-Hash ist
+derselbe SHA-256 über kanonisch sortierte Parameter wie beim Holdout-Protokoll
+(Abschnitt 3.2). Die Registrierung erfolgt mit:
+
+```bash
+python -m orakel experiment --registrieren --symbol SYMBOL --strategie NAME \
+  --parameter '{"fast":10,"slow":50}' --holdout-budget 1
+```
+
+Optional sind `--zeitrahmen` (Standard `M15`), `--titel` und `--hypothese`.
+`--parameter` ist ein JSON-Objekt mit einfachen Werten; `--holdout-budget` ist
+eine ganze Zahl ab 0. Der Zeitrahmen wird gespeichert und angezeigt, ist aber
+nicht Teil der Kandidatenidentität: Holdout- und Paper-Schlüssel tragen keinen
+Zeitrahmen, und das Evidenz-Schema bindet diese Stufen an Symbol, Strategie und
+Parameter-Hash. Bei der Registrierung werden eingefroren:
+
+- Zeitpunkt `angelegt_am` (lokal mit UTC-Offset),
+- normalisierte Parameter, `parameter_hash` und der Paper-Schlüssel
+  `name|k=v,k2=v2`,
+- Zeitrahmen, Titel und Hypothese,
+- die Momentaufnahme **aller** Schlüssel aus `[validierung]` samt
+  `gates_hash`: die 15 Pflichtschwellen (`train_anteil`,
+  `walk_forward_fenster`, `holdout_anteil`, `min_fold_bars`,
+  `min_fold_profitabel`, `min_train_trades`, `min_walk_forward_trades`,
+  `min_holdout_trades`, `monte_carlo_laeufe`, `zufallslaeufe`,
+  `min_profit_factor`, `min_sharpe`, `max_drawdown_oos_pct`,
+  `min_robustheit`, `max_zufall_p`) und jeder weitere numerische Schlüssel
+  des Abschnitts. Fehlt eine Pflichtschwelle oder ist ein Wert keine endliche
+  Zahl, lehnt die Registrierung ab.
+- das Holdout-Budget.
+
+Tabelle `experimente`:
+
+| Spalte | Bedeutung |
+|---|---|
+| `id` | Primärschlüssel |
+| `angelegt_am` | Registrierungszeitpunkt; Bezug für die Vorab-Prüfung |
+| `symbol`, `strategie` | Kandidat |
+| `parameter` | normalisierte Parameter als JSON |
+| `parameter_hash` | SHA-256 der Parameter; Teil des eindeutigen Kandidaten |
+| `paper_schluessel` | bestimmter Paper-Schlüssel `name|k=v,k2=v2` |
+| `zeitrahmen`, `titel`, `hypothese` | beschreibende Angaben |
+| `gates`, `gates_hash` | eingefrorene Gates-Momentaufnahme und ihr Hash |
+| `holdout_budget` | erlaubte Holdout-Öffnungen für diesen Kandidaten (>= 0) |
+
+`(symbol, strategie, parameter_hash)` ist eindeutig. SQLite-Trigger verweigern
+UPDATE, DELETE und REPLACE auf `experimente` (ein Insert-Trigger sperrt
+bestehende ID oder bestehenden Kandidaten, weil REPLACE DELETE-Trigger
+umgeht); das Modul kennt keinen Änderungs- oder Löschweg. Eine zweite
+Registrierung desselben Kandidaten wird abgelehnt. Die Registrierung schreibt
+nur die neue Zeile in `experimente` und verändert keine vorhandene Evidenz.
+
+### 9.2 Vorab-Prüfung, Gates und Holdout-Budget
+
+Der Bericht prüft bei jedem Lauf je Experiment:
+
+- `gates_hash_gueltig`: Der Hash der gespeicherten Gates stimmt mit
+  `gates_hash` überein. Abweichung ergibt `gates_beschaedigt`.
+- `gates_unveraendert`: Zusätzlich stimmt `gates_hash` mit dem Hash der
+  aktuellen Gates aus `[validierung]` überein. Sind die gespeicherten Gates
+  unbeschädigt, aber die aktuelle Konfiguration weicht ab (auch durch einen
+  neu hinzugekommenen Schlüssel), ergibt das `gates_geaendert`. Bei
+  beschädigten Gates bleibt es bei `gates_beschaedigt`; `gates_unveraendert`
+  ist dann ebenfalls falsch.
+- `holdout_budget_ok`: Die Zahl der Holdout-Öffnungen des Kandidaten ist nicht
+  grösser als `holdout_budget`. Überschreitung ergibt
+  `holdout_budget_ueberschritten`. Das Budget ist eine Registergrenze und
+  sperrt keine Holdout-Öffnung im Richter- oder Protokollpfad; Holdout-Protokoll
+  und Richter-Regeln bleiben unverändert.
+- `vorab_ok`: Alle passenden Evidenzzeitstempel (`holdout_zugriffe.zeit`,
+  `schatten_kandidaten.eingefroren_am`, `paper_nachweis.registriert_am`) sind
+  lesbar (mit UTC-Offset) und liegen nicht vor `angelegt_am`. Ein nicht
+  lesbarer Zeitstempel ergibt `evidenzzeit_nicht_lesbar`; eine frühere Evidenz
+  ergibt `evidenz_vor_registrierung`. Beide Fälle sperren fail-closed.
+
+Der Status ist `gueltig`, wenn keine Gründe vorliegen, sonst `gesperrt`. Die
+Gründe stehen als Liste aus `code` und `text` in `pruefung.gruende`. Die
+Prüfung blockiert weder den Richter noch den Paper-Takt; sie bewertet allein die
+Glaubwürdigkeit der Registrierung.
+
+### 9.3 Verknüpfung und Bericht
+
+Die Verknüpfung erfolgt je Kandidat, nicht global:
+
+- **Holdout-Öffnungen:** alle Zeilen aus `holdout_zugriffe` mit gleichem
+  Symbol, gleicher Strategie und gleichem `parameter_hash`, unabhängig vom
+  Zweck (`pipeline` oder `bericht`). Jede Öffnung zählt für das Budget.
+- **Schattenbuch:** alle Zeilen aus `schatten_kandidaten` mit gleichem
+  Symbol, gleicher Strategie und gleichem `parameter_hash`. Die Statuszählung
+  umfasst `offen`, `weiter`, `fertig` und `ohne_parameter`.
+- **Paper-Nachweis:** Zeilen aus `paper_nachweis` mit gleichem Symbol und
+gleicher Strategie, deren `schluessel` dem `paper_schluessel` entspricht oder
+  deren Parameter aus dem Schlüssel denselben `parameter_hash` ergeben. Gelesen
+  werden `name|k=v,k2=v2` und die ältere Form `name|k=v|k2=v2`; nicht lesbare
+  oder abweichende Schlüssel zählen nicht. Die Regeln des Paper-Nachweises
+  (insbesondere N1 und die Sechs-Monats-Frist) bleiben unverändert.
+
+`python -m orakel experiment [--json]` gibt je Experiment Gates, Parameter,
+Status, `pruefung`, `holdout` (Budget, Öffnungen, Rest, Überschreitung,
+Einträge), `schattenbuch` (Kandidaten, Statuszählung, Einträge) und
+`paper_nachweis` (Nachweise, Einträge) aus. Die Evidenzeinträge sind auf feste
+Felder projiziert, nicht rohe Tabellenzeilen. `nicht_registriert` zählt
+Evidenzzeilen ohne passendes Experiment (`holdout_oeffnungen`,
+`schatten_kandidaten`, `paper_nachweise`); die Zusammenfassung summiert die
+Experimente. Der Bericht schreibt keine Anwendungszeile; beim Öffnen einer
+alten Datenbank kann `Facts` wie bei anderen Befehlen ausstehende Migrationen
+anwenden.
+
+### 9.4 Abnahme
+
+Die Regeln gelten als eingehalten, wenn `tests/test_experimente.py` belegt:
+Registrierung und Duplikatablehnung, unvollständige Eingaben, unveränderliche
+Zeile gegen UPDATE, DELETE und REPLACE, erkannte Gate-Änderung (auch neuer
+Schlüssel) und -Manipulation, Budgetgrenze und Überschreitung, Vorab-Prüfung
+für alle drei Evidenzarten samt unlesbarem Zeitstempel, getrennte Verknüpfung
+je Kandidat, unveränderte bestehende Tabellen und `order_freigabe = false`,
+CLI/JSON und der Migrationsrückweg mit `0023`.
+
+## 10. Umsetzungsstand und Reihenfolge
 
 | Stufe | Stand | Abhängigkeit |
 |---|---|---|
@@ -595,6 +724,7 @@ Evidenz, kein Handelseingriff.
 | Forschungsregister/Familie | umgesetzt mit `python -m orakel familie` (Auswertung aus `validierungen`, keine eigene Tabelle) | Prüfpass |
 | Schattenbuch | umgesetzt mit `0018_schattenbuch.sql`, `0019_schattenbuch_ohne_parameter.sql` und `0020_schattenbuch_bericht.sql`; S1 für Pipeline- und Berichtskandidaten; Simulation nutzt aktuelle Kosten-/Risikowerte | Prüfpass, reale Kerzen |
 | Paper-Nachweis | umgesetzt mit `0017_paper_nachweis.sql` und `0021_paper_nachweis_min_monate.sql`; Mindeststichprobe `min_trades` und sechs Monate ab dem ersten Paper-Trade | Prüfpass, Paper-Trades |
+| Experiment- und Evidenzregister | umgesetzt mit `0023_experimentregister.sql` und `orakel/experimente.py`; verbindet je Kandidat Holdout-Öffnungen, Schattenbuch und Paper-Nachweis mit vorab eingefrorenen Gates und Holdout-Budget | Prüfpass, Holdout-Protokoll, Schattenbuch, Paper-Nachweis |
 | Automatischer Evidenzlauf | umgesetzt im Betriebsjob `evidenz` (`orakel/evidenz_takt.py`); höchstens einmal je `letzter_lauf_id`, im Hintergrund mit Zeit- und Mengenbudget | Prüfpass, Schattenbuch, Paper-Trades |
 
 Die Reihenfolge ist bewusst: Ohne Datenfingerabdruck ist keine der späteren
@@ -602,15 +732,17 @@ Stufen an eine konkrete Datenbasis gebunden. Das Holdout-Protokoll folgt
 direkt nach dem Prüfpass, weil es dieselbe Zeile und denselben Fingerabdruck
 verwendet.
 
-## 10. Prüfbefehle
+## 11. Prüfbefehle
 
 ```bash
-python -m pytest -q tests/test_evidenz.py tests/test_evidenz_cli.py tests/test_holdout.py tests/test_paper_nachweis.py tests/test_schattenbuch.py tests/test_familie.py tests/test_evidenz_takt.py
+python -m pytest -q tests/test_evidenz.py tests/test_evidenz_cli.py tests/test_holdout.py tests/test_paper_nachweis.py tests/test_schattenbuch.py tests/test_familie.py tests/test_evidenz_takt.py tests/test_experimente.py
 python -m orakel validierung --pruefen 1 --db DB-PFAD
 python -m orakel familie --db DB-PFAD
 python -m orakel holdout --bericht --db DB-PFAD
 python -m orakel schattenbuch --db DB-PFAD
 python -m orakel paper-nachweis --db DB-PFAD
+python -m orakel experiment --db DB-PFAD
+python -m orakel experiment --json --db DB-PFAD
 python scripts/pruefe_doku.py
 git diff --check
 ```

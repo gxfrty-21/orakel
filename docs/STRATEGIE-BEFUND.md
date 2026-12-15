@@ -29,7 +29,14 @@ weiterhin nicht gehandelt.
    Benchmark, sofern der Benchmark positiv ist.
 3. Kosten: Kommission und Slippage sind in Backtest und Kennzahlen enthalten;
    Kaufen-und-Halten-Werte enthalten dieselben Kosten nicht und markieren nur
-   die Marktrendite.
+   die Marktrendite. Der Bericht weist zwei zusätzliche Zahlen aus: «K&H nur
+   Deckel» = Marktrendite × Positionsdeckel (Standard 20 %), und «K&H
+   gedeckelt» = dieselbe Zahl × Zeit im Markt. Die erste zeigt den Vergleich
+   ohne Zeitfaktor, die zweite den fairen Vergleich für ein Konto mit Deckel.
+   Ein Vorsprung gegen «nur Deckel», aber nicht gegen «gedeckelt», kommt allein
+   aus weniger Marktzeit; das ist nur bei negativer Marktrendite möglich. Das
+   Gate des Richters nutzt weiter die rohe Zahl mit 100 % Kapital; Urteil und
+   Schwellen bleiben unverändert.
 4. Kostentest: Dieselben Walk-Forward-Fenster und derselbe Holdout werden mit
    1×, 2×, 4× und 8× Kosten nachgerechnet. Die Parameter stammen weiterhin aus
    der Wahl zu Ist-Kosten. Der Test ist eine Robustheitslesung, keine
@@ -50,7 +57,8 @@ weiterhin nicht gehandelt.
 | US500 | rsi_reversion | 0 | – | – | – | – | −0.41 | abgelehnt |
 | US500 | trend_regime | 16 | −0.07 | 0.80 | −0.58 | 0.80 | −0.41 | abgelehnt |
 
-Die vollständigen Zahlen samt p-Werten, Bonferroni-Korrektur,
+Die vollständigen Zahlen samt p-Werten, Bonferroni-, Holm- und
+BH-Korrektur,
 Monte-Carlo-Abschlag, Ausstiegsgründen und Marktregimen stehen im erzeugten
 Strategie-Bericht (`artifacts/strategie-bericht/strategie-bericht.md`); er wird
 aus dem Seed erzeugt und ist nicht versioniert.

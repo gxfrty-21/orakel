@@ -27,6 +27,7 @@ from typing import Any, Callable
 import pandas as pd
 
 from .config import Config, RisikoGrenzen
+from .datenakte import daten_gate_grund, lade_freie_reihe
 from .evidenz import (
     config_hash_fuer_lauf, fingerabdruck_aus_df, monate_spaeter, strategie_version,
 )
@@ -311,7 +312,12 @@ def bewerte_kandidat(
             "Ohne gewählten Parameter; keine Vorwärtsauswertung.",
         )
 
-    df = df_aus_db(db.kerzen(symbol, zeitrahmen))
+    df, gate = lade_freie_reihe(db, cfg, symbol, zeitrahmen)
+    if df is None:
+        return _gate_gesperrt(
+            db, kandidat,
+            f"Daten-Gate gesperrt: {daten_gate_grund(gate)}; keine Auswertung.",
+        )
     index = _zeit_index(df, str(kandidat.get("daten_bis") or ""))
     if index is None:
         return _aktualisiere(db, kandidat, "offen", [], None, None,
@@ -406,6 +412,22 @@ def _ohne_parameter(
         ausgewertet_am=None,
     )
     return _zeile(neu)
+
+
+def _gate_gesperrt(
+    db: Facts, kandidat: dict[str, Any], begruendung: str,
+) -> dict[str, Any]:
+    """Hält eine Gate-Sperre fest, ohne bestehende Schatten-Evidenz zu löschen."""
+    db.schatten_kandidat_aktualisieren(
+        int(kandidat["id"]),
+        status=str(kandidat.get("status") or "offen"),
+        trades=int(kandidat.get("trades") or 0),
+        kennzahlen=str(kandidat.get("kennzahlen") or "{}"),
+        benchmark_pct=kandidat.get("benchmark_pct"),
+        begruendung=begruendung,
+        ausgewertet_am=kandidat.get("ausgewertet_am"),
+    )
+    return _zeile({**kandidat, "begruendung": begruendung})
 
 
 def _aktualisiere(

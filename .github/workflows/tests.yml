@@ -138,6 +138,77 @@ jobs:
       - name: Architekturverträge prüfen
         run: lint-imports --verbose
 
+  # Scannt die vollständige Historie, nicht nur den Arbeitsbaum. Die Ausgabe
+  # redigiert Gitleaks vollständig; es wird kein Report mit Rohwerten erzeugt
+  # oder hochgeladen. Die fünf historischen Test-/Doku-Platzhalter stehen mit
+  # Fingerprints in .gitleaksignore, neue Treffer lassen den Job scheitern.
+  gitleaks:
+    name: Gitleaks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+
+    steps:
+      - name: Repository mit vollständiger Historie auschecken
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Gitleaks 8.30.1 installieren und prüfen
+        env:
+          GITLEAKS_VERSION: "8.30.1"
+          GITLEAKS_SHA256: "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --location \
+            --output /tmp/gitleaks.tar.gz \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  /tmp/gitleaks.tar.gz" | sha256sum --check -
+          mkdir -p /tmp/gitleaks-bin
+          tar -xzf /tmp/gitleaks.tar.gz -C /tmp/gitleaks-bin
+          chmod +x /tmp/gitleaks-bin/gitleaks
+
+      - name: Git-Historie auf Secrets prüfen
+        run: |
+          /tmp/gitleaks-bin/gitleaks detect --source . --redact=100 \
+            --no-banner --no-color --verbose --exit-code 1
+
+  # Prüft die gesperrten Python-Abhängigkeiten über requirements-dev.txt
+  # (enthält requirements.txt per -r) und die npm-Prüfwerkzeuge gegen bekannte
+  # Sicherheitslücken. Die Requirements sind exakt gepinnt; deshalb darf
+  # pip-audit ohne Auflösung arbeiten und meldet keine ungepinnten Pakete.
+  abhaengigkeiten:
+    name: Abhängigkeitsprüfung
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+
+    steps:
+      - name: Repository auschecken
+        uses: actions/checkout@v5
+
+      - name: Python einrichten
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Node einrichten
+        uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+
+      - name: pip-audit installieren
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install pip-audit==2.10.1
+
+      - name: Python-Abhängigkeiten prüfen
+        run: |
+          pip-audit -r requirements-dev.txt --no-deps --disable-pip --strict \
+            --progress-spinner off --timeout 30
+
+      - name: Node-Abhängigkeiten prüfen
+        working-directory: scripts
+        run: npm audit
+
   # Eigener sichtbarer Job: Prüft die versionierten Markdown-Dateien auf
   # relative Links, Markdown- und HTML-Anker, alte Raumschiff- und
   # Navigationsbegriffe sowie englische Altnamen der Agentenabteilungen.

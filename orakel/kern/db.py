@@ -373,6 +373,121 @@ class Facts:
         juengste = zeile[1]
         return anzahl >= int(mindest) and juengste is not None and str(juengste) >= str(bis)
 
+    # ---------- Datenakten ----------
+    def datenakte_speichern(self, akte: dict[str, Any], *,
+                            c: sqlite3.Connection | None = None) -> None:
+        """Legt die Datenakte eines Paares ab; eine frühere Fassung wird ersetzt.
+
+        Die Tabelle hält je Symbol und Zeitrahmen genau eine aktuelle Akte.
+        Der vollständige Nachweis steht als JSON in ``akte``; die einzelnen
+        Spalten dienen der Übersicht und der Integritätsprüfung durch das Gate.
+        """
+        try:
+            symbol = str(akte["symbol"])
+            zeitrahmen = str(akte["zeitrahmen"])
+            schema_version = str(akte["schema"])
+            erstellt_am = str(akte["erstellt_am"])
+            status = str(akte["status"])
+            daten_hash = str(akte["daten_hash"])
+            kerzen = int(akte["kerzen"])
+            von = "" if akte.get("von") is None else str(akte["von"])
+            bis = "" if akte.get("bis") is None else str(akte["bis"])
+            regeln_hash = str(akte["regeln_hash"])
+        except (KeyError, TypeError, ValueError) as fehler:
+            raise ValueError(f"Datenakte unvollständig: {fehler}") from fehler
+        if status not in {"frei", "gesperrt"}:
+            raise ValueError(f"Unbekannter Status in Datenakte: {status}")
+        text = json.dumps(akte, ensure_ascii=False, sort_keys=True)
+        sql = (
+            "INSERT INTO datenakten(symbol,zeitrahmen,schema_version,erstellt_am,"
+            "status,daten_hash,kerzen,von,bis,regeln_hash,akte)"
+            " VALUES (?,?,?,?,?,?,?,?,?,?,?)"
+            " ON CONFLICT(symbol, zeitrahmen) DO UPDATE SET"
+            " schema_version=excluded.schema_version,"
+            " erstellt_am=excluded.erstellt_am, status=excluded.status,"
+            " daten_hash=excluded.daten_hash, kerzen=excluded.kerzen,"
+            " von=excluded.von, bis=excluded.bis,"
+            " regeln_hash=excluded.regeln_hash, akte=excluded.akte"
+        )
+        werte = (symbol, zeitrahmen, schema_version, erstellt_am, status,
+                 daten_hash, kerzen, von, bis, regeln_hash, text)
+        if c is not None:
+            c.execute(sql, werte)
+            return
+        with self.conn() as verbindung:
+            verbindung.execute(sql, werte)
+
+    @staticmethod
+    def _datenakte_aus_zeile(zeile: sqlite3.Row) -> dict[str, Any]:
+        """Liest die JSON-Akte und prüft sie gegen die zugehörigen Spalten.
+
+        Die Spalten sind eine Kopie der JSON-Akte für Übersicht und Indizes.
+        Widerspricht eine Spalte dem JSON, ist die Akte ungültig und das Gate
+        sperrt fail-closed.
+        """
+        try:
+            daten = json.loads(zeile["akte"])
+        except (TypeError, ValueError) as fehler:
+            raise ValueError(
+                f"Datenakte für {zeile['symbol']} {zeile['zeitrahmen']} ist nicht lesbar."
+            ) from fehler
+        if not isinstance(daten, dict):
+            raise ValueError(
+                f"Datenakte für {zeile['symbol']} {zeile['zeitrahmen']} ist nicht lesbar."
+            )
+        von = "" if daten.get("von") is None else daten.get("von")
+        bis = "" if daten.get("bis") is None else daten.get("bis")
+        spalten = (
+            ("Symbol", zeile["symbol"], daten.get("symbol")),
+            ("Zeitrahmen", zeile["zeitrahmen"], daten.get("zeitrahmen")),
+            ("Schema", zeile["schema_version"], daten.get("schema")),
+            ("Erstellung", zeile["erstellt_am"], daten.get("erstellt_am")),
+            ("Status", zeile["status"], daten.get("status")),
+            ("Daten-Hash", zeile["daten_hash"], daten.get("daten_hash")),
+            ("Kerzenzahl", zeile["kerzen"], daten.get("kerzen")),
+            ("Von", zeile["von"], von),
+            ("Bis", zeile["bis"], bis),
+            ("Regel-Hash", zeile["regeln_hash"], daten.get("regeln_hash")),
+        )
+        abweichend = [
+            name for name, spalte, json_wert in spalten
+            if isinstance(json_wert, bool) or spalte != json_wert
+        ]
+        if abweichend:
+            raise ValueError(
+                f"Datenakte für {zeile['symbol']} {zeile['zeitrahmen']} "
+                f"widerspricht ihren Spalten: {', '.join(abweichend)}."
+            )
+        return daten
+
+    def datenakte(self, symbol: str, zeitrahmen: str, *,
+                  c: sqlite3.Connection | None = None) -> dict[str, Any] | None:
+        """Die gespeicherte Datenakte eines Paares oder ``None``."""
+        sql = (
+            "SELECT symbol,zeitrahmen,schema_version,erstellt_am,status,daten_hash,"
+            " kerzen,von,bis,regeln_hash,akte FROM datenakten"
+            " WHERE symbol=? AND zeitrahmen=?"
+        )
+        werte = (symbol, zeitrahmen)
+        if c is not None:
+            zeile = c.execute(sql, werte).fetchone()
+        else:
+            with self.conn() as verbindung:
+                zeile = verbindung.execute(sql, werte).fetchone()
+        if zeile is None:
+            return None
+        return self._datenakte_aus_zeile(zeile)
+
+    def datenakten(self) -> list[dict[str, Any]]:
+        """Alle gespeicherten Datenakten, nach Symbol und Zeitrahmen sortiert."""
+        with self.conn() as c:
+            zeilen = c.execute(
+                "SELECT symbol,zeitrahmen,schema_version,erstellt_am,status,daten_hash,"
+                " kerzen,von,bis,regeln_hash,akte FROM datenakten"
+                " ORDER BY symbol, zeitrahmen"
+            ).fetchall()
+        return [self._datenakte_aus_zeile(zeile) for zeile in zeilen]
+
     # ---------- Validierungen ----------
     def validierung_speichern(
         self, symbol: str, strategie: str, schluessel: str, parameter: dict[str, Any],
@@ -638,6 +753,13 @@ class Facts:
             )
             return cur.rowcount > 0
 
+    def holdout_zugriffe(self) -> list[dict[str, Any]]:
+        """Alle Holdout-Öffnungen in Protokollreihenfolge."""
+        with self.conn() as c:
+            return [dict(zeile) for zeile in c.execute(
+                "SELECT * FROM holdout_zugriffe ORDER BY id"
+            )]
+
     def holdout_oeffnungen(
         self, daten_fingerabdruck: str,
     ) -> dict[tuple[str, str], dict[str, int]]:
@@ -838,6 +960,79 @@ class Facts:
             return [dict(zeile) for zeile in c.execute(
                 "SELECT * FROM schatten_trades WHERE kandidat_id=? ORDER BY id",
                 (int(kandidat_id),),
+            )]
+
+    # ---------- Experiment- und Evidenzregister ----------
+    def experiment_anlegen(
+        self, *, angelegt_am: str, symbol: str, strategie: str,
+        parameter: str, parameter_hash: str, paper_schluessel: str,
+        zeitrahmen: str, titel: str, hypothese: str, gates: str,
+        gates_hash: str, holdout_budget: int,
+    ) -> int:
+        """Legt eine unveränderliche Experimentzeile an und liefert ihre ID.
+
+        Die Methode prüft die Pflichtfelder selbst und normalisiert Symbol und
+        Strategie; die fachliche Parameter- und Gate-Prüfung bleibt in
+        ``orakel/experimente.py``. Ein REPLACE auf einen bestehenden Kandidaten
+        oder eine bestehende ID verweigert der Insert-Trigger.
+        """
+        symbol_text = str(symbol or "").strip().upper()
+        strategie_text = str(strategie or "").strip()
+        if not str(angelegt_am or "").strip():
+            raise ValueError("angelegt_am fehlt")
+        if not symbol_text:
+            raise ValueError("symbol fehlt")
+        if not strategie_text:
+            raise ValueError("strategie fehlt")
+        try:
+            parameter_daten = json.loads(str(parameter))
+        except (TypeError, ValueError) as fehler:
+            raise ValueError("Parameter müssen ein JSON-Objekt sein") from fehler
+        if not isinstance(parameter_daten, dict) or not parameter_daten:
+            raise ValueError("Parameter fehlen; ein Kandidat braucht gewählte Parameter")
+        if not str(parameter_hash or "").strip():
+            raise ValueError("parameter_hash fehlt")
+        if not str(paper_schluessel or "").startswith(strategie_text + "|"):
+            raise ValueError("paper_schluessel passt nicht zur Strategie")
+        if not str(zeitrahmen or "").strip():
+            raise ValueError("zeitrahmen fehlt")
+        try:
+            gates_daten = json.loads(str(gates))
+        except (TypeError, ValueError) as fehler:
+            raise ValueError("Gates müssen ein JSON-Objekt sein") from fehler
+        if not isinstance(gates_daten, dict) or not gates_daten:
+            raise ValueError("Gates fehlen")
+        if not str(gates_hash or "").strip():
+            raise ValueError("gates_hash fehlt")
+        if isinstance(holdout_budget, bool) or not isinstance(holdout_budget, int):
+            raise ValueError("holdout_budget muss eine ganze Zahl sein")
+        if holdout_budget < 0:
+            raise ValueError("holdout_budget muss mindestens 0 sein")
+        with self.conn() as c:
+            cur = c.execute(
+                "INSERT INTO experimente(angelegt_am,symbol,strategie,parameter,"
+                "parameter_hash,paper_schluessel,zeitrahmen,titel,hypothese,gates,"
+                "gates_hash,holdout_budget) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+                (str(angelegt_am), symbol_text, strategie_text, str(parameter),
+                 str(parameter_hash), str(paper_schluessel), str(zeitrahmen),
+                 str(titel), str(hypothese), str(gates), str(gates_hash),
+                 holdout_budget),
+            )
+            return int(cur.lastrowid or 0)
+
+    def experiment(self, experiment_id: int) -> dict[str, Any] | None:
+        """Das Experiment zu einer ID, falls vorhanden."""
+        with self.conn() as c:
+            zeile = c.execute(
+                "SELECT * FROM experimente WHERE id=?", (int(experiment_id),),
+            ).fetchone()
+        return None if zeile is None else dict(zeile)
+
+    def experimente(self) -> list[dict[str, Any]]:
+        """Alle Experimente in Registrierungsreihenfolge."""
+        with self.conn() as c:
+            return [dict(zeile) for zeile in c.execute(
+                "SELECT * FROM experimente ORDER BY id"
             )]
 
     # ---------- Ereignisse ----------

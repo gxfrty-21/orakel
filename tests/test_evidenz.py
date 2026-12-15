@@ -249,6 +249,9 @@ def test_pipeline_schreibt_den_pruefpass(cfg, kerzen, monkeypatch, tmp_path):
 
     db = Facts(cfg.db_pfad)
     db.kerzen_speichern_df("TEST", "M15", kerzen)
+    from orakel.datenakte import erstelle_datenakte
+
+    erstelle_datenakte(db, cfg, "TEST", "M15")
 
     class Urteil:
         urteil = "abgelehnt"

@@ -128,6 +128,23 @@ def test_h_handler_pruefen_ihre_eigene_aufgabe(cfg):
     assert _hdl_regression(ctx) == (True, "0 von 1 Agenten unverändert")
 
 
+def test_markt_handler_nutzt_nur_freie_daten(cfg):
+    from orakel.company.handlers import _alle_marktzeilen
+    from orakel.datenakte import erstelle_datenakte
+    from orakel.kern.data import synthetische_kerzen
+
+    db = _db(cfg)
+    ctx = {"cfg": cfg, "db": db}
+    db.kerzen_speichern_df("EURUSD", "M15", synthetische_kerzen("EURUSD", kerzen=300, seed=2))
+    assert _alle_marktzeilen(ctx) == []
+
+    erstelle_datenakte(db, cfg, "EURUSD", "M15")
+    assert [z["symbol"] for z in _alle_marktzeilen(ctx)] == ["EURUSD"]
+
+    db.kerzen_speichern_df("EURUSD", "M15", synthetische_kerzen("EURUSD", kerzen=300, seed=3))
+    assert _alle_marktzeilen(ctx) == []
+
+
 def test_h3_respektiert_die_test_sperre(cfg, monkeypatch):
     from orakel.agents import _hdl_test
 

@@ -11,6 +11,7 @@ import pytest
 
 from orakel import schattenbuch as sb
 from orakel.config import RisikoGrenzen
+from orakel.datenakte import erstelle_datenakte
 from orakel.evidenz import fingerabdruck_aus_df, strategie_version
 from orakel.kern.db import Facts, jetzt
 from orakel.kern.strategies import Strategie
@@ -69,6 +70,7 @@ def _kandidat(db: Facts, kerzen: pd.DataFrame, *, urteil: str = "abgelehnt",
 def _lage(cfg, kerzen):
     db = Facts(cfg.db_pfad)
     db.kerzen_speichern_df(SYMBOL, RAHMEN, kerzen)
+    erstelle_datenakte(db, cfg, SYMBOL, RAHMEN)
     return db, _kandidat(db, kerzen), RisikoGrenzen.aus_config(cfg)
 
 
@@ -109,6 +111,7 @@ def test_zweites_einfrieren_aendert_den_zeitpunkt_nicht(cfg, kerzen):
 def test_ohne_parameter_erhaelt_eintrag_ohne_auswertung(cfg, kerzen):
     db = Facts(cfg.db_pfad)
     db.kerzen_speichern_df(SYMBOL, RAHMEN, kerzen)
+    erstelle_datenakte(db, cfg, SYMBOL, RAHMEN)
     vid = db.validierung_speichern(
         SYMBOL, "test", "test|kein_parameter", {}, "zu wenig Daten",
         "Teststrategie", {"gruende": []}, lauf="L1", zeitrahmen=RAHMEN,
@@ -244,6 +247,47 @@ def test_sechs_monate_mit_wenig_daten_bleiben_offen(cfg, kerzen):
     assert zeile["status"] == "weiter"
 
 
+def test_gesperrtes_daten_gate_verhindert_die_schattenauswertung(cfg, kerzen):
+    db, kandidat, grenzen = _lage(cfg, kerzen)
+    geaendert = kerzen.copy()
+    geaendert.loc[50, "close"] += 1.0
+    db.kerzen_speichern_df(SYMBOL, RAHMEN, geaendert)
+
+    zeile = sb.bewerte_kandidat(db, kandidat, cfg, grenzen,
+                                strategie=_teststrategie())
+
+    assert zeile["status"] == "offen"
+    assert zeile["trades"] == 0
+    assert "Daten-Gate" in zeile["begruendung"]
+    assert db.schatten_trades(kandidat["id"]) == []
+
+
+def test_gate_sperre_loescht_bestehende_schatten_trades_nicht(cfg, kerzen):
+    db, kandidat, grenzen = _lage(cfg, kerzen)
+    db.schatten_trades_ersetzen(kandidat["id"], [{
+        "einstieg": "2025-01-02 00:00:00", "ausstieg": "2025-01-02 01:00:00",
+        "stueck": 1.0, "netto": 2.0, "rendite_pct": 1.0, "grund": "Signal", "bars": 4,
+    }])
+    db.schatten_kandidat_aktualisieren(
+        kandidat["id"], status="weiter", trades=1,
+        kennzahlen=json.dumps({"trades": 1}), benchmark_pct=0.0,
+        begruendung="alt", ausgewertet_am="2026-01-01T00:00:00+00:00",
+    )
+    geaendert = kerzen.copy()
+    geaendert.loc[50, "close"] += 1.0
+    db.kerzen_speichern_df(SYMBOL, RAHMEN, geaendert)
+
+    zeile = sb.bewerte_kandidat(db, kandidat, cfg, grenzen,
+                                strategie=_teststrategie())
+
+    assert zeile["status"] == "weiter"
+    assert zeile["trades"] == 1
+    assert "Daten-Gate" in zeile["begruendung"]
+    assert len(db.schatten_trades(kandidat["id"])) == 1
+    gespeichert = db.schatten_kandidat_nach_validierung(kandidat["validierung_id"])
+    assert gespeichert["ausgewertet_am"] == "2026-01-01T00:00:00+00:00"
+
+
 def test_versionswechsel_verhindert_die_auswertung(cfg, kerzen):
     db, kandidat, grenzen = _lage(cfg, kerzen)
     with db.conn() as c:
@@ -354,6 +398,7 @@ def test_pipeline_friert_jede_bewertete_strategie_ein(
 
     db = Facts(cfg.db_pfad)
     db.kerzen_speichern_df(SYMBOL, RAHMEN, kerzen)
+    erstelle_datenakte(db, cfg, SYMBOL, RAHMEN)
     gewaehlte = strategien(cfg)["ema_cross"]
 
     class StubUrteil:
@@ -407,6 +452,7 @@ def test_pipeline_friert_jede_bewertete_strategie_ein(
 def test_bericht_kandidat_ohne_validierung_und_verknuepfung(cfg, kerzen):
     db = Facts(cfg.db_pfad)
     db.kerzen_speichern_df(SYMBOL, RAHMEN, kerzen)
+    erstelle_datenakte(db, cfg, SYMBOL, RAHMEN)
     version = strategie_version(_teststrategie())
     pruefpass = {"daten_fingerabdruck": _fingerabdruck(kerzen),
                  "daten_bis": _bis(kerzen, 400),
@@ -453,6 +499,7 @@ def test_bericht_kandidat_ohne_validierung_und_verknuepfung(cfg, kerzen):
 def test_bericht_kandidat_wird_vorwaerts_ausgewertet(cfg, kerzen):
     db = Facts(cfg.db_pfad)
     db.kerzen_speichern_df(SYMBOL, RAHMEN, kerzen)
+    erstelle_datenakte(db, cfg, SYMBOL, RAHMEN)
     kid = sb.friere_im_bericht(
         db, symbol=SYMBOL, strategie="test", parameter=PARAMETER,
         urteil="abgelehnt",
@@ -498,6 +545,7 @@ def test_bericht_zaehlt_quellen(cfg, kerzen):
 def test_erstes_urteil_entscheidet_ueber_falschnegativ(cfg, kerzen):
     db = Facts(cfg.db_pfad)
     db.kerzen_speichern_df(SYMBOL, RAHMEN, kerzen)
+    erstelle_datenakte(db, cfg, SYMBOL, RAHMEN)
     pruefpass = {"daten_fingerabdruck": _fingerabdruck(kerzen),
                  "daten_bis": _bis(kerzen, 400),
                  "strategie_version": strategie_version(_teststrategie())}
@@ -570,6 +618,7 @@ def test_kaputter_parameter_bleibt_offen(cfg, kerzen):
 def test_offener_kandidat_ohne_parameter_wird_markiert(cfg, kerzen):
     db = Facts(cfg.db_pfad)
     db.kerzen_speichern_df(SYMBOL, RAHMEN, kerzen)
+    erstelle_datenakte(db, cfg, SYMBOL, RAHMEN)
     kid = db.schatten_kandidat_anlegen(
         validierung_id=7, eingefroren_am="2026-01-01T00:00:00+00:00",
         symbol=SYMBOL, strategie="test", zeitrahmen=RAHMEN,
@@ -598,6 +647,7 @@ def test_pipeline_friert_auch_ohne_parameter_ein(
 
     db = Facts(cfg.db_pfad)
     db.kerzen_speichern_df(SYMBOL, RAHMEN, kerzen)
+    erstelle_datenakte(db, cfg, SYMBOL, RAHMEN)
     gewaehlte = strategien(cfg)["ema_cross"]
     gesehen: dict = {}
 

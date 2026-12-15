@@ -6,6 +6,7 @@ import sqlite3
 import pandas as pd
 import pytest
 
+from orakel.datenakte import erstelle_datenakte
 from orakel.kern.db import Facts
 from orakel.kern.paper import tick
 from orakel.paper_diagnose import (
@@ -395,6 +396,7 @@ def test_echter_paper_stop_roundtrip_wird_rekonstruiert(cfg):
         "volume": [100.0] * 400,
     })
     db.kerzen_speichern("TEST", "M15", kerzen.to_dict("records"))
+    erstelle_datenakte(db, cfg, "TEST", "M15")
     vid = db.validierung_speichern(
         "TEST", "ema_cross", SCHLUESSEL, {"fast": 10, "slow": 50},
         "bestanden", "Test", {"out_of_sample": {"profit_factor": 1.4}, "gruende": []},

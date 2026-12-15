@@ -33,12 +33,18 @@ from orakel.holdout import HoldoutProtokoll
 from orakel.kern.db import Facts, jetzt
 from orakel.kern.judge import beurteile_walk_forward, pruefe_holdout
 from orakel.kern.strategies import Strategie, strategien
-from orakel.strategiebericht import _kosten_stress
+from orakel.strategiebericht import (
+    _kosten_stress,
+    mehrwert_pct,
+    skaliere_kaufen_halten_nur_deckel_pct,
+    skaliere_kaufen_halten_pct,
+)
 
 SYMBOLE = ["AAPL", "IWM", "AMZN", "INTC", "CSCO", "AMD", "JPM", "KO"]
 KENNZAHLEN = (
     "trades", "netto", "rendite_pct", "profit_factor", "sharpe", "max_drawdown_pct",
     "gebuehren", "kosten_anteil_pct", "erwartungswert", "avg_halte_bars",
+    "zeit_im_markt_pct",
 )
 
 
@@ -117,6 +123,16 @@ def pruefe_symbol(
     pruefe_holdout(u, df, strategie, cfg, grenzen, protokoll=protokoll)
     stress = _kosten_stress(df, u, strategie, cfg, grenzen)
     holdout = dict(u.holdout or {})
+    ho_k = dict(holdout.get("kennzahlen") or {})
+    deckel = float(cfg["risiko"]["max_position_pct"])
+    ho_benchmark = holdout.get("kaufen_halten_pct")
+    ho_benchmark_nur_deckel = skaliere_kaufen_halten_nur_deckel_pct(
+        ho_benchmark, positionsdeckel_pct=deckel,
+    )
+    ho_benchmark_gedeckelt = skaliere_kaufen_halten_pct(
+        ho_benchmark, positionsdeckel_pct=deckel,
+        zeit_im_markt_pct=ho_k.get("zeit_im_markt_pct"),
+    )
     return {
         "symbol": symbol,
         "kerzen": len(df),
@@ -134,8 +150,19 @@ def pruefe_symbol(
         "walk_forward_fenster": list(u.walk_forward_folds or []),
         "holdout": {
             "zeitraum": {"von": holdout.get("von", u.holdout_ab), "bis": holdout.get("bis", "")},
-            "kennzahlen": kennzahlen_teil(holdout.get("kennzahlen") or {}),
-            "kaufen_halten_pct": holdout.get("kaufen_halten_pct"),
+            "kennzahlen": kennzahlen_teil(ho_k),
+            "kaufen_halten_pct": ho_benchmark,
+            "kaufen_halten_nur_deckel_pct": ho_benchmark_nur_deckel,
+            "kaufen_halten_gedeckelt_pct": ho_benchmark_gedeckelt,
+            "mehrwert_gegen_kaufen_halten_pct": mehrwert_pct(
+                ho_k.get("rendite_pct"), ho_benchmark
+            ),
+            "mehrwert_gegen_kaufen_halten_nur_deckel_pct": mehrwert_pct(
+                ho_k.get("rendite_pct"), ho_benchmark_nur_deckel
+            ),
+            "mehrwert_gegen_kaufen_halten_gedeckelt_pct": mehrwert_pct(
+                ho_k.get("rendite_pct"), ho_benchmark_gedeckelt
+            ),
             "bestanden": holdout.get("bestanden"),
             "gruende": list(holdout.get("gruende") or []),
         },
@@ -162,7 +189,11 @@ def rendere_markdown(bericht: dict[str, Any]) -> str:
         "",
         f"Geprüft: **{z['kandidaten']}** Kandidaten auf {z['symbole']} Symbolen. "
         f"Bestanden: **{z['bestanden']}**, abgelehnt: **{z['abgelehnt']}**, "
-        f"ohne Parameter: **{z['ohne_parameter']}**. Bei 8× Kosten bleibt der "
+        f"ohne Parameter: **{z['ohne_parameter']}**. Besser als Kaufen und "
+        f"Halten: **{z['schlaegt_kaufen_halten']}** roh, "
+        f"**{z['schlaegt_kaufen_halten_nur_deckel']}** nur mit Deckel, "
+        f"**{z['schlaegt_kaufen_halten_gedeckelt']}** mit Deckel und Marktzeit. "
+        f"Bei 8× Kosten bleibt der "
         f"Holdout bei **{z['achtfach_holdout_positiv']}** Kandidaten positiv.",
         "",
         "## Regeln",
@@ -178,8 +209,9 @@ def rendere_markdown(bericht: dict[str, Any]) -> str:
         "## Ergebnisse",
         "",
         "| Symbol | Kerzen | Parameter | WF Trades | WF Netto % | WF PF | WF max DD % | "
-        "Holdout Trades | Holdout Netto % | Holdout PF | K&H % | Urteil |",
-        "|---|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---|",
+        "Holdout Trades | Holdout Netto % | Holdout PF | K&H % | "
+        "K&H nur Deckel % | K&H gedeckelt % | Mehrwert gedeckelt pp | Urteil |",
+        "|---|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|",
     ]
     for e in bericht["kandidaten"]:
         wf = e["walk_forward"]
@@ -191,8 +223,23 @@ def rendere_markdown(bericht: dict[str, Any]) -> str:
             f"{_zahl(wf.get('profit_factor'))} | {_zahl(wf.get('max_drawdown_pct'))} | "
             f"{int(ho.get('trades') or 0)} | {_zahl(ho.get('rendite_pct'))} | "
             f"{_zahl(ho.get('profit_factor'))} | "
-            f"{_zahl(e['holdout'].get('kaufen_halten_pct'))} | {e['urteil']} |"
+            f"{_zahl(e['holdout'].get('kaufen_halten_pct'))} | "
+            f"{_zahl(e['holdout'].get('kaufen_halten_nur_deckel_pct'))} | "
+            f"{_zahl(e['holdout'].get('kaufen_halten_gedeckelt_pct'))} | "
+            f"{_zahl(e['holdout'].get('mehrwert_gegen_kaufen_halten_gedeckelt_pct'))} | "
+            f"{e['urteil']} |"
         )
+    zeilen += [
+        "",
+        "«K&H %» ist die rohe Marktrendite mit 100 % Kapital. «K&H nur Deckel %» "
+        "skaliert sie mit dem Positionsdeckel, «K&H gedeckelt %» zusätzlich mit "
+        "der Zeit im Markt. Der Abstand der beiden zeigt, wie viel ein Vorsprung "
+        "aus weniger Exposure und wie viel aus Marktzeit kommt. Nur bei negativer "
+        "Marktrendite kann ein Kandidat die reine Deckel-Referenz schlagen und "
+        "die gedeckelte verfehlen; dann kommt der Vorsprung aus der Marktzeit. "
+        "Das Richter-Gate nutzt weiter die rohe Zahl.",
+        "",
+    ]
     zeilen += [
         "",
         "## Kostentest",
@@ -275,6 +322,21 @@ def main() -> int:
                 holdout = stufe.get("holdout") or {}
                 if int(holdout.get("trades") or 0) > 0 and float(holdout.get("netto") or 0) > 0:
                     achtfach += 1
+    schlaegt_roh = sum(
+        1 for e in kandidaten
+        if e["holdout"].get("mehrwert_gegen_kaufen_halten_pct") is not None
+        and float(e["holdout"]["mehrwert_gegen_kaufen_halten_pct"]) > 0
+    )
+    schlaegt_nur_deckel = sum(
+        1 for e in kandidaten
+        if e["holdout"].get("mehrwert_gegen_kaufen_halten_nur_deckel_pct") is not None
+        and float(e["holdout"]["mehrwert_gegen_kaufen_halten_nur_deckel_pct"]) > 0
+    )
+    schlaegt_gedeckelt = sum(
+        1 for e in kandidaten
+        if e["holdout"].get("mehrwert_gegen_kaufen_halten_gedeckelt_pct") is not None
+        and float(e["holdout"]["mehrwert_gegen_kaufen_halten_gedeckelt_pct"]) > 0
+    )
     bericht: dict[str, Any] = {
         "schema": "level-reentry-pruefung.v1",
         "strategie": strategie.name,
@@ -293,6 +355,9 @@ def main() -> int:
                 1 for e in kandidaten if e["urteil"] not in ("bestanden", "abgelehnt")
             ),
             "achtfach_holdout_positiv": achtfach,
+            "schlaegt_kaufen_halten": schlaegt_roh,
+            "schlaegt_kaufen_halten_nur_deckel": schlaegt_nur_deckel,
+            "schlaegt_kaufen_halten_gedeckelt": schlaegt_gedeckelt,
             "walk_forward_trades": sum(
                 int(e["walk_forward"].get("trades") or 0) for e in kandidaten
             ),
@@ -309,7 +374,10 @@ def main() -> int:
     z: dict[str, Any] = bericht["zusammenfassung"]
     print(
         f"Fertig: {z['kandidaten']} Kandidaten · bestanden {z['bestanden']} · "
-        f"abgelehnt {z['abgelehnt']} · ohne Parameter {z['ohne_parameter']}"
+        f"abgelehnt {z['abgelehnt']} · ohne Parameter {z['ohne_parameter']} · "
+        f"besser als K&H {z['schlaegt_kaufen_halten']} roh / "
+        f"{z['schlaegt_kaufen_halten_nur_deckel']} nur Deckel / "
+        f"{z['schlaegt_kaufen_halten_gedeckelt']} gedeckelt"
     )
     print(f"Geschrieben: {json_pfad} und {md_pfad}")
     return 0

@@ -7,6 +7,7 @@ import sys
 import pandas as pd
 import pytest
 
+from orakel.datenakte import erstelle_datenakte
 from orakel.kern import paper as paper_mod
 from orakel.kern.db import Facts
 from orakel.kern.paper import tick
@@ -32,6 +33,7 @@ def aufbau(cfg) -> tuple[Facts, int]:
     db = Facts(cfg.db_pfad)
     df = steigende_kerzen()
     db.kerzen_speichern("TEST", "M15", df.to_dict("records"))
+    erstelle_datenakte(db, cfg, "TEST", "M15")
     vid = db.validierung_speichern(
         "TEST", "ema_cross", "ema_cross|fast=10,slow=50", {"fast": 10, "slow": 50},
         "bestanden", "Test", {"out_of_sample": {"profit_factor": 1.4}, "gruende": []},
@@ -241,6 +243,7 @@ def test_korrelation_verhindert_zweiten_kauf(cfg):
     df = steigende_kerzen()
     for symbol in ("AAA", "BBB"):
         db.kerzen_speichern(symbol, "M15", df.to_dict("records"))
+        erstelle_datenakte(db, cfg, symbol, "M15")
 
     vid = db.validierung_speichern(
         "AAA", "ema_cross", "ema_cross|fast=10,slow=50", {"fast": 10, "slow": 50},

@@ -32,6 +32,7 @@ erzwungen:
 | Kern | `orakel/kern/migrationen.py` | Nummerierte Migrationen, Backup, Downgrade |
 | Kern | `orakel/kern/markt.py` | Korrelation und Marktbreite für Risiko/Paper |
 | Basis | `orakel/config.py` | Konfiguration, Risikogrenzen |
+| Basis | `orakel/datenakte.py` | Datenakte und Daten-Gate; der Paper-Takt prüft darüber neue Einstiege |
 | Auswertung | `orakel/familie.py` | Familien aus gespeicherten Validierungen (Symbol × Zeitrahmen × Zeitraum), nur lesend |
 | Auswertung | `orakel/paper_diagnose.py` | Read-only PSR/CUSUM/Bayes-Diagnose aus Paper- und Backtest-Trades |
 | Auswertung | `orakel/paper_nachweis.py` | Vorab registrierter SPRT-Nachweis der Paper-Ergebnisse |
@@ -56,13 +57,13 @@ orakel.web, orakel.company, orakel.nexus, orakel.betrieb, ...   (Oberfläche)
              orakel.kern.*        (Handel)
                     │  darf importieren
                     ▼
-             orakel.config        (gemeinsame Basis)
+        orakel.config, orakel.datenakte        (gemeinsame Basen)
 ```
 
-Der Kern darf ausschliesslich `orakel.kern.*` und `orakel.config` importieren.
-Die Oberfläche darf den Kern nutzen; der Kern niemals die Oberfläche. Ein
-Import wie `from ..web import create_app` in `orakel/kern/` bricht den Vertrag
-und lässt den CI-Job scheitern.
+Der Kern darf ausschliesslich `orakel.kern.*`, `orakel.config` und für das
+Daten-Gate `orakel.datenakte` importieren. Die Oberfläche darf den Kern nutzen;
+der Kern niemals die Oberfläche. Ein Import wie `from ..web import create_app`
+in `orakel/kern/` bricht den Vertrag und lässt den CI-Job scheitern.
 
 ## Selbst prüfen
 

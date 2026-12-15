@@ -1,7 +1,7 @@
 # Architekturgrenze Orakel (Bereich 4.1).
-# Der Handelskern in orakel/kern darf nur sich selbst und die gemeinsame Basis
-# (orakel.config) importieren. Geprüft im CI-Job "architektur" und zusätzlich
-# von tests/test_architektur.py.
+# Der Handelskern in orakel/kern darf nur sich selbst und die gemeinsamen
+# Basen (orakel.config und orakel.datenakte für das Daten-Gate) importieren.
+# Geprüft im CI-Job "architektur" und zusätzlich von tests/test_architektur.py.
 [importlinter]
 root_package = orakel
 

@@ -265,4 +265,3 @@ def test_hvn_raster_hat_sechs_kombinationen(cfg):
     assert len(parameter_saetze) == 6
     assert {p["profil_fenster"] for p in parameter_saetze} == {20, 40, 80}
     assert {p["absorp_vol"] for p in parameter_saetze} == {1.01, 1.5}
-

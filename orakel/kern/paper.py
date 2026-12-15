@@ -39,6 +39,7 @@ from zoneinfo import ZoneInfo
 import pandas as pd
 
 from ..config import Config, RisikoGrenzen
+from ..datenakte import daten_gate_grund, lade_freie_reihe
 from .data import df_aus_db
 from .db import Facts, jetzt
 from .kosten import kosten_je_seite
@@ -294,20 +295,49 @@ def tick(cfg: Config, db: Facts, zeitpunkt: datetime | None = None) -> dict[str,
     tagesstart = float(zustand.get("tagesstart", cfg.start_kapital))
     tagesstart_unsicher = bool(zustand.get("tagesstart_unsicher", False))
 
-    daten: dict[str, pd.DataFrame] = {}
-    for symbol in db.symbole():
-        daten[symbol] = df_aus_db(db.kerzen(symbol, PAPER_ZEITRAHMEN))
-
     offene = db.positionen()
+    offene_symbole = {str(p["symbol"]) for p in offene}
+    gewaehlte = db.auswahl()
+    gewaehlte_symbole = {str(w["symbol"]) for w in gewaehlte}
+    daten: dict[str, pd.DataFrame] = {}
+    risiko_daten: dict[str, pd.DataFrame] = {}
+    gate_gesperrt: dict[str, str] = {}
+    gate_hat_akte: set[str] = set()
+    for symbol in sorted(set(db.symbole()) | offene_symbole | gewaehlte_symbole):
+        df, gate = lade_freie_reihe(db, cfg, symbol, PAPER_ZEITRAHMEN)
+        if df is not None:
+            daten[symbol] = df
+            if symbol in offene_symbole:
+                risiko_daten[symbol] = df
+            continue
+        grund = daten_gate_grund(gate)
+        gate_gesperrt[symbol] = grund
+        if gate.get("akte") is not None:
+            gate_hat_akte.add(symbol)
+        if symbol in offene_symbole:
+            # Stop und Signal einer offenen Position bleiben nach den
+            # unveränderten Paper-Regeln geschützt. Das gesperrte Paar fließt
+            # aber nicht in Korrelation oder neue Einstiege ein.
+            risiko_daten[symbol] = df_aus_db(db.kerzen(symbol, PAPER_ZEITRAHMEN))
     kurs_map: dict[str, float] = {}
     ersatz_map: dict[str, float] = {}
     datenprobleme: dict[str, str] = {}
+    gate_probleme: dict[str, str] = {}
     for p in offene:
         symbol = p["symbol"]
-        df = daten.get(symbol)
+        df = risiko_daten.get(symbol)
         kurs, ersatz, problem = _kursstand(df, jetzt_ts, max_alter)
         if problem is not None:
             datenprobleme[symbol] = problem
+        elif symbol in gate_hat_akte:
+            gate_probleme[symbol] = (
+                f"Daten-Gate gesperrt: {gate_gesperrt.get(symbol, 'unbekannter Grund')}"
+            )
+            db.ereignis(
+                "warnung", "Risiko",
+                f"{symbol}: Daten-Gate gesperrt — Bestandsposition nutzt weiter "
+                "die unveränderten Paper-Regeln; neue Einstiege gesperrt",
+            )
         if kurs is not None:
             kurs_map[symbol] = kurs
         if ersatz is not None:
@@ -344,7 +374,7 @@ def tick(cfg: Config, db: Facts, zeitpunkt: datetime | None = None) -> dict[str,
     gesperrt: set[str] = set()
     for p in offene:
         symbol = p["symbol"]
-        df = daten.get(symbol)
+        df = risiko_daten.get(symbol)
         problem = datenprobleme.get(symbol)
         if df is None or problem is not None:
             # Der Stop braucht keine 30 Kerzen — aber eine Kerze. Ohne gültige
@@ -419,6 +449,8 @@ def tick(cfg: Config, db: Facts, zeitpunkt: datetime | None = None) -> dict[str,
             )
             konto_zustand["cash"] = cash
 
+    datenprobleme.update(gate_probleme)
+
     # ---------- 2) Konto neu bewerten ----------
     equity, equity_unsicher, konto = konto_aktualisieren(cash)
     hoechst = konto.hoechststand
@@ -461,17 +493,30 @@ def tick(cfg: Config, db: Facts, zeitpunkt: datetime | None = None) -> dict[str,
         einstiege_gesperrt.append("Risikostopp aktiv")
     if equity_unsicher:
         einstiege_gesperrt.append("Kursdaten unvollständig oder veraltet")
+    offene_gate_gesperrt = sorted(
+        symbol for symbol in offene_symbole if symbol in gate_gesperrt
+    )
+    if offene_gate_gesperrt:
+        einstiege_gesperrt.append(
+            "Daten-Gate gesperrt: " + ", ".join(offene_gate_gesperrt)
+        )
 
     ereignisse: list[str] = []
     if einstiege_gesperrt:
         db.ereignis("warnung", "Risiko",
                     "Keine neuen Einstiege: " + "; ".join(einstiege_gesperrt))
 
-    for wahl in ([] if einstiege_gesperrt else db.auswahl()):
+    for wahl in ([] if einstiege_gesperrt else gewaehlte):
         symbol = wahl["symbol"]
         if symbol in gesperrt:
             continue
         if any(p["symbol"] == symbol for p in db.positionen()):
+            continue
+        if symbol in gate_gesperrt:
+            problem = f"Daten-Gate gesperrt: {gate_gesperrt[symbol]}"
+            datenprobleme[symbol] = problem
+            db.ereignis("warnung", "Risiko",
+                        f"{symbol}: kein Einstieg — {problem}")
             continue
         df = daten.get(symbol)
         zeile = db.validierung(int(wahl["validierung_id"]))
@@ -501,8 +546,8 @@ def tick(cfg: Config, db: Facts, zeitpunkt: datetime | None = None) -> dict[str,
         order = Order(symbol=symbol, aktion="kaufen", menge=menge, kurs=kurs,
                       strategie=wahl["schluessel"], stop=stop)
         # Klumpenrisiko: Korrelation zu den aktuell offenen Positionen
-        offene_symbole = [p["symbol"] for p in db.positionen()]
-        k = korrelation_max(symbol, daten, offene_symbole, grenzen.correlation_lookback)
+        offene_liste = [p["symbol"] for p in db.positionen()]
+        k = korrelation_max(symbol, daten, offene_liste, grenzen.correlation_lookback)
         pruefung = manager.pruefe(order, replace(konto, letzte_korrelation=k)
                                   if k is not None else konto)
 

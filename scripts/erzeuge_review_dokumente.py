@@ -218,7 +218,7 @@ dem Merge des Review-Dossiers gebaut.
 - **Nicht übernommen:** ältere Browser-, Text250- und CI-Belege aus früheren
   Paketständen. Für den aktuellen Commit liegen dafür keine Protokolle vor.
 - **Unverändert offen:** reale Windows-/MT5-Abnahme, Safari-/iPad-Hardware,
-  Produktionslast und Schwachstellenprüfung der Abhängigkeiten.
+  Produktionslast und Prüfung von Container-Images und Betriebssystem-Paketen.
 """
 
     (ausgabe / "QUICKSTART.md").write_text(quickstart, encoding="utf-8")

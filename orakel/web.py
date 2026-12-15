@@ -54,6 +54,7 @@ from .nexus.raum import raum_daten
 from .nexus.status import gesamt_status
 from .kern.paper import tick
 from .lauf_queue import OFFEN, anlegen_wenn_frei as lauf_anlegen, stand as lauf_stand
+from .monitoring import initialisiere_sentry
 from .report import baue_bericht
 from .scheduler import Takt, _kontext
 from .spider import Spider, netz_aus_artikeln
@@ -373,6 +374,7 @@ def _startfreigabe(host: str | None) -> None:
 
 def create_app(cfg_pfad: str = "config.toml", takt: bool = False,
                host: str | None = None, hintergrund: bool = True) -> FastAPI:
+    initialisiere_sentry()
     _startfreigabe(host)
     # Konfiguration einmal je App laden; Endpunkte nutzen denselben Stand.
     konfig = load_config(cfg_pfad)
@@ -1164,7 +1166,7 @@ def create_app(cfg_pfad: str = "config.toml", takt: bool = False,
     @app.get("/api/nexus/kalibrierung")
     def nexus_kalibrierung() -> JSONResponse:
         cfg = konfig
-        ergebnis = kalibrierung_auffrischen(Facts(cfg.db_pfad))
+        ergebnis = kalibrierung_auffrischen(Facts(cfg.db_pfad), cfg=cfg)
         return JSONResponse(
             {"ok": True, **ergebnis["statistik"],
              "intel": ergebnis["intel"],
@@ -1206,6 +1208,7 @@ def create_app(cfg_pfad: str = "config.toml", takt: bool = False,
                 toleranz_pct=float(toleranz),
                 mission_kennung=mission_kennung or None,
                 claim_id=claim_id,
+                cfg=cfg,
             )
         except ValueError as exc:
             return JSONResponse({"ok": False, "fehler": _fehler_text(exc), "code": _fehler_code(exc)}, status_code=400)

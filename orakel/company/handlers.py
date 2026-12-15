@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any, Sequence
 
 from .. import agents
+from ..datenakte import lade_freie_reihe
 from ..knowledge import Vault
 from .roster import Profile
 
@@ -36,18 +37,27 @@ def _store(ctx: dict[str, Any]) -> Any:
     return ctx["store"]
 
 
-def _letzte_kerzen(db: Any, symbol: str, mindestens: int = 20) -> tuple[str, list[dict[str, Any]]]:
-    for zeitrahmen in ("M15", "H1", "D1"):
-        rows = db.kerzen(symbol, zeitrahmen)
+def _letzte_kerzen(
+    ctx: dict[str, Any], symbol: str, mindestens: int = 20,
+) -> tuple[str, list[dict[str, Any]]]:
+    cfg = ctx.get("cfg")
+    if cfg is None:
+        return "", []
+    for zeitrahmen in ("M15", "H1"):
+        df, _ = lade_freie_reihe(_db(ctx), cfg, symbol, zeitrahmen)
+        if df is None:
+            continue
+        rows = df.to_dict("records")
         if len(rows) >= mindestens:
-            return zeitrahmen, [dict(r) for r in rows[-240:]]
+            return zeitrahmen, rows[-240:]
     return "", []
 
 
-def _alle_marktzeilen(db: Any) -> list[dict[str, Any]]:
+def _alle_marktzeilen(ctx: dict[str, Any]) -> list[dict[str, Any]]:
+    db = _db(ctx)
     raus: list[dict[str, Any]] = []
     for symbol in db.symbole():
-        tf, rows = _letzte_kerzen(db, symbol)
+        tf, rows = _letzte_kerzen(ctx, symbol)
         if not rows:
             continue
         letzte = rows[-1]
@@ -74,7 +84,7 @@ def _markt_evidence(zeilen: Sequence[dict[str, Any]]) -> tuple[str, ...]:
 
 
 def _marktrolle(ctx: dict[str, Any], label: str, begriffe: Sequence[str]) -> HandlerResult:
-    zeilen = _treffer(_alle_marktzeilen(_db(ctx)), begriffe)
+    zeilen = _treffer(_alle_marktzeilen(ctx), begriffe)
     if not zeilen:
         return HandlerResult(False, f"keine {label} im vorhandenen Kursbestand", (), True)
     teile = [f"{z['symbol']} {z['close']:.4f} ({z['change_pct']:+.2f} %)" for z in zeilen[:8]]
@@ -109,7 +119,7 @@ def _observatory_director(ctx: dict[str, Any]) -> HandlerResult:
     s = store.stats()
     konf = db.letzte_konferenz()
     artikel = db.artikel_statistik()["gesamt"]
-    zeilen = _alle_marktzeilen(db)
+    zeilen = _alle_marktzeilen(ctx)
     text = (f"Profile {s['profile']}, Tasks {sum(s['tasks'].values())}, "
             f"Artikel {artikel}, Marktsymbole {len(zeilen)}, "
             f"letzte Konferenz {'vorhanden' if konf else 'keine'}.")
@@ -158,8 +168,7 @@ def _geopolitics(ctx: dict[str, Any]) -> HandlerResult:
 
 
 def _correlation(ctx: dict[str, Any]) -> HandlerResult:
-    db = _db(ctx)
-    zeilen = _alle_marktzeilen(db)
+    zeilen = _alle_marktzeilen(ctx)
     reihen = {z["symbol"]: _renditen(z["rows"]) for z in zeilen}
     paare: list[tuple[float, str, str]] = []
     namen = [n for n, r in reihen.items() if len(r) >= 20]
@@ -178,8 +187,7 @@ def _correlation(ctx: dict[str, Any]) -> HandlerResult:
 
 
 def _volatility(ctx: dict[str, Any]) -> HandlerResult:
-    db = _db(ctx)
-    zeilen = _alle_marktzeilen(db)
+    zeilen = _alle_marktzeilen(ctx)
     if not zeilen:
         return HandlerResult(False, "keine Kerzen für eine Volatilitätsanalyse", (), True)
     teile = []

@@ -6,6 +6,7 @@ from datetime import datetime, timedelta, timezone
 import pandas as pd
 
 from orakel.betrieb import betrieb_health, betrieb_status
+from orakel.datenakte import erstelle_datenakte
 from orakel.intel import IntelNetz
 from orakel.kern.db import Facts
 from orakel.kern.paper import tick
@@ -63,6 +64,7 @@ def _steigende_kerzen(n: int = 400, start: float = 100.0) -> pd.DataFrame:
 def _paper_aufbau(cfg) -> Facts:
     db = Facts(cfg.db_pfad)
     db.kerzen_speichern("TEST", "M15", _steigende_kerzen().to_dict("records"))
+    erstelle_datenakte(db, cfg, "TEST", "M15")
     vid = db.validierung_speichern(
         "TEST", "ema_cross", "ema_cross|fast=10,slow=50", {"fast": 10, "slow": 50},
         "bestanden", "Test",

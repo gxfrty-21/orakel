@@ -10,6 +10,8 @@ den besten Walk-Forward-Kandidaten je Symbol und wählt danach aus. Dieser Beric
 abgelehnten möglich wäre. Er ändert keine Auswahl und keine Handelsentscheidung; die
 Zahl der geprüften Parameterkombinationen steht deshalb im Bericht, und der
 p-Wert wird zusätzlich nach Bonferroni über diese Kombinationen korrigiert.
+Der Abschnitt «Mehrfachtest» korrigiert über alle Kandidaten des Berichts
+zusätzlich mit Holm und Benjamini-Hochberg; das ändert kein Urteil.
 """
 
 from __future__ import annotations
@@ -22,7 +24,7 @@ from typing import Any
 import pandas as pd
 
 from .config import Config, RisikoGrenzen
-from .evidenz import fingerabdruck_aus_df, strategie_version
+from .evidenz import fingerabdruck_aus_df, mehrfachtest, strategie_version
 from .holdout import HoldoutProtokoll
 from .kern.backtest import backtest
 from .kern.db import Facts
@@ -49,6 +51,55 @@ def kaufen_halten_pct(df: pd.DataFrame, von: int, bis: int) -> float:
     if basis <= 0:
         return 0.0
     return round((float(df["close"].iloc[bis - 1]) / basis - 1) * 100, 2)
+
+
+def skaliere_kaufen_halten_nur_deckel_pct(
+    benchmark_pct: float | None, *, positionsdeckel_pct: float,
+) -> float | None:
+    """Marktrendite auf den Positionsdeckel, ohne Zeitfaktor.
+
+    ``kaufen_halten_pct`` unterstellt 100 % Kapital über das ganze Fenster.
+    Diese Zahl skaliert nur mit dem Deckel: der Ertrag eines Depots, das
+    dauerhaft in der gedeckelten Grösse investiert bleibt. Der Abstand zur
+    gedeckelten Zahl mit Zeit im Markt zeigt, wie viel ein Vorsprung allein
+    aus weniger Marktzeit kommt. Der Richter rechnet weiter mit der rohen
+    Zahl; diese Kennzahl ändert kein Urteil.
+    """
+    if benchmark_pct is None:
+        return None
+    return round(float(benchmark_pct) * float(positionsdeckel_pct) / 100.0, 2)
+
+
+def skaliere_kaufen_halten_pct(
+    benchmark_pct: float | None, *, positionsdeckel_pct: float,
+    zeit_im_markt_pct: float | None,
+) -> float | None:
+    """Marktrendite auf das tatsächlich gebundene Kapital.
+
+    ``kaufen_halten_pct`` unterstellt 100 % Kapital über das ganze Fenster.
+    Hier wird die Marktrendite mit dem Positionsdeckel und dem Anteil der Zeit
+    im Markt skaliert. Der Deckel gilt als voll genutzt; nutzt die Strategie
+    weniger, ist der Vergleich bewusst strenger. Der Richter rechnet weiter mit
+    der rohen Zahl; diese Kennzahl ändert kein Urteil. Die Marktrendite wird
+    gleichmässig über das Fenster verteilt; die Zahl ist eine Näherung, keine
+    Nachrechnung der tatsächlich gehaltenen Tage. Ohne Zeitfaktor rechnet
+    ``skaliere_kaufen_halten_nur_deckel_pct``; der Abstand der beiden Zahlen
+    zeigt den Beitrag der Marktzeit.
+    """
+    if benchmark_pct is None or zeit_im_markt_pct is None:
+        return None
+    return round(
+        float(benchmark_pct) * float(positionsdeckel_pct) / 100.0
+        * float(zeit_im_markt_pct) / 100.0,
+        2,
+    )
+
+
+def mehrwert_pct(rendite_pct: Any, benchmark_pct: Any) -> float | None:
+    """Abstand der Strategie zum Vergleichswert; fehlt eine Zahl, bleibt er leer."""
+    if rendite_pct is None or benchmark_pct is None:
+        return None
+    return round(float(rendite_pct) - float(benchmark_pct), 2)
 
 
 def _zeitraum(df: pd.DataFrame, von: int, bis: int) -> dict[str, str]:
@@ -231,6 +282,30 @@ def _eintrag(
     wf_k = dict(u.out_of_sample or {})
     wf_benchmark = kaufen_halten_pct(df, wf_start, dev_n) if auf else 0.0
     holdout_benchmark = holdout.get("kaufen_halten_pct")
+    deckel = float(cfg["risiko"]["max_position_pct"])
+    entwicklung_k = dict(u.gesamt or {})
+    entwicklung_benchmark = kaufen_halten_pct(df, 0, dev_n)
+    entwicklung_benchmark_nur_deckel = skaliere_kaufen_halten_nur_deckel_pct(
+        entwicklung_benchmark, positionsdeckel_pct=deckel,
+    )
+    wf_benchmark_nur_deckel = skaliere_kaufen_halten_nur_deckel_pct(
+        wf_benchmark, positionsdeckel_pct=deckel,
+    )
+    holdout_benchmark_nur_deckel = skaliere_kaufen_halten_nur_deckel_pct(
+        holdout_benchmark, positionsdeckel_pct=deckel,
+    )
+    entwicklung_benchmark_gedeckelt = skaliere_kaufen_halten_pct(
+        entwicklung_benchmark, positionsdeckel_pct=deckel,
+        zeit_im_markt_pct=entwicklung_k.get("zeit_im_markt_pct"),
+    )
+    wf_benchmark_gedeckelt = skaliere_kaufen_halten_pct(
+        wf_benchmark, positionsdeckel_pct=deckel,
+        zeit_im_markt_pct=wf_k.get("zeit_im_markt_pct"),
+    )
+    holdout_benchmark_gedeckelt = skaliere_kaufen_halten_pct(
+        holdout_benchmark, positionsdeckel_pct=deckel,
+        zeit_im_markt_pct=holdout_k.get("zeit_im_markt_pct"),
+    )
     return {
         "symbol": u.symbol,
         "strategie": u.strategie,
@@ -242,16 +317,31 @@ def _eintrag(
         "erfuellt": list(u.erfuellt),
         "entwicklung": {
             "zeitraum": _zeitraum(df, 0, dev_n),
-            "kennzahlen": dict(u.gesamt or {}),
-            "kaufen_halten_pct": kaufen_halten_pct(df, 0, dev_n),
+            "kennzahlen": entwicklung_k,
+            "kaufen_halten_pct": entwicklung_benchmark,
+            "kaufen_halten_nur_deckel_pct": entwicklung_benchmark_nur_deckel,
+            "mehrwert_gegen_kaufen_halten_nur_deckel_pct": mehrwert_pct(
+                entwicklung_k.get("rendite_pct"), entwicklung_benchmark_nur_deckel
+            ),
+            "kaufen_halten_gedeckelt_pct": entwicklung_benchmark_gedeckelt,
+            "mehrwert_gegen_kaufen_halten_gedeckelt_pct": mehrwert_pct(
+                entwicklung_k.get("rendite_pct"), entwicklung_benchmark_gedeckelt
+            ),
         },
         "walk_forward": {
             "zeitraum": _zeitraum(df, wf_start, dev_n),
             "kennzahlen": wf_k,
             "kaufen_halten_pct": wf_benchmark,
-            "mehrwert_gegen_kaufen_halten_pct": (
-                round(float(wf_k["rendite_pct"]) - float(wf_benchmark), 2)
-                if wf_k.get("rendite_pct") is not None else None
+            "kaufen_halten_nur_deckel_pct": wf_benchmark_nur_deckel,
+            "mehrwert_gegen_kaufen_halten_nur_deckel_pct": mehrwert_pct(
+                wf_k.get("rendite_pct"), wf_benchmark_nur_deckel
+            ),
+            "kaufen_halten_gedeckelt_pct": wf_benchmark_gedeckelt,
+            "mehrwert_gegen_kaufen_halten_pct": mehrwert_pct(
+                wf_k.get("rendite_pct"), wf_benchmark
+            ),
+            "mehrwert_gegen_kaufen_halten_gedeckelt_pct": mehrwert_pct(
+                wf_k.get("rendite_pct"), wf_benchmark_gedeckelt
             ),
             "fenster_bestanden_pct": (
                 None if u.walk_forward_bestanden is None
@@ -263,10 +353,16 @@ def _eintrag(
             "zeitraum": {"von": holdout.get("von", u.holdout_ab), "bis": holdout.get("bis", "")},
             "kennzahlen": holdout_k,
             "kaufen_halten_pct": holdout_benchmark,
-            "mehrwert_gegen_kaufen_halten_pct": (
-                round(float(holdout_k["rendite_pct"]) - float(holdout_benchmark), 2)
-                if holdout_k.get("rendite_pct") is not None
-                and holdout_benchmark is not None else None
+            "kaufen_halten_nur_deckel_pct": holdout_benchmark_nur_deckel,
+            "mehrwert_gegen_kaufen_halten_nur_deckel_pct": mehrwert_pct(
+                holdout_k.get("rendite_pct"), holdout_benchmark_nur_deckel
+            ),
+            "kaufen_halten_gedeckelt_pct": holdout_benchmark_gedeckelt,
+            "mehrwert_gegen_kaufen_halten_pct": mehrwert_pct(
+                holdout_k.get("rendite_pct"), holdout_benchmark
+            ),
+            "mehrwert_gegen_kaufen_halten_gedeckelt_pct": mehrwert_pct(
+                holdout_k.get("rendite_pct"), holdout_benchmark_gedeckelt
             ),
             "bestanden": holdout.get("bestanden"),
             "gruende": list(holdout.get("gruende") or []),
@@ -283,6 +379,28 @@ def _eintrag(
             "bericht": int((oeffnungen or {}).get("bericht", 0)),
         },
     }
+
+
+def _mehrfachtest_aus_kandidaten(
+    eintraege: list[dict[str, Any]], alpha: float,
+) -> dict[str, Any]:
+    """Fasst die p-Werte aller Kandidaten zu einer Korrektur zusammen.
+
+    Nur Kandidaten mit p-Wert gelten als Test. ``parameterkombinationen``
+    nennt die tatsächlich geprüften Rasterpunkte; der Richter und seine
+    Schwellen bleiben unverändert.
+    """
+    ergebnis = mehrfachtest(
+        [
+            float(e["zufall_p_wert"]) for e in eintraege
+            if e.get("zufall_p_wert") is not None
+        ],
+        alpha,
+    )
+    ergebnis["parameterkombinationen"] = sum(
+        int(e.get("parameterkombinationen") or 0) for e in eintraege
+    )
+    return ergebnis
 
 
 def erstelle_bericht(
@@ -344,11 +462,27 @@ def erstelle_bericht(
         for u, df, strategie in roh
     ]
 
+    # Holm und BH korrigieren über alle Kandidaten dieses Berichts. Der Richter
+    # und seine Schwellen bleiben unverändert; die Zahl dient nur der Einordnung.
+    mehrfach = _mehrfachtest_aus_kandidaten(
+        eintraege, float(cfg["validierung"]["max_zufall_p"])
+    )
+
     bestanden = [e for e in eintraege if e["urteil"] == "bestanden"]
     benchmark_geschlagen = sum(
         1 for e in eintraege
         if e["holdout"].get("mehrwert_gegen_kaufen_halten_pct") is not None
         and float(e["holdout"]["mehrwert_gegen_kaufen_halten_pct"]) > 0
+    )
+    benchmark_nur_deckel_geschlagen = sum(
+        1 for e in eintraege
+        if e["holdout"].get("mehrwert_gegen_kaufen_halten_nur_deckel_pct") is not None
+        and float(e["holdout"]["mehrwert_gegen_kaufen_halten_nur_deckel_pct"]) > 0
+    )
+    benchmark_gedeckelt_geschlagen = sum(
+        1 for e in eintraege
+        if e["holdout"].get("mehrwert_gegen_kaufen_halten_gedeckelt_pct") is not None
+        and float(e["holdout"]["mehrwert_gegen_kaufen_halten_gedeckelt_pct"]) > 0
     )
     stress_achtfach = sum(1 for e in eintraege if _kosten_stress_achtfach_positiv(e))
     stress_messbar = sum(1 for e in eintraege if e.get("kosten_stress"))
@@ -370,13 +504,24 @@ def erstelle_bericht(
                 1 for e in eintraege if e["urteil"] not in ("bestanden", "abgelehnt")
             ),
             "strategien": sorted({e["strategie"] for e in eintraege}),
-            "parameterkombinationen": sum(e["parameterkombinationen"] for e in eintraege),
+            "parameterkombinationen": mehrfach["parameterkombinationen"],
             "holdout_benchmark_geschlagen": benchmark_geschlagen,
+            "holdout_benchmark_nur_deckel_geschlagen": benchmark_nur_deckel_geschlagen,
+            "holdout_benchmark_gedeckelt_geschlagen": benchmark_gedeckelt_geschlagen,
             "kosten_stress_8x_holdout_positiv": stress_achtfach,
             "kosten_stress_messbar": stress_messbar,
             "schattenkandidaten": schatten_ok,
             "schattenfehler": schatten_fehler,
         },
+        "kaufen_halten": {
+            "positionsdeckel_pct": float(cfg["risiko"]["max_position_pct"]),
+            "nur_deckel": "Marktrendite × Positionsdeckel; dauerhaft in der "
+            "gedeckelten Grösse investiert, ohne Zeitfaktor",
+            "gedeckelt": "Marktrendite × Positionsdeckel × Zeit im Markt; "
+            "Marktrendite gleichmässig verteilt, Deckel voll genutzt",
+            "richter": "Das Gate des Richters nutzt weiter die rohe Marktrendite.",
+        },
+        "mehrfachtest": mehrfach,
         "kandidaten": eintraege,
     }
 
@@ -403,19 +548,52 @@ def rendere_markdown(bericht: dict[str, Any]) -> str:
         f"{len(bericht['symbole'])} Symbolen, **{z['parameterkombinationen']}** "
         f"Parameterkombinationen. Bestanden: **{z['bestanden']}**, abgelehnt: "
         f"**{z['abgelehnt']}**, ohne ausreichende Daten: **{z['ohne_ausreichende_daten']}**. "
-        f"Holdout-Benchmark geschlagen: **{z.get('holdout_benchmark_geschlagen', 0)}**.",
+        f"Holdout-Benchmark geschlagen: **{z.get('holdout_benchmark_geschlagen', 0)}** roh "
+        f"(100 % Kapital), **{z.get('holdout_benchmark_nur_deckel_geschlagen', 0)}** "
+        f"mit reinem Positionsdeckel, "
+        f"**{z.get('holdout_benchmark_gedeckelt_geschlagen', 0)}** "
+        f"mit Deckel und Marktzeit.",
         f"Schattenbuch: **{z.get('schattenkandidaten', 0)}** Kandidaten "
         f"eingefroren, **{z.get('schattenfehler', 0)}** Fehler.",
         f"Bei 8× Kosten bleibt der Holdout bei "
         f"**{z.get('kosten_stress_8x_holdout_positiv', 0)}** von "
         f"**{z.get('kosten_stress_messbar', 0)}** messbaren Kandidaten positiv.",
         "",
+    ]
+    mehrfach = bericht.get("mehrfachtest") or {}
+    if mehrfach.get("tests"):
+        zeilen += [
+            "## Mehrfachtest",
+            "",
+            f"Der Richter prüft jeden Kandidaten einzeln; Urteile, Gates und Schwellen "
+            f"bleiben unverändert. Für die Korrektur zählen **{mehrfach['tests']}** "
+            f"p-Werte aus **{mehrfach.get('parameterkombinationen', 0)}** "
+            f"Parameterkombinationen (α = {float(mehrfach['alpha']):.2f}). "
+            f"Holm (erste Schwelle {float(mehrfach['holm_schwelle']):.5f}): "
+            f"**{mehrfach['holm_bestanden']} von {mehrfach['tests']}** bestehen. "
+            f"Benjamini-Hochberg (q = {float(mehrfach['alpha']):.2f}): "
+            f"**{mehrfach['bh_bestanden']} von {mehrfach['tests']}**.",
+            "",
+            "Holm hält die Wahrscheinlichkeit für mindestens einen Zufallstreffer "
+            "klein; BH begrenzt den erwarteten Anteil falscher Treffer. Die "
+            "Bonferroni-Spalte unten bleibt je Strategie gerechnet.",
+            "",
+        ]
+    else:
+        zeilen += [
+            "## Mehrfachtest",
+            "",
+            "Kein Kandidat hat einen p-Wert; die Mehrfachtest-Auswertung entfällt.",
+            "",
+        ]
+    zeilen += [
         "## Walk-Forward und versiegelter Holdout",
         "",
         "| Symbol | Strategie | Parameter | Trades | Netto % | PF | Sharpe | Sortino | "
         "max. DD % | Gebühren | Kosten % | EW $ | Ø Bars | K&H % | Holdout Netto % | "
-        "Holdout K&H % | Mehrwert % | p | p (Bonferroni) | MC-DD p95 % | Urteil |",
-        "|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|",
+        "Holdout K&H % | Holdout K&H gedeckelt % | Mehrwert gedeckelt % | p | "
+        "p (Bonferroni) | MC-DD p95 % | Urteil |",
+        "|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|",
     ]
     for e in sorted(bericht["kandidaten"], key=lambda x: (x["symbol"], x["strategie"])):
         parameter = ", ".join(f"{k}={v}" for k, v in sorted((e["parameter"] or {}).items())) or "–"
@@ -434,10 +612,56 @@ def rendere_markdown(bericht: dict[str, Any]) -> str:
             f"{_prozent(e['walk_forward']['kaufen_halten_pct'])} | "
             f"{_prozent((e['holdout']['kennzahlen'] or {}).get('rendite_pct'))} | "
             f"{_prozent(e['holdout']['kaufen_halten_pct'])} | "
-            f"{_prozent(e['holdout'].get('mehrwert_gegen_kaufen_halten_pct'))} | "
+            f"{_prozent(e['holdout'].get('kaufen_halten_gedeckelt_pct'))} | "
+            f"{_prozent(e['holdout'].get('mehrwert_gegen_kaufen_halten_gedeckelt_pct'))} | "
             f"{_prozent(e['zufall_p_wert'])} | {_prozent(e['zufall_p_wert_bonferroni'])} | "
             f"{_prozent(e['monte_carlo_dd_p95'])} | {e['urteil']} |"
         )
+    zeilen += [
+        "",
+        "## Kaufen-und-Halten-Referenzen",
+        "",
+        "Drei Vergleichswerte im Holdout, alle aus derselben Marktrendite:",
+        "",
+        "- **K&H roh:** 100 % Kapital über das ganze Fenster. Diesen Wert nutzt "
+        "das Pflicht-Gate des Richters.",
+        "- **K&H nur Deckel:** Marktrendite × Positionsdeckel. Das ist der "
+        "Ertrag eines Depots, das dauerhaft in der gedeckelten Grösse "
+        "investiert bleibt, ohne Zeitfaktor.",
+        "- **K&H gedeckelt:** zusätzlich × Zeit im Markt. Der Unterschied zur "
+        "reinen Deckel-Referenz ist der Zeitfaktor.",
+        "",
+        "| Symbol | Strategie | Zeit im Markt % | Holdout Netto % | K&H roh % | "
+        "K&H nur Deckel % | K&H gedeckelt % | Mehrwert roh pp | "
+        "Mehrwert nur Deckel pp | Mehrwert gedeckelt pp |",
+        "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|",
+    ]
+    for e in sorted(bericht["kandidaten"], key=lambda x: (x["symbol"], x["strategie"])):
+        ho = e["holdout"]
+        kennzahlen = ho.get("kennzahlen") or {}
+        zeilen.append(
+            f"| {e['symbol']} | {e['strategie']} | "
+            f"{_prozent(kennzahlen.get('zeit_im_markt_pct'))} | "
+            f"{_prozent(kennzahlen.get('rendite_pct'))} | "
+            f"{_prozent(ho.get('kaufen_halten_pct'))} | "
+            f"{_prozent(ho.get('kaufen_halten_nur_deckel_pct'))} | "
+            f"{_prozent(ho.get('kaufen_halten_gedeckelt_pct'))} | "
+            f"{_prozent(ho.get('mehrwert_gegen_kaufen_halten_pct'))} | "
+            f"{_prozent(ho.get('mehrwert_gegen_kaufen_halten_nur_deckel_pct'))} | "
+            f"{_prozent(ho.get('mehrwert_gegen_kaufen_halten_gedeckelt_pct'))} |"
+        )
+    zeilen += [
+        "",
+        "Der Zeitfaktor senkt bei positiver Marktrendite den Betrag der "
+        "Referenz: Wer weniger im Markt ist, braucht weniger Rendite, um sie "
+        "zu schlagen. Bei negativer Marktrendite verliert er entsprechend "
+        "weniger; nur dann liegt die gedeckelte Referenz über der reinen "
+        "Deckel-Referenz. Ein Kandidat, der nur die reine Deckel-Referenz "
+        "schlägt, aber nicht die gedeckelte, verdankt seinen Vorsprung allein "
+        "der geringeren Marktzeit. Wer auch die gedeckelte Referenz schlägt, "
+        "überzeugt gegen Deckel und Zeit zusammen.",
+        "",
+    ]
     zeilen += [
         "", "## Kostentest",
         "",
@@ -479,13 +703,14 @@ def rendere_markdown(bericht: dict[str, Any]) -> str:
             f"{int(o.get('pipeline', 0))} | {int(o.get('bericht', 0))} |"
         )
     zeilen += ["", "## Entwicklungsteil (vor dem Holdout)", "",
-               "| Symbol | Strategie | Netto % | K&H % | PF | Trades | Gebühren |",
-               "|---|---|---:|---:|---:|---:|---:|"]
+               "| Symbol | Strategie | Netto % | K&H % | K&H gedeckelt % | PF | Trades | Gebühren |",
+               "|---|---|---:|---:|---:|---:|---:|---:|"]
     for e in sorted(bericht["kandidaten"], key=lambda x: (x["symbol"], x["strategie"])):
         zeilen.append(
             f"| {e['symbol']} | {e['strategie']} | "
             f"{_prozent(_kennzahl(e, 'entwicklung', 'rendite_pct'))} | "
             f"{_prozent(e['entwicklung']['kaufen_halten_pct'])} | "
+            f"{_prozent(e['entwicklung'].get('kaufen_halten_gedeckelt_pct'))} | "
             f"{_prozent(_kennzahl(e, 'entwicklung', 'profit_factor'))} | "
             f"{int(_kennzahl(e, 'entwicklung', 'trades') or 0)} | "
             f"{_prozent(_kennzahl(e, 'entwicklung', 'gebuehren'))} |"
@@ -535,9 +760,16 @@ def rendere_markdown(bericht: dict[str, Any]) -> str:
         "abgelehnte Kandidaten Holdout-Zahlen haben. Für Auswahl und Handel gilt weiterhin: "
         "nur der beste Walk-Forward-Kandidat je Symbol wird geprüft (siehe `pipeline.py`).",
         "- Der p-Wert vergleicht gegen zufällig permutierte Renditen; die Bonferroni-Spalte "
-        "multipliziert ihn mit der Zahl der getesteten Parameterkombinationen dieser Strategie.",
+        "multipliziert ihn mit der Zahl der getesteten Parameterkombinationen dieser Strategie. "
+        "Der Abschnitt «Mehrfachtest» korrigiert zusätzlich über alle Kandidaten dieses "
+        "Berichts (Holm und BH); er ändert kein Urteil und keine Schwelle.",
         "- Kauft-und-Halten-Werte (K&H) sind dieselben Kosten nicht enthalten; sie markieren "
-        "nur die Marktrendite im jeweiligen Zeitraum.",
+        "nur die Marktrendite im jeweiligen Zeitraum. Die rohe Zahl unterstellt 100 % "
+        "Kapital. «K&H nur Deckel» skaliert sie nur mit dem Positionsdeckel, «K&H "
+        "gedeckelt» zusätzlich mit der Zeit im Markt. Die Differenz der beiden zeigt, "
+        "ob ein Vorsprung aus weniger Exposure oder aus Marktzeit kommt. Das Gate des "
+        "Richters nutzt weiter die rohe Zahl, damit Urteil und Schwellen unverändert "
+        "bleiben.",
         "- Der Kostentest ist eine Robustheitslesung, keine Bestehensbedingung: Er "
         "wiederholt dieselben Fenster mit vervielfachten Kosten und ändert weder Urteil "
         "noch Auswahl noch Handelsregel. Der Holdout wird mit demselben festen "

@@ -22,7 +22,7 @@ import pandas as pd
 from .backtest import BacktestErgebnis, backtest
 from ..config import Config, RisikoGrenzen
 from .metrics import kennzahlen, max_drawdown_pct
-from .strategies import Strategie, nachbarn
+from .strategies import Signalplan, Strategie, nachbarn
 
 
 @dataclass(slots=True)
@@ -178,6 +178,49 @@ def aufteilung(n: int, cfg: Config) -> tuple[int, int, int, list[int]] | None:
     return _aufteilung(n, cfg["validierung"])
 
 
+class Testfenster:
+    """Ein Testfenster der Walk-Forward-Prüfung samt Prefix.
+
+    Der Prefix endet an der Testgrenze. Er wird beim ersten Zugriff gebaut und
+    dann wiederverwendet, damit der Kostentest im Bericht dieselben Kerzen für
+    alle Kostenstufen nutzt.
+    """
+
+    __slots__ = ("nummer", "von", "bis", "_df", "_prefix")
+
+    def __init__(self, nummer: int, df: pd.DataFrame, von: int, bis: int) -> None:
+        self.nummer = int(nummer)
+        self.von = int(von)
+        self.bis = int(bis)
+        self._df = df
+        self._prefix: pd.DataFrame | None = None
+
+    @property
+    def prefix(self) -> pd.DataFrame:
+        """Kerzen bis zur Testgrenze, auf denen Signale und Backtest laufen."""
+        if self._prefix is None:
+            self._prefix = self._df.iloc[: self.bis].reset_index(drop=True)
+        return self._prefix
+
+    def rechne(
+        self, signale: np.ndarray | Signalplan, cfg: Config, grenzen: RisikoGrenzen, *,
+        symbol: str = "", kosten_faktor: float = 1.0,
+    ) -> BacktestErgebnis:
+        """Rechnet das Fenster mit bereits bestimmten Signalen."""
+        return backtest(
+            self.prefix, signale, cfg, grenzen, start=self.von, ende=self.bis,
+            symbol=symbol, kosten_faktor=kosten_faktor,
+        )
+
+
+def testfenster(df: pd.DataFrame, grenzen_idx: list[int]) -> list[Testfenster]:
+    """Zerlegt die Walk-Forward-Grenzen in Testfenster mit Prefix."""
+    return [
+        Testfenster(nummer, df, von, bis)
+        for nummer, (von, bis) in enumerate(zip(grenzen_idx, grenzen_idx[1:]), start=1)
+    ]
+
+
 @dataclass(frozen=True, slots=True)
 class Parameterwahl:
     """Gewählter Rasterpunkt mit Kennzahlen; ``grund`` nennt sonst den Ablehnungsgrund."""
@@ -250,8 +293,9 @@ def _wfo_fenster(
     details: list[dict[str, Any]] = []
     ergebnisse: list[BacktestErgebnis | None] = []
 
-    for nr, (test_start, test_end) in enumerate(zip(grenzen_idx, grenzen_idx[1:]), start=1):
-        train_end = int(test_start)
+    for fenster in testfenster(df, grenzen_idx):
+        nr = fenster.nummer
+        train_end = fenster.von
         train_start = max(0, train_end - train_bars)
         gewaehlt = _train_parameter(df, strategie, cfg, grenzen, train_start, train_end,
                                     symbol=symbol)
@@ -261,8 +305,8 @@ def _wfo_fenster(
                 "parameter": {},
                 "train_von": str(df["ts"].iloc[train_start])[:19],
                 "train_bis": str(df["ts"].iloc[train_end - 1])[:19],
-                "test_von": str(df["ts"].iloc[test_start])[:19],
-                "test_bis": str(df["ts"].iloc[test_end - 1])[:19],
+                "test_von": str(df["ts"].iloc[fenster.von])[:19],
+                "test_bis": str(df["ts"].iloc[fenster.bis - 1])[:19],
                 "train": {},
                 "test": {},
                 "profitable": False,
@@ -272,10 +316,8 @@ def _wfo_fenster(
             continue
 
         parameter, train_k = gewaehlt.parameter, gewaehlt.kennzahlen
-        prefix = df.iloc[:test_end].reset_index(drop=True)
-        erg = backtest(
-            prefix, strategie.signale(prefix, parameter), cfg, grenzen,
-            start=int(test_start), ende=int(test_end), symbol=symbol,
+        erg = fenster.rechne(
+            strategie.signale(fenster.prefix, parameter), cfg, grenzen, symbol=symbol,
         )
         pf = erg.kennzahlen.get("profit_factor") or 0.0
         netto = float(erg.kennzahlen.get("netto", 0.0))
@@ -284,8 +326,8 @@ def _wfo_fenster(
             "parameter": parameter,
             "train_von": str(df["ts"].iloc[train_start])[:19],
             "train_bis": str(df["ts"].iloc[train_end - 1])[:19],
-            "test_von": str(df["ts"].iloc[test_start])[:19],
-            "test_bis": str(df["ts"].iloc[test_end - 1])[:19],
+            "test_von": str(df["ts"].iloc[fenster.von])[:19],
+            "test_bis": str(df["ts"].iloc[fenster.bis - 1])[:19],
             "train": train_k,
             "test": erg.kennzahlen,
             "profitable": bool(netto > 0 and float(pf) > 1.0),

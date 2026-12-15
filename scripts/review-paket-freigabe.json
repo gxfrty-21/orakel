@@ -1709,6 +1709,74 @@
     {
       "quelle": "tests/test_windows_transport_task.py",
       "ziel": "dateien/tests/test_windows_transport_task.py"
+    },
+    {
+      "quelle": ".github/workflows/sentry-release.yml",
+      "ziel": "dateien/.github/workflows/sentry-release.yml"
+    },
+    {
+      "quelle": "docs/STRATEGIENSATZ-AMD-FRISCHPRUEFUNG.md",
+      "ziel": "dateien/docs/STRATEGIENSATZ-AMD-FRISCHPRUEFUNG.md"
+    },
+    {
+      "quelle": "docs/STRATEGIENSATZ-GEWINNER-BELASTBARKEIT.md",
+      "ziel": "dateien/docs/STRATEGIENSATZ-GEWINNER-BELASTBARKEIT.md"
+    },
+    {
+      "quelle": "orakel/datenakte.py",
+      "ziel": "dateien/orakel/datenakte.py"
+    },
+    {
+      "quelle": "orakel/experimente.py",
+      "ziel": "dateien/orakel/experimente.py"
+    },
+    {
+      "quelle": "orakel/migrations/0022_datenakten.down.sql",
+      "ziel": "dateien/orakel/migrations/0022_datenakten.down.sql"
+    },
+    {
+      "quelle": "orakel/migrations/0022_datenakten.sql",
+      "ziel": "dateien/orakel/migrations/0022_datenakten.sql"
+    },
+    {
+      "quelle": "orakel/migrations/0023_experimentregister.down.sql",
+      "ziel": "dateien/orakel/migrations/0023_experimentregister.down.sql"
+    },
+    {
+      "quelle": "orakel/migrations/0023_experimentregister.sql",
+      "ziel": "dateien/orakel/migrations/0023_experimentregister.sql"
+    },
+    {
+      "quelle": "orakel/monitoring.py",
+      "ziel": "dateien/orakel/monitoring.py"
+    },
+    {
+      "quelle": "scripts/deckel_festparameter.py",
+      "ziel": "dateien/scripts/deckel_festparameter.py"
+    },
+    {
+      "quelle": "scripts/gewinner_belastbarkeit.py",
+      "ziel": "dateien/scripts/gewinner_belastbarkeit.py"
+    },
+    {
+      "quelle": "tests/test_datenakte.py",
+      "ziel": "dateien/tests/test_datenakte.py"
+    },
+    {
+      "quelle": "tests/test_experimente.py",
+      "ziel": "dateien/tests/test_experimente.py"
+    },
+    {
+      "quelle": "tests/test_gewinner_belastbarkeit.py",
+      "ziel": "dateien/tests/test_gewinner_belastbarkeit.py"
+    },
+    {
+      "quelle": "tests/test_monitoring.py",
+      "ziel": "dateien/tests/test_monitoring.py"
+    },
+    {
+      "quelle": "tests/test_studienberichte.py",
+      "ziel": "dateien/tests/test_studienberichte.py"
     }
   ],
   "dokumente": [
