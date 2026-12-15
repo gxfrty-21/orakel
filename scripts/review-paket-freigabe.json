@@ -991,6 +991,10 @@
       "ziel": "dateien/scripts/erzeuge_review_dokumente.py"
     },
     {
+      "quelle": "scripts/gewinner_belastbarkeit.py",
+      "ziel": "dateien/scripts/gewinner_belastbarkeit.py"
+    },
+    {
       "quelle": "scripts/messe-globe-frames.mjs",
       "ziel": "dateien/scripts/messe-globe-frames.mjs"
     },
@@ -1341,6 +1345,10 @@
     {
       "quelle": "tests/test_fehlerhygiene.py",
       "ziel": "dateien/tests/test_fehlerhygiene.py"
+    },
+    {
+      "quelle": "tests/test_gewinner_belastbarkeit.py",
+      "ziel": "dateien/tests/test_gewinner_belastbarkeit.py"
     },
     {
       "quelle": "tests/test_githooks.py",

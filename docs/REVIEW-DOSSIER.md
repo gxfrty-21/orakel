@@ -457,7 +457,7 @@ nicht Verhalten.
 | Kennzahl | Wert |
 |---|---|
 | Tests | **1.263 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
-| Testdateien | 100 |
+| Testdateien | 101 |
 | Statements gesamt (`orakel/` + `scripts/`) | 20.068 |
 | Coverage gesamt (Linux/CI) | **81,13 %** |
 | Coverage gesamt (Windows/lokal) | **81,16 %** |
@@ -538,10 +538,10 @@ Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
 
 | Kennzahl | Wert |
 |---|---|
-| Versionierte Dateien (Mess-Commit) | 415 |
-| Python-Dateien | 205 |
-| Python-Zeilen | 63.610 |
-| Testdateien | 100 |
+| Versionierte Dateien (Mess-Commit) | 417 |
+| Python-Dateien | 207 |
+| Python-Zeilen | 64.624 |
+| Testdateien | 101 |
 | JavaScript-Dateien (`.js`) / ES-Module (`.mjs`) | 26 / 16 |
 | CSS / HTML | 10 / 11 (von den 11 HTML-Dateien sind 10 Test-Fixtures unter `tests/fixtures/crawler_site/`; Anwendungscode ist nur `orakel/web/static/index.html`) |
 | SQL-Migrationen | 42 (21 hoch, 21 zurück) |
