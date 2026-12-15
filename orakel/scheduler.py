@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import threading
 import time
 from datetime import datetime
@@ -9,11 +10,14 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 from . import agents
+from .arbeiter_lock import ArbeiterLock
 from .betrieb import Betrieb
 from .config import Config, RisikoGrenzen
 from .kern.db import Facts
 from .lauf_queue import (AUFBEWAHRUNG_TAKT, raeume_auf, verarbeite_einen,
                          verwerfe_haengende, zuruecksetzen)
+
+LOGGER = logging.getLogger(__name__)
 
 
 def _validierungen_als_dicts(db: Facts) -> list[dict[str, Any]]:
@@ -129,8 +133,50 @@ class Takt(threading.Thread):
         self._stopp = threading.Event()
         self.letzter_lauf: dict[str, Any] = {}
         self.betrieb = Betrieb(cfg, db)
+        self._arbeiterlock = ArbeiterLock(db.pfad)
+        self._lock_gemeldet = False
+
+    def _lock_erwerben(self) -> bool:
+        """Wartet auf den einen Arbeiter-Lock; ein zweiter Prozess bleibt passiv."""
+        while not self._stopp.is_set():
+            if self._arbeiterlock.erwerben():
+                return True
+            if not self._lock_gemeldet:
+                LOGGER.warning(
+                    "Arbeiter-Lock belegt; ein anderer Prozess arbeitet bereits"
+                )
+                try:
+                    self.db.ereignis(
+                        "warnung", "Lauf",
+                        "Ein anderer Prozess hält den Hintergrund-Arbeiter; "
+                        "dieser Prozess startet keinen zweiten Lauf",
+                    )
+                except Exception:  # noqa: BLE001 - Meldung darf den Start nicht stoppen
+                    LOGGER.warning("Lock-Meldung nicht gespeichert", exc_info=True)
+                self._lock_gemeldet = True
+            self._stopp.wait(5.0)
+        return False
 
     def run(self) -> None:  # pragma: no cover - Zeitverhalten
+        if not self._lock_erwerben():
+            return
+        try:
+            raeumen = getattr(self.betrieb, "verwaisten_takt_raeumen", None)
+            if callable(raeumen):
+                raeumen()
+            zuruecksetzen(self.db)
+            self._schleife()
+        except Exception:
+            LOGGER.exception("Hintergrund-Arbeiter abgebrochen")
+            try:
+                self.db.ereignis("fehler", "Lauf",
+                                "Hintergrund-Arbeiter abgebrochen: interner Fehler")
+            except Exception:  # noqa: BLE001 - Freigabe darf daran nicht scheitern
+                LOGGER.warning("Arbeiter-Fehler nicht gespeichert", exc_info=True)
+        finally:
+            self._arbeiterlock.freigeben()
+
+    def _schleife(self) -> None:  # pragma: no cover - Zeitverhalten
         intervall = (max(5, int(self.cfg["paper"].get("takt_sekunden", 60)))
                      if self.takt_aktiv else 1.0)
         try:
@@ -147,17 +193,15 @@ class Takt(threading.Thread):
         letzte_erinnerung = float("-inf")
         letzte_aufbewahrung = float("-inf")
         erzwungen = {"spider"} if self.mit_spider else None
-        # Einmal beim Start: Was ein Absturz auf «aktiv» liess, wird wieder
-        # eingereiht. Nicht in der Schleife, sonst reiht sich ein laufender
-        # Auftrag selbst wieder ein.
-        zuruecksetzen(self.db)
         while not self._stopp.is_set():
             beginn = time.monotonic()
             if self.takt_aktiv:
                 try:
                     self.letzter_lauf = self.betrieb.takt(erzwungen=erzwungen)
-                except Exception as exc:
-                    self.db.ereignis("fehler", "Takt", f"Betriebstakt abgebrochen: {exc}")
+                except Exception:
+                    LOGGER.exception("Betriebstakt abgebrochen")
+                    self.db.ereignis("fehler", "Takt",
+                                    "Betriebstakt abgebrochen: interner Fehler")
                 erzwungen = None
                 if time.monotonic() - letzte_erinnerung >= erinnerungs_intervall:
                     letzte_erinnerung = time.monotonic()
@@ -166,9 +210,10 @@ class Takt(threading.Thread):
                         from .company.store import CompanyStore
 
                         MessagingService(CompanyStore(self.db)).erinnere_offene_acks()
-                    except Exception as exc:
+                    except Exception:
+                        LOGGER.exception("Erinnerungen abgebrochen")
                         self.db.ereignis(
-                            "fehler", "Takt", f"Erinnerungen abgebrochen: {exc}")
+                            "fehler", "Takt", "Erinnerungen abgebrochen: interner Fehler")
             # Genau ein Auftrag je Runde; ein langer Lauf verlängert den Abstand
             # genauso wenig wie ein langer Takt.
             try:
@@ -179,8 +224,10 @@ class Takt(threading.Thread):
                     raeume_auf(self.db)
                 verwerfe_haengende(self.db)
                 verarbeite_einen(self.db, self.cfg_pfad)
-            except Exception as exc:
-                self.db.ereignis("fehler", "Lauf", f"Warteschlange abgebrochen: {exc}")
+            except Exception:
+                LOGGER.exception("Warteschlange abgebrochen")
+                self.db.ereignis("fehler", "Lauf",
+                                "Warteschlange abgebrochen: interner Fehler")
             wartezeit = max(1.0, intervall - (time.monotonic() - beginn))
             self._stopp.wait(wartezeit)
 

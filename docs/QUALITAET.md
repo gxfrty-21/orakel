@@ -80,20 +80,20 @@ mitändern — das ist im Diff sichtbar.
 
 ## Sicherheit in der CI
 
-Zwei weitere Jobs in `.github/workflows/tests.yml` prüfen die Sicherheit; sie
-sind nicht Teil des Qualitätstors aus Ruff, mypy und Coverage:
+Mehrere weitere Jobs in `.github/workflows/tests.yml` prüfen Sicherheit und
+Abhängigkeiten; sie sind nicht Teil des Qualitätstors aus Ruff, mypy und
+Coverage:
 
 - `Gitleaks` scannt die **vollständige Git-Historie** mit `fetch-depth: 0`.
   Die Ausgabe wird mit `--redact=100` vollständig maskiert; der Job erzeugt
   keinen Report mit Rohwerten. Die fünf historischen Treffer sind synthetische
   Test- und Doku-Platzhalter und stehen als Fingerprints in `.gitleaksignore`.
   Neue Treffer lassen den Job scheitern.
-- `Abhängigkeitsprüfung` prüft die exakt gepinnten Python-Abhängigkeiten mit
-  `pip-audit==2.10.1` über `requirements-dev.txt` (bindet `requirements.txt`
-  per `-r` ein) und die npm-Prüfwerkzeuge unter `scripts/` mit `npm audit`.
-  `--no-deps` ist zulässig, weil beide Requirements-Dateien keine offenen
-  Versionen enthalten; `--strict` bricht auch bei einer unvollständigen Prüfung
-  ab.
+- `Abhängigkeitsprüfung` prüft die exakt gepinnten Python-Abhängigkeiten über
+  `requirements-dev.txt` (enthält `requirements.txt` per `-r`) mit
+  `pip-audit==2.10.1` und die npm-Prüfwerkzeuge unter `scripts/` mit
+  `npm audit`. `--no-deps` ist zulässig, weil die Requirements exakt gepinnt
+  sind; `--strict` bricht auch bei einer unvollständigen Prüfung ab.
 
 Lokal:
 
@@ -102,6 +102,21 @@ Lokal:
 (cd scripts && npm audit)
 ```
 
+## Abhängigkeits-Audit
+
+Die Sicherheitsprüfung der Abhängigkeiten ist ein eigener, sichtbarer
+CI-Job und kein Teil des blockierenden Qualitätstors. Lokal:
+
+```bash
+python -m pip install pip-audit==2.10.1
+python scripts/pruefe_abhaengigkeiten.py
+```
+
+Exit 0 heisst «keine bekannten Sicherheitslücken», Exit 1 «mindestens ein
+Fund». Der CI-Job läuft mit `continue-on-error`, damit ein Fund die
+bestehenden Checks nicht blockiert; der Befund wird trotzdem als eigener Job
+sichtbar. Es gibt keinen automatischen Upgrade und keinen `--fix`-Aufruf.
+
 ## Was das Tor nicht prüft
 
 - Keine Stil- oder Formatregeln (`E`, `W`, `I`, …) und kein Formatter.
@@ -109,3 +124,5 @@ Lokal:
 - Keine Coverage für Module ausserhalb des Handelskerns.
 - Keine Prüfung von Container-Images oder Betriebssystem-Paketen durch diese
   Jobs.
+- Keine automatische Behebung von Abhängigkeitsfunden; das bleibt eine
+  bewusste Änderung an `requirements*.txt`.
