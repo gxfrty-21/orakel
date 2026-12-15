@@ -135,6 +135,10 @@
       "ziel": "dateien/docs/STRATEGIE-BEFUND.md"
     },
     {
+      "quelle": "docs/STRATEGIENSATZ-AMD-FRISCHPRUEFUNG.md",
+      "ziel": "dateien/docs/STRATEGIENSATZ-AMD-FRISCHPRUEFUNG.md"
+    },
+    {
       "quelle": "docs/STRATEGIENSATZ-DECKEL-FESTPARAMETER.md",
       "ziel": "dateien/docs/STRATEGIENSATZ-DECKEL-FESTPARAMETER.md"
     },
