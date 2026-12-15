@@ -486,7 +486,7 @@ Details: [ARCHITEKTUR-KERN.md](ARCHITEKTUR-KERN.md).
 | Python | 3.12.10 im lokalen `.venv` |
 | CPUs | 14 |
 | Messzeitpunkt | 15.12.2026, Windows lokal; Linux aus dem Coverage-Job der CI |
-| Suite | 1.506 Tests, 763,10 s Wanduhrzeit (Lauf mit Coverage) |
+| Suite | 1.506 Tests, 415,34 s Wanduhrzeit (Lauf mit Coverage) |
 | Datenbank | SQLite, WAL, ein schreibender Prozess |
 
 Die Laufzeit ist maschinen- und cacheabhängig. Sie ist keine Zusage für CI
@@ -504,7 +504,7 @@ aus dem Coverage-Job der CI. Coverage zählt Statements, nicht Verhalten.
 |---|---|
 | Tests | **1.506 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
 | Testdateien | 114 |
-| Statements gesamt (`orakel/` + `scripts/`) | 23.557 |
+| Statements gesamt (`orakel/` + `scripts/`) | 23.561 |
 | Coverage gesamt (Linux/CI) | **80,28 %** |
 | Coverage gesamt (Windows/lokal) | **80,33 %** |
 | Coverage der vier Kernmodule zusammen | **93,97 %** |
@@ -543,14 +543,14 @@ Niedrige Coverage außerhalb des Kerns (nur Dateien ab 40 Statements):
 | `orakel/nexus/__main__.py` | 58,9 % | 180 | 74 |
 | `scripts/gewinner_belastbarkeit.py` | 59,8 % | 266 | 107 |
 | `orakel/sekretariat.py` | 60,8 % | 457 | 179 |
-| `scripts/baue_review_paket.py` | 60,8 % | 773 | 303 |
+| `scripts/baue_review_paket.py` | 60,9 % | 777 | 304 |
 | `scripts/generiere_messzahlen.py` | 62,5 % | 453 | 170 |
 | `scripts/nexus_claim_baseline.py` | 67,2 % | 195 | 64 |
 | `orakel/web.py` | 71,3 % | 777 | 223 |
 | `orakel/__main__.py` | 72,7 % | 1183 | 323 |
 | `orakel/agents.py` | 74,3 % | 268 | 69 |
-| `scripts/soak_monitor.py` | 74,3 % | 276 | 71 |
 | `orakel/company/handlers.py` | 74,6 % | 252 | 64 |
+| `scripts/soak_monitor.py` | 74,6 % | 276 | 70 |
 | `scripts/transport_client.py` | 76,7 % | 970 | 226 |
 | `orakel/spider.py` | 80,7 % | 384 | 74 |
 | `scripts/pruefe_doku_drift.py` | 84,8 % | 395 | 60 |
@@ -595,7 +595,7 @@ Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
 |---|---|
 | Versionierte Dateien (Mess-Commit) | 450 |
 | Python-Dateien | 232 |
-| Python-Zeilen | 76.057 |
+| Python-Zeilen | 76.068 |
 | Testdateien | 114 |
 | JavaScript-Dateien (`.js`) / ES-Module (`.mjs`) | 26 / 16 |
 | CSS / HTML | 10 / 11 (von den 11 HTML-Dateien sind 10 Test-Fixtures unter `tests/fixtures/crawler_site/`; Anwendungscode ist nur `orakel/web/static/index.html`) |
@@ -615,7 +615,7 @@ Größte Python-Dateien:
 | `orakel/__main__.py` | 1.884 |
 | `orakel/web.py` | 1.370 |
 | `scripts/transport_client.py` | 1.349 |
-| `scripts/baue_review_paket.py` | 1.312 |
+| `scripts/baue_review_paket.py` | 1.323 |
 | `tests/test_data.py` | 1.218 |
 | `scripts/strategiensatz_pruefung.py` | 1.027 |
 | `tests/test_schattenbuch.py` | 959 |
