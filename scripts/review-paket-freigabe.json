@@ -15,6 +15,10 @@
       "ziel": "dateien/.github/workflows/deploy-check.yml"
     },
     {
+      "quelle": ".github/workflows/sentry-release.yml",
+      "ziel": "dateien/.github/workflows/sentry-release.yml"
+    },
+    {
       "quelle": ".github/workflows/tests.yml",
       "ziel": "dateien/ci-tests.yml"
     },
@@ -653,6 +657,10 @@
     {
       "quelle": "orakel/migrations/0014_latenz.sql",
       "ziel": "dateien/orakel/migrations/0014_latenz.sql"
+    },
+    {
+      "quelle": "orakel/monitoring.py",
+      "ziel": "dateien/orakel/monitoring.py"
     },
     {
       "quelle": "orakel/nexus/__init__.py",
@@ -1441,6 +1449,10 @@
     {
       "quelle": "tests/test_migrationen.py",
       "ziel": "dateien/tests/test_migrationen.py"
+    },
+    {
+      "quelle": "tests/test_monitoring.py",
+      "ziel": "dateien/tests/test_monitoring.py"
     },
     {
       "quelle": "tests/test_mt5_abruf.py",

@@ -48,6 +48,7 @@ from .nexus.raum import raum_daten
 from .nexus.status import gesamt_status
 from .kern.paper import tick
 from .lauf_queue import OFFEN, anlegen_wenn_frei as lauf_anlegen, stand as lauf_stand
+from .monitoring import initialisiere_sentry
 from .report import baue_bericht
 from .scheduler import Takt, _kontext
 from .spider import Spider, netz_aus_artikeln
@@ -253,6 +254,7 @@ def _startfreigabe(host: str | None) -> None:
 
 def create_app(cfg_pfad: str = "config.toml", takt: bool = False,
                host: str | None = None, hintergrund: bool = True) -> FastAPI:
+    initialisiere_sentry()
     _startfreigabe(host)
     # Konfiguration einmal je App laden; Endpunkte nutzen denselben Stand.
     konfig = load_config(cfg_pfad)

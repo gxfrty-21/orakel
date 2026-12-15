@@ -234,6 +234,31 @@ Betriebszeile sowie die Schiffs-Kennzahlen (11 Cluster, 103 Agenten). Details
 und ehrliche Grenzen:
 [docs/spider/PHASE-8.md](docs/spider/PHASE-8.md).
 
+### Fehlerüberwachung mit Sentry
+
+Fehler aus CLI und Dashboard gehen an Sentry, sobald `SENTRY_DSN` gesetzt ist.
+Die DSN kommt lokal aus der ignorierten `.env` (laden mit
+`set -a; . ./.env; set +a`) und in Produktion aus den Service-Variablen
+(Railway) oder `.env` (Docker Compose). Ohne `SENTRY_DSN` bleibt die
+Überwachung aus. Lokal werden Tracing und Profiling mit 100 % erfasst; mit
+`SENTRY_ENVIRONMENT=production` liegt der Standard bei 10 % und lässt sich
+über `SENTRY_TRACES_SAMPLE_RATE` überschreiben. Logs ab WARNUNG werden
+gesendet, ERROR-Logmeldungen zusätzlich als Ereignisse. `SENTRY_RELEASE` setzt
+die Release-Kennung; ohne Angabe wird im Container
+`RAILWAY_GIT_COMMIT_SHA` genutzt.
+
+Für die Zuordnung zu Commits legt der Workflow
+`.github/workflows/sentry-release.yml` bei jedem Push auf `main` (und manuell
+für `main`) eine Sentry-Release mit dem vollständigen Commit-Hash `github.sha`
+an, ordnet den Commit aus der lokalen Git-Historie zu und schließt die Release
+ab. Voraussetzung ist das GitHub-Repository-Secret `SENTRY_AUTH_TOKEN` mit
+Schreibrecht für Releases im Projekt `orakel`; empfohlen ist ein eigenes
+Sentry-Organisations-Token nur für die CI. Ohne Secret bricht der Workflow mit
+einer klaren Meldung ab. Organisation `gianluca-lb` und Projekt `orakel`
+stehen fest im Workflow. Railway liefert denselben Commit aus `main` aus und
+setzt ihn als `RAILWAY_GIT_COMMIT_SHA`; die Release-Kennung ist deshalb der
+vollständige Hash und keine Versionsnummer.
+
 ### Stufen-Latenz
 
 Seit Migration 0014 misst der Betrieb vier Stufen mit echten Zeitstempeln:

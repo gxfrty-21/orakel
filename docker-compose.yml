@@ -18,6 +18,11 @@ services:
       ORAKEL_WARNUNG_URL: ${ORAKEL_WARNUNG_URL:-}
       ORAKEL_WARNUNG_ART: ${ORAKEL_WARNUNG_ART:-json}
       ORAKEL_PING_URL: ${ORAKEL_PING_URL:-}
+      # Optional: Sentry-Fehlerüberwachung. DSN nur aus .env, nie im Repository.
+      SENTRY_DSN: ${SENTRY_DSN:-}
+      SENTRY_ENVIRONMENT: ${SENTRY_ENVIRONMENT:-production}
+      SENTRY_RELEASE: ${SENTRY_RELEASE:-}
+      SENTRY_TRACES_SAMPLE_RATE: ${SENTRY_TRACES_SAMPLE_RATE:-}
     volumes:
       - orakel_data:/data
     expose:

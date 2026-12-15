@@ -36,6 +36,7 @@ from .paper_nachweis import MIN_TRADES as NACHTWEIS_MIN_TRADES
 from .paper_nachweis import SCHEMA as NACHTWEIS_SCHEMA
 from .kern.robustheit import STANDARD_LAEUFE, STANDARD_SEED
 from .knowledge import Vault
+from .monitoring import initialisiere_sentry
 
 
 def _cfg(pfad: str):
@@ -1328,6 +1329,7 @@ def _normalisiere_server_versatz(argv: list[str]) -> list[str]:
 
 
 def main(argv: list[str] | None = None) -> int:
+    initialisiere_sentry()
     p = argparse.ArgumentParser(prog="orakel", description="Orakel Trading-Engine (Paper only)")
     p.add_argument("--config", default="config.toml")
     sub = p.add_subparsers(dest="befehl", required=True)

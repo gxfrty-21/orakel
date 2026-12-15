@@ -1,9 +1,10 @@
 # Review-Dossier Orakel
 
-**Stand:** 15. Dezember 2026, Windows-Messstand auf dem sauberen Stand dieses
-Branches (Commit `60603f6`); `main` steht auf `63dcacf` (Merge-Commit aus PR
-#388). Der Linux-Wert ist aus dem Windows-Lauf um fünf plattformbedingte
-fehlende Statements fortgeschrieben.
+**Stand:** 15. Dezember 2026, Windows-Messstand auf `ab588d8` mit den lokalen
+Sentry-Änderungen (`orakel/monitoring.py`, `tests/test_monitoring.py`,
+`.github/workflows/sentry-release.yml`);
+`main` steht auf `63dcacf` (Merge-Commit aus PR #388). Der Linux-Wert ist aus
+dem Windows-Lauf um fünf plattformbedingte fehlende Statements fortgeschrieben.
 **Zweck:** Eine externe KI soll das Repository realistisch einschätzen und die
 schwächsten Bereiche identifizieren. Dieses Dossier liefert dafür Architektur,
 Randbedingungen, gemessene Zahlen, Dateipfade und konkrete Prüfaufträge.
@@ -439,7 +440,7 @@ Details: [ARCHITEKTUR-KERN.md](ARCHITEKTUR-KERN.md).
 | Python | 3.12.10 im lokalen `.venv` |
 | CPUs | 14 |
 | Messzeitpunkt | 15.12.2026, Windows lokal; Linux aus dem Windows-Lauf fortgeschrieben |
-| Suite | 1.319 Tests, 431,44 s Wanduhrzeit (Lauf mit Coverage) |
+| Suite | 1.327 Tests, 338,75 s Wanduhrzeit (Lauf mit Coverage) |
 | Datenbank | SQLite, WAL, ein schreibender Prozess |
 
 Die Laufzeit ist maschinen- und cacheabhängig. Sie ist keine Zusage für CI
@@ -448,34 +449,37 @@ oder Produktion.
 ## 4. Gemessene Fakten
 
 Die Test- und Coverage-Werte wurden am 15.12.2026 mit den Befehlen aus
-Abschnitt 8 in einem sauberen Worktree des Commits `60603f6` erhoben. Die
-Strukturzahlen in Abschnitt 4.3 zählen die 424 versionierten Dateien gemäß
-`git ls-files`, und die Python-Zeilen messen deren Dateiinhalt. Der
-Windows-Wert stammt aus dem lokalen Lauf mit JUnit- und Coverage-Bericht; der
-Linux-Wert ist nicht neu gemessen, sondern aus dem Windows-Lauf um fünf
-plattformbedingte fehlende Statements fortgeschrieben. Coverage zählt
-Statements, nicht Verhalten.
+Abschnitt 8 auf dem Stand aus `ab588d8` mit den lokalen Sentry-Änderungen
+erhoben; das Sentry-Modul und die acht neuen Tests sind enthalten. Die
+Strukturzahlen in Abschnitt 4.3 zählen die 427 versionierten Dateien gemäß
+`git ls-files` einschließlich der beiden neuen Sentry-Dateien und des
+Sentry-Release-Workflows, und die Python-Zeilen messen deren Dateiinhalt. Der Windows-Wert stammt aus dem
+lokalen Lauf mit JUnit- und Coverage-Bericht; der Linux-Wert ist nicht neu
+gemessen, sondern aus dem Windows-Lauf um fünf plattformbedingte fehlende
+Statements fortgeschrieben. Coverage zählt Statements, nicht Verhalten.
 
 ### 4.1 Tests und Coverage
 
 | Kennzahl | Wert |
 |---|---|
-| Tests | **1.319 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
-| Testdateien | 105 |
-| Statements gesamt (`orakel/` + `scripts/`) | 21.176 |
-| Coverage gesamt (Linux/CI) | **79,52 %** |
-| Coverage gesamt (Windows/lokal) | **79,55 %** |
+| Tests | **1.327 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
+| Testdateien | 106 |
+| Statements gesamt (`orakel/` + `scripts/`) | 21.214 |
+| Coverage gesamt (Linux/CI) | **79,57 %** |
+| Coverage gesamt (Windows/lokal) | **79,59 %** |
 | Coverage der vier Kernmodule zusammen | **93,88 %** |
 | CI-Untergrenze Kern | 85 % |
 | Skip-/Xfail-Marker in Tests | 0 |
 
-Der Windows-Wert (79,55 %) stammt aus dem lokalen Lauf mit JUnit- und
-Coverage-Bericht auf dem sauberen Commit `60603f6`: 4.331 von 21.176 Statements
-fehlen (107 im Belastbarkeitsskript). Der Linux-Wert (79,52 %) ist aus dem
-Windows-Lauf um die bekannten fünf plattformbedingten fehlenden Statements
-fortgeschrieben: 4.336 fehlende von 21.176 ergeben 79,5240 %. Der nächste
-Coverage-Job bestätigt den Wert. Die kleine Differenz ist plattformbedingt und
-selbst ein Prüfpunkt; geprüft wird der zur Laufzeit passende Wert.
+Der Windows-Wert (79,59 %) stammt aus dem lokalen Lauf mit JUnit- und
+Coverage-Bericht auf dem Stand aus `ab588d8` mit den Sentry-Änderungen:
+4.329 von 21.214 Statements fehlen (107 im Belastbarkeitsskript). Das neue
+Sentry-Modul umfasst 34 Statements bei 100 % Coverage; acht neue Tests kommen
+hinzu. Der Linux-Wert (79,57 %) ist aus dem Windows-Lauf um die bekannten fünf
+plattformbedingten fehlenden Statements fortgeschrieben: 4.334 fehlende von
+21.214 ergeben 79,5701 %. Der nächste Coverage-Job bestätigt den Wert. Die
+kleine Differenz ist plattformbedingt und selbst ein Prüfpunkt; geprüft wird
+der zur Laufzeit passende Wert.
 
 Kernmodule im Einzelnen:
 
@@ -502,7 +506,7 @@ Niedrige Coverage außerhalb des Kerns (nur Dateien ab 40 Statements):
 | `scripts/level_reentry_pruefung.py` | 55,1 % | 138 | 62 |
 | `orakel/sekretariat.py` | 56,2 % | 450 | 197 |
 | `scripts/gewinner_belastbarkeit.py` | 59,8 % | 266 | 107 |
-| `orakel/web.py` | 60,3 % | 634 | 252 |
+| `orakel/web.py` | 60,4 % | 636 | 252 |
 | `scripts/soak_startklar.py` | 64,3 % | 115 | 41 |
 | `orakel/company/handlers.py` | 68,7 % | 246 | 77 |
 | `orakel/scheduler.py` | 74,3 % | 70 | 18 |
@@ -520,7 +524,7 @@ Fünf Dateien mit mindestens 40 Statements liegen unter 50 % Coverage.
 |---|---|
 | `ruff check .` | **All checks passed** (Exit 0) |
 | `mypy` | **Success: no issues found in 7 source files** (Exit 0) |
-| Doku-Prüfung | **OK**: 52 Dateien inkl. diesem Dossier, 147 relative Links, 10 Ankerlinks, 340 Backtick-Pfade, 12 datierte Dokumente ohne Pfadprüfung, 0 Befunde |
+| Doku-Prüfung | **OK**: 52 Dateien inkl. diesem Dossier, 147 relative Links, 10 Ankerlinks, 344 Backtick-Pfade, 12 datierte Dokumente ohne Pfadprüfung, 0 Befunde |
 | `gitleaks detect --redact=100` | **No leaks found** (653 Commits, Ausgabe redigiert) |
 | `pip-audit -r requirements-dev.txt` | **No known vulnerabilities found** |
 | `npm audit` | **0 vulnerabilities** |
@@ -546,10 +550,10 @@ Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
 
 | Kennzahl | Wert |
 |---|---|
-| Versionierte Dateien (Mess-Commit) | 424 |
-| Python-Dateien | 214 |
-| Python-Zeilen | 68.268 |
-| Testdateien | 105 |
+| Versionierte Dateien (Mess-Commit) | 427 |
+| Python-Dateien | 216 |
+| Python-Zeilen | 68.432 |
+| Testdateien | 106 |
 | JavaScript-Dateien (`.js`) / ES-Module (`.mjs`) | 26 / 16 |
 | CSS / HTML | 10 / 11 (von den 11 HTML-Dateien sind 10 Test-Fixtures unter `tests/fixtures/crawler_site/`; Anwendungscode ist nur `orakel/web/static/index.html`) |
 | SQL-Migrationen | 42 (21 hoch, 21 zurück) |
@@ -565,11 +569,11 @@ Größte Python-Dateien:
 | Datei | Zeilen |
 |---|---:|
 | `orakel/kern/db.py` | 2.009 |
-| `orakel/__main__.py` | 1.557 |
+| `orakel/__main__.py` | 1.559 |
 | `scripts/transport_client.py` | 1.349 |
 | `scripts/baue_review_paket.py` | 1.312 |
 | `tests/test_data.py` | 1.218 |
-| `orakel/web.py` | 1.088 |
+| `orakel/web.py` | 1.090 |
 | `scripts/strategiensatz_pruefung.py` | 968 |
 | `tests/test_schattenbuch.py` | 909 |
 | `orakel/company/learning.py` | 907 |
@@ -583,13 +587,13 @@ Längste Funktionen (nur `orakel/`):
 
 | Funktion | Zeilen | Ort |
 |---|---:|---|
-| `create_app()` | 835 | `orakel/web.py:254` |
+| `create_app()` | 836 | `orakel/web.py:255` |
 | `baue_globe()` | 421 | `orakel/globe.py:266` |
 | `lauf()` | 341 | `orakel/pipeline.py:243` |
 | `tick()` | 329 | `orakel/kern/paper.py:275` |
 | `rendere_markdown()` | 246 | `orakel/strategiebericht.py:535` |
 | `berechne()` | 228 | `orakel/company/learning.py:586` |
-| `main()` | 224 | `orakel/__main__.py:1330` |
+| `main()` | 225 | `orakel/__main__.py:1331` |
 | `backtest()` | 223 | `orakel/kern/backtest.py:28` |
 | `sicherstellen_daten()` | 179 | `orakel/pipeline.py:43` |
 | `nachtlauf()` | 167 | `orakel/nexus/nacht.py:196` |
@@ -673,8 +677,8 @@ Blöcken — und damit zu falschen Kennzahlen.
 
 ### 6.2 Web-/UI-Schicht — große Fläche, wenig direkte Tests
 
-**Befund:** `orakel/web.py` hat 1.088 Zeilen, 634 Statements und 60,3 %
-Coverage. `create_app()` ist mit 835 Zeilen die längste Funktion im Projekt.
+**Befund:** `orakel/web.py` hat 1.090 Zeilen, 636 Statements und 60,4 %
+Coverage. `create_app()` ist mit 836 Zeilen die längste Funktion im Projekt.
 Die UI-Tests laufen mit Chromium/CDP; echte Safari-/iPad-Hardware ist laut
 [IPHONE-SAFARI-CHECKLISTE.md](raumschiff/IPHONE-SAFARI-CHECKLISTE.md) weiterhin
 manuell offen.
@@ -745,7 +749,7 @@ dort später und teurer gefunden.
 ### 6.5 Hotspots und Kopplung
 
 **Befund:** `orakel/kern/db.py` hat 2.009 Zeilen, `transport_client.py` 1.349,
-`web.py` 1.088. Die längsten Funktionen liegen bei 835, 421 und 341 Zeilen.
+`web.py` 1.090. Die längsten Funktionen liegen bei 836, 421 und 341 Zeilen.
 Große Dateien sind nicht automatisch schlecht, erschweren aber Review,
 Testisolation und sichere Änderungen.
 
@@ -853,9 +857,9 @@ Linux/macOS im Projekt:
 git diff --check
 ```
 
-Erwartete Größenordnung auf dieser Maschine: 1.319 Tests in rund 431 s,
-Gesamt-Coverage 79,55 % unter Windows, Kern 93,88 %; für Linux aus dem
-Windows-Lauf 79,52 % fortgeschrieben.
+Erwartete Größenordnung auf dieser Maschine: 1.327 Tests in rund 339 s,
+Gesamt-Coverage 79,59 % unter Windows, Kern 93,88 %; für Linux aus dem
+Windows-Lauf 79,57 % fortgeschrieben.
 Die Dossier-Prüfung meldet `Dossier-Zahlen OK`; sie vergleicht Testzahl,
 Python-Zeilen, versionierte Dateien und die Strukturzahlen aus Abschnitt 4.3
 (Python-, Test- und JavaScript-Dateien). Abweichungen sind möglich und selbst
