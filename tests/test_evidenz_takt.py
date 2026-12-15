@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import logging
 import threading
+import time
 from typing import Any
 
 import numpy as np
@@ -180,7 +182,7 @@ def test_neuer_datenlauf_wertet_alle_drei_teile_aus(cfg, monkeypatch):
     assert gerufen == ["schatten", "paper", "familie"]
 
 
-def test_fehler_werden_gesammelt_und_der_marker_bleibt_stehen(cfg, monkeypatch):
+def test_fehler_werden_gesammelt_und_der_marker_bleibt_stehen(cfg, monkeypatch, caplog):
     db = Facts(cfg.db_pfad)
     db.zustand_setzen("letzter_lauf_id", "L1")
     gerufen: list[str] = []
@@ -199,13 +201,15 @@ def test_fehler_werden_gesammelt_und_der_marker_bleibt_stehen(cfg, monkeypatch):
     monkeypatch.setattr(
         evidenz_takt, "familie_bericht", kaputt("Familienregister"))
 
-    with pytest.raises(RuntimeError) as fehler:
-        evidenz_takt.auswerten(db, cfg)
+    with caplog.at_level(logging.ERROR, logger="orakel.evidenz_takt"):
+        with pytest.raises(RuntimeError) as fehler:
+            evidenz_takt.auswerten(db, cfg)
 
     text = str(fehler.value)
-    assert "Schattenbuch" in text
-    assert "Paper-Nachweis" in text
-    assert "Familienregister" in text
+    assert "Details im Serverlog" in text
+    assert "Schattenbuch kaputt" in caplog.text
+    assert "Paper-Nachweis kaputt" in caplog.text
+    assert "Familienregister kaputt" in caplog.text
     assert gerufen == ["Schattenbuch", "Paper-Nachweis", "Familienregister"]
     assert db.zustand(evidenz_takt.MARKER) is None
 
@@ -404,6 +408,37 @@ def test_budget_haelt_den_marker_offen_bis_zum_vollstaendigen_lauf(cfg, monkeypa
     assert "grund" not in zweit
     assert db.zustand(evidenz_takt.MARKER) == "L1"
     assert len(aufrufe) == 2
+
+
+def test_hintergrundlauf_hat_eine_harte_obergrenze(cfg, monkeypatch):
+    db = Facts(cfg.db_pfad)
+    db.zustand_setzen("letzter_lauf_id", "L1")
+    cfg._d["betrieb"]["evidenz_warte_sekunden"] = 0.01
+    frei = threading.Event()
+
+    def langsam(*_args, **_kwargs):
+        frei.wait(5)
+        return sb.Schattenlauf(zeilen=[], gesamt=0, trades=0, rest=0)
+
+    monkeypatch.setattr(evidenz_takt, "bewerte_offene", langsam)
+    monkeypatch.setattr(
+        evidenz_takt, "paper_bericht", lambda _db: {"nachweise": []})
+    monkeypatch.setattr(
+        evidenz_takt, "familie_bericht",
+        lambda _db: {"zusammenfassung": {"familien": 0}})
+    monkeypatch.setattr(evidenz_takt, "MAX_LAUF_SEKUNDEN", 0.01)
+
+    erst = evidenz_takt.auswerten(db, cfg)
+    assert erst["hintergrund"] is True
+    time.sleep(0.03)
+
+    with pytest.raises(RuntimeError) as fehler:
+        evidenz_takt.auswerten(db, cfg)
+    assert "Details im Serverlog" in str(fehler.value)
+    frei.set()
+    lauf = evidenz_takt._LAEUFT
+    assert lauf is not None
+    lauf.faden.join(10)
 
 
 def test_standardbudget_und_ungueltige_werte(cfg):

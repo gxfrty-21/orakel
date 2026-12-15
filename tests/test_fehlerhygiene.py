@@ -57,7 +57,10 @@ def test_interne_fehlertexte_gehen_nicht_an_den_client(cfg, monkeypatch):
     assert antwort.status_code == 500
     assert "geheimer/pfad" not in antwort.text
     assert "datenbank.sqlite" not in antwort.text
-    assert re.search(r"Interner Fehler \([0-9a-f]{32}\)", antwort.text)
+    daten = antwort.json()
+    assert daten["fehler"] == "Interner Fehler"
+    assert daten["code"] == "interner_fehler"
+    assert re.fullmatch(r"[0-9a-f]{32}", daten["request_id"])
 
 
 def test_fehlerantworten_tragen_einen_stabilen_code(cfg, monkeypatch):
@@ -80,7 +83,7 @@ def test_fehlerantworten_tragen_einen_stabilen_code(cfg, monkeypatch):
 
 def test_eigene_validierungsfehler_bleiben_lesbar(cfg, monkeypatch):
     def ungueltig(*_args, **_kwargs):
-        raise ValueError("Zeitrahmen muss M15 oder H1 sein")
+        raise web.NutzerFehler("Zeitrahmen muss M15 oder H1 sein")
 
     monkeypatch.setattr(web, "load_config", lambda _pfad: cfg)
     monkeypatch.setattr(web, "tick", ungueltig)
@@ -88,6 +91,8 @@ def test_eigene_validierungsfehler_bleiben_lesbar(cfg, monkeypatch):
 
     antwort = client.post("/api/paper")
 
+    assert antwort.status_code == 400
+    assert antwort.json()["code"] == "eingabe"
     assert "Zeitrahmen muss M15 oder H1 sein" in antwort.text
 
 
