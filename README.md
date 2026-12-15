@@ -32,7 +32,7 @@ python -m venv .venv
 .venv/bin/python -m orakel pruefen
 
 # 3) Dashboard-Vorschau (arbeitet immer auf einer Kopie der orakel.db)
-./scripts/vorschau.sh --port 8000
+bash scripts/vorschau.sh --port 8000
 
 # 4) Company-Schicht (Phase 1): 103 Profile, Queue, Policy, Audit-Kette
 .venv/bin/python -m orakel unternehmen --status
