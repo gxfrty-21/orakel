@@ -78,9 +78,33 @@ unverändert; die Grenze wird nicht durch Ausschlüsse oder `pragma: no cover`
 erreicht. Wer die Coverage senkt, muss die Grenze im Workflow bewusst
 mitändern — das ist im Diff sichtbar.
 
+## Sicherheit in der CI
+
+Zwei weitere Jobs in `.github/workflows/tests.yml` prüfen die Sicherheit; sie
+sind nicht Teil des Qualitätstors aus Ruff, mypy und Coverage:
+
+- `Gitleaks` scannt die **vollständige Git-Historie** mit `fetch-depth: 0`.
+  Die Ausgabe wird mit `--redact=100` vollständig maskiert; der Job erzeugt
+  keinen Report mit Rohwerten. Die fünf historischen Treffer sind synthetische
+  Test- und Doku-Platzhalter und stehen als Fingerprints in `.gitleaksignore`.
+  Neue Treffer lassen den Job scheitern.
+- `Abhängigkeitsprüfung` prüft die exakt gepinnten Python-Abhängigkeiten mit
+  `pip-audit==2.10.1` und die npm-Prüfwerkzeuge unter `scripts/` mit
+  `npm audit`. `--no-deps` ist zulässig, weil `requirements.txt` und
+  `requirements-dev.txt` keine offenen Versionen enthalten; `--strict` bricht
+  auch bei einer unvollständigen Prüfung ab.
+
+Lokal:
+
+```bash
+.venv/bin/python -m pip_audit -r requirements-dev.txt --no-deps --disable-pip --strict
+(cd scripts && npm audit)
+```
+
 ## Was das Tor nicht prüft
 
 - Keine Stil- oder Formatregeln (`E`, `W`, `I`, …) und kein Formatter.
 - Keine Typisierung von Web, Agenten, Nexus oder Skripten.
 - Keine Coverage für Module ausserhalb des Handelskerns.
-- Keine Sicherheitsprüfung von Abhängigkeiten (`pip-audit` o. Ä.).
+- Keine Prüfung von Container-Images oder Betriebssystem-Paketen durch diese
+  Jobs.
