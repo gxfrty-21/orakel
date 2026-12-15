@@ -120,9 +120,45 @@ def test_prozent_zeile_mit_windows_toleranz():
     text = "| Coverage gesamt (Windows/lokal) | **80,78 %** |"
     praefix = "| Coverage gesamt (Windows/lokal) | "
 
-    assert modul.pruefe_prozent_zeile(text, praefix, 80.77, 0.1) == []
-    assert modul.pruefe_prozent_zeile(text, praefix, 80.9, 0.1)
-    assert modul.pruefe_prozent_zeile("| Tests | **1** |", praefix, 80.9, 0.1)
+    assert modul.pruefe_prozent_zeile(text, praefix, 80.77,
+                                      modul.WINDOWS_TOLERANZ) == []
+    assert modul.pruefe_prozent_zeile(text, praefix, 80.9,
+                                      modul.WINDOWS_TOLERANZ)
+    assert modul.pruefe_prozent_zeile("| Tests | **1** |", praefix, 80.9,
+                                      modul.WINDOWS_TOLERANZ)
+
+
+def test_prozent_zeile_meldet_fehlende_zeile():
+    praefix = "| Coverage gesamt (Windows/lokal) | "
+
+    assert modul.pruefe_prozent_zeile("| Tests | **1** |", praefix, 80.77,
+                                      modul.WINDOWS_TOLERANZ) == [
+        f"Zeile fehlt: {praefix.strip()}"]
+
+
+def test_prozent_zeile_meldet_kaputten_prozentwert():
+    praefix = "| Coverage gesamt (Windows/lokal) | "
+    text = "| Coverage gesamt (Windows/lokal) | 80,77 % |"
+
+    assert modul.pruefe_prozent_zeile(text, praefix, 80.77,
+                                      modul.WINDOWS_TOLERANZ) == [
+        f"Prozentwert fehlt: {text.strip()}"]
+
+
+def test_prozent_zeile_prueft_toleranzgrenze():
+    praefix = "| Coverage gesamt (Windows/lokal) | "
+    genau = "| Coverage gesamt (Windows/lokal) | **80,1 %** |"
+    zu_weit = "| Coverage gesamt (Windows/lokal) | **80,11 %** |"
+
+    assert modul.pruefe_prozent_zeile(genau, praefix, 80.0,
+                                      modul.WINDOWS_TOLERANZ) == []
+    assert modul.pruefe_prozent_zeile(zu_weit, praefix, 80.0,
+                                      modul.WINDOWS_TOLERANZ) == [
+        "Coverage gesamt (Windows/lokal): 80.11 %, gemessen 80.00 %"]
+
+
+def test_gemeinsame_windows_toleranz():
+    assert modul.WINDOWS_TOLERANZ == 0.1
 
 
 def test_zaehlt_markdown_dateien():

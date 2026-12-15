@@ -1027,6 +1027,10 @@
       "ziel": "dateien/scripts/messe_synthetisch.py"
     },
     {
+      "quelle": "scripts/messzahlen_toleranz.py",
+      "ziel": "dateien/scripts/messzahlen_toleranz.py"
+    },
+    {
       "quelle": "scripts/mt5_abruf.py",
       "ziel": "dateien/scripts/mt5_abruf.py"
     },

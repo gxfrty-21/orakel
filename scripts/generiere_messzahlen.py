@@ -25,6 +25,9 @@ from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from messzahlen_toleranz import WINDOWS_TOLERANZ  # noqa: E402
+
 WURZEL = Path(__file__).resolve().parents[1]
 DOSSIER = WURZEL / "docs" / "REVIEW-DOSSIER.md"
 README = WURZEL / "README.md"
@@ -550,7 +553,7 @@ def pruefe_prosa(text: str, cov: Coverage | None,
         fehler.append(SATZ_WINDOWS_FEHLER)
     elif cov is not None and plattform == "win32":
         ist = float(treffer.group("wert").replace(",", "."))
-        if abs(ist - cov.prozent) > 0.1:
+        if abs(ist - cov.prozent) > WINDOWS_TOLERANZ:
             fehler.append(f"Windows-Satz nennt {treffer.group('wert')} %, "
                           f"gemessen {komma2(cov.prozent)} %.")
     return fehler
@@ -650,7 +653,7 @@ def main(argv: list[str] | None = None) -> int:
             elif praefix == prozent_praefix and cov is not None:
                 # Der Windows-Runner trifft einzelne Zeilen anders als der
                 # lokale Messrechner; 0,1 Punkte sind Umgebungsrauschen.
-                toleranz = 0.1 if sys.platform == "win32" else 0.0
+                toleranz = WINDOWS_TOLERANZ if sys.platform == "win32" else 0.0
                 fehler += [f"{pfad.name}: {meldung}" for meldung in
                            pruefe_prozent_zeile(text, praefix, cov.prozent, toleranz)]
             else:

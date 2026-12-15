@@ -23,6 +23,9 @@ import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from messzahlen_toleranz import WINDOWS_TOLERANZ  # noqa: E402
+
 WURZEL = Path(__file__).resolve().parents[1]
 DOSSIER = WURZEL / "docs" / "REVIEW-DOSSIER.md"
 
@@ -220,7 +223,7 @@ def vergleiche_coverage(dossier: dict[str, float],
     einzelne Zeilen anders als der lokale Messrechner. Der Linux-Wert wird
     im selben CI-Lauf gemessen und bleibt exakt (0,005).
     """
-    toleranz = 0.1 if sys.platform == "win32" else 0.005
+    toleranz = WINDOWS_TOLERANZ if sys.platform == "win32" else 0.005
     abweichungen = []
     if dossier["statements"] != ist["statements"]:
         abweichungen.append(
