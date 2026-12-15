@@ -143,6 +143,10 @@
       "ziel": "dateien/docs/STRATEGIENSATZ-DECKEL-FESTPARAMETER.md"
     },
     {
+      "quelle": "docs/STRATEGIENSATZ-GEWINNER-BELASTBARKEIT.md",
+      "ziel": "dateien/docs/STRATEGIENSATZ-GEWINNER-BELASTBARKEIT.md"
+    },
+    {
       "quelle": "docs/STRATEGIENSATZ-H1-PRUEFUNG.md",
       "ziel": "dateien/docs/STRATEGIENSATZ-H1-PRUEFUNG.md"
     },
