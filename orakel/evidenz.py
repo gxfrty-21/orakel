@@ -164,6 +164,44 @@ def config_hash_fuer_lauf(cfg: Config) -> str:
     return config_hash(cfg.fuer_zeitrahmen(cfg.richter_zeitrahmen))
 
 
+def mehrfachtest(p_werte: Sequence[float], alpha: float) -> dict[str, Any]:
+    """Holm und Benjamini-Hochberg über die p-Werte eines Sammellaufs.
+
+    Der Richter bleibt unverändert: Er prüft weiter jeden Kandidaten einzeln.
+    Diese Auswertung zeigt nur, wie viele p-Werte eine Korrektur für die Zahl
+    der Tests überstehen. ``alpha`` ist die bestehende Grenze
+    ``max_zufall_p``. Holm hält die Wahrscheinlichkeit für mindestens einen
+    Zufallstreffer klein; BH begrenzt den erwarteten Anteil falscher Treffer.
+    """
+    m = len(p_werte)
+    if m == 0:
+        return {
+            "tests": 0,
+            "alpha": alpha,
+            "holm_schwelle": None,
+            "holm_bestanden": 0,
+            "bh_bestanden": 0,
+        }
+    sortiert = sorted(p_werte)
+    holm = 0
+    for rang, p in enumerate(sortiert, start=1):
+        if p <= alpha / (m - rang + 1):
+            holm += 1
+        else:
+            break
+    bh = 0
+    for rang, p in enumerate(sortiert, start=1):
+        if p <= rang / m * alpha:
+            bh = rang
+    return {
+        "tests": m,
+        "alpha": alpha,
+        "holm_schwelle": alpha / m,
+        "holm_bestanden": holm,
+        "bh_bestanden": bh,
+    }
+
+
 class EvidenzFehler(RuntimeError):
     """Die read-only Evidenzprüfung konnte die Datenbank nicht lesen."""
 

@@ -1,12 +1,14 @@
 # Positionsdeckel bei festen Parametern: Studie
 
-**Stand:** 13.12.2026. Frage: Wie viel des Unterschieds zwischen 20 % und 100 %
-Deckel kommt von der Positionsgrösse, wenn die Parameter fest bleiben? Dafür
-werden die Parameter aus dem 20-%-Lauf übernommen und dieselben Kerzen, Fenster
+**Stand:** 13.12.2026, Referenzen ergänzt am 14.12.2026. Frage: Wie viel des
+Unterschieds zwischen 20 % und 100 % Deckel kommt von der Positionsgrösse, wenn
+die Parameter fest bleiben? Dafür werden die Parameter aus dem 20-%-Lauf
+übernommen und dieselben Kerzen, Fenster
 und Parameter mit 100 % Deckel neu gerechnet. **Ergebnis: Die mittlere
-Holdout-Rendite steigt von 8,79 % auf 21,11 %. Ein Kandidat schlägt Kaufen und
-Halten. 32 von 34 Kandidaten verletzen die 10-%-Drawdown-Grenze.** Das ist eine
-Studie und keine Handelsfreigabe.
+Holdout-Rendite steigt von 8,79 % auf 21,11 %. Die rohe Marktrendite schlägt
+bei 100 % Deckel ein Kandidat; die reine Deckel-Referenz schlagen 2 bei 20 %
+und 1 bei 100 %, die gedeckelte 11 und 4. 32 von 34 Kandidaten verletzen die
+10-%-Drawdown-Grenze.** Das ist eine Studie und keine Handelsfreigabe.
 
 ## Warum diese Studie
 
@@ -20,9 +22,9 @@ Fenster ohne Parameter bleibt ohne Trade, bei beiden Deckeln gleich.
 ## Aufbau
 
 - **Quelle der Parameter:** `artifacts/strategiensatz/strategiensatz-pruefung.json`
-  (20-%-Lauf, 12.12.2026). 34 der 56 Kandidaten haben dort einen Parameter. Die
-  übrigen 22 haben keinen und damit keine Grösse, die man hochskalieren könnte;
-  sie fehlen in dieser Studie.
+  (20-%-Lauf, am 14.12.2026 neu erzeugt). 34 der 56 Kandidaten haben dort einen
+  Parameter. Die übrigen 22 haben keinen und damit keine Grösse, die man
+  hochskalieren könnte; sie fehlen in dieser Studie.
 - **Einzige Änderung:** `max_position_pct` steigt von 20 % auf 100 %, nur in
   einer temporären Konfiguration. `config.toml` bleibt unverändert.
 - **Gleich bleiben:** 1 % Risiko je Trade, 10 % Mindestbargeld, 100 %
@@ -41,7 +43,9 @@ Fenster ohne Parameter bleibt ohne Trade, bei beiden Deckeln gleich.
 |---|---:|---:|
 | Kandidaten mit Parameter | 34 | 34 |
 | Holdout-Rendite im Mittel | 8,79 % | 21,11 % |
-| Besser als Kaufen und Halten | 0 | 1 |
+| Besser als Kaufen und Halten (roh) | 0 | 1 |
+| Besser als K&H nur Deckel | 2 | 1 |
+| Besser als K&H gedeckelt | 11 | 4 |
 | Drawdown über 10 % im Holdout | 8 | 32 |
 | Drawdown im Mittel | 7,55 % | 18,08 % |
 | Grösster Drawdown | 39,49 % | 61,52 % |
@@ -59,7 +63,22 @@ Fenster ohne Parameter bleibt ohne Trade, bei beiden Deckeln gleich.
   `h1_retest`/CSCO (1,74 %). Bei ihnen greift schon bei 20 % Deckel das
   1-%-Risiko, nicht der Deckel.
 
-### Der eine Kandidat über Kaufen und Halten
+### Referenzen für Kaufen und Halten
+
+Das Skript zählt nicht nur Kandidaten über der rohen Marktrendite, sondern auch
+über zwei weiteren Referenzen: «K&H nur Deckel» (Marktrendite × Deckel des
+Laufs, ohne Zeitfaktor) und «K&H gedeckelt» (zusätzlich × Zeit im Markt). Bei
+100 % Deckel sind roh und «nur Deckel» gleich. Der Unterschied zwischen «nur
+Deckel» und «gedeckelt» ist der Zeitfaktor: Wer nur die reine Deckel-Referenz
+schlägt, verdankt den Vorsprung der geringeren Marktzeit; das ist nur bei
+negativer Marktrendite möglich. Bei 20 % Deckel schlagen **2 von 34** die
+reine Deckel-Referenz und **11 von 34** die gedeckelte. Bei 100 % Deckel sind
+es **1** und **4**. Die gedeckelte Zahl verteilt die Marktrendite gleichmässig
+über das Fenster; sie ist eine Näherung, keine Nachrechnung der gehaltenen
+Tage. Die Zahlen stehen im JSON unter `zusammenfassung.schlaegt_kh_nur_deckel`
+und `zusammenfassung.schlaegt_kh_gedeckelt` sowie je Symbol in der Tabelle.
+
+### Der eine Kandidat über Kaufen und Halten (roh)
 
 | Kandidat | Parameter | Holdout 20 % | Holdout 100 % | Kaufen und Halten | Trades | PF | max DD 100 % |
 |---|---|---:|---:|---:|---:|---:|---:|
@@ -87,7 +106,9 @@ Die Parameterwahl ändert nur wenig. Von den 32 Kandidaten mit Holdout-Zahlen im
   109 Trades). Diesen Kandidaten stützt die Neuwahl, nicht die feste Wahl.
 
 Damit gilt: «0 von 56» bleibt. Bei festen Parametern schlägt genau ein Kandidat
-Kaufen und Halten, und zwar derselbe wie in der Neuwahl-Studie.
+Kaufen und Halten (roh), nämlich `h1_retest`/INTC, einer der beiden rohen
+Treffer der Neuwahl-Studie. Gegen die reine Deckel-Referenz sind es 2 bei 20 %
+und 1 bei 100 %; gegen die gedeckelte 11 und 4.
 
 ## Grenzen
 

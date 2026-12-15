@@ -1,9 +1,10 @@
 # Strategiensatz ohne 20-%-Positionsdeckel: Studie
 
-**Stand:** 12.12.2026. Reine Studie: Wie schneidet der H1-Strategiensatz gegen
-Kaufen und Halten ab, wenn der Deckel je Position von 20 % auf 100 % steigt?
-**Bestanden: 0 von 56 Kandidaten.** Zwei von 32 Holdouts schlagen Kaufen und
-Halten, beide auf INTC. Projektregeln, Paper-Sperre und
+**Stand:** 12.12.2026, Referenzen ergänzt am 14.12.2026. Reine Studie: Wie
+schneidet der H1-Strategiensatz gegen Kaufen und Halten ab, wenn der Deckel je
+Position von 20 % auf 100 % steigt? **Bestanden: 0 von 56 Kandidaten.** Zwei
+von 32 Holdouts schlagen die rohe Marktrendite, beide auf INTC; gegen die
+gedeckelte Referenz schlagen 4 von 32. Projektregeln, Paper-Sperre und
 `order_freigabe = false` bleiben unverändert.
 
 ## Aufbau
@@ -30,15 +31,15 @@ Halten, beide auf INTC. Projektregeln, Paper-Sperre und
 
 ## Ergebnis
 
-| Strategie | Ø Holdout-Rendite 20 % | Ø Holdout-Rendite 100 % | positiv | schlägt K&H | 8× positiv | bestanden |
-|---|---:|---:|---:|---:|---:|---:|
-| `ema_cross` | 14,82 % | 24,05 % | 3/4 | 0/4 | 2/4 | 0/8 |
-| `donchian` | 4,91 % | 20,96 % | 5/6 | 1/6 | 4/6 | 0/8 |
-| `rsi_reversion` | 9,04 % | 19,33 % | 8/8 | 0/8 | 2/8 | 0/8 |
-| `momentum` | 6,34 % | 16,23 % | 2/4 | 0/4 | 1/4 | 0/8 |
-| `trend_regime` | 13,98 % | 32,49 % | 3/3 | 0/3 | 1/3 | 0/8 |
-| `h1_retest` | 9,85 % | 31,56 % | 3/3 | 1/3 | 3/3 | 0/8 |
-| `level_reentry` | 5,27 % | 14,93 % | 3/4 | 0/4 | 1/4 | 0/8 |
+| Strategie | Ø Holdout-Rendite 20 % | Ø Holdout-Rendite 100 % | positiv | schlägt K&H (roh) | schlägt K&H nur Deckel | schlägt K&H gedeckelt | 8× positiv | bestanden |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| `ema_cross` | 14,82 % | 24,05 % | 3/4 | 0/4 | 0/4 | 0/4 | 2/4 | 0/8 |
+| `donchian` | 4,91 % | 20,96 % | 5/6 | 1/6 | 1/6 | 1/6 | 4/6 | 0/8 |
+| `rsi_reversion` | 9,04 % | 19,33 % | 8/8 | 0/8 | 0/8 | 0/8 | 2/8 | 0/8 |
+| `momentum` | 6,34 % | 16,23 % | 2/4 | 0/4 | 0/4 | 0/4 | 1/4 | 0/8 |
+| `trend_regime` | 13,98 % | 32,49 % | 3/3 | 0/3 | 0/3 | 0/3 | 1/3 | 0/8 |
+| `h1_retest` | 9,85 % | 31,56 % | 3/3 | 1/3 | 1/3 | 1/3 | 3/3 | 0/8 |
+| `level_reentry` | 5,27 % | 14,93 % | 3/4 | 0/4 | 0/4 | 2/4 | 1/4 | 0/8 |
 
 Die Mittelwerte gelten nur für die Symbole mit Holdout-Zahlen; die Zahl der
 Symbole ist je Strategie verschieden.
@@ -47,15 +48,38 @@ Symbole ist je Strategie verschieden.
 - **30 von 32** überschreiten im Holdout die Drawdown-Grenze von 10 %.
 - **24 von 56** erhalten im letzten Trainingsfenster keinen Parameter.
 - Bei **8× Kosten** bleiben 14 Kandidaten im Holdout positiv. Nur
-  `h1_retest`/INTC schlägt weiterhin Kaufen und Halten: 77,52 % gegen 57,99 %
-  (+19,53 pp), mit 5 Trades.
+  `h1_retest`/INTC schlägt weiterhin die rohe Marktrendite: 77,52 % gegen
+  57,99 % (+19,53 pp), mit 5 Trades.
 
-### Die zwei Kandidaten über Kaufen und Halten
+### Drei K&H-Referenzen
 
-| Kandidat | Holdout | Kaufen und Halten | Mehrwert | Trades | PF | max DD | Urteil |
-|---|---|---:|---:|---:|---:|---:|---|
-| `donchian`/INTC | 58,25 % | 57,99 % | +0,26 pp | 109 | 1,60 | 25,54 % | abgelehnt |
-| `h1_retest`/INTC | 90,15 % | 57,99 % | +32,16 pp | 5 | 11,40 | 61,52 % | abgelehnt |
+Bei 100 % Deckel ist die reine Deckel-Referenz gleich der rohen Marktrendite:
+beide unterstellen 100 % Kapital. Die gedeckelte Referenz skaliert zusätzlich
+mit der Zeit im Markt.
+
+| Referenz | Treffer | von |
+|---|---:|---:|
+| K&H roh (100 % Kapital) | 2 | 32 |
+| K&H nur Deckel | 2 | 32 |
+| K&H gedeckelt (Deckel × Zeit im Markt) | 4 | 32 |
+
+Die zwei rohen Treffer sind `donchian`/INTC und `h1_retest`/INTC. Gegen die
+gedeckelte Referenz kommen `level_reentry`/AMZN (34,05 % gegen 19,56 %) und
+`level_reentry`/KO (27,40 % gegen 15,55 %) hinzu. Beide liegen unter der rohen
+Marktrendite (81,84 % bzw. 56,35 %), schlagen aber ein Depot mit gleichem
+Deckel und gleichem Zeitanteil (Marktrendite gleichmässig verteilt). Ihr
+Vorsprung kommt damit aus dem Zeitpunkt im Markt, nicht aus weniger Exposure
+allein.
+
+### Die zwei Kandidaten über Kaufen und Halten (roh)
+
+| Kandidat | Holdout | K&H roh | K&H nur Deckel | K&H gedeckelt | Mehrwert roh | Mehrwert gedeckelt | Trades | PF | max DD | Urteil |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| `donchian`/INTC | 58,25 % | 57,99 % | 57,99 % | 29,05 % | +0,26 pp | +29,20 pp | 109 | 1,60 | 25,54 % | abgelehnt |
+| `h1_retest`/INTC | 90,15 % | 57,99 % | 57,99 % | 52,71 % | +32,16 pp | +37,44 pp | 5 | 11,40 | 61,52 % | abgelehnt |
+
+Bei 100 % Deckel sind «K&H roh» und «K&H nur Deckel» gleich. Die gedeckelte
+Referenz ist kleiner, weil sie nur den Zeitanteil im Markt unterstellt.
 
 Beide scheitern an den übrigen Gates:
 
@@ -68,7 +92,9 @@ Beide scheitern an den übrigen Gates:
 
 INTC hat mit 57,99 % die dritttiefste Kaufen-und-Halten-Marke der 8 Symbole
 (IWM 39,11 %, KO 56,35 %). Auf den übrigen sieben Symbolen liegt die Marke
-zwischen 39,11 % und 277,41 %; dort schlägt kein Kandidat Kaufen und Halten.
+zwischen 39,11 % und 277,41 %; dort schlägt kein Kandidat die rohe
+Marktrendite. Gegen die gedeckelte Referenz schlagen auf AMZN und KO zwei
+weitere Kandidaten.
 
 ## Warum die Renditen nicht um Faktor 5 steigen
 
@@ -81,8 +107,9 @@ Positionsgrösse durch zwei Regeln begrenzt:
 
 Deshalb steigen die mittleren Holdout-Renditen je Strategie nur um Faktor 1,6
 bis 4,3, nicht um 5. Für einen Vergleich mit voll investiertem Kaufen und
-Halten müsste auch die Risikogrenze fallen. Diese zweite Regeländerung ist
-nicht Teil dieser Studie; sie steht in
+Halten müsste auch die Risikogrenze fallen. Die gedeckelte Referenz zeigt den
+Vergleich mit Deckel und Marktzeit; sie ersetzt diesen Schritt nicht. Diese
+zweite Regeländerung ist nicht Teil dieser Studie; sie steht in
 [STRATEGIENSATZ-OHNE-RISIKO-STUDIE.md](STRATEGIENSATZ-OHNE-RISIKO-STUDIE.md).
 
 ## Einordnung
@@ -90,8 +117,10 @@ nicht Teil dieser Studie; sie steht in
 - Der 20-%-Deckel ist **nicht** der einzige Grund, warum der Satz scheitert.
   Ohne ihn steigen die Renditen, aber auch die Drawdowns. 30 von 32 Holdouts
   verletzen die 10-%-Grenze.
-- Zwei Kandidaten schlagen Kaufen und Halten, aber nur auf dem Symbol mit der
-  tiefsten Marke. Einer davon hat 5 Trades; beide verletzen mehrere Gates.
+- Zwei Kandidaten schlagen die rohe Marktrendite, aber nur auf dem Symbol mit
+  der tiefsten Marke. Gegen die gedeckelte Referenz sind es vier, darunter
+  zwei auf AMZN und KO. Einer der beiden rohen Treffer hat 5 Trades; alle vier
+  verletzen mehrere Gates.
 - Die Studie ist keine Handelsfreigabe. `order_freigabe = false`, die
   Paper-Sperre und die Regeln in `config.toml` bleiben unverändert.
 - Die Holdout-Zahlen stammen aus derselben Stichprobe wie der Hauptbericht. Sie
@@ -99,6 +128,8 @@ nicht Teil dieser Studie; sie steht in
 
 ## Reproduzierbarkeit und Prüfungen
 
+- Der 100-%-Lauf wurde am 14.12.2026 mit dem erweiterten Skript neu erzeugt.
+  Die berichteten Zahlen stimmen mit dem früheren Lauf überein.
 - Ein Probelauf und der Hauptlauf ergeben für `trend_regime`/AAPL dieselben
   Zahlen: 3,27 % Holdout-Rendite, 13,67 % Drawdown.
 - Die 1×-Stufe des Kostentests stimmt bei allen 32 Kandidaten mit Kostentest

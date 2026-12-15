@@ -181,6 +181,106 @@ def _h1_retest(df: pd.DataFrame, p: dict[str, Any]) -> Signalplan:
     return Signalplan(ziel=ziel, stop=stop, reentry_sperre=True)
 
 
+def _level_reentry(df: pd.DataFrame, p: dict[str, Any]) -> Signalplan:
+    """Level-Wiedereinstieg: Kauf an der Unterstützung, Wiedereinstieg am nächsten Level.
+
+    Regeln, ausschliesslich Long und kausal aus abgeschlossenen Kerzen:
+
+    - Level unten = tiefstes Tief der letzten ``lookback`` Kerzen vor der
+      aktuellen Kerze. Level oben = höchstes Hoch derselben Spanne.
+    - Einstieg: Die Kerze berührt das untere Level (Tief <= Level) und schliesst
+      wieder darüber. Der Schluss darüber ist die Bestätigung; Order-Flow-
+      Absorption lässt sich mit Kerzen nicht messen und wird nicht nachgebildet.
+    - Stop: unter dem tiefsten Tief der Einstiegskerze, abzüglich Puffer.
+    - Ziel: das obere Level, wie es beim Einstieg festgeschrieben wird. Die
+      Position endet, sobald eine Kerze darauf oder darüber schliesst.
+    - Nach einem Stop oder einem Bruch des Levels ist der nächste Einstieg erst
+      an einem anderen Level erlaubt: mindestens ``abstand_atr`` × ATR(14)
+      entfernt vom gescheiterten Level. Ein sofortiger Wiedereinstieg an
+      derselben Stelle entfällt damit. Nach einem erreichten Ziel gilt die
+      Sperre nicht.
+
+    Der Backtest führt Stop und Ziel aus; das Ziel wird über den Schlusskurs
+    erkannt und zur folgenden Eröffnung verkauft, nicht als Limitorder im Bar.
+    """
+    n = len(df)
+    ziel = np.zeros(n, dtype=float)
+    stop = np.full(n, np.nan, dtype=float)
+    lookback = max(2, int(p["lookback"]))
+    puffer = max(0.0, float(p["stop_puffer_pct"]))
+    abstand = max(0.0, float(p["abstand_atr"]))
+
+    hoch = df["high"].to_numpy(dtype=float)
+    tief = df["low"].to_numpy(dtype=float)
+    close = df["close"].to_numpy(dtype=float)
+    level_unten = (
+        df["low"].rolling(lookback, min_periods=lookback).min().shift(1)
+        .to_numpy(dtype=float)
+    )
+    level_oben = (
+        df["high"].rolling(lookback, min_periods=lookback).max().shift(1)
+        .to_numpy(dtype=float)
+    )
+    atr_werte = atr(df, 14).to_numpy(dtype=float)
+
+    in_position = False
+    positions_stop = np.nan
+    ziel_preis = np.nan
+    level = np.nan
+    gescheitertes_level = np.nan
+
+    for i in range(n):
+        if in_position:
+            if tief[i] <= positions_stop:
+                # Stop: Das Level ist verbraucht, der nächste Einstieg braucht
+                # ein anderes Level.
+                gescheitertes_level = level
+                in_position = False
+                continue
+            if close[i] >= ziel_preis:
+                # Ziel erreicht: Das Level ist nicht gescheitert, die Sperre
+                # für das nächste Level entfällt.
+                gescheitertes_level = np.nan
+                in_position = False
+                continue
+            if close[i] < level:
+                # Schluss unter dem Level: Position endet, Level ist verbraucht.
+                gescheitertes_level = level
+                in_position = False
+                continue
+            ziel[i] = 1.0
+            # Halte-Bars tragen denselben Stop: Ein Walk-Forward-Testfenster
+            # kann mitten in der Haltedauer beginnen.
+            stop[i] = positions_stop
+            continue
+
+        if not np.isfinite(level_unten[i]) or not np.isfinite(level_oben[i]):
+            continue
+        if not np.isfinite(atr_werte[i]) or atr_werte[i] <= 0:
+            continue
+        # Berührung und Bestätigung: Der Schluss muss wieder über dem Level liegen.
+        if tief[i] > level_unten[i] or close[i] <= level_unten[i]:
+            continue
+        # Das Ziel muss über dem Schlusskurs liegen, sonst gibt es keinen Raum.
+        if level_oben[i] <= close[i]:
+            continue
+        if (np.isfinite(gescheitertes_level)
+                and abs(level_unten[i] - gescheitertes_level) < abstand * atr_werte[i]):
+            continue
+        stop_wert = min(tief[i], level_unten[i]) * (1.0 - puffer)
+        if not np.isfinite(stop_wert) or stop_wert <= 0 or stop_wert >= close[i]:
+            continue
+
+        ziel[i] = 1.0
+        stop[i] = stop_wert
+        positions_stop = stop_wert
+        ziel_preis = level_oben[i]
+        level = level_unten[i]
+        in_position = True
+
+    return Signalplan(ziel=ziel, stop=stop, reentry_sperre=False)
+
+
 @dataclass(frozen=True, slots=True)
 class Strategie:
     name: str
@@ -224,12 +324,21 @@ def strategien(cfg: Any, *, zeitrahmen: str | None = None) -> dict[str, Strategi
     # übergebene Raster darf nicht auf M15 beschränkt sein. Paper übergibt M15.
     h1_aktiv = richter == "H1" and raster == "H1"
     retest_grid = []
+    level_grid = []
     if h1_aktiv:
         retest_grid = [
             {"lookback": lookback, "retest_fenster": fenster, "stop_puffer_pct": puffer}
             for lookback in r.get("h1_retest_lookback", ())
             for fenster in r.get("h1_retest_fenster", ())
             for puffer in r.get("h1_retest_stop_puffer_pct", ())
+        ]
+        # Level-Wiedereinstieg nur mit H1-Daten, wie der H1-Retest. Der
+        # Paper-Takt bleibt M15 und sieht diese Strategie deshalb nicht.
+        level_grid = [
+            {"lookback": lookback, "stop_puffer_pct": puffer, "abstand_atr": abstand}
+            for lookback in r.get("level_reentry_lookback", ())
+            for puffer in r.get("level_reentry_stop_puffer_pct", ())
+            for abstand in r.get("level_reentry_abstand_atr", ())
         ]
 
     auswahl = {
@@ -285,6 +394,18 @@ def strategien(cfg: Any, *, zeitrahmen: str | None = None) -> dict[str, Strategi
             warmup=60,
             rechner=_h1_retest,
             grid=tuple(retest_grid),
+        )
+    if level_grid:
+        auswahl["level_reentry"] = Strategie(
+            name="level_reentry",
+            beschreibung="Level-Wiedereinstieg: Kauf an der Unterstützung aus N H1-Kerzen, "
+                         "Bestätigung durch einen Schluss über dem Level, Stop unter dem Tief, "
+                         "Ziel am nächsten Level oben. Nach einem Stop oder einem Schluss unter "
+                         "dem Level ist der nächste Einstieg erst an einem anderen, mindestens "
+                         "einen ATR entfernten Level erlaubt.",
+            warmup=60,
+            rechner=_level_reentry,
+            grid=tuple(level_grid),
         )
     return auswahl
 
