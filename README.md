@@ -804,29 +804,33 @@ Windows-Client und der Task-Scheduler stehen; die manuelle Windows-Abnahme steht
 ## Aktueller Messstand
 
 Die folgenden Zahlen stehen zusätzlich im [Review-Dossier](docs/REVIEW-DOSSIER.md).
+Die Tabelle erzeugt `scripts/generiere_messzahlen.py` aus JUnit- und
+Coverage-Bericht; der Coverage-Job der CI prüft sie.
+
 `scripts/pruefe_doku_drift.py` vergleicht beide Tabellen; eine Abweichung ist
 Drift und wird mit Datei und Zeile gemeldet.
 
 | Kennzahl | Wert |
 |---|---|
-| Tests | **1.453 bestanden** |
-| Python-Zeilen | 74.383 |
-| Statements gesamt (`orakel/` + `scripts/`) | 22.910 |
-| Coverage gesamt (Linux/CI) | **80,51 %** |
-| Coverage gesamt (Windows/lokal) | **80,53 %** |
+| Tests | **1.506 bestanden** |
+| Python-Zeilen | 76.057 |
+| Statements gesamt (`orakel/` + `scripts/`) | 23.557 |
+| Coverage gesamt (Linux/CI) | **80,35 %** |
+| Coverage gesamt (Windows/lokal) | **80,33 %** |
 | Coverage der vier Kernmodule zusammen | **93,97 %** |
-| Versionierte Dateien (Mess-Commit) | 446 |
-| Python-Dateien | 229 |
-| Testdateien | 112 |
+| Versionierte Dateien (Mess-Commit) | 450 |
+| Python-Dateien | 232 |
+| Testdateien | 114 |
 | JavaScript-Dateien (`.js`) / ES-Module (`.mjs`) | 26 / 16 |
 
 ## Qualitätstor
 
 Drei eigene CI-Jobs prüfen den Code: `ruff` (blinde Fänge `BLE001`, stille
-Fehlerschlucker `S110`, Sicherheitsregeln `S`), `mypy` für den Handelskern
-(`paper`, `risk`, `backtest`, `judge`) und `Coverage Handelskern` mit einer
-Untergrenze von 85 % für dieselben vier Module. Regeln, Ausnahmen für den
-Altbestand und die lokalen Befehle stehen in
+Fehlerschlucker `S110`, Sicherheitsregeln `S`), `mypy` für die vier
+Kernmodule (`paper`, `risk`, `backtest`, `judge`) und die vier Evidenzmodule
+(`evidenz`, `holdout`, `evidenz_takt`, `experimente`) sowie `Coverage
+Handelskern` mit einer Untergrenze von 85 % für dieselben vier Kernmodule.
+Regeln, Ausnahmen für den Altbestand und die lokalen Befehle stehen in
 [docs/QUALITAET.md](docs/QUALITAET.md).
 
 ## Abhängigkeits-Audit

@@ -48,7 +48,7 @@ from level_reentry_pruefung import (  # noqa: E402
 )
 
 from orakel.config import Config, RisikoGrenzen, load_config  # noqa: E402
-from orakel.evidenz import fingerabdruck_aus_df, mehrfachtest  # noqa: E402
+from orakel.evidenz import fingerabdruck_aus_df  # noqa: E402
 from orakel.holdout import HoldoutProtokoll  # noqa: E402
 from orakel.kern.db import Facts, jetzt  # noqa: E402
 from orakel.kern.judge import beurteile_walk_forward, pruefe_holdout  # noqa: E402
@@ -56,9 +56,6 @@ from orakel.kern.strategies import Strategie, strategien  # noqa: E402
 from orakel.strategiebericht import (  # noqa: E402
     _kosten_stress,
     _kosten_stress_achtfach_positiv,
-    mehrwert_pct,
-    skaliere_kaufen_halten_nur_deckel_pct,
-    skaliere_kaufen_halten_pct,
 )
 
 KENNZAHLEN = (
@@ -86,21 +83,6 @@ def pruefe_symbol(
     wf_k = dict(u.out_of_sample or {})
     ho_benchmark = holdout.get("kaufen_halten_pct")
     wf_benchmark = u.kaufen_halten_oos_pct
-    deckel = float(cfg["risiko"]["max_position_pct"])
-    wf_benchmark_nur_deckel = skaliere_kaufen_halten_nur_deckel_pct(
-        wf_benchmark, positionsdeckel_pct=deckel,
-    )
-    ho_benchmark_nur_deckel = skaliere_kaufen_halten_nur_deckel_pct(
-        ho_benchmark, positionsdeckel_pct=deckel,
-    )
-    wf_benchmark_gedeckelt = skaliere_kaufen_halten_pct(
-        wf_benchmark, positionsdeckel_pct=deckel,
-        zeit_im_markt_pct=wf_k.get("zeit_im_markt_pct"),
-    )
-    ho_benchmark_gedeckelt = skaliere_kaufen_halten_pct(
-        ho_benchmark, positionsdeckel_pct=deckel,
-        zeit_im_markt_pct=ho_k.get("zeit_im_markt_pct"),
-    )
     return {
         "strategie": strategie.name,
         "symbol": symbol,
@@ -112,16 +94,10 @@ def pruefe_symbol(
         "walk_forward": {
             "kennzahlen": kennzahlen_teil(wf_k),
             "kaufen_halten_pct": wf_benchmark,
-            "kaufen_halten_nur_deckel_pct": wf_benchmark_nur_deckel,
-            "mehrwert_gegen_kaufen_halten_nur_deckel_pct": mehrwert_pct(
-                wf_k.get("rendite_pct"), wf_benchmark_nur_deckel
-            ),
-            "kaufen_halten_gedeckelt_pct": wf_benchmark_gedeckelt,
-            "mehrwert_gegen_kaufen_halten_pct": mehrwert_pct(
-                wf_k.get("rendite_pct"), wf_benchmark
-            ),
-            "mehrwert_gegen_kaufen_halten_gedeckelt_pct": mehrwert_pct(
-                wf_k.get("rendite_pct"), wf_benchmark_gedeckelt
+            "mehrwert_gegen_kaufen_halten_pct": (
+                round(float(wf_k["rendite_pct"]) - float(wf_benchmark), 2)
+                if wf_k.get("rendite_pct") is not None and wf_benchmark is not None
+                else None
             ),
             "fenster_bestanden_pct": (
                 None if u.walk_forward_bestanden is None
@@ -133,16 +109,10 @@ def pruefe_symbol(
             "zeitraum": {"von": holdout.get("von", u.holdout_ab), "bis": holdout.get("bis", "")},
             "kennzahlen": kennzahlen_teil(ho_k),
             "kaufen_halten_pct": ho_benchmark,
-            "kaufen_halten_nur_deckel_pct": ho_benchmark_nur_deckel,
-            "mehrwert_gegen_kaufen_halten_nur_deckel_pct": mehrwert_pct(
-                ho_k.get("rendite_pct"), ho_benchmark_nur_deckel
-            ),
-            "kaufen_halten_gedeckelt_pct": ho_benchmark_gedeckelt,
-            "mehrwert_gegen_kaufen_halten_pct": mehrwert_pct(
-                ho_k.get("rendite_pct"), ho_benchmark
-            ),
-            "mehrwert_gegen_kaufen_halten_gedeckelt_pct": mehrwert_pct(
-                ho_k.get("rendite_pct"), ho_benchmark_gedeckelt
+            "mehrwert_gegen_kaufen_halten_pct": (
+                round(float(ho_k["rendite_pct"]) - float(ho_benchmark), 2)
+                if ho_k.get("rendite_pct") is not None and ho_benchmark is not None
+                else None
             ),
             "bestanden": holdout.get("bestanden"),
             "gruende": list(holdout.get("gruende") or []),
@@ -175,16 +145,6 @@ def zusammenfassung_strategie(eintraege: list[dict[str, Any]]) -> dict[str, Any]
         for e in holdouts
         if e["holdout"].get("mehrwert_gegen_kaufen_halten_pct") is not None
     ]
-    deltas_nur_deckel = [
-        float(e["holdout"]["mehrwert_gegen_kaufen_halten_nur_deckel_pct"])
-        for e in holdouts
-        if e["holdout"].get("mehrwert_gegen_kaufen_halten_nur_deckel_pct") is not None
-    ]
-    deltas_gedeckelt = [
-        float(e["holdout"]["mehrwert_gegen_kaufen_halten_gedeckelt_pct"])
-        for e in holdouts
-        if e["holdout"].get("mehrwert_gegen_kaufen_halten_gedeckelt_pct") is not None
-    ]
     rueck = [
         float(e["holdout"]["kennzahlen"]["rendite_pct"])
         for e in holdouts
@@ -202,12 +162,6 @@ def zusammenfassung_strategie(eintraege: list[dict[str, Any]]) -> dict[str, Any]
             if float(e["holdout"]["kennzahlen"].get("netto") or 0.0) > 0
         ),
         "holdout_schlaegt_kaufen_halten": sum(1 for d in deltas if d > 0),
-        "holdout_schlaegt_kaufen_halten_nur_deckel": sum(
-            1 for d in deltas_nur_deckel if d > 0
-        ),
-        "holdout_schlaegt_kaufen_halten_gedeckelt": sum(
-            1 for d in deltas_gedeckelt if d > 0
-        ),
         "achtfach_holdout_positiv": sum(
             1 for e in eintraege if _kosten_stress_achtfach_positiv(e)
         ),
@@ -217,6 +171,152 @@ def zusammenfassung_strategie(eintraege: list[dict[str, Any]]) -> dict[str, Any]
         "holdout_rendite_mittel_pct": round(sum(rueck) / len(rueck), 2) if rueck else None,
         "mehrwert_mittel_pct": round(sum(deltas) / len(deltas), 2) if deltas else None,
     }
+
+
+def mehrfachtest(p_werte: list[float], alpha: float) -> dict[str, Any]:
+    """Holm und Benjamini-Hochberg über die p-Werte eines Sammellaufs.
+
+    Der Richter bleibt unverändert: Er prüft weiter jeden Kandidaten einzeln.
+    Diese Auswertung zeigt nur, wie viele p-Werte eine Korrektur für die Zahl
+    der Tests überstehen. ``alpha`` ist die bestehende Grenze ``max_zufall_p``.
+    """
+    m = len(p_werte)
+    if m == 0:
+        return {
+            "tests": 0,
+            "alpha": alpha,
+            "holm_schwelle": None,
+            "holm_bestanden": 0,
+            "bh_bestanden": 0,
+        }
+    sortiert = sorted(p_werte)
+    holm = 0
+    for rang, p in enumerate(sortiert, start=1):
+        if p <= alpha / (m - rang + 1):
+            holm += 1
+        else:
+            break
+    bh = 0
+    for rang, p in enumerate(sortiert, start=1):
+        if p <= rang / m * alpha:
+            bh = rang
+    return {
+        "tests": m,
+        "alpha": alpha,
+        "holm_schwelle": alpha / m,
+        "holm_bestanden": holm,
+        "bh_bestanden": bh,
+    }
+
+
+def mehrfachtest_familie(
+    p_werte: list[float], alpha: float, familie: int,
+) -> dict[str, Any]:
+    """Konservative Schranke für eine grössere Testfamilie.
+
+    Für Kombinationen ohne p-Wert wird p = 1 eingesetzt. Das ist kein
+    vollständiger Test: Ein echter Test bräuchte p-Werte für alle
+    Kombinationen. Die Funktion zeigt nur, wie stark eine grössere Familie
+    die Zahl der Funde senkt.
+    """
+    if familie < len(p_werte):
+        raise ValueError(
+            "Familie darf nicht kleiner als die Zahl der p-Werte sein"
+        )
+    fehlend = familie - len(p_werte)
+    ergebnis = mehrfachtest([*p_werte, *([1.0] * fehlend)], alpha)
+    ergebnis.update({
+        "familie": familie,
+        "gemessene_p_werte": len(p_werte),
+        "fehlende_p_werte": fehlend,
+        "methode": "fehlende_p_als_1",
+        "vollstaendig": False,
+        "untere_schranke": True,
+    })
+    return ergebnis
+
+
+def mehrfachtest_zusammenfassung(
+    p_werte: list[float], alpha: float, kombinationen: int, zufallslaeufe: int,
+) -> dict[str, Any]:
+    """Baut den Mehrfachtest-Block für den Bericht."""
+    ergebnis = mehrfachtest(p_werte, alpha)
+    ergebnis["zufallslaeufe"] = zufallslaeufe
+    ergebnis["parameterkombinationen"] = kombinationen
+    ergebnis["familie"] = mehrfachtest_familie(p_werte, alpha, kombinationen)
+    return ergebnis
+
+
+def mehrfachtest_satz(mehrfach: dict[str, Any]) -> str:
+    """Erklärt Holm und BH so, dass auch eine Teilauswertung korrekt bleibt."""
+    tests = int(mehrfach["tests"])
+    kombinationen = int(mehrfach.get("parameterkombinationen") or 0)
+    laeufe = int(mehrfach.get("zufallslaeufe") or 20)
+    stufe = 1.0 / laeufe
+    schwelle = float(mehrfach["holm_schwelle"])
+    if schwelle < stufe:
+        wirkung = "praktisch nur p = 0 besteht sie"
+    else:
+        wirkung = f"p-Werte bis {schwelle:.2f} können sie bestehen"
+    familie = mehrfach.get("familie") or {}
+    familien_text = ""
+    if familie:
+        familien_text = (
+            f" Über alle {familie['familie']} Kombinationen, fehlende p-Werte "
+            f"als 1 gezählt, bestehen Holm {familie['holm_bestanden']} und "
+            f"BH {familie['bh_bestanden']}. Das ist eine untere Schranke, "
+            f"kein vollständiger Test."
+        )
+    return (
+        f"Die Korrektur deckt nur die {tests} p-Tests ab, nicht die Auswahl aus "
+        f"den {kombinationen} Kombinationen.{familien_text} Die p-Werte sind "
+        f"Diagnostik auf dem Entwicklungsteil nach der Parameterwahl, keine "
+        f"Holdout-p-Werte; sie stammen aus {laeufe} Zufallsläufen "
+        f"(Stufen {stufe:.2f}). Die Holm-Schwelle "
+        f"{schwelle:.5f}: {wirkung}. Die Urteile des Richters und alle "
+        f"Schwellen bleiben unverändert."
+    )
+
+
+def mehrfachtest_tabelle(mehrfach: dict[str, Any]) -> list[str]:
+    """Zeigt die gemessene und die konservative Familie nebeneinander."""
+    familie = mehrfach.get("familie") or {}
+    zeilen = [
+        "| Familie | p-Werte | Holm | BH |",
+        "|---|---:|---:|---:|",
+        f"| {mehrfach['tests']} gemessene p-Werte | {mehrfach['tests']} "
+        f"| {mehrfach['holm_bestanden']} | {mehrfach['bh_bestanden']} |",
+    ]
+    if familie:
+        zeilen.append(
+            f"| {familie['familie']} Kombinationen (fehlende p = 1) "
+            f"| {familie['familie']} | {familie['holm_bestanden']} "
+            f"| {familie['bh_bestanden']} |"
+        )
+    return zeilen
+
+
+def mehrfachtest_abschnitt(mehrfach: dict[str, Any]) -> list[str]:
+    """Markdown-Abschnitt für beide Familien; leer ohne p-Werte."""
+    if not mehrfach.get("tests"):
+        return []
+    return [
+        "## Mehrfachtest",
+        "",
+        f"Der Richter prüft jeden Kandidaten einzeln. Für die "
+        f"Mehrfachtest-Auswertung zählen **{mehrfach['tests']}** p-Werte; "
+        f"das Raster hat **{mehrfach['parameterkombinationen']}** "
+        f"Parameterkombinationen geprüft. Holm (α = {mehrfach['alpha']:.2f}, "
+        f"erste Schwelle {mehrfach['holm_schwelle']:.5f}): "
+        f"**{mehrfach['holm_bestanden']} von {mehrfach['tests']}** bestehen. "
+        f"BH (q = {mehrfach['alpha']:.2f}): "
+        f"**{mehrfach['bh_bestanden']} von {mehrfach['tests']}**.",
+        "",
+        *mehrfachtest_tabelle(mehrfach),
+        "",
+        mehrfachtest_satz(mehrfach),
+        "",
+    ]
 
 
 def vergleich_mit_bericht(
@@ -346,11 +446,11 @@ def _fazit(bericht: dict[str, Any]) -> list[str]:
     ]
     mit_delta = [
         e for e in kandidaten
-        if e["holdout"].get("mehrwert_gegen_kaufen_halten_gedeckelt_pct") is not None
+        if e["holdout"].get("mehrwert_gegen_kaufen_halten_pct") is not None
     ]
     gewinner = [
         e for e in mit_delta
-        if float(e["holdout"]["mehrwert_gegen_kaufen_halten_gedeckelt_pct"]) > 0
+        if float(e["holdout"]["mehrwert_gegen_kaufen_halten_pct"]) > 0
     ]
     gewonnen_bestanden = sum(1 for e in gewinner if e["urteil"] == "bestanden")
     zeilen = [
@@ -363,20 +463,15 @@ def _fazit(bericht: dict[str, Any]) -> list[str]:
     if gewinner:
         zeilen += [
             f"**{len(gewinner)} von {len(mit_zahlen)} Kandidaten** mit Holdout-Zahlen "
-            "schlagen Kaufen und Halten (gedeckelt): "
+            "schlagen Kaufen und Halten: "
             + ", ".join(
                 f"`{e['strategie']}/{e['symbol']}` "
                 f"({_zahl(e['holdout']['kennzahlen'].get('rendite_pct'))} % gegen "
-                f"{_zahl(e['holdout'].get('kaufen_halten_gedeckelt_pct'))} %, "
-                f"{_zahl(e['holdout']['mehrwert_gegen_kaufen_halten_gedeckelt_pct'])} pp)"
+                f"{_zahl(e['holdout'].get('kaufen_halten_pct'))} %, "
+                f"{_zahl(e['holdout']['mehrwert_gegen_kaufen_halten_pct'])} pp)"
                 for e in gewinner
             )
             + ".",
-            "",
-            f"Roh schlagen {z['holdout_schlaegt_kaufen_halten']} von "
-            f"{len(mit_zahlen)}, die reine Deckel-Referenz "
-            f"{z['holdout_schlaegt_kaufen_halten_nur_deckel']} von "
-            f"{len(mit_zahlen)}.",
             "",
             (
                 f"{gewonnen_bestanden} davon besteht die Gates."
@@ -394,13 +489,11 @@ def _fazit(bericht: dict[str, Any]) -> list[str]:
         ]
     else:
         zeilen += [
-            f"Im Holdout schlägt **kein** Kandidat Kaufen und Halten (gedeckelt): "
-            f"{z['holdout_schlaegt_kaufen_halten_gedeckelt']} von {len(mit_zahlen)} "
-            f"Kandidaten mit Holdout-Zahlen; nur mit Deckel sind es "
-            f"{z['holdout_schlaegt_kaufen_halten_nur_deckel']}, roh "
-            f"{z['holdout_schlaegt_kaufen_halten']}. Positiv nach Kosten sind "
-            f"{z['holdout_positiv']} von {len(mit_zahlen)}. Das Pflicht-Gate nutzt "
-            f"die rohe Zahl; die gedeckelte Zahl dient der Einordnung.",
+            f"Im Holdout schlägt **kein** Kandidat Kaufen und Halten: "
+            f"{z['holdout_schlaegt_kaufen_halten']} von {len(mit_zahlen)} Kandidaten "
+            f"mit Holdout-Zahlen. Positiv nach Kosten sind {z['holdout_positiv']} von "
+            f"{len(mit_zahlen)}; das reicht nicht, weil der Vergleich mit Kaufen und "
+            f"Halten ein Pflicht-Gate ist.",
             "",
         ]
     if nur_kh:
@@ -426,7 +519,7 @@ def _fazit(bericht: dict[str, Any]) -> list[str]:
         # zwischen den Strategien verschieden ist.
         best = max(
             gewinner or mit_delta,
-            key=lambda e: float(e["holdout"]["mehrwert_gegen_kaufen_halten_gedeckelt_pct"]),
+            key=lambda e: float(e["holdout"]["mehrwert_gegen_kaufen_halten_pct"]),
         )
         holdout = best["holdout"]
         einleitung = "Der grösste Vorsprung" if gewinner else "Der kleinste Abstand"
@@ -434,15 +527,14 @@ def _fazit(bericht: dict[str, Any]) -> list[str]:
         zeilen += [
             f"{einleitung} bei einem einzelnen Kandidaten: "
             f"`{best['strategie']}/{best['symbol']}` mit "
-            f"{zeichen}{_zahl(holdout['mehrwert_gegen_kaufen_halten_gedeckelt_pct'])} "
+            f"{zeichen}{_zahl(holdout['mehrwert_gegen_kaufen_halten_pct'])} "
             f"Prozentpunkten (Holdout "
             f"{_zahl(holdout['kennzahlen'].get('rendite_pct'))} % gegen "
-            f"Kaufen und Halten gedeckelt "
-            f"{_zahl(holdout.get('kaufen_halten_gedeckelt_pct'))} %).",
+            f"Kaufen und Halten {_zahl(holdout.get('kaufen_halten_pct'))} %).",
             "",
         ]
         if not gewinner:
-            zeilen[-2] += " Das ist kein Vorsprung gegen den gedeckelten Vergleich."
+            zeilen[-2] += " Das ist kein Bestehen."
     return zeilen
 
 
@@ -506,17 +598,14 @@ def rendere_markdown(bericht: dict[str, Any]) -> str:
         "## Zusammenfassung",
         "",
         "| Strategie | Kandidaten | Bestanden | Holdout positiv | Holdout > K&H | "
-        "Holdout > K&H nur Deckel | Holdout > K&H gedeckelt | "
         "8× positiv (von mit Zahlen) | WF Trades |",
-        "|---|---:|---:|---:|---:|---:|---:|---:|---:|",
+        "|---|---:|---:|---:|---:|---:|---:|",
     ]
     for s in z["je_strategie"]:
         zeilen.append(
             f"| {s['strategie']} | {s['kandidaten']} | {s['bestanden']} | "
             f"{s['holdout_positiv']}/{s['holdout_mit_zahlen']} | "
             f"{s['holdout_schlaegt_kaufen_halten']}/{s['holdout_mit_zahlen']} | "
-            f"{s['holdout_schlaegt_kaufen_halten_nur_deckel']}/{s['holdout_mit_zahlen']} | "
-            f"{s['holdout_schlaegt_kaufen_halten_gedeckelt']}/{s['holdout_mit_zahlen']} | "
             f"{s['achtfach_holdout_positiv']}/{s['holdout_mit_zahlen']} | "
             f"{s['walk_forward_trades']} |"
         )
@@ -524,32 +613,10 @@ def rendere_markdown(bericht: dict[str, Any]) -> str:
         "",
         "K&H = Kaufen und Halten im selben Holdout-Zeitraum. «Holdout positiv» zählt "
         "Kandidaten mit Trades und Netto über null. Ein Kandidat ohne Parameter hat "
-        "keine Holdout-Zahlen und zählt dort nicht mit. «K&H nur Deckel» skaliert die "
-        "Marktrendite nur mit dem Positionsdeckel, «K&H gedeckelt» zusätzlich mit der "
-        "Zeit im Markt; die rohe Zahl unterstellt 100 % Kapital. Das Gate des Richters "
-        "nutzt weiter die rohe Zahl.",
+        "keine Holdout-Zahlen und zählt dort nicht mit.",
         "",
     ]
-    if mehrfach.get("tests"):
-        zeilen += [
-            "## Mehrfachtest",
-            "",
-            f"Der Richter prüft jeden Kandidaten einzeln. Für die "
-            f"Mehrfachtest-Auswertung zählen **{mehrfach['tests']}** p-Werte; "
-            f"das Raster hat **{mehrfach['parameterkombinationen']}** "
-            f"Parameterkombinationen geprüft. Holm (α = {mehrfach['alpha']:.2f}, "
-            f"erste Schwelle {mehrfach['holm_schwelle']:.5f}): "
-            f"**{mehrfach['holm_bestanden']} von {mehrfach['tests']}** bestehen. "
-            f"BH (q = {mehrfach['alpha']:.2f}): "
-            f"**{mehrfach['bh_bestanden']} von {mehrfach['tests']}**.",
-            "",
-            f"Die Korrektur deckt nur die {mehrfach['tests']} p-Tests ab, nicht "
-            f"die Auswahl aus dem Raster. Die p-Werte stammen aus 20 "
-            f"Zufallsläufen (Stufen 0,05); die Holm-Schwelle liegt darunter, "
-            f"praktisch besteht nur p = 0. Die Urteile des Richters und alle "
-            f"Schwellen bleiben unverändert.",
-            "",
-        ]
+    zeilen += mehrfachtest_abschnitt(mehrfach)
     zeilen += [
         "## Ergebnis",
         "",
@@ -629,15 +696,12 @@ def rendere_markdown(bericht: dict[str, Any]) -> str:
             f"Bestanden: **{s['bestanden']}** von {s['kandidaten']}. "
             f"Holdout mit Zahlen: {s['holdout_mit_zahlen']}. "
             f"Davon positiv: {s['holdout_positiv']}. "
-            f"Besser als Kaufen und Halten: {s['holdout_schlaegt_kaufen_halten']}; "
-            f"nur Deckel: {s['holdout_schlaegt_kaufen_halten_nur_deckel']}; "
-            f"gedeckelt: {s['holdout_schlaegt_kaufen_halten_gedeckelt']}.",
+            f"Besser als Kaufen und Halten: {s['holdout_schlaegt_kaufen_halten']}.",
             "",
             "| Symbol | Parameter | WF Trades | WF Netto % | WF PF | WF max DD % | "
             "Fenster bestanden % | Holdout Trades | Holdout Netto % | Holdout PF | "
-            "K&H % | K&H nur Deckel % | K&H gedeckelt % | Mehrwert gedeckelt pp "
-            "| Urteil |",
-            "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|",
+            "K&H % | Mehrwert pp | Urteil |",
+            "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|",
         ]
         for e in eintraege:
             wf = e["walk_forward"]["kennzahlen"]
@@ -650,9 +714,7 @@ def rendere_markdown(bericht: dict[str, Any]) -> str:
                 f"{int(ho.get('trades') or 0)} | {_zahl(ho.get('rendite_pct'))} | "
                 f"{_zahl(ho.get('profit_factor'))} | "
                 f"{_zahl(e['holdout'].get('kaufen_halten_pct'))} | "
-                f"{_zahl(e['holdout'].get('kaufen_halten_nur_deckel_pct'))} | "
-                f"{_zahl(e['holdout'].get('kaufen_halten_gedeckelt_pct'))} | "
-                f"{_zahl(e['holdout'].get('mehrwert_gegen_kaufen_halten_gedeckelt_pct'))} | "
+                f"{_zahl(e['holdout'].get('mehrwert_gegen_kaufen_halten_pct'))} | "
                 f"{e['urteil']} |"
             )
         zeilen += ["", "**Gründe:**", ""]
@@ -689,8 +751,10 @@ def rendere_markdown(bericht: dict[str, Any]) -> str:
         "- Alle Strategien sind Long-only auf H1-Kerzen. Signale nutzen nur "
         "abgeschlossene Kerzen; der Backtest kauft zur folgenden Eröffnung.",
         "- Der Holdout ist versiegelt und wird je Kandidat einmal geöffnet. "
-        "Neue Berichte weisen Holm und BH über alle p-Werte aus; der Richter "
-        "prüft weiter jeden Kandidaten einzeln, ohne Korrektur.",
+        "Neue Berichte weisen Holm und BH über die gemessenen p-Werte aus; die "
+        "konservative Schranke für alle Parameterkombinationen steht in der "
+        "Tabelle. Der Richter prüft weiter jeden Kandidaten einzeln, ohne "
+        "Korrektur.",
         "- Kaufen und Halten ist der Vergleichsmassstab für den Holdout, nicht "
         "für den Walk-Forward. Der Walk-Forward-Vergleich steht im JSON.",
         "- Die Stichprobe umfasst 8 US-Werte. Das ist keine Marktaussage.",
@@ -712,9 +776,7 @@ def rendere_markdown(bericht: dict[str, Any]) -> str:
             f"{max(zeiten):.0f} % (Mittel {sum(zeiten) / len(zeiten):.0f} %). Das Gate "
             "verlangt damit, dass ein Konto mit Positions- und Bargeldgrenzen ein "
             "voll investiertes Depot schlägt; der Vergleich ist für die Strategien "
-            "strukturell nachteilig. Der Bericht nennt daneben die gedeckelte Zahl "
-            "(Deckel × Zeit im Markt); die Spalte «Holdout > K&H gedeckelt» zählt "
-            "Treffer auf dieser Basis."
+            "strukturell nachteilig."
         )
     for s in z["je_strategie"]:
         if s["walk_forward_trades"] >= 25:
@@ -854,9 +916,11 @@ def main() -> int:
         float(e["zufall_p_wert"]) for e in kandidaten
         if e.get("zufall_p_wert") is not None
     ]
-    mehrfach = mehrfachtest(p_werte, float(cfg["validierung"]["max_zufall_p"]))
-    mehrfach["parameterkombinationen"] = sum(
-        int(e["parameterkombinationen"]) for e in kandidaten
+    alpha = float(cfg["validierung"]["max_zufall_p"])
+    kombinationen = sum(int(e["parameterkombinationen"]) for e in kandidaten)
+    mehrfach = mehrfachtest_zusammenfassung(
+        p_werte, alpha, kombinationen,
+        int(cfg["validierung"]["zufallslaeufe"]),
     )
     je_strategie = [
         zusammenfassung_strategie([e for e in kandidaten if e["strategie"] == name])
@@ -900,16 +964,6 @@ def main() -> int:
                 if e["holdout"].get("mehrwert_gegen_kaufen_halten_pct") is not None
                 and float(e["holdout"]["mehrwert_gegen_kaufen_halten_pct"]) > 0
             ),
-            "holdout_schlaegt_kaufen_halten_nur_deckel": sum(
-                1 for e in kandidaten
-                if e["holdout"].get("mehrwert_gegen_kaufen_halten_nur_deckel_pct") is not None
-                and float(e["holdout"]["mehrwert_gegen_kaufen_halten_nur_deckel_pct"]) > 0
-            ),
-            "holdout_schlaegt_kaufen_halten_gedeckelt": sum(
-                1 for e in kandidaten
-                if e["holdout"].get("mehrwert_gegen_kaufen_halten_gedeckelt_pct") is not None
-                and float(e["holdout"]["mehrwert_gegen_kaufen_halten_gedeckelt_pct"]) > 0
-            ),
             "achtfach_holdout_positiv": sum(
                 1 for e in kandidaten if _kosten_stress_achtfach_positiv(e)
             ),
@@ -946,13 +1000,18 @@ def main() -> int:
             f"Holm {z['mehrfachtest']['holm_bestanden']} · "
             f"BH {z['mehrfachtest']['bh_bestanden']}"
         )
+        familie = z["mehrfachtest"].get("familie") or {}
+        if familie:
+            print(
+                f"Familie {familie['familie']} (fehlende p = 1): "
+                f"Holm {familie['holm_bestanden']} · "
+                f"BH {familie['bh_bestanden']}"
+            )
     for s in je_strategie:
         print(
             f"  {s['strategie']}: bestanden {s['bestanden']}/{s['kandidaten']} · "
             f"Holdout positiv {s['holdout_positiv']}/{s['holdout_mit_zahlen']} · "
-            f"besser als K&H {s['holdout_schlaegt_kaufen_halten']}/{s['holdout_mit_zahlen']} "
-            f"(nur Deckel {s['holdout_schlaegt_kaufen_halten_nur_deckel']}, "
-            f"gedeckelt {s['holdout_schlaegt_kaufen_halten_gedeckelt']})"
+            f"besser als K&H {s['holdout_schlaegt_kaufen_halten']}/{s['holdout_mit_zahlen']}"
         )
     if bericht["vergleich"]:
         v = bericht["vergleich"]

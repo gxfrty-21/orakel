@@ -39,8 +39,9 @@ Job scheitern.
 ## mypy
 
 `mypy.ini` prüft die vier Kernmodule (`orakel/kern/paper.py`, `risk.py`,
-`backtest.py` und `judge.py`) und die beiden Evidenzmodule
-(`orakel/evidenz.py`, `orakel/holdout.py`); deren Kernimporte zieht mypy mit
+`backtest.py` und `judge.py`) und die vier Evidenzmodule
+(`orakel/evidenz.py`, `orakel/holdout.py`, `orakel/evidenz_takt.py`,
+`orakel/experimente.py`); deren Kernimporte zieht mypy mit
 hinein. Web, Agenten und Nexus bleiben aussen vor, weil ihre Typisierung für
 ein Tor über Nacht nicht reicht und nur `ignore`-Zeilen erzeugen würde.
 

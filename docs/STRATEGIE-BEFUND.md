@@ -34,8 +34,9 @@ weiterhin nicht gehandelt.
    gedeckelt» = dieselbe Zahl × Zeit im Markt. Die erste zeigt den Vergleich
    ohne Zeitfaktor, die zweite den fairen Vergleich für ein Konto mit Deckel.
    Ein Vorsprung gegen «nur Deckel», aber nicht gegen «gedeckelt», kommt allein
-   aus weniger Marktzeit; das ist nur bei negativer Marktrendite möglich. Das Gate des Richters nutzt weiter die rohe Zahl mit
-   100 % Kapital; Urteil und Schwellen bleiben unverändert.
+   aus weniger Marktzeit; das ist nur bei negativer Marktrendite möglich. Das
+   Gate des Richters nutzt weiter die rohe Zahl mit 100 % Kapital; Urteil und
+   Schwellen bleiben unverändert.
 4. Kostentest: Dieselben Walk-Forward-Fenster und derselbe Holdout werden mit
    1×, 2×, 4× und 8× Kosten nachgerechnet. Die Parameter stammen weiterhin aus
    der Wahl zu Ist-Kosten. Der Test ist eine Robustheitslesung, keine

@@ -29,12 +29,10 @@ from .holdout import HoldoutProtokoll
 from .kern.backtest import backtest
 from .kern.db import Facts
 from .kern.judge import (
-    Testfenster,
     _aggregiere,
     aufteilung,
     beurteile_walk_forward,
     pruefe_holdout,
-    testfenster,
 )
 from .kern.strategies import Strategie, atr, strategien
 from .schattenbuch import friere_im_bericht
@@ -199,28 +197,32 @@ def _kosten_stress(
     if auf is None:
         return []
     dev_n, _, _, grenzen_idx = auf
-    fenster = testfenster(df, grenzen_idx)
-    if len(u.walk_forward_folds) != len(fenster):
+    paare = list(zip(grenzen_idx, grenzen_idx[1:]))
+    if len(u.walk_forward_folds) != len(paare):
         return []
     # Signale hängen nicht von den Kosten ab: einmal je Fenster berechnen und
     # für alle Kostenstufen wiederverwenden.
-    plan: list[tuple[Testfenster, Any] | None] = []
-    for f, fold in zip(fenster, u.walk_forward_folds):
+    fenster_plan: list[tuple[pd.DataFrame, Any, int, int] | None] = []
+    for fold, (von, bis) in zip(u.walk_forward_folds, paare):
         parameter = fold.get("parameter") or {}
         if not parameter:
-            plan.append(None)
+            fenster_plan.append(None)
             continue
-        plan.append((f, strategie.signale(f.prefix, parameter)))
+        prefix = df.iloc[:bis].reset_index(drop=True)
+        fenster_plan.append((
+            prefix, strategie.signale(prefix, parameter), int(von), int(bis),
+        ))
     holdout_signale = strategie.signale(df, u.parameter)
     ergebnisse: list[dict[str, Any]] = []
     for faktor in KOSTEN_FAKTOREN:
-        teil = [
-            None if eintrag is None else eintrag[0].rechne(
-                eintrag[1], cfg, grenzen, symbol=u.symbol, kosten_faktor=faktor,
+        fenster = [
+            None if plan is None else backtest(
+                plan[0], plan[1], cfg, grenzen, start=plan[2], ende=plan[3],
+                symbol=u.symbol, kosten_faktor=faktor,
             )
-            for eintrag in plan
+            for plan in fenster_plan
         ]
-        _, _, _, wf = _aggregiere(teil, cfg)
+        _, _, _, wf = _aggregiere(fenster, cfg)
         holdout = backtest(
             df, holdout_signale, cfg, grenzen, start=dev_n, ende=len(df),
             symbol=u.symbol, kosten_faktor=faktor,

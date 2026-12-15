@@ -15,10 +15,6 @@
       "ziel": "dateien/.github/workflows/deploy-check.yml"
     },
     {
-      "quelle": ".github/workflows/sentry-release.yml",
-      "ziel": "dateien/.github/workflows/sentry-release.yml"
-    },
-    {
       "quelle": ".github/workflows/tests.yml",
       "ziel": "dateien/ci-tests.yml"
     },
@@ -143,20 +139,16 @@
       "ziel": "dateien/docs/STRATEGIE-BEFUND.md"
     },
     {
-      "quelle": "docs/STRATEGIENSATZ-AMD-FRISCHPRUEFUNG.md",
-      "ziel": "dateien/docs/STRATEGIENSATZ-AMD-FRISCHPRUEFUNG.md"
-    },
-    {
       "quelle": "docs/STRATEGIENSATZ-DECKEL-FESTPARAMETER.md",
       "ziel": "dateien/docs/STRATEGIENSATZ-DECKEL-FESTPARAMETER.md"
     },
     {
-      "quelle": "docs/STRATEGIENSATZ-GEWINNER-BELASTBARKEIT.md",
-      "ziel": "dateien/docs/STRATEGIENSATZ-GEWINNER-BELASTBARKEIT.md"
-    },
-    {
       "quelle": "docs/STRATEGIENSATZ-H1-PRUEFUNG.md",
       "ziel": "dateien/docs/STRATEGIENSATZ-H1-PRUEFUNG.md"
+    },
+    {
+      "quelle": "docs/STRATEGIENSATZ-HVN-ABSORPTION.md",
+      "ziel": "dateien/docs/STRATEGIENSATZ-HVN-ABSORPTION.md"
     },
     {
       "quelle": "docs/STRATEGIENSATZ-OHNE-DECKEL-STUDIE.md",
@@ -407,20 +399,12 @@
       "ziel": "dateien/orakel/arbeiter_lock.py"
     },
     {
-      "quelle": "orakel/datenakte.py",
-      "ziel": "dateien/orakel/datenakte.py"
-    },
-    {
       "quelle": "orakel/evidenz.py",
       "ziel": "dateien/orakel/evidenz.py"
     },
     {
       "quelle": "orakel/evidenz_takt.py",
       "ziel": "dateien/orakel/evidenz_takt.py"
-    },
-    {
-      "quelle": "orakel/experimente.py",
-      "ziel": "dateien/orakel/experimente.py"
     },
     {
       "quelle": "orakel/zeitlimit.py",
@@ -683,28 +667,8 @@
       "ziel": "dateien/orakel/migrations/0021_paper_nachweis_min_monate.sql"
     },
     {
-      "quelle": "orakel/migrations/0022_datenakten.down.sql",
-      "ziel": "dateien/orakel/migrations/0022_datenakten.down.sql"
-    },
-    {
-      "quelle": "orakel/migrations/0022_datenakten.sql",
-      "ziel": "dateien/orakel/migrations/0022_datenakten.sql"
-    },
-    {
-      "quelle": "orakel/migrations/0023_experimentregister.down.sql",
-      "ziel": "dateien/orakel/migrations/0023_experimentregister.down.sql"
-    },
-    {
-      "quelle": "orakel/migrations/0023_experimentregister.sql",
-      "ziel": "dateien/orakel/migrations/0023_experimentregister.sql"
-    },
-    {
       "quelle": "orakel/migrations/0014_latenz.sql",
       "ziel": "dateien/orakel/migrations/0014_latenz.sql"
-    },
-    {
-      "quelle": "orakel/monitoring.py",
-      "ziel": "dateien/orakel/monitoring.py"
     },
     {
       "quelle": "orakel/nexus/__init__.py",
@@ -1035,10 +999,6 @@
       "ziel": "dateien/scripts/crawler_auswertung.py"
     },
     {
-      "quelle": "scripts/deckel_festparameter.py",
-      "ziel": "dateien/scripts/deckel_festparameter.py"
-    },
-    {
       "quelle": "scripts/ermittle-doku-aenderungen.sh",
       "ziel": "dateien/scripts/ermittle-doku-aenderungen.sh"
     },
@@ -1047,12 +1007,8 @@
       "ziel": "dateien/scripts/erzeuge_review_dokumente.py"
     },
     {
-      "quelle": "scripts/gewinner_belastbarkeit.py",
-      "ziel": "dateien/scripts/gewinner_belastbarkeit.py"
-    },
-    {
-      "quelle": "scripts/level_reentry_pruefung.py",
-      "ziel": "dateien/scripts/level_reentry_pruefung.py"
+      "quelle": "scripts/generiere_messzahlen.py",
+      "ziel": "dateien/scripts/generiere_messzahlen.py"
     },
     {
       "quelle": "scripts/messe-globe-frames.mjs",
@@ -1209,6 +1165,10 @@
     {
       "quelle": "scripts/soak_vorstart.py",
       "ziel": "dateien/scripts/soak_vorstart.py"
+    },
+    {
+      "quelle": "scripts/level_reentry_pruefung.py",
+      "ziel": "dateien/scripts/level_reentry_pruefung.py"
     },
     {
       "quelle": "scripts/strategiensatz_pruefung.py",
@@ -1395,10 +1355,6 @@
       "ziel": "dateien/tests/test_data.py"
     },
     {
-      "quelle": "tests/test_datenakte.py",
-      "ziel": "dateien/tests/test_datenakte.py"
-    },
-    {
       "quelle": "tests/test_db_init.py",
       "ziel": "dateien/tests/test_db_init.py"
     },
@@ -1423,8 +1379,8 @@
       "ziel": "dateien/tests/test_fehlerhygiene.py"
     },
     {
-      "quelle": "tests/test_gewinner_belastbarkeit.py",
-      "ziel": "dateien/tests/test_gewinner_belastbarkeit.py"
+      "quelle": "tests/test_generiere_messzahlen.py",
+      "ziel": "dateien/tests/test_generiere_messzahlen.py"
     },
     {
       "quelle": "tests/test_githooks.py",
@@ -1483,10 +1439,6 @@
       "ziel": "dateien/tests/test_holdout_bericht.py"
     },
     {
-      "quelle": "tests/test_experimente.py",
-      "ziel": "dateien/tests/test_experimente.py"
-    },
-    {
       "quelle": "tests/test_latenz.py",
       "ziel": "dateien/tests/test_latenz.py"
     },
@@ -1497,10 +1449,6 @@
     {
       "quelle": "tests/test_learning.py",
       "ziel": "dateien/tests/test_learning.py"
-    },
-    {
-      "quelle": "tests/test_level_reentry.py",
-      "ziel": "dateien/tests/test_level_reentry.py"
     },
     {
       "quelle": "tests/test_markt.py",
@@ -1517,10 +1465,6 @@
     {
       "quelle": "tests/test_migrationen.py",
       "ziel": "dateien/tests/test_migrationen.py"
-    },
-    {
-      "quelle": "tests/test_monitoring.py",
-      "ziel": "dateien/tests/test_monitoring.py"
     },
     {
       "quelle": "tests/test_mt5_abruf.py",
@@ -1695,6 +1639,14 @@
       "ziel": "dateien/tests/test_spider.py"
     },
     {
+      "quelle": "tests/test_hvn_absorption.py",
+      "ziel": "dateien/tests/test_hvn_absorption.py"
+    },
+    {
+      "quelle": "tests/test_level_reentry.py",
+      "ziel": "dateien/tests/test_level_reentry.py"
+    },
+    {
       "quelle": "tests/test_strategiebericht.py",
       "ziel": "dateien/tests/test_strategiebericht.py"
     },
@@ -1705,10 +1657,6 @@
     {
       "quelle": "tests/test_studien_config.py",
       "ziel": "dateien/tests/test_studien_config.py"
-    },
-    {
-      "quelle": "tests/test_studienberichte.py",
-      "ziel": "dateien/tests/test_studienberichte.py"
     },
     {
       "quelle": "tests/test_stufe1_universum.py",
@@ -1761,6 +1709,74 @@
     {
       "quelle": "tests/test_windows_transport_task.py",
       "ziel": "dateien/tests/test_windows_transport_task.py"
+    },
+    {
+      "quelle": ".github/workflows/sentry-release.yml",
+      "ziel": "dateien/.github/workflows/sentry-release.yml"
+    },
+    {
+      "quelle": "docs/STRATEGIENSATZ-AMD-FRISCHPRUEFUNG.md",
+      "ziel": "dateien/docs/STRATEGIENSATZ-AMD-FRISCHPRUEFUNG.md"
+    },
+    {
+      "quelle": "docs/STRATEGIENSATZ-GEWINNER-BELASTBARKEIT.md",
+      "ziel": "dateien/docs/STRATEGIENSATZ-GEWINNER-BELASTBARKEIT.md"
+    },
+    {
+      "quelle": "orakel/datenakte.py",
+      "ziel": "dateien/orakel/datenakte.py"
+    },
+    {
+      "quelle": "orakel/experimente.py",
+      "ziel": "dateien/orakel/experimente.py"
+    },
+    {
+      "quelle": "orakel/migrations/0022_datenakten.down.sql",
+      "ziel": "dateien/orakel/migrations/0022_datenakten.down.sql"
+    },
+    {
+      "quelle": "orakel/migrations/0022_datenakten.sql",
+      "ziel": "dateien/orakel/migrations/0022_datenakten.sql"
+    },
+    {
+      "quelle": "orakel/migrations/0023_experimentregister.down.sql",
+      "ziel": "dateien/orakel/migrations/0023_experimentregister.down.sql"
+    },
+    {
+      "quelle": "orakel/migrations/0023_experimentregister.sql",
+      "ziel": "dateien/orakel/migrations/0023_experimentregister.sql"
+    },
+    {
+      "quelle": "orakel/monitoring.py",
+      "ziel": "dateien/orakel/monitoring.py"
+    },
+    {
+      "quelle": "scripts/deckel_festparameter.py",
+      "ziel": "dateien/scripts/deckel_festparameter.py"
+    },
+    {
+      "quelle": "scripts/gewinner_belastbarkeit.py",
+      "ziel": "dateien/scripts/gewinner_belastbarkeit.py"
+    },
+    {
+      "quelle": "tests/test_datenakte.py",
+      "ziel": "dateien/tests/test_datenakte.py"
+    },
+    {
+      "quelle": "tests/test_experimente.py",
+      "ziel": "dateien/tests/test_experimente.py"
+    },
+    {
+      "quelle": "tests/test_gewinner_belastbarkeit.py",
+      "ziel": "dateien/tests/test_gewinner_belastbarkeit.py"
+    },
+    {
+      "quelle": "tests/test_monitoring.py",
+      "ziel": "dateien/tests/test_monitoring.py"
+    },
+    {
+      "quelle": "tests/test_studienberichte.py",
+      "ziel": "dateien/tests/test_studienberichte.py"
     }
   ],
   "dokumente": [
