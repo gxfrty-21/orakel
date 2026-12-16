@@ -197,6 +197,7 @@ def test_alte_reihe_wird_nach_dem_import_zurueckgerollt(cfg, monkeypatch):
     assert db.datenimporte() == []
     assert len(db.kerzen(SYMBOL, TF)) == 1250
     assert db.zustand("datenquelle") is None
+    assert db.datenakte(SYMBOL, TF) is None
     assert not (cfg.daten_ordner / _dateiname(alt)).exists()
 
 
@@ -321,9 +322,14 @@ def test_gebuchter_tagesblock_repariert_nach_totalverlust_bei_min_kerzen_1200(
     assert repariert.json()["kerzen"] == 96
     assert any("Teilwiederherstellung" in w
                for w in repariert.json()["warnungen"])
+    assert repariert.json()["datenakte"]["status"] == "gesperrt"
     assert len(db.kerzen(SYMBOL, TF)) == 96
     assert len(db.datenimporte()) == 1
     assert db.zustand("datenquelle") == "csv"
+    from orakel.datenakte import daten_gate
+    gate = daten_gate(db, cfg, SYMBOL, TF)
+    assert gate["frei"] is False
+    assert "datenqualitaet" in {grund["code"] for grund in gate["gruende"]}
     # Die Teilwiederherstellung öffnet das Gate nicht: Der Marker bleibt
     # ungültig, bis wieder mindestens 1200 Kerzen vorhanden sind.
     assert transport.bootstrap_gesetzt(db, SYMBOL, TF) is False
@@ -527,6 +533,80 @@ def test_cli_parser_kennt_transport_bootstrap(monkeypatch):
     ]) == 0
     assert gesehen[0].symbol == ["EURUSD", "US500"]
     assert gesehen[0].zeitrahmen == "M15"
+
+
+def test_upload_baut_datenakte_automatisch(cfg, monkeypatch):
+    from orakel.datenakte import daten_gate, daten_gate_grund
+
+    _transport_aktiv(monkeypatch)
+    db = Facts(cfg.db_pfad)
+    reihe = _frische_m15()
+    db.kerzen_speichern_df(SYMBOL, TF, reihe.iloc[:1200])
+    _bootstrap(db, cfg)
+    assert daten_gate(db, cfg, SYMBOL, TF)["frei"] is False
+    client = _client(cfg, monkeypatch)
+
+    with client:
+        antwort = _post(client, reihe.iloc[-100:])
+
+    assert antwort.status_code == 200, antwort.text
+    daten = antwort.json()
+    assert daten["datenakte"]["status"] == "frei"
+    assert daten["datenakte"]["kerzen"] == 1250
+    gate = daten_gate(db, cfg, SYMBOL, TF)
+    assert gate["frei"] is True, daten_gate_grund(gate)
+    akte = db.datenakte(SYMBOL, TF)
+    assert akte["status"] == "frei"
+    assert akte["kerzen"] == 1250
+    assert len(akte["importe"]) == 1
+    assert akte["importe"][0]["sha256"] == daten["sha256"]
+
+
+def test_upload_erneuert_bestehende_datenakte(cfg, monkeypatch):
+    from orakel.datenakte import daten_gate, erstelle_datenakte
+
+    _transport_aktiv(monkeypatch)
+    db = Facts(cfg.db_pfad)
+    reihe = _frische_m15()
+    db.kerzen_speichern_df(SYMBOL, TF, reihe.iloc[:1200])
+    _bootstrap(db, cfg)
+    erstelle_datenakte(db, cfg, SYMBOL, TF)
+    assert daten_gate(db, cfg, SYMBOL, TF)["frei"] is True
+    client = _client(cfg, monkeypatch)
+
+    with client:
+        antwort = _post(client, reihe.iloc[-100:])
+
+    assert antwort.status_code == 200, antwort.text
+    assert antwort.json()["datenakte"]["status"] == "frei"
+    gate = daten_gate(db, cfg, SYMBOL, TF)
+    assert gate["frei"] is True
+    assert gate["akte"]["kerzen"] == 1250
+
+
+def test_upload_meldet_fehler_beim_datenakte_neuaufbau(cfg, monkeypatch):
+    _transport_aktiv(monkeypatch)
+    db = Facts(cfg.db_pfad)
+    reihe = _frische_m15()
+    db.kerzen_speichern_df(SYMBOL, TF, reihe.iloc[:1200])
+    _bootstrap(db, cfg)
+
+    def kaputt(*args, **kwargs):
+        raise RuntimeError("Testfehler Akte")
+
+    monkeypatch.setattr(transport, "aktualisiere_datenakte_nach_import", kaputt)
+    client = _client(cfg, monkeypatch)
+
+    with client:
+        antwort = _post(client, reihe.iloc[-100:])
+
+    assert antwort.status_code == 200, antwort.text
+    daten = antwort.json()
+    assert daten["datenakte"]["status"] == "fehler"
+    assert any("Datenakte konnte nicht automatisch aktualisiert" in w
+               for w in daten["warnungen"])
+    assert db.datenakte(SYMBOL, TF) is None
+    assert len(db.kerzen(SYMBOL, TF)) == 1250
 
 
 def test_cli_import_nach_bootstrap_blockiert_den_tagesblock_nicht(cfg, monkeypatch):

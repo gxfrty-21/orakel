@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 from datetime import datetime, timezone
 from typing import Any
 
@@ -38,6 +39,8 @@ DATENAKTE_SCHEMA = "datenakte.v1"
 DATEN_GATE_SCHEMA = "daten-gate.v1"
 STATUS_FREI = "frei"
 STATUS_GESPERRT = "gesperrt"
+
+LOGGER = logging.getLogger(__name__)
 
 
 def normalisiere(symbol: Any, zeitrahmen: Any) -> tuple[str, str]:
@@ -156,6 +159,43 @@ def erstelle_datenakte(
     df = _lade_reihe(db, sym, tf)
     akte = _baue_akte(db, cfg, sym, tf, df, jetzt=jetzt, quelle=quelle)
     return _speichere_akte(db, sym, tf, akte)
+
+
+def aktualisiere_datenakte_nach_import(
+    db: Facts, cfg: Config, symbol: str, zeitrahmen: str, *,
+    jetzt: Any = None,
+) -> dict[str, Any]:
+    """Baut die Datenakte nach einem erfolgreichen Import automatisch neu.
+
+    Der Import ist an dieser Stelle bereits gebucht. Die Akte wird mit dem
+    neuen Kerzenstand, den Regeln und den Importbuchungen gespeichert und
+    ersetzt die alte Zeile desselben Paars. Die Qualitätsprüfung bleibt
+    unverändert: Ein Befund sperrt das Paar weiterhin, statt es freizugeben.
+    Das Ergebnis wird als Ereignis protokolliert, damit ein gesperrtes Paar
+    einen nachvollziehbaren Grund hat.
+    """
+    akte = erstelle_datenakte(db, cfg, symbol, zeitrahmen, jetzt=jetzt)
+    if akte.get("status") == STATUS_FREI:
+        text = (
+            f"Datenakte {akte['symbol']} {akte['zeitrahmen']} "
+            "nach Import neu gebaut: frei"
+        )
+        stufe = "info"
+    else:
+        qualitaet = akte.get("qualitaet")
+        fehler = qualitaet.get("fehler") if isinstance(qualitaet, dict) else None
+        gruende = [str(f) for f in fehler] if isinstance(fehler, list) else []
+        grund = "; ".join(gruende) if gruende else "Status gesperrt"
+        text = (
+            f"Datenakte {akte['symbol']} {akte['zeitrahmen']} "
+            f"nach Import neu gebaut: gesperrt ({grund})"
+        )
+        stufe = "warnung"
+    try:
+        db.ereignis(stufe, "Daten", text)
+    except Exception:  # noqa: BLE001 - die Akte ist bereits gespeichert
+        LOGGER.exception("Datenakte-Ereignis konnte nicht geschrieben werden")
+    return akte
 
 
 def _ergebnis(

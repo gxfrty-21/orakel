@@ -32,6 +32,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
 from .config import Config
+from .datenakte import aktualisiere_datenakte_nach_import
 from .kern.data import df_aus_bloecken, frische_kennzahl, pruefe_daten
 from .kern.db import Facts, jetzt
 from .kern.datenimport import (
@@ -468,6 +469,28 @@ async def verarbeite_anfrage(request: Request, cfg: Config) -> JSONResponse:
             raise TransportFehler(409, "daten_veraltet", str(exc)) from exc
 
         _bewahre_datei(temp, cfg, dateiname)
+        warnungen = list(q.warnungen)
+        try:
+            akte = aktualisiere_datenakte_nach_import(
+                db, cfg, symbol, zeitrahmen,
+            )
+        except Exception:  # noqa: BLE001 - der Import ist bereits gebucht
+            fehler_id = uuid.uuid4().hex
+            LOGGER.exception("Datenakte nach Transport-Import %s", fehler_id)
+            warnungen.append(
+                "Datenakte konnte nicht automatisch aktualisiert werden; "
+                "das Paar kann bis zum manuellen Neuaufbau gesperrt bleiben."
+            )
+            datenakte_antwort: dict[str, Any] = {
+                "status": "fehler",
+                "grund": f"interner Fehler ({fehler_id})",
+            }
+        else:
+            datenakte_antwort = {
+                "status": akte.get("status"),
+                "kerzen": akte.get("kerzen"),
+                "daten_hash": akte.get("daten_hash"),
+            }
         dauer_ms = int((time.monotonic() - beginn) * 1000)
         _audit(db, key_id, dateiname, sha256, ergebnis, dauer_ms, status="ok")
         antwort = {
@@ -482,7 +505,8 @@ async def verarbeite_anfrage(request: Request, cfg: Config) -> JSONResponse:
             "uebersprungen": bool(ergebnis.uebersprungen),
             "sha256": sha256,
             "frische": kennzahl,
-            "warnungen": list(q.warnungen),
+            "warnungen": warnungen,
+            "datenakte": datenakte_antwort,
             "dauer_ms": dauer_ms,
         }
         if request_id:

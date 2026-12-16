@@ -96,8 +96,11 @@ def _importiere_csv(cfg, db: Facts, args: argparse.Namespace) -> int:
     Jede Datei darf ein Teilzeitraum sein (MT5 exportiert oft blockweise);
     doppelte Zeitstempel ersetzt die Datenbank. Geprüft wird die
     zusammengeführte Reihe, sonst würde jeder kleine Block als «zu wenig
-    Kerzen» gelten.
+    Kerzen» gelten. Für jedes bearbeitete Paar wird die Datenakte neu gebaut,
+    damit das Daten-Gate nach dem Import nicht bis zum manuellen Aufruf sperrt.
     """
+    from .datenakte import aktualisiere_datenakte_nach_import
+
     dateien = [Path(p) for p in args.csv]
     max_alter = getattr(args, "max_alter_stunden", None)
     if max_alter is not None and (not math.isfinite(max_alter) or max_alter <= 0):
@@ -224,6 +227,25 @@ def _importiere_csv(cfg, db: Facts, args: argparse.Namespace) -> int:
             db.ereignis("warnung", "Daten", f"{symbol} {zeitrahmen}: {text}")
         if not q.ok:
             fehler += 1
+        try:
+            akte = aktualisiere_datenakte_nach_import(db, cfg, symbol, zeitrahmen)
+        except (OSError, ValueError) as exc:
+            print(f"  FEHLER Datenakte {symbol} {zeitrahmen}: {exc}", file=sys.stderr)
+            db.ereignis("fehler", "Daten",
+                        f"Datenakte {symbol} {zeitrahmen}: {exc}")
+            fehler += 1
+        else:
+            if akte.get("status") == "frei":
+                print(f"  Datenakte {symbol} {zeitrahmen}: frei")
+            else:
+                qualitaet = akte.get("qualitaet")
+                fehler_liste = (qualitaet.get("fehler")
+                                if isinstance(qualitaet, dict) else None)
+                gruende = "; ".join(
+                    str(eintrag) for eintrag in fehler_liste
+                ) if isinstance(fehler_liste, list) else ""
+                zusatz = f" ({gruende})" if gruende else ""
+                print(f"  Datenakte {symbol} {zeitrahmen}: gesperrt{zusatz}")
         if zeitrahmen not in {"M15", cfg.richter_zeitrahmen}:
             print(f"  Hinweis: Paper liest M15, der Richter {cfg.richter_zeitrahmen}; "
                   f"{zeitrahmen} wird gespeichert, aber nicht bewertet.")
