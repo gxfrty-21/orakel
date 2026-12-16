@@ -12,7 +12,9 @@ import pandas as pd
 from . import agents as agenten
 from . import schattenbuch
 from .config import Config, RisikoGrenzen, load_config
-from .datenakte import daten_gate_grund, lade_freie_reihe
+from .datenakte import (
+    aktualisiere_datenakte_nach_import, daten_gate_grund, lade_freie_reihe,
+)
 from .evidenz import (
     Pruefpass, code_commit, config_hash_fuer_lauf, fingerabdruck_aus_df,
     strategie_version,
@@ -158,6 +160,10 @@ def sicherstellen_daten(
         for ergebnis in importiert:
             db.ereignis("info", "Daten",
                         f"{ergebnis.datei}: {ergebnis.kerzen} Kerzen importiert")
+        for symbol, zeitrahmen in sorted(
+                {(ergebnis.symbol, ergebnis.zeitrahmen)
+                 for ergebnis in importiert}):
+            aktualisiere_datenakte_nach_import(db, cfg, symbol, zeitrahmen)
         try:
             letzte = {(zeile["symbol"], zeile["zeitrahmen"]): zeile["juengste"]
                       for zeile in db.kerzen_uebersicht()}

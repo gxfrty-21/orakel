@@ -349,6 +349,38 @@ def test_ordner_import_ist_idempotent_mit_pruefsumme(cfg):
                for zeile in db.ereignisse()) == 1
 
 
+def test_ordner_import_baut_datenakte_automatisch(cfg):
+    from orakel.datenakte import daten_gate, daten_gate_grund
+
+    cfg._d["basis"]["datenquelle"] = "csv"
+    ordner = cfg.daten_ordner
+    ordner.mkdir(parents=True, exist_ok=True)
+    (ordner / "EURUSD_M15.csv").write_text(
+        _als_mt5(_frische_m15()), encoding="utf-8")
+    db = Facts(cfg.db_pfad)
+    assert daten_gate(db, cfg, "EURUSD", "M15")["frei"] is False
+
+    assert sicherstellen_daten(cfg, db) == (["EURUSD"], "csv")
+
+    gate = daten_gate(db, cfg, "EURUSD", "M15")
+    assert gate["frei"] is True, daten_gate_grund(gate)
+    akte = db.datenakte("EURUSD", "M15")
+    assert akte["status"] == "frei"
+    assert akte["kerzen"] == 1300
+    assert len(akte["importe"]) == 1
+
+    # Ein zweiter Lauf mit unverändertem Ordner importiert nichts und baut die
+    # Akte deshalb auch nicht erneut; der manuelle Weg bleibt unberührt.
+    ereignisse_vorher = sum(
+        "Datenakte" in zeile["text"] for zeile in db.ereignisse()
+    )
+    assert sicherstellen_daten(cfg, db) == (["EURUSD"], "csv")
+    assert db.datenakte("EURUSD", "M15") == akte
+    assert sum(
+        "Datenakte" in zeile["text"] for zeile in db.ereignisse()
+    ) == ereignisse_vorher
+
+
 def test_ordner_import_erkennt_geaenderte_pruefsumme(cfg):
     cfg._d["basis"]["datenquelle"] = "csv"
     ordner = cfg.daten_ordner

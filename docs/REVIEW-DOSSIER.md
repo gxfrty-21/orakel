@@ -1,6 +1,6 @@
 # Review-Dossier Orakel
 
-**Stand:** 15. Dezember 2026, Windows-Messstand lokal; der Linux-Wert kommt aus dem Coverage-Job der CI.
+**Stand:** 16. Dezember 2026, Windows-Messstand lokal; der Linux-Wert kommt aus dem Coverage-Job der CI.
 **Zweck:** Eine externe KI soll das Repository realistisch einschätzen und die
 schwächsten Bereiche identifizieren. Dieses Dossier liefert dafür Architektur,
 Randbedingungen, gemessene Zahlen, Dateipfade und konkrete Prüfaufträge.
@@ -375,6 +375,16 @@ belegte Kandidatenliste, keine feststehende Wahrheit. Prüfe sie gegen den Code.
 > Order-, Stop-, Mengen-, Risiko-, Paper- oder Freigaberegel ändert sich; die
 > Akte enthält keine Zugangsdaten. Die Messwerte stehen in Abschnitt 4.1.
 
+> **Nachtrag 16.12.2026 (Datenakte nach Import):** Nach jedem erfolgreichen
+> Datenimport baut Orakel die Datenakte des betroffenen Paars automatisch neu:
+> beim CSV-Import (`orakel daten`, auch bei bereits gebuchter Datei), in der
+> CSV-Ordnerquelle für neu importierte Paare und beim HTTPS-Transport. Der Neuaufbau nutzt dieselbe
+> Prüfung wie `orakel datenakte`; Qualitäts- oder Regelbefunde sperren das Paar
+> weiterhin. Der Transport nennt das Ergebnis im Feld `datenakte` der Antwort;
+> nach Kerzenänderungen ausserhalb eines Imports bleibt der manuelle Aufruf
+> nötig. Keine Order-, Stop-, Mengen-, Risiko-, Paper- oder Freigaberegel
+> ändert sich.
+>
 > **Nachtrag 15.12.2026 (Daten-Gate verdrahtet):** Das Daten-Gate aus
 > `orakel/datenakte.py` ist mit den bestehenden Datenverbrauchspfaden
 > verbunden: Pipeline, Schattenbuch, Paper-Takt, Strategie-Bericht, Robustheit,
@@ -485,8 +495,8 @@ Details: [ARCHITEKTUR-KERN.md](ARCHITEKTUR-KERN.md).
 | Betriebssystem | Windows 11 (Build 10.0.26300), AMD64 |
 | Python | 3.12.10 im lokalen `.venv` |
 | CPUs | 14 |
-| Messzeitpunkt | 15.12.2026, Windows lokal; Linux aus dem Coverage-Job der CI |
-| Suite | 1.512 Tests, 421,51 s Wanduhrzeit (Lauf mit Coverage) |
+| Messzeitpunkt | 16.12.2026, Windows lokal; Linux aus dem Coverage-Job der CI |
+| Suite | 1.519 Tests, 474,12 s Wanduhrzeit (Lauf mit Coverage) |
 | Datenbank | SQLite, WAL, ein schreibender Prozess |
 
 Die Laufzeit ist maschinen- und cacheabhängig. Sie ist keine Zusage für CI
@@ -502,16 +512,16 @@ aus dem Coverage-Job der CI. Coverage zählt Statements, nicht Verhalten.
 
 | Kennzahl | Wert |
 |---|---|
-| Tests | **1.512 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
+| Tests | **1.519 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
 | Testdateien | 114 |
-| Statements gesamt (`orakel/` + `scripts/`) | 23.588 |
+| Statements gesamt (`orakel/` + `scripts/`) | 23.632 |
 | Coverage gesamt (Linux/CI) | **80,29 %** |
-| Coverage gesamt (Windows/lokal) | **80,33 %** |
+| Coverage gesamt (Windows/lokal) | **80,37 %** |
 | Coverage der vier Kernmodule zusammen | **93,97 %** |
 | CI-Untergrenze Kern | 85 % |
 | Skip-/Xfail-Marker in Tests | 0 |
 
-Der Windows-Wert (80,33 %) stammt aus dem lokalen Lauf mit JUnit- und
+Der Windows-Wert (80,37 %) stammt aus dem lokalen Lauf mit JUnit- und
 Coverage-Bericht, der Linux-Wert aus dem Coverage-Job der CI. Die kleine
 Differenz ist plattformbedingt und selbst ein Prüfpunkt; geprüft wird der
 zur Laufzeit passende Wert.
@@ -551,9 +561,9 @@ Niedrige Coverage außerhalb des Kerns (nur Dateien ab 40 Statements):
 | `scripts/generiere_messzahlen.py` | 63,4 % | 476 | 174 |
 | `scripts/nexus_claim_baseline.py` | 67,2 % | 195 | 64 |
 | `orakel/web.py` | 71,3 % | 777 | 223 |
-| `orakel/__main__.py` | 72,7 % | 1183 | 323 |
-| `orakel/company/handlers.py` | 73,8 % | 252 | 66 |
+| `orakel/__main__.py` | 73,2 % | 1197 | 321 |
 | `orakel/agents.py` | 74,3 % | 268 | 69 |
+| `orakel/company/handlers.py` | 74,6 % | 252 | 64 |
 | `scripts/soak_monitor.py` | 74,6 % | 276 | 70 |
 | `scripts/transport_client.py` | 76,7 % | 970 | 226 |
 | `orakel/spider.py` | 80,7 % | 384 | 74 |
@@ -599,7 +609,7 @@ Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
 |---|---|
 | Versionierte Dateien (Mess-Commit) | 452 |
 | Python-Dateien | 233 |
-| Python-Zeilen | 76.170 |
+| Python-Zeilen | 76.464 |
 | Testdateien | 114 |
 | JavaScript-Dateien (`.js`) / ES-Module (`.mjs`) | 26 / 16 |
 | CSS / HTML | 10 / 11 (von den 11 HTML-Dateien sind 10 Test-Fixtures unter `tests/fixtures/crawler_site/`; Anwendungscode ist nur `orakel/web/static/index.html`) |
@@ -616,7 +626,7 @@ Größte Python-Dateien:
 | Datei | Zeilen |
 |---|---:|
 | `orakel/kern/db.py` | 2.204 |
-| `orakel/__main__.py` | 1.884 |
+| `orakel/__main__.py` | 1.906 |
 | `orakel/web.py` | 1.370 |
 | `scripts/transport_client.py` | 1.349 |
 | `scripts/baue_review_paket.py` | 1.323 |
@@ -639,8 +649,8 @@ Längste Funktionen (nur `orakel/`):
 | `create_app()` | 996 | `orakel/web.py:375` |
 | `baue_globe()` | 421 | `orakel/globe.py:266` |
 | `tick()` | 373 | `orakel/kern/paper.py:276` |
-| `lauf()` | 359 | `orakel/pipeline.py:244` |
-| `baue_parser()` | 273 | `orakel/__main__.py:1600` |
+| `lauf()` | 359 | `orakel/pipeline.py:250` |
+| `baue_parser()` | 273 | `orakel/__main__.py:1622` |
 | `rendere_markdown()` | 246 | `orakel/strategiebericht.py:537` |
 | `berechne()` | 228 | `orakel/company/learning.py:586` |
 

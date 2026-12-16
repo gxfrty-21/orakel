@@ -679,10 +679,16 @@ den bestehenden Risikostopp aus. Offene Paper-Positionen behalten für Stop und
 Signal die unveränderten Paper-Regeln; läuft eine Bestandsposition auf einem
 gesperrten Paar, sind neue Einstiege gesperrt und das Paar fließt nicht in die
 Korrelation ein. Neue Einstiege benötigen eine freie Akte. Nach jedem
-Datenimport oder einer Kerzenänderung muss die Akte mit `orakel datenakte`
-neu gebaut werden, sonst bleibt das Paar gesperrt. Auch die
-Nexus-Prognoseprüfung liest nur freie Paare; ohne Konfiguration prüft sie
-keine Marktprognosen.
+erfolgreichen Datenimport baut Orakel die Datenakte der betroffenen Paare
+automatisch neu: der CSV-Import (`orakel daten`, auch wenn eine Datei bereits
+gebucht ist), die CSV-Ordnerquelle für tatsächlich neu importierte Paare und
+der HTTPS-Transport. Die Akte wird
+dabei genauso geprüft wie mit `orakel datenakte`; ein Qualitäts- oder
+Regelbefund sperrt das Paar weiterhin. Der Transport nennt das Ergebnis im
+Feld `datenakte` der Antwort. Nach einer Kerzenänderung ausserhalb eines
+Imports muss die Akte weiterhin mit `orakel datenakte` neu gebaut werden,
+auch für Altbestände ohne Akte. Auch die Nexus-Prognoseprüfung liest nur
+freie Paare; ohne Konfiguration prüft sie keine Marktprognosen.
 
 ```bash
 # Datenakte für alle vorhandenen Paare bauen und das Gate prüfen
@@ -813,11 +819,11 @@ Drift und wird mit Datei und Zeile gemeldet.
 
 | Kennzahl | Wert |
 |---|---|
-| Tests | **1.512 bestanden** |
-| Python-Zeilen | 76.170 |
-| Statements gesamt (`orakel/` + `scripts/`) | 23.588 |
+| Tests | **1.519 bestanden** |
+| Python-Zeilen | 76.464 |
+| Statements gesamt (`orakel/` + `scripts/`) | 23.632 |
 | Coverage gesamt (Linux/CI) | **80,29 %** |
-| Coverage gesamt (Windows/lokal) | **80,33 %** |
+| Coverage gesamt (Windows/lokal) | **80,37 %** |
 | Coverage der vier Kernmodule zusammen | **93,97 %** |
 | Versionierte Dateien (Mess-Commit) | 452 |
 | Python-Dateien | 233 |

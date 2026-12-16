@@ -234,6 +234,12 @@ als leerer Zustand behandelt.
 Der Authorization-Header und der Token werden nicht in `state.json`,
 `status.json` oder Logs geschrieben.
 
+Nach einem erfolgreichen Upload baut der Server die Datenakte des Paars
+automatisch neu und nennt das Ergebnis im Feld `datenakte` der Antwort
+(`status`, `kerzen`, `daten_hash`). Ein Qualitätsbefund sperrt das Paar
+weiterhin; schlägt der Neuaufbau unerwartet fehl, bleibt die Antwort Erfolg
+und nennt eine Warnung, bis `orakel datenakte` den Stand nachzieht.
+
 ## Diagnose
 
 ```powershell

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import argparse
 import copy
 import json
 
@@ -466,6 +467,95 @@ def test_lade_freie_reihe_gibt_nur_freie_reihen_weiter(cfg: Config, db: Facts) -
     assert geliefert is None
     assert gate["frei"] is False
     assert "weicht" in daten_gate_grund(gate)
+
+
+def _als_mt5(df: pd.DataFrame) -> str:
+    zeilen = [
+        "<DATE>\t<TIME>\t<OPEN>\t<HIGH>\t<LOW>\t<CLOSE>\t<TICKVOL>\t<VOL>\t<SPREAD>"
+    ]
+    for r in df.itertuples(index=False):
+        zeilen.append(
+            f"{r.ts:%Y.%m.%d}\t{r.ts:%H:%M:%S}\t{r.open}\t{r.high}\t{r.low}"
+            f"\t{r.close}\t{int(r.volume)}\t0\t2"
+        )
+    return "\n".join(zeilen) + "\n"
+
+
+def _csv_args(**kwargs) -> argparse.Namespace:
+    werte = {
+        "symbol": None, "zeitrahmen": None,
+        "server_zeitzone": None, "server_versatz": None,
+        "server_versatz_stunden": None,
+    }
+    werte.update(kwargs)
+    return argparse.Namespace(**werte)
+
+
+def test_csv_import_baut_datenakte_automatisch(
+    cfg: Config, db: Facts, tmp_path, capsys: pytest.CaptureFixture[str],
+) -> None:
+    df = reihe("EURUSD", "M15", kerzen=300)
+    datei = tmp_path / "EURUSD_M15.csv"
+    datei.write_text(_als_mt5(df), encoding="utf-8")
+    assert codes(daten_gate(db, cfg, "EURUSD", "M15")) == {"keine_datenakte"}
+
+    assert cli._importiere_csv(cfg, db, _csv_args(csv=[str(datei)])) == 0
+
+    gate = daten_gate(db, cfg, "EURUSD", "M15")
+    assert gate["frei"] is True, daten_gate_grund(gate)
+    akte = db.datenakte("EURUSD", "M15")
+    assert akte["status"] == "frei"
+    assert akte["kerzen"] == 300
+    assert len(akte["importe"]) == 1
+    assert "Datenakte EURUSD M15: frei" in capsys.readouterr().out
+    assert any(
+        "Datenakte EURUSD M15" in zeile["text"] and "frei" in zeile["text"]
+        for zeile in db.ereignisse()
+    )
+
+    # Auch ein bereits gebuchter erneuter Import hält die Akte aktuell.
+    assert cli._importiere_csv(cfg, db, _csv_args(csv=[str(datei)])) == 0
+    assert daten_gate(db, cfg, "EURUSD", "M15")["frei"] is True
+
+
+def test_csv_import_mit_qualitaetsfehler_sperrt_datenakte(
+    cfg: Config, db: Facts, tmp_path, capsys: pytest.CaptureFixture[str],
+) -> None:
+    df = reihe("EURUSD", "M15", kerzen=20)
+    datei = tmp_path / "EURUSD_M15.csv"
+    datei.write_text(_als_mt5(df), encoding="utf-8")
+
+    assert cli._importiere_csv(cfg, db, _csv_args(csv=[str(datei)])) == 1
+
+    akte = db.datenakte("EURUSD", "M15")
+    assert akte["status"] == "gesperrt"
+    assert any("mindestens" in text for text in akte["qualitaet"]["fehler"])
+    gate = daten_gate(db, cfg, "EURUSD", "M15")
+    assert gate["frei"] is False
+    assert "datenqualitaet" in codes(gate)
+    assert "Datenakte EURUSD M15: gesperrt" in capsys.readouterr().out
+
+
+def test_csv_import_meldet_fehler_beim_datenakte_neuaufbau(
+    cfg: Config, db: Facts, tmp_path, monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    df = reihe("EURUSD", "M15", kerzen=300)
+    datei = tmp_path / "EURUSD_M15.csv"
+    datei.write_text(_als_mt5(df), encoding="utf-8")
+
+    def kaputt(*args, **kwargs):
+        raise OSError("Akte nicht schreibbar")
+
+    monkeypatch.setattr(
+        "orakel.datenakte.aktualisiere_datenakte_nach_import", kaputt,
+    )
+
+    assert cli._importiere_csv(cfg, db, _csv_args(csv=[str(datei)])) == 1
+    ausgabe = capsys.readouterr()
+    assert "FEHLER Datenakte EURUSD M15: Akte nicht schreibbar" in ausgabe.err
+    assert db.datenakte("EURUSD", "M15") is None
+    assert len(db.kerzen("EURUSD", "M15")) == 300
 
 
 def test_migration_legt_datenakten_an_und_rollt_zurueck(tmp_path) -> None:
