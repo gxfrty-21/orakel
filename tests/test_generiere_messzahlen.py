@@ -116,6 +116,56 @@ def test_prueft_und_schreibt_auswahlregel():
     assert modul._regel_schreiben(modul.REGEL_NEU) == modul.REGEL_NEU
 
 
+def test_prozent_zeile_mit_windows_toleranz():
+    text = "| Coverage gesamt (Windows/lokal) | **80,78 %** |"
+    praefix = "| Coverage gesamt (Windows/lokal) | "
+
+    assert modul.pruefe_prozent_zeile(text, praefix, 80.77,
+                                      modul.WINDOWS_TOLERANZ) == []
+    assert modul.pruefe_prozent_zeile(text, praefix, 80.9,
+                                      modul.WINDOWS_TOLERANZ)
+    assert modul.pruefe_prozent_zeile("| Tests | **1** |", praefix, 80.9,
+                                      modul.WINDOWS_TOLERANZ)
+
+
+def test_prozent_zeile_meldet_fehlende_zeile():
+    praefix = "| Coverage gesamt (Windows/lokal) | "
+
+    assert modul.pruefe_prozent_zeile("| Tests | **1** |", praefix, 80.77,
+                                      modul.WINDOWS_TOLERANZ) == [
+        f"Zeile fehlt: {praefix.strip()}"]
+
+
+def test_prozent_zeile_meldet_kaputten_prozentwert():
+    praefix = "| Coverage gesamt (Windows/lokal) | "
+    kaputt = (
+        "| Coverage gesamt (Windows/lokal) | 80,77 % |",
+        "| Coverage gesamt (Windows/lokal) | **80,1,2 %** |",
+        "| Coverage gesamt (Windows/lokal) | ** %** |",
+    )
+
+    for text in kaputt:
+        assert modul.pruefe_prozent_zeile(text, praefix, 80.77,
+                                          modul.WINDOWS_TOLERANZ) == [
+            f"Prozentwert fehlt: {text.strip()}"]
+
+
+def test_prozent_zeile_prueft_toleranzgrenze():
+    praefix = "| Coverage gesamt (Windows/lokal) | "
+    genau = "| Coverage gesamt (Windows/lokal) | **80,1 %** |"
+    zu_weit = "| Coverage gesamt (Windows/lokal) | **80,11 %** |"
+
+    assert modul.pruefe_prozent_zeile(genau, praefix, 80.0,
+                                      modul.WINDOWS_TOLERANZ) == []
+    assert modul.pruefe_prozent_zeile(zu_weit, praefix, 80.0,
+                                      modul.WINDOWS_TOLERANZ) == [
+        "Coverage gesamt (Windows/lokal): 80.11 %, gemessen 80.00 %"]
+
+
+def test_gemeinsame_windows_toleranz():
+    assert modul.WINDOWS_TOLERANZ == 0.1
+
+
 def test_zaehlt_markdown_dateien():
     dateien = ["README.md", "docs/A.md", "docs/B.markdown", "orakel/kern/paper.py"]
 
@@ -165,7 +215,9 @@ def test_prueft_windows_satz():
     assert treffer is not None
     assert treffer.group("wert") == "80,99"
     assert modul.pruefe_prosa(_prosa(), cov, "win32") == []
-    falsch = _prosa().replace("80,99 %", "81,00 %")
+    knapp = _prosa().replace("80,99 %", "81,00 %")
+    assert modul.pruefe_prosa(knapp, cov, "win32") == []
+    falsch = _prosa().replace("80,99 %", "81,10 %")
     fehler = modul.pruefe_prosa(falsch, cov, "win32")
     assert any("80,99" in meldung for meldung in fehler)
     assert modul.pruefe_prosa(falsch, cov, "linux") == []

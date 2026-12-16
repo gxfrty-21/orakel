@@ -25,6 +25,9 @@ from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from messzahlen_toleranz import WINDOWS_TOLERANZ  # noqa: E402
+
 WURZEL = Path(__file__).resolve().parents[1]
 DOSSIER = WURZEL / "docs" / "REVIEW-DOSSIER.md"
 README = WURZEL / "README.md"
@@ -395,6 +398,25 @@ def ersetze_zeile(text: str, praefix: str, neu: str) -> str:
     return "\n".join(zeilen_liste)
 
 
+def pruefe_prozent_zeile(text: str, praefix: str, wert: float,
+                         toleranz: float) -> list[str]:
+    """Vergleicht eine Prozentzeile; unter Windows mit Toleranz."""
+    gefunden = [zeile for zeile in text.split("\n") if zeile.startswith(praefix)]
+    if not gefunden:
+        return [f"Zeile fehlt: {praefix.strip()}"]
+    treffer = re.search(r"\*\*([\d,]+) %\*\*", gefunden[0])
+    if treffer is None:
+        return [f"Prozentwert fehlt: {gefunden[0].strip()}"]
+    try:
+        ist = float(treffer.group(1).replace(",", "."))
+    except ValueError:
+        return [f"Prozentwert fehlt: {gefunden[0].strip()}"]
+    if abs(ist - wert) > toleranz:
+        name = praefix.strip().strip("|").strip()
+        return [f"{name}: {ist:.2f} %, gemessen {wert:.2f} %"]
+    return []
+
+
 def pruefe_zeile(text: str, praefix: str, neu: str) -> list[str]:
     gefunden = [zeile for zeile in text.split("\n") if zeile.startswith(praefix)]
     if not gefunden:
@@ -532,10 +554,11 @@ def pruefe_prosa(text: str, cov: Coverage | None,
     treffer = WINDOWS_SATZ_MUSTER.search(text)
     if treffer is None:
         fehler.append(SATZ_WINDOWS_FEHLER)
-    elif (cov is not None and plattform == "win32"
-          and treffer.group("wert") != komma2(cov.prozent)):
-        fehler.append(f"Windows-Satz nennt {treffer.group('wert')} %, "
-                      f"gemessen {komma2(cov.prozent)} %.")
+    elif cov is not None and plattform == "win32":
+        ist = float(treffer.group("wert").replace(",", "."))
+        if abs(ist - cov.prozent) > WINDOWS_TOLERANZ:
+            fehler.append(f"Windows-Satz nennt {treffer.group('wert')} %, "
+                          f"gemessen {komma2(cov.prozent)} %.")
     return fehler
 
 
@@ -626,9 +649,16 @@ def main(argv: list[str] | None = None) -> int:
                        (README, _soll_zeilen_readme(tests, cov, werte))):
         text = pfad.read_text(encoding="utf-8")
         neu = text
+        prozent_praefix = f"| {plattform_label()} | "
         for praefix, zeile in soll:
             if args.schreiben:
                 neu = ersetze_zeile(neu, praefix, zeile)
+            elif praefix == prozent_praefix and cov is not None:
+                # Der Windows-Runner trifft einzelne Zeilen anders als der
+                # lokale Messrechner; 0,1 Punkte sind Umgebungsrauschen.
+                toleranz = WINDOWS_TOLERANZ if sys.platform == "win32" else 0.0
+                fehler += [f"{pfad.name}: {meldung}" for meldung in
+                           pruefe_prozent_zeile(text, praefix, cov.prozent, toleranz)]
             else:
                 fehler += [f"{pfad.name}: {meldung}"
                            for meldung in pruefe_zeile(text, praefix, zeile)]

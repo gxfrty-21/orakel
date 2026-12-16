@@ -133,6 +133,10 @@ def test_liest_statements_und_beide_coverage_werte():
                      "kern_prozent": 93.71}
 
 
+def test_nutzt_gemeinsame_windows_toleranz():
+    assert modul.WINDOWS_TOLERANZ == 0.1
+
+
 def test_meldet_coverage_abweichungen():
     dossier = modul.dossier_coverage(BEISPIEL, modul.coverage_label())
 

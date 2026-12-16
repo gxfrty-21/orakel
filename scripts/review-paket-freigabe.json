@@ -19,6 +19,10 @@
       "ziel": "dateien/ci-tests.yml"
     },
     {
+      "quelle": ".github/workflows/windows-messung.yml",
+      "ziel": "dateien/.github/workflows/windows-messung.yml"
+    },
+    {
       "quelle": ".github/workflows/watchdog.yml",
       "ziel": "dateien/.github/workflows/watchdog.yml"
     },
@@ -1021,6 +1025,10 @@
     {
       "quelle": "scripts/messe_synthetisch.py",
       "ziel": "dateien/scripts/messe_synthetisch.py"
+    },
+    {
+      "quelle": "scripts/messzahlen_toleranz.py",
+      "ziel": "dateien/scripts/messzahlen_toleranz.py"
     },
     {
       "quelle": "scripts/mt5_abruf.py",

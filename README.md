@@ -805,21 +805,22 @@ Windows-Client und der Task-Scheduler stehen; die manuelle Windows-Abnahme steht
 
 Die folgenden Zahlen stehen zusätzlich im [Review-Dossier](docs/REVIEW-DOSSIER.md).
 Die Tabelle erzeugt `scripts/generiere_messzahlen.py` aus JUnit- und
-Coverage-Bericht; der Coverage-Job der CI prüft sie.
+Coverage-Bericht; der Coverage-Job der CI prüft sie. Den Windows-Wert
+prüft zusätzlich der wöchentliche Workflow `Windows-Messung`.
 
 `scripts/pruefe_doku_drift.py` vergleicht beide Tabellen; eine Abweichung ist
 Drift und wird mit Datei und Zeile gemeldet.
 
 | Kennzahl | Wert |
 |---|---|
-| Tests | **1.506 bestanden** |
-| Python-Zeilen | 76.068 |
-| Statements gesamt (`orakel/` + `scripts/`) | 23.561 |
-| Coverage gesamt (Linux/CI) | **80,28 %** |
+| Tests | **1.512 bestanden** |
+| Python-Zeilen | 76.170 |
+| Statements gesamt (`orakel/` + `scripts/`) | 23.588 |
+| Coverage gesamt (Linux/CI) | **80,29 %** |
 | Coverage gesamt (Windows/lokal) | **80,33 %** |
 | Coverage der vier Kernmodule zusammen | **93,97 %** |
-| Versionierte Dateien (Mess-Commit) | 450 |
-| Python-Dateien | 232 |
+| Versionierte Dateien (Mess-Commit) | 452 |
+| Python-Dateien | 233 |
 | Testdateien | 114 |
 | JavaScript-Dateien (`.js`) / ES-Module (`.mjs`) | 26 / 16 |
 

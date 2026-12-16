@@ -486,7 +486,7 @@ Details: [ARCHITEKTUR-KERN.md](ARCHITEKTUR-KERN.md).
 | Python | 3.12.10 im lokalen `.venv` |
 | CPUs | 14 |
 | Messzeitpunkt | 15.12.2026, Windows lokal; Linux aus dem Coverage-Job der CI |
-| Suite | 1.506 Tests, 415,34 s Wanduhrzeit (Lauf mit Coverage) |
+| Suite | 1.512 Tests, 421,51 s Wanduhrzeit (Lauf mit Coverage) |
 | Datenbank | SQLite, WAL, ein schreibender Prozess |
 
 Die Laufzeit ist maschinen- und cacheabhängig. Sie ist keine Zusage für CI
@@ -502,10 +502,10 @@ aus dem Coverage-Job der CI. Coverage zählt Statements, nicht Verhalten.
 
 | Kennzahl | Wert |
 |---|---|
-| Tests | **1.506 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
+| Tests | **1.512 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
 | Testdateien | 114 |
-| Statements gesamt (`orakel/` + `scripts/`) | 23.561 |
-| Coverage gesamt (Linux/CI) | **80,28 %** |
+| Statements gesamt (`orakel/` + `scripts/`) | 23.588 |
+| Coverage gesamt (Linux/CI) | **80,29 %** |
 | Coverage gesamt (Windows/lokal) | **80,33 %** |
 | Coverage der vier Kernmodule zusammen | **93,97 %** |
 | CI-Untergrenze Kern | 85 % |
@@ -515,6 +515,10 @@ Der Windows-Wert (80,33 %) stammt aus dem lokalen Lauf mit JUnit- und
 Coverage-Bericht, der Linux-Wert aus dem Coverage-Job der CI. Die kleine
 Differenz ist plattformbedingt und selbst ein Prüfpunkt; geprüft wird der
 zur Laufzeit passende Wert.
+Den Windows-Wert misst der Workflow `Windows-Messung` nach
+(wöchentlich und bei Änderungen an den Messdateien); dabei sind 0,1
+Prozentpunkte Abweichung erlaubt, weil der Runner einzelne Zeilen anders
+trifft als der lokale Rechner.
 
 Kernmodule im Einzelnen:
 
@@ -544,12 +548,12 @@ Niedrige Coverage außerhalb des Kerns (nur Dateien ab 40 Statements):
 | `scripts/gewinner_belastbarkeit.py` | 59,8 % | 266 | 107 |
 | `orakel/sekretariat.py` | 60,8 % | 457 | 179 |
 | `scripts/baue_review_paket.py` | 60,9 % | 777 | 304 |
-| `scripts/generiere_messzahlen.py` | 62,5 % | 453 | 170 |
+| `scripts/generiere_messzahlen.py` | 63,4 % | 476 | 174 |
 | `scripts/nexus_claim_baseline.py` | 67,2 % | 195 | 64 |
 | `orakel/web.py` | 71,3 % | 777 | 223 |
 | `orakel/__main__.py` | 72,7 % | 1183 | 323 |
+| `orakel/company/handlers.py` | 73,8 % | 252 | 66 |
 | `orakel/agents.py` | 74,3 % | 268 | 69 |
-| `orakel/company/handlers.py` | 74,6 % | 252 | 64 |
 | `scripts/soak_monitor.py` | 74,6 % | 276 | 70 |
 | `scripts/transport_client.py` | 76,7 % | 970 | 226 |
 | `orakel/spider.py` | 80,7 % | 384 | 74 |
@@ -593,9 +597,9 @@ Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
 
 | Kennzahl | Wert |
 |---|---|
-| Versionierte Dateien (Mess-Commit) | 450 |
-| Python-Dateien | 232 |
-| Python-Zeilen | 76.068 |
+| Versionierte Dateien (Mess-Commit) | 452 |
+| Python-Dateien | 233 |
+| Python-Zeilen | 76.170 |
 | Testdateien | 114 |
 | JavaScript-Dateien (`.js`) / ES-Module (`.mjs`) | 26 / 16 |
 | CSS / HTML | 10 / 11 (von den 11 HTML-Dateien sind 10 Test-Fixtures unter `tests/fixtures/crawler_site/`; Anwendungscode ist nur `orakel/web/static/index.html`) |
@@ -647,6 +651,9 @@ Längste Funktionen (nur `orakel/`):
 - CI-Jobs in `.github/workflows/tests.yml`: `pytest`, `architektur`, `doku`,
   `doku_drift`, `review_paket`, `docker`, `text250`, `widerspruch_e2e`, `touch`,
   `trade_panel`, `ruff`, `mypy`, `coverage` (plus `changes`).
+- Der Workflow `Windows-Messung` (`.github/workflows/windows-messung.yml`)
+  läuft wöchentlich und bei Änderungen an den Messdateien; er prüft den
+  Windows-Coverage-Wert und die Tabellen.
 - Der PR #310 hatte auf `4747a80` alle erforderlichen Check-Runs erfolgreich
   (25 Checks grün). Auf `main` @ `af08c7f` ist der Tests-Workflow erfolgreich
   (Lauf `46064791081`).
