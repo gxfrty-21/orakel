@@ -15,6 +15,7 @@ wird ihre Transaktion zurückgerollt; die Datenbank bleibt auf dem Stand davor.
 """
 from __future__ import annotations
 
+import logging
 import re
 import sqlite3
 from dataclasses import dataclass
@@ -22,8 +23,10 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Iterable
 
+LOGGER = logging.getLogger(__name__)
 MIGRATIONS_ORDNER = Path(__file__).resolve().parents[1] / "migrations"
 TABELLE = "schema_migrationen"
+BACKUPS_BEHALTEN = 1
 SCHEMA_TABELLE_SQL = f"""
 CREATE TABLE IF NOT EXISTS {TABELLE} (
     nummer INTEGER PRIMARY KEY,
@@ -129,6 +132,36 @@ def _altes_schema(datei: Path, anweisung: str, fehler: sqlite3.OperationalError,
     )
 
 
+def _backup_dateien(datei: Path) -> list[Path]:
+    """Migrations-Backups der Datenbank, neueste zuletzt."""
+    muster = re.compile(
+        rf"^{re.escape(datei.name)}\.vor-migration-\d{{8}}-\d{{6}}\.bak$"
+    )
+    if not datei.parent.is_dir():
+        return []
+    return sorted(
+        (pfad for pfad in datei.parent.iterdir()
+         if muster.fullmatch(pfad.name) and pfad.is_file()),
+        key=lambda pfad: pfad.name,
+    )
+
+
+def _raeume_backups(datei: Path) -> None:
+    """Behält die neuesten Migrations-Backups und entfernt ältere."""
+    backups = _backup_dateien(datei)
+    behalten = max(1, int(BACKUPS_BEHALTEN))
+    for alt in backups[:-behalten]:
+        try:
+            alt.unlink(missing_ok=True)
+            for neben in (Path(f"{alt}-wal"), Path(f"{alt}-shm")):
+                neben.unlink(missing_ok=True)
+        except OSError as fehler:
+            LOGGER.warning(
+                "Migrations-Backup %s konnte nicht entfernt werden: %s",
+                alt, fehler,
+            )
+
+
 def startmeldung(fehler: AltesSchemaFehler, datenbank: str | Path) -> str:
     """Startmeldung zu einem alten Bestand: eine Zeile je Punkt, ohne Stacktrace.
 
@@ -139,7 +172,7 @@ def startmeldung(fehler: AltesSchemaFehler, datenbank: str | Path) -> str:
     Datei, sonst der Befehl davor.
     """
     datei = Path(datenbank)
-    sicherungen = sorted(datei.parent.glob(f"{datei.name}.vor-migration-*.bak"))
+    sicherungen = _backup_dateien(datei)
     if sicherungen:
         sicherung = f"Sicherung vorhanden: {sicherungen[-1]}"
     else:
@@ -246,6 +279,7 @@ def anwenden(pfad: str | Path, *, ordner: Path | None = None, bis: int | None = 
                  if m.nummer not in stand and (bis is None or m.nummer <= bis)]
         sicherung = None
         if offen and bestand:
+            _raeume_backups(datei)
             sicherung = _sichere(datei, jetzt)
 
         angewendet_nummern: list[int] = []
@@ -265,6 +299,7 @@ def anwenden(pfad: str | Path, *, ordner: Path | None = None, bis: int | None = 
             c.execute(f"PRAGMA user_version = {neuer_stand}")
             c.commit()
 
+        _raeume_backups(datei)
         return {
             "angewendet": angewendet_nummern,
             "backup": str(sicherung) if sicherung else None,
@@ -295,6 +330,7 @@ def zurueckrollen(pfad: str | Path, *, bis: int = 0, ordner: Path | None = None,
     if not zurueck:
         return {"zurueckgerollt": [], "backup": None}
 
+    _raeume_backups(datei)
     sicherung = _sichere(datei, jetzt)
     c = _verbinde(datei)
     try:
@@ -304,4 +340,5 @@ def zurueckrollen(pfad: str | Path, *, bis: int = 0, ordner: Path | None = None,
             c.commit()
     finally:
         c.close()
+    _raeume_backups(datei)
     return {"zurueckgerollt": zurueck, "backup": str(sicherung)}

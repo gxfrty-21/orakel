@@ -52,9 +52,13 @@ setzt der Aufrufer vor der Transaktion.
    Spalten. Bestehende Zeilen bleiben dabei erhalten.
 3. Vor jedem Lauf, der auf einer bestehenden Datenbank tatsächlich etwas
    ändert, entsteht per SQLite-Online-Backup eine Sicherung
-   `<db>.vor-migration-JJJJMMTT-HHMMSS.bak` neben der Datenbank. Diese
-   Sicherungen bleiben lokal; `.gitignore` schliesst `*.vor-migration-*.bak*`
-   samt `-shm`/`-wal`-Begleitdateien aus.
+   `<db>.vor-migration-JJJJMMTT-HHMMSS.bak` neben der Datenbank. Von diesen
+   Sicherungen bleibt die neueste erhalten; ältere entfernt Orakel nach einem
+   erfolgreichen Migrations- oder Rückrolllauf automatisch (`BACKUPS_BEHALTEN`
+   in `orakel/kern/migrationen.py`, Standard 1). Überzählige Altbestände
+   werden vor einer neuen Sicherung reduziert; ein Löschfehler bricht den Lauf
+   nicht ab und wird als Warnung protokolliert. `.gitignore` schliesst
+   `*.vor-migration-*.bak*` samt `-shm`/`-wal`-Begleitdateien aus.
 4. Jede offene Migration wird ausgeführt und mit Nummer, Name und Zeitpunkt in
    `schema_migrationen` eingetragen. `PRAGMA user_version` spiegelt danach die
    höchste angewendete Nummer.
@@ -171,4 +175,6 @@ Betriebswege ab:
 - Downgrade entfernt Eintrag und Spalten, ohne die früheren Migrationen
   anzufassen,
 - Bestandsdatenbank ohne Historie wird durchmigriert: Zeilen bleiben,
-  fehlende Spalten kommen hinzu, und vorher entsteht eine Sicherung.
+  fehlende Spalten kommen hinzu, und vorher entsteht eine Sicherung,
+- ältere Migrations-Backups werden nach erfolgreichem Lauf auf die neueste
+  begrenzt; fremde Dateien und die aktuelle Datenbank bleiben unberührt.
