@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import sqlite3
+from datetime import datetime, timezone
 from pathlib import Path
 
 import pytest
@@ -399,3 +400,94 @@ def test_nachgezogenes_register_nimmt_einen_csv_import_auf(tmp_path):
 
     assert wiederholung.uebersprungen is True
     assert len(db.datenimporte()) == 1
+
+
+def test_alte_migrationsbackups_werden_auf_die_neueste_begrenzt(tmp_path):
+    pfad = tmp_path / "bestand.db"
+    migrationen.anwenden(pfad, bis=1)
+    alt = [
+        tmp_path / "bestand.db.vor-migration-20260101-010101.bak",
+        tmp_path / "bestand.db.vor-migration-20260102-010101.bak",
+    ]
+    neben = [Path(f"{alt[0]}-wal"), Path(f"{alt[0]}-shm")]
+    fremd = tmp_path / "bestand.db.vor-migration-notiz.bak"
+    for datei in (*alt, *neben, fremd):
+        datei.write_bytes(b"alt")
+    jetzt = datetime(2026, 12, 16, 12, 0, 0, tzinfo=timezone.utc)
+
+    ergebnis = migrationen.anwenden(pfad, bis=2, jetzt=jetzt)
+
+    neueste = Path(str(ergebnis["backup"]))
+    assert neueste.name == "bestand.db.vor-migration-20261216-120000.bak"
+    assert neueste.exists()
+    assert not any(datei.exists() for datei in (*alt, *neben))
+    assert fremd.exists() and pfad.exists()
+    assert migrationen.angewendet(pfad) == [1, 2]
+
+    # Auch ein Lauf ohne offene Migration räumt weitere Altbestände auf.
+    weiterer_alt = tmp_path / "bestand.db.vor-migration-20250101-000000.bak"
+    weiterer_alt.write_bytes(b"alt")
+    migrationen.anwenden(pfad, bis=2, jetzt=jetzt)
+    assert not weiterer_alt.exists()
+    assert neueste.exists() and fremd.exists()
+
+
+def test_rueckrollen_begrenzt_migrationsbackups_ebenfalls(tmp_path):
+    pfad = tmp_path / "zurueck.db"
+    migrationen.anwenden(pfad, bis=3)
+    alt = tmp_path / "zurueck.db.vor-migration-20260101-000000.bak"
+    alt.write_bytes(b"alt")
+    jetzt = datetime(2026, 12, 16, 13, 0, 0, tzinfo=timezone.utc)
+
+    ergebnis = migrationen.zurueckrollen(pfad, bis=2, jetzt=jetzt)
+
+    sicherung = Path(str(ergebnis["backup"]))
+    assert sicherung.name == "zurueck.db.vor-migration-20261216-130000.bak"
+    assert sicherung.exists()
+    assert not alt.exists()
+
+
+def test_fehlgeschlagene_migration_laesst_backups_stehen(tmp_path):
+    ordner = tmp_path / "migrationen"
+    ordner.mkdir()
+    (ordner / "0001_ok.sql").write_text(
+        "CREATE TABLE a (id INTEGER);\n", encoding="utf-8")
+    (ordner / "0002_kaputt.sql").write_text(
+        "CREATE TABLE b (id INTEGER);\nCREATE TABLE oops (;\n", encoding="utf-8")
+    pfad = tmp_path / "kaputt.db"
+    migrationen.anwenden(pfad, ordner=ordner, bis=1)
+    alt = tmp_path / "kaputt.db.vor-migration-20260101-000000.bak"
+    alt.write_bytes(b"alt")
+    jetzt = datetime(2026, 12, 16, 14, 0, 0, tzinfo=timezone.utc)
+
+    with pytest.raises(migrationen.MigrationsFehler, match="0002_kaputt.sql"):
+        migrationen.anwenden(pfad, ordner=ordner, jetzt=jetzt)
+
+    assert alt.exists()
+    assert (tmp_path / "kaputt.db.vor-migration-20261216-140000.bak").exists()
+    assert migrationen.angewendet(pfad) == [1]
+
+
+def test_loeschfehler_beim_aufraeumen_bricht_migration_nicht_ab(
+    tmp_path, monkeypatch, caplog,
+):
+    pfad = tmp_path / "bestand.db"
+    migrationen.anwenden(pfad, bis=1)
+    alt = tmp_path / "bestand.db.vor-migration-20250101-000000.bak"
+    alt.write_bytes(b"alt")
+    jetzt = datetime(2026, 12, 16, 15, 0, 0, tzinfo=timezone.utc)
+    original_unlink = Path.unlink
+
+    def blockiert(datei: Path, *args, **kwargs):
+        if datei == alt:
+            raise PermissionError("Test: gesperrt")
+        return original_unlink(datei, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "unlink", blockiert)
+
+    ergebnis = migrationen.anwenden(pfad, bis=2, jetzt=jetzt)
+
+    assert Path(str(ergebnis["backup"])).exists()
+    assert alt.exists()
+    assert migrationen.angewendet(pfad) == [1, 2]
+    assert any("konnte nicht entfernt werden" in r.message for r in caplog.records)
