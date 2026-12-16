@@ -515,7 +515,7 @@ aus dem Coverage-Job der CI. Coverage zählt Statements, nicht Verhalten.
 | Tests | **1.519 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
 | Testdateien | 114 |
 | Statements gesamt (`orakel/` + `scripts/`) | 23.632 |
-| Coverage gesamt (Linux/CI) | **80,29 %** |
+| Coverage gesamt (Linux/CI) | **80,32 %** |
 | Coverage gesamt (Windows/lokal) | **80,37 %** |
 | Coverage der vier Kernmodule zusammen | **93,97 %** |
 | CI-Untergrenze Kern | 85 % |
@@ -609,7 +609,7 @@ Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
 |---|---|
 | Versionierte Dateien (Mess-Commit) | 452 |
 | Python-Dateien | 233 |
-| Python-Zeilen | 76.464 |
+| Python-Zeilen | 76.470 |
 | Testdateien | 114 |
 | JavaScript-Dateien (`.js`) / ES-Module (`.mjs`) | 26 / 16 |
 | CSS / HTML | 10 / 11 (von den 11 HTML-Dateien sind 10 Test-Fixtures unter `tests/fixtures/crawler_site/`; Anwendungscode ist nur `orakel/web/static/index.html`) |

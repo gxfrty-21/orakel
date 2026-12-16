@@ -513,9 +513,15 @@ def test_csv_import_baut_datenakte_automatisch(
         for zeile in db.ereignisse()
     )
 
-    # Auch ein bereits gebuchter erneuter Import hält die Akte aktuell.
+    # Auch ein bereits gebuchter erneuter Import baut die Akte erneut.
+    vorher = sum(
+        "Datenakte EURUSD M15" in zeile["text"] for zeile in db.ereignisse()
+    )
     assert cli._importiere_csv(cfg, db, _csv_args(csv=[str(datei)])) == 0
     assert daten_gate(db, cfg, "EURUSD", "M15")["frei"] is True
+    assert sum(
+        "Datenakte EURUSD M15" in zeile["text"] for zeile in db.ereignisse()
+    ) == vorher + 1
 
 
 def test_csv_import_mit_qualitaetsfehler_sperrt_datenakte(

@@ -479,7 +479,7 @@ async def verarbeite_anfrage(request: Request, cfg: Config) -> JSONResponse:
             LOGGER.exception("Datenakte nach Transport-Import %s", fehler_id)
             warnungen.append(
                 "Datenakte konnte nicht automatisch aktualisiert werden; "
-                "das Paar bleibt bis zum manuellen Neuaufbau gesperrt."
+                "das Paar kann bis zum manuellen Neuaufbau gesperrt bleiben."
             )
             datenakte_antwort: dict[str, Any] = {
                 "status": "fehler",
