@@ -225,6 +225,14 @@ def test_gates_funktion_und_fehler(cfg: Config) -> None:
         ex.gates_aus_config({"validierung": {
             **cfg["validierung"], "neues_gate": "offen",
         }})
+    fest = ex.gates_aus_config({"validierung": {
+        **cfg["validierung"], "holdout_grenze": "2023-12-31",
+    }})
+    assert fest["holdout_grenze"] == "2023-12-31"
+    with pytest.raises(ValueError, match="holdout_grenze"):
+        ex.gates_aus_config({"validierung": {
+            **cfg["validierung"], "holdout_grenze": "31.12.2023",
+        }})
 
 
 def test_papier_schluessel_und_parameter_parser() -> None:
@@ -406,6 +414,20 @@ def test_geaenderte_config_gates_werden_erkannt(cfg: Config, db: Facts) -> None:
     assert bericht["gates_aktuell"] != eintrag["gates_hash"]
     assert bericht["zusammenfassung"]["gueltig"] == 0
     assert bericht["zusammenfassung"]["gesperrt"] == 1
+
+
+def test_feste_holdout_grenze_ist_teil_der_gates(cfg: Config, db: Facts) -> None:
+    fest = cfg.mit_holdout_grenze("2023-12-31")
+    eintrag = _registriere(db, fest)
+
+    assert eintrag["gates"]["holdout_grenze"] == "2023-12-31"
+    assert eintrag["gates_hash"] == ex.gates_hash(eintrag["gates"])
+    assert ex.bericht(db, fest)["experimente"][0]["status"] == "gueltig"
+
+    geaendert = fest.mit_holdout_grenze("2023-12-30")
+    zeile = ex.bericht(db, geaendert)["experimente"][0]
+    assert zeile["status"] == "gesperrt"
+    assert _codes(zeile) == {"gates_geaendert"}
 
 
 def test_manipulierte_gates_werden_erkannt(cfg: Config, db: Facts) -> None:

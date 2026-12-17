@@ -387,7 +387,7 @@ def analysiere_kandidat(
     seed: int,
 ) -> dict[str, Any]:
     """Rechnet einen Kandidaten im Holdout nach und vergleicht die Referenzen."""
-    auf = aufteilung(len(df), cfg)
+    auf = aufteilung(len(df), cfg, df["ts"])
     if auf is None:
         raise RuntimeError(f"Holdout für {kandidat['symbol']} nicht abgrenzbar")
     dev_n = auf[0]

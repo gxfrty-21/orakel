@@ -2,7 +2,10 @@
 
 Die Validierung ist rollierend:
 
-1. Die letzten ``holdout_anteil`` der Kerzen werden versiegelt.
+1. Die letzten ``holdout_anteil`` der Kerzen werden versiegelt. Ist in
+   ``[validierung]`` eine feste ``holdout_grenze`` (Datum ``JJJJ-MM-TT``, UTC)
+   gesetzt, ist alles bis einschliesslich diesem Tag Entwicklung und der
+   Holdout beginnt am Folgetag um 00:00 UTC.
 2. Im Entwicklungsteil werden mehrere aufeinanderfolgende Testfenster gebildet.
    Für jedes Fenster wird der Parameter **nur im davorliegenden Trainingsfenster**
    gewählt und danach im ungesehenen Testfenster geprüft.
@@ -20,7 +23,7 @@ import numpy as np
 import pandas as pd
 
 from .backtest import BacktestErgebnis, backtest
-from ..config import Config, RisikoGrenzen
+from ..config import Config, RisikoGrenzen, holdout_grenze_parsen
 from .metrics import kennzahlen, max_drawdown_pct
 from .strategies import Signalplan, Strategie, nachbarn
 
@@ -151,13 +154,48 @@ def _robustheit(
     return round(profitabel / len(liste), 2)
 
 
-def _aufteilung(n: int, v: dict[str, Any]) -> tuple[int, int, int, list[int]] | None:
-    """Liefert (Entwicklungslänge, Holdout-Länge, Trainingsfenster, Fenstergrenzen)."""
+def _feste_holdout_grenze(v: dict[str, Any]) -> pd.Timestamp | None:
+    """Erster Zeitpunkt des Holdouts bei fester Datumsgrenze (UTC)."""
+    tag = holdout_grenze_parsen(v.get("holdout_grenze"))
+    if tag is None:
+        return None
+    return pd.Timestamp(
+        year=tag.year, month=tag.month, day=tag.day, tz="UTC",
+    ) + pd.Timedelta(days=1)
+
+
+def _aufteilung(
+    n: int, v: dict[str, Any], ts: Any = None,
+) -> tuple[int, int, int, list[int]] | None:
+    """Liefert (Entwicklungslänge, Holdout-Länge, Trainingsfenster, Fenstergrenzen).
+
+    Ohne ``holdout_grenze`` werden die letzten ``holdout_anteil`` Kerzen
+    versiegelt. Mit fester Grenze entscheidet der Zeitstempel:
+    Entwicklung ist alles bis einschliesslich des Grenztags, der Holdout
+    beginnt am Folgetag um 00:00 UTC. ``ts`` muss dann ``n`` chronologische
+    Zeitstempel liefern; fehlende oder unsortierte Zeitstempel gelten als
+    nicht abgrenzbar.
+    """
     if n <= 0:
         return None
-    holdout_anteil = float(v.get("holdout_anteil", 0.15))
-    holdout_n = int(round(n * holdout_anteil))
-    dev_n = n - holdout_n
+    stichtag = _feste_holdout_grenze(v)
+    if stichtag is not None:
+        if ts is None:
+            return None
+        try:
+            zeit = pd.to_datetime(
+                pd.Series(ts).reset_index(drop=True), utc=True, errors="coerce",
+            )
+        except (TypeError, ValueError):
+            return None
+        if len(zeit) != n or bool(zeit.isna().any()) or not zeit.is_monotonic_increasing:
+            return None
+        dev_n = int((zeit < stichtag).sum())
+        holdout_n = n - dev_n
+    else:
+        holdout_anteil = float(v.get("holdout_anteil", 0.15))
+        holdout_n = int(round(n * holdout_anteil))
+        dev_n = n - holdout_n
     if holdout_n < 1 or dev_n < 1:
         return None
 
@@ -173,9 +211,11 @@ def _aufteilung(n: int, v: dict[str, Any]) -> tuple[int, int, int, list[int]] | 
     return dev_n, holdout_n, train_bars, grenzen
 
 
-def aufteilung(n: int, cfg: Config) -> tuple[int, int, int, list[int]] | None:
+def aufteilung(
+    n: int, cfg: Config, ts: Any = None,
+) -> tuple[int, int, int, list[int]] | None:
     """Öffentliche Fassung der Zeitaufteilung für Berichte und Tests."""
-    return _aufteilung(n, cfg["validierung"])
+    return _aufteilung(n, cfg["validierung"], ts)
 
 
 class Testfenster:
@@ -467,7 +507,7 @@ def beurteile_walk_forward(
         u.gruende.append(f"Nur {n} Kerzen — mindestens {cfg['daten']['min_kerzen']} nötig")
         return u
 
-    auf = _aufteilung(n, v)
+    auf = _aufteilung(n, v, df["ts"])
     if auf is None:
         u.urteil = "zu wenig Daten"
         u.gruende.append("Zu wenig Kerzen für Trainingsfenster, Walk-Forward und Holdout")
@@ -528,7 +568,7 @@ def _pruefe_holdout(
         u.gruende.append("Versiegelter Holdout: kein finaler Parameter vorhanden")
         return
 
-    auf = _aufteilung(len(df), v)
+    auf = _aufteilung(len(df), v, df["ts"])
     if auf is None:
         u.holdout = {"bestanden": False, "gruende": ["Holdout nicht abgrenzbar"]}
         u.holdout_bestanden = False

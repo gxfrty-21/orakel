@@ -193,7 +193,7 @@ def _kosten_stress(
     """
     if not u.parameter:
         return []
-    auf = aufteilung(len(df), cfg)
+    auf = aufteilung(len(df), cfg, df["ts"])
     if auf is None:
         return []
     dev_n, _, _, grenzen_idx = auf
@@ -270,7 +270,7 @@ def _eintrag(
     oeffnungen: dict[str, int] | None = None, fingerabdruck: str = "",
 ) -> dict[str, Any]:
     """Ein Kandidat mit Entwicklungs-, Walk-Forward- und Holdout-Zahlen."""
-    auf = aufteilung(len(df), cfg)
+    auf = aufteilung(len(df), cfg, df["ts"])
     dev_n = auf[0] if auf else len(df)
     wf_start = auf[3][0] if auf else 0
     kombinationen = len(strategie.grid)

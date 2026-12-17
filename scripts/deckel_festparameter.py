@@ -521,9 +521,9 @@ def main() -> int:
         symbol = quelle["symbol"]
         strategie = raster[quelle["strategie"]]
         df = daten[symbol]
-        dev_n, _, _, grenzen_idx = aufteilung(len(df), cfg_quelle)
+        dev_n, _, _, grenzen_idx = aufteilung(len(df), cfg_quelle, df["ts"])
         dev_n_vergleich, _, _, grenzen_idx_vergleich = aufteilung(
-            len(df), cfg_vergleich,
+            len(df), cfg_vergleich, df["ts"],
         )
         if (dev_n, grenzen_idx) != (dev_n_vergleich, grenzen_idx_vergleich):
             raise SystemExit(f"{symbol}: Fenstergrenzen hängen vom Deckel ab")

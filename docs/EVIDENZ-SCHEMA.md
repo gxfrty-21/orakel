@@ -622,9 +622,11 @@ Parameter-Hash. Bei der Registrierung werden eingefroren:
   `min_fold_profitabel`, `min_train_trades`, `min_walk_forward_trades`,
   `min_holdout_trades`, `monte_carlo_laeufe`, `zufallslaeufe`,
   `min_profit_factor`, `min_sharpe`, `max_drawdown_oos_pct`,
-  `min_robustheit`, `max_zufall_p`) und jeder weitere numerische Schlüssel
-  des Abschnitts. Fehlt eine Pflichtschwelle oder ist ein Wert keine endliche
-  Zahl, lehnt die Registrierung ab.
+  `min_robustheit`, `max_zufall_p`), jeder weitere numerische Schlüssel des
+  Abschnitts und die optionale feste Holdout-Grenze `holdout_grenze`
+  (Datum `JJJJ-MM-TT`, letzter Entwicklungstag UTC). Fehlt eine Pflichtschwelle
+  oder ist ein Wert weder eine endliche Zahl noch eine gültige Holdout-Grenze,
+  lehnt die Registrierung ab.
 - das Holdout-Budget.
 
 Tabelle `experimente`:
