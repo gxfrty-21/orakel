@@ -1199,6 +1199,10 @@
       "ziel": "dateien/scripts/text250-required-checks.json"
     },
     {
+      "quelle": "scripts/transport_alarm.py",
+      "ziel": "dateien/scripts/transport_alarm.py"
+    },
+    {
       "quelle": "scripts/transport_client.example.toml",
       "ziel": "dateien/scripts/transport_client.example.toml"
     },
@@ -1207,12 +1211,24 @@
       "ziel": "dateien/scripts/transport_client.py"
     },
     {
+      "quelle": "scripts/transport_nachholung.py",
+      "ziel": "dateien/scripts/transport_nachholung.py"
+    },
+    {
+      "quelle": "scripts/transport_nyse_kalender.py",
+      "ziel": "dateien/scripts/transport_nyse_kalender.py"
+    },
+    {
       "quelle": "scripts/vorschau.sh",
       "ziel": "dateien/scripts/vorschau.sh"
     },
     {
       "quelle": "scripts/widerspruch-api-pruefung.mjs",
       "ziel": "dateien/scripts/widerspruch-api-pruefung.mjs"
+    },
+    {
+      "quelle": "scripts/windows_transport_run.ps1",
+      "ziel": "dateien/scripts/windows_transport_run.ps1"
     },
     {
       "quelle": "scripts/windows_transport_task.ps1",
@@ -1681,6 +1697,10 @@
     {
       "quelle": "tests/test_transport.py",
       "ziel": "dateien/tests/test_transport.py"
+    },
+    {
+      "quelle": "tests/test_transport_betrieb.py",
+      "ziel": "dateien/tests/test_transport_betrieb.py"
     },
     {
       "quelle": "tests/test_transport_client.py",
