@@ -119,13 +119,14 @@ bleiben der manuelle Weg, wenn ein Schritt genauer untersucht werden soll.
    npx --yes @railway/cli@5.77.0 ssh --service orakel \
      --environment production -- \
      python /app/scripts/pruefe_backup.py \
-     --db /data/orakel.db --ordner /data/backups --tage 3 --wochen 0
+     --db /data/orakel.db --ordner /data/backups --tage 2 --wochen 0
    ```
 
    Erwartet: `Sicherung: /data/backups/orakel-<JJJJ-MM-TT>.db (... Bytes,
-   integrity ok)` und Exit-Code 0. `--tage 3 --wochen 0` begrenzt die
-   Aufbewahrung auf **drei Tagesstände ohne Wochenstand**: Das Trial-Volume
-   hat 433 MiB nutzbar und verlangt 256 MiB freien Puffer, mehr passt nicht.
+   integrity ok)` und Exit-Code 0. `--tage 2 --wochen 0` begrenzt die
+   Aufbewahrung auf **den heutigen Tagesstand und die zwei Tage davor** ohne
+   Wochenstand: Das Trial-Volume hat 433 MiB nutzbar und verlangt 192 MiB
+   freien Puffer, mehr passt nicht.
    Gelöscht wird erst nach erfolgreichem `integrity_check` und nur nach
    Dateialter; die frisch erzeugte Sicherung bleibt immer stehen. Der
    Vorstart reicht dieselben Grenzen durch, ein Tagesstand desselben Tages
@@ -155,7 +156,7 @@ bleiben der manuelle Weg, wenn ein Schritt genauer untersucht werden soll.
    ```
 
    Das Skript liest das neueste Backup über die Tiefen-Probe und prüft
-   Backup-Fenster (Alter ≤ 48 h), Speicherpuffer (> 256 MB),
+   Backup-Fenster (Alter ≤ 48 h), Speicherpuffer (> 192 MB),
    Windows-Update-Pause und Netzstrom des Messrechners. Exit-Code 0 bedeutet
    startklar; jeder `[OFFEN]`-Punkt muss vor dem Start behoben sein. Es startet
    keinen Lauf und verändert nichts. Nach einem frischen Backup liegt der
@@ -284,10 +285,10 @@ Alle Kriterien sind **harte Kriterien**. Ein einzelner Fehler führt zu
 | Backup-Restore | Backup vorhanden, `integrity_check` ok, Probe-Restore ok, Alter ≤ 48 h | Sicherung ist lesbar und aktuell |
 | DB-Grösse | < 512 MB | Produktives `max_db_mb`-Limit; zusätzlich werden Start, Ende und Delta berichtet |
 | Prozess-RSS | < 768 MB | Produktives `max_rss_mb`-Limit |
-| Freier Speicher | > 256 MB | Produktives `min_freier_speicher_mb`-Limit; die Frühwarnung bei 320 MB pausiert keine Jobs |
+| Freier Speicher | > 192 MB | Produktives `min_freier_speicher_mb`-Limit; die Frühwarnung bei 208 MB pausiert keine Jobs |
 
-Die Frühwarnung `warn_freier_speicher_mb` (Standard 320 MB) ist kein hartes
-Abbruchkriterium und kein Ressourcen-Skip: Sie pausiert keine Jobs und lässt
+Die Frühwarnung `warn_freier_speicher_mb` (Wert in `config.toml`: 208 MB) ist
+kein hartes Abbruchkriterium und kein Ressourcen-Skip: Sie pausiert keine Jobs und lässt
 die Abnahmekriterien unverändert. Fällt der freie Speicher in ihren Bereich,
 listet `scripts/soak_monitor.py` sie unter „Auffälligkeiten“ und
 `GET /api/betrieb` nennt den Grund. Für einen unauffälligen Soak sollte vor
@@ -304,7 +305,7 @@ ist angezeigt, wenn:
   dauerhaft fehlschlagen,
 - der deployte Commit während des Laufs wechselt,
 - die DB das 512-MB-Limit erreicht, der RSS das 768-MB-Limit überschreitet
-  oder der freie Speicher unter 256 MB fällt,
+  oder der freie Speicher unter 192 MB fällt,
 - Audit-Kette, Company-Queue oder Backup-Restore wiederholt fehlerhaft sind,
 - der Zielhost oder die Messstrecke nicht mehr verlässlich erreichbar ist.
 
