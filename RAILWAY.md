@@ -294,6 +294,11 @@ Railway-Deployment (`deployment_status: success`) und prüft die Produktion:
   keinen Token; `/api/health` ist ohne Login erreichbar.
 - Zusätzlich: `ok: true`, eine Artikelzahl über 0 (fängt ein leeres Volume ab)
   und `/` ohne Zugangsdaten muss `401` liefern.
+- Die in `/api/health` gemeldeten Speichergrenzen
+  (`betrieb.min_freier_speicher_mb` und `betrieb.warn_freier_speicher_mb`)
+  müssen zu den Werten passen, die der Workflow mit der Konfigurationslogik des
+  Dienstes aus `config.toml` des ausgecheckten Commits ableitet. So werden die
+  aktiven Schwellen (192/208 MB) nach jedem Deployment automatisch bestätigt.
 
 Der Lauf beantwortet damit die Frage „ist der Deploy wirklich durch?“. Er startet
 erst nach dem Deploy und blockiert deshalb nicht Railways „Wait for CI“. Bei

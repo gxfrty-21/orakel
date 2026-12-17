@@ -74,6 +74,30 @@ jobs:
               datei.write(f"agenten={agenten}\ncluster={cluster}\n")
           PY
 
+      # Die erwarteten Schwellen kommen aus derselben Konfigurationslogik wie im
+      # Dienst; /api/health meldet sie unter betrieb.min/warn_freier_speicher_mb.
+      - name: Erwartete Speichergrenzen aus config.toml ableiten
+        id: grenzen
+        run: |
+          python - <<'PY'
+          import os
+
+          from orakel.betrieb import BetriebsGrenzen
+          from orakel.config import load_config
+
+          grenzen = BetriebsGrenzen.aus_config(load_config("config.toml"))
+          print(
+              "Speichergrenzen: "
+              f"Minimum {grenzen.min_freier_speicher_mb:g} MB, "
+              f"Warnschwelle {grenzen.warn_freier_speicher_mb:g} MB"
+          )
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as datei:
+              datei.write(
+                  f"min_freier_speicher_mb={grenzen.min_freier_speicher_mb!r}\n"
+                  f"warn_freier_speicher_mb={grenzen.warn_freier_speicher_mb!r}\n"
+              )
+          PY
+
       - name: Warten, bis dieser Commit ausgeliefert wird
         run: |
           python - "$BASIS" "${{ steps.soll.outputs.sha }}" <<'PY'
@@ -104,10 +128,12 @@ jobs:
           raise SystemExit(1)
           PY
 
-      - name: Health, Schiffsdaten und Login prüfen
+      - name: Health, Schiffsdaten, Speichergrenzen und Login prüfen
         env:
           ERWARTETE_CLUSTER: ${{ steps.roster.outputs.cluster }}
           ERWARTETE_AGENTEN: ${{ steps.roster.outputs.agenten }}
+          ERWARTETE_MIN_SPEICHER: ${{ steps.grenzen.outputs.min_freier_speicher_mb }}
+          ERWARTETE_WARN_SPEICHER: ${{ steps.grenzen.outputs.warn_freier_speicher_mb }}
         run: |
           python - <<'PY'
           import json
@@ -115,6 +141,8 @@ jobs:
 
           erwartete_cluster = int(os.environ["ERWARTETE_CLUSTER"])
           erwartete_agenten = int(os.environ["ERWARTETE_AGENTEN"])
+          erwartete_min = float(os.environ["ERWARTETE_MIN_SPEICHER"])
+          erwartete_warn = float(os.environ["ERWARTETE_WARN_SPEICHER"])
 
           with open("health.json", encoding="utf-8") as datei:
               daten = json.load(datei)
@@ -139,9 +167,28 @@ jobs:
                   f"Unerwartete Agentenzahl: {agenten!r} "
                   f"(Roster erwartet {erwartete_agenten})"
               )
+
+          betrieb = daten.get("betrieb")
+          if not isinstance(betrieb, dict):
+              raise SystemExit(f"Health enthält keine Betriebsdaten: {betrieb!r}")
+
+          def pruefe_schwelle(feld, erwartet):
+              wert = betrieb.get(feld)
+              if (isinstance(wert, bool) or not isinstance(wert, (int, float))
+                      or float(wert) != erwartet):
+                  raise SystemExit(
+                      f"Unerwartete Speichergrenze {feld}: {wert!r} "
+                      f"(config.toml erwartet {erwartet:g} MB)"
+                  )
+              return float(wert)
+
+          minimum = pruefe_schwelle("min_freier_speicher_mb", erwartete_min)
+          warnung = pruefe_schwelle("warn_freier_speicher_mb", erwartete_warn)
           print(f"health ok=true, artikel={artikel}, commit={daten.get('commit')}, "
                 f"cluster={cluster}, agenten={agenten} "
-                f"(Roster: {erwartete_cluster}/{erwartete_agenten})")
+                f"(Roster: {erwartete_cluster}/{erwartete_agenten}), "
+                f"speichergrenzen={minimum:g}/{warnung:g} MB "
+                f"(config.toml: {erwartete_min:g}/{erwartete_warn:g} MB)")
           PY
           status=$(curl --silent --max-time 15 --output /dev/null \
             --write-out '%{http_code}' "$BASIS/")
