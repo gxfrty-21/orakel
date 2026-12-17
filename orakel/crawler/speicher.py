@@ -92,6 +92,26 @@ class Speicher:
             c.execute("UPDATE crawler_laeufe SET status = ?, zaehler = ?, beendet_am = ?"
                       " WHERE id = ?", (status, zaehler, jetzt() if beendet else None, lauf_id))
 
+    def laeufe_anzahl(self) -> int:
+        with self.db.conn() as c:
+            return int(c.execute("SELECT COUNT(*) FROM crawler_laeufe").fetchone()[0])
+
+    def laeufe_begrenzen(self, behalten: int) -> int:
+        """Löscht ältere Läufe samt Kinddaten und behält die neuesten ``behalten``.
+
+        Die Fremdschlüssel-Kaskaden sind nur mit ``PRAGMA foreign_keys = ON``
+        aktiv; die App-Verbindung setzt das nicht standardmäßig.
+        """
+        behalten = max(0, int(behalten))
+        with self.db.conn() as c:
+            c.execute("PRAGMA foreign_keys = ON")
+            zu_alt = [int(r["id"]) for r in c.execute(
+                "SELECT id FROM crawler_laeufe ORDER BY id DESC LIMIT -1 OFFSET ?",
+                (behalten,)).fetchall()]
+            for lauf_id in zu_alt:
+                c.execute("DELETE FROM crawler_laeufe WHERE id = ?", (lauf_id,))
+            return len(zu_alt)
+
     # ---------- Warteschlange ----------
     def einreihen(self, lauf_id: int, url: str, url_normal: str, host: str, tiefe: int,
                   umleitungen: int = 0, prioritaet: float = 0.0) -> tuple[int, bool]:

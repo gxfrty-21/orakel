@@ -10,6 +10,7 @@ from .routing import Regeln, regeln_aus_dict
 from .url import host_von, normalisiere
 
 KONTAKT_VARIABLE = "ORAKEL_CRAWLER_KONTAKT"
+MAX_LAEUFE_STANDARD = 3
 
 
 @dataclass(frozen=True, slots=True)
@@ -18,6 +19,7 @@ class Einstellungen:
     host_whitelist: tuple[str, ...]
     max_seiten: int = 50
     max_tiefe: int = 1
+    max_laeufe: int = MAX_LAEUFE_STANDARD
     zeitlimit_minuten: float = 20.0
     min_abstand_sekunden: float = 1.0
     timeout_sekunden: float = 10.0
@@ -58,10 +60,21 @@ def _textliste(werte: dict[str, Any], name: str) -> tuple[str, ...]:
     return tuple(x.strip() for x in liste)
 
 
+def _max_laeufe(werte: dict[str, Any]) -> int:
+    return int(_zahl(werte, "max_laeufe", MAX_LAEUFE_STANDARD, minimum=1, ganzzahl=True))
+
+
+def max_laeufe_aus_config(abschnitt: dict[str, Any] | None) -> int:
+    """Nur die Aufbewahrungsgrenze lesen, etwa beim Fortsetzen mit aktueller Konfiguration."""
+    return _max_laeufe(dict(abschnitt or {}))
+
+
 def pruefen(e: Einstellungen) -> Einstellungen:
     """Start-URLs müssen gültig sein und auf der Whitelist liegen."""
     if e.max_seiten < 1 or e.max_tiefe < 0:
         raise ValueError("crawler: max_seiten muss >= 1 und max_tiefe >= 0 sein")
+    if e.max_laeufe < 1:
+        raise ValueError("crawler: max_laeufe muss >= 1 sein")
     if not e.start_urls:
         raise ValueError("config.toml: [crawler] start_urls ist leer")
     if not e.host_whitelist:
@@ -87,6 +100,7 @@ def aus_config(abschnitt: dict[str, Any] | None) -> Einstellungen:
         host_whitelist=tuple(h for h in whitelist if h),
         max_seiten=int(_zahl(werte, "max_seiten", 50, minimum=1, ganzzahl=True)),
         max_tiefe=int(_zahl(werte, "max_tiefe", 1, minimum=0, ganzzahl=True)),
+        max_laeufe=_max_laeufe(werte),
         zeitlimit_minuten=_zahl(werte, "zeitlimit_minuten", 20.0, minimum=0.01),
         min_abstand_sekunden=_zahl(werte, "min_abstand_sekunden", 1.0, minimum=0.0),
         timeout_sekunden=_zahl(werte, "timeout_sekunden", 10.0, minimum=0.1),
