@@ -819,11 +819,11 @@ Drift und wird mit Datei und Zeile gemeldet.
 
 | Kennzahl | Wert |
 |---|---|
-| Tests | **1.531 bestanden** |
-| Python-Zeilen | 76.734 |
-| Statements gesamt (`orakel/` + `scripts/`) | 23.663 |
-| Coverage gesamt (Linux/CI) | **80,36 %** |
-| Coverage gesamt (Windows/lokal) | **80,41 %** |
+| Tests | **1.535 bestanden** |
+| Python-Zeilen | 76.908 |
+| Statements gesamt (`orakel/` + `scripts/`) | 23.706 |
+| Coverage gesamt (Linux/CI) | **80,38 %** |
+| Coverage gesamt (Windows/lokal) | **80,44 %** |
 | Coverage der vier Kernmodule zusammen | **93,97 %** |
 | Versionierte Dateien (Mess-Commit) | 452 |
 | Python-Dateien | 233 |
@@ -1602,7 +1602,19 @@ importieren (`.importlinter`).
 - **Fortsetzen**: Die Warteschlange liegt in SQLite (`crawler_seiten`,
   Migration 0009). Nach Abbruch, Budgetende oder Absturz macht
   `crawler fortsetzen` dort weiter, ohne fertige Seiten erneut zu holen.
-  Jede Anfrage steht in `crawler_abrufe`.
+  Jede Anfrage steht in `crawler_abrufe`. Der stündliche Takt setzt einen
+  offenen Lauf nach Zeitlimit oder Abbruch selbst fort (mit den gespeicherten
+  Einstellungen) und reiht dabei neue Spider-Artikel ein. Ein Lauf mit
+  `budget_erreicht` gilt als abgeschlossen: Ein neuer Lauf mit frischem
+  Seitenbudget beginnt, statt die grosse wartende Frontier eines alten Laufs
+  abzuarbeiten, die den Lauf stark vergrössern würde.
+- **Aufbewahrung**: `[crawler] max_laeufe` (Standard 3) begrenzt die
+  gespeicherten Läufe. Nach jedem Crawler-Lauf werden ältere Läufe samt
+  Seiten, Kanten, Texten, Zitaten, Entscheidungen, Freigaben, Abrufen und
+  Weiterleitungen gelöscht (Fremdschlüssel-Kaskade). So bleibt die Datenbank
+  im Dauerbetrieb stabil; die Daten der neuesten Läufe bleiben für
+  Netzansicht und Weiterleitung erhalten. Offene Freigaben älterer Läufe
+  werden mitgelöscht; für den Bedarf an älterer Historie `max_laeufe` erhöhen.
 - **Kontakt im User-Agent**: nur über die Umgebungsvariable
   `ORAKEL_CRAWLER_KONTAKT` (z. B. in der `.env`), nie im Repository.
 - **Extraktion** (Schritt 2, `orakel/crawler/extraktion.py`): Je Seite werden
@@ -1707,9 +1719,11 @@ importieren (`.importlinter`).
     ab den Start-URLs (Pressebereiche von SNB, Bundesbank, Fed, EZB, Bank of
     England, BLS; Wikipedia) und ab den neuen Spider-Artikeln auf
     Whitelist-Hosts; danach leitet er Entschiedenes weiter. `zeitlimit_minuten = 3`
-    hält den Takt kurz.
+    hält den Takt kurz. Die Aufbewahrungsgrenze aus dem Abschnitt
+    «Aufbewahrung» hält die Datenbank im Dauerbetrieb stabil.
   - Ein Mensch wird je Bezug nur einmal gefragt, auch über Läufe hinweg; eine
-    Seite geht erst mit geändertem Text erneut an die Abteilungen.
+    Seite geht erst mit geändertem Text erneut an die Abteilungen. Beides gilt
+    für die aufbewahrten Läufe; ältere löscht `max_laeufe` samt Freigaben.
   - Gemessen am 05.12.2026 (Windows, Probelauf mit 15 Seiten gegen die echten
     Start-URLs): 33 s, 0 Fehler, 2 Seiten weitergeleitet; 23 offene Freigaben
     im ersten, 0 im zweiten Lauf.

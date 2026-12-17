@@ -258,6 +258,7 @@ host_whitelist = ["snb.ch", "bundesbank.de", "federalreserve.gov", "ecb.europa.e
                   "en.wikipedia.org"]
 max_seiten = 60                     # Seitenbudget je Lauf
 max_tiefe = 1                       # 0 = nur Start-URLs, 1 = deren Links
+max_laeufe = 3                      # höchstens so viele Läufe aufbewahren; ältere löscht der Takt
 zeitlimit_minuten = 3               # kurz halten: der Dauerbetrieb läuft der Reihe nach
 min_abstand_sekunden = 2.0          # Mindestabstand je Host (Crawl-delay sticht, wenn grösser)
 timeout_sekunden = 10

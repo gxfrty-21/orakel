@@ -54,22 +54,37 @@ class Crawler:
 
     # ---------- Einstieg ----------
     def starten(self) -> Ergebnis:
-        lauf_id = self.speicher.lauf_anlegen(self.e.als_dict())
-        for url in self.e.start_urls:
-            ziel = abrufbar(url)
-            norm = normalisiere(url)
-            if ziel and norm:
-                self.speicher.einreihen(lauf_id, ziel, norm, host_von(ziel), 0, prioritaet=1.0)
-        return self._laufen(lauf_id)
+        # Die Aufbewahrungsgrenze ist Betriebsregel, nicht Teil des Laufzustands.
+        self.speicher.laeufe_begrenzen(max(1, self.e.max_laeufe - 1))
+        konfiguration = {k: v for k, v in self.e.als_dict().items() if k != "max_laeufe"}
+        lauf_id = self.speicher.lauf_anlegen(konfiguration)
+        self._start_urls_einreihen(lauf_id, self.e.start_urls)
+        try:
+            return self._laufen(lauf_id)
+        finally:
+            self.speicher.laeufe_begrenzen(self.e.max_laeufe)
 
-    def fortsetzen(self, lauf_id: int) -> Ergebnis:
+    def fortsetzen(self, lauf_id: int, *, start_urls: tuple[str, ...] = ()) -> Ergebnis:
+        """Setzt einen offenen Lauf fort; neue ``start_urls`` kommen in seine Warteschlange."""
         lauf = self.speicher.lauf(lauf_id)
         if lauf is None:
             raise ValueError(f"Crawler-Lauf {lauf_id} gibt es nicht")
         if lauf["status"] == "fertig":
             raise ValueError(f"Crawler-Lauf {lauf_id} ist bereits fertig")
-        self.speicher.leases_freigeben(lauf_id, self._uhr())
-        return self._laufen(lauf_id)
+        if start_urls:
+            self._start_urls_einreihen(lauf_id, start_urls)
+        try:
+            self.speicher.leases_freigeben(lauf_id, self._uhr())
+            return self._laufen(lauf_id)
+        finally:
+            self.speicher.laeufe_begrenzen(self.e.max_laeufe)
+
+    def _start_urls_einreihen(self, lauf_id: int, urls: tuple[str, ...]) -> None:
+        for url in urls:
+            ziel = abrufbar(url)
+            norm = normalisiere(url)
+            if ziel and norm:
+                self.speicher.einreihen(lauf_id, ziel, norm, host_von(ziel), 0, prioritaet=1.0)
 
     @staticmethod
     def einstellungen_des_laufs(db: Facts, lauf_id: int) -> Einstellungen:

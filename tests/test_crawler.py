@@ -464,12 +464,16 @@ def test_einstellungen_aus_config(monkeypatch):
                     "user_agent": "Bot/1"})
     assert e.host_whitelist == ("example.com",)
     assert e.user_agent == "Bot/1 (+kontakt@example.invalid)"
+    assert e.max_laeufe == 3
+    assert aus_config({"start_urls": ["https://www.example.com/a"],
+                       "host_whitelist": ["example.com"], "max_laeufe": 2}).max_laeufe == 2
     for falsch in (
         {"start_urls": [], "host_whitelist": ["a.example"]},
         {"start_urls": ["https://a.example/"], "host_whitelist": []},
         {"start_urls": ["https://b.example/"], "host_whitelist": ["a.example"]},
         {"start_urls": ["mailto:x@a.example"], "host_whitelist": ["a.example"]},
         {"start_urls": ["https://a.example/"], "host_whitelist": ["a.example"], "max_seiten": 0},
+        {"start_urls": ["https://a.example/"], "host_whitelist": ["a.example"], "max_laeufe": 0},
         {"start_urls": ["https://a.example/"], "host_whitelist": ["a.example"], "max_tiefe": 1.5},
         {"start_urls": ["https://a.example/"], "host_whitelist": ["a.example"], "timeout_sekunden": "x"},
         {"start_urls": "https://a.example/", "host_whitelist": ["a.example"]},
@@ -478,6 +482,32 @@ def test_einstellungen_aus_config(monkeypatch):
             aus_config(falsch)
     with pytest.raises(ValueError):
         e.mit(max_seiten=0)
+    with pytest.raises(ValueError):
+        e.mit(max_laeufe=0)
+
+
+def test_einstellungen_des_laufs_alter_lauf_ohne_max_laeufe(db):
+    lauf_id = Speicher(db).lauf_anlegen({
+        "start_urls": ["http://h.example/"], "host_whitelist": ["h.example"], "max_tiefe": 0})
+    assert Crawler.einstellungen_des_laufs(db, lauf_id).max_laeufe == 3
+
+
+def test_crawler_begrenzt_laeufe_auch_direkt(db):
+    url = "http://h.example/zins"
+    for _ in range(4):
+        holer = Ersatz({url: [Antwort(url, 200, None, inhaltstyp="text/html",
+                                         inhalt=b"<p>Leitzins</p>")]})
+        ergebnis = Crawler(einst(url, max_laeufe=2, max_tiefe=0), db, holer).starten()
+        assert ergebnis.status == "fertig"
+    with db.conn() as c:
+        ids = [int(r["id"]) for r in c.execute("SELECT id FROM crawler_laeufe ORDER BY id")]
+        assert len(ids) == 2, "auch ohne stündlichen Takt bleiben höchstens max_laeufe"
+        verwaist = c.execute("SELECT COUNT(*) FROM crawler_texte WHERE lauf_id NOT IN"
+                             " (SELECT id FROM crawler_laeufe)").fetchone()[0]
+        assert verwaist == 0
+        konfiguration = c.execute("SELECT konfiguration FROM crawler_laeufe WHERE id = ?",
+                                  (ids[-1],)).fetchone()[0]
+    assert "max_laeufe" not in konfiguration, "Aufbewahrung ist kein Laufzustand"
 
 
 def test_kommandozeile_start_und_stand(site, tmp_path, capsys):

@@ -854,7 +854,7 @@ def cmd_spider(args: argparse.Namespace) -> int:
 def cmd_crawler(args: argparse.Namespace) -> int:
     """Spider-Crawler: starten, fortsetzen, Stand zeigen, Freigaben beantworten,
     Entschiedenes an die Abteilungen weiterleiten."""
-    from .crawler.einstellungen import aus_config
+    from .crawler.einstellungen import aus_config, max_laeufe_aus_config
     from .crawler.lauf import Crawler
     from .crawler.speicher import Speicher
     from .crawler.weiterleitung import weiterleiten
@@ -933,7 +933,8 @@ def cmd_crawler(args: argparse.Namespace) -> int:
             if zeile is None:
                 print("Kein offener Crawler-Lauf zum Fortsetzen.")
                 return 1
-            einst = Crawler.einstellungen_des_laufs(db, int(zeile["id"]))
+            einst = Crawler.einstellungen_des_laufs(db, int(zeile["id"])).mit(
+                max_laeufe=max_laeufe_aus_config(cfg.abschnitt("crawler")))
             ergebnis = Crawler(einst, db, ereignis=melden).fortsetzen(int(zeile["id"]))
         else:
             abschnitt = dict(cfg.abschnitt("crawler") or {})

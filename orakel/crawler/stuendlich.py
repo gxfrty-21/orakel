@@ -18,12 +18,14 @@ from ..kern.db import Facts
 from .abruf import Abrufer
 from .einstellungen import aus_config
 from .lauf import Crawler
+from .speicher import Speicher
 from .url import abrufbar, host_von
 from .weiterleitung import weiterleiten
 
 ZUSTAND = "crawler_artikel_bis"
 MAX_ARTIKEL_START = 20
 ARTIKEL_FENSTER = 500
+NORMALE_ENDE = ("fertig", "budget_erreicht")
 
 
 def artikel_start_urls(db: Facts, erlaubt: Any, bis: int,
@@ -43,16 +45,39 @@ def artikel_start_urls(db: Facts, erlaubt: Any, bis: int,
 
 def stuendlicher_lauf(abschnitt: dict[str, Any], db: Facts,
                       abrufer: Abrufer | None = None) -> dict[str, Any]:
-    """Ein Crawler-Lauf mit festen und neuen Start-URLs, danach Weiterleitung."""
+    """Stündlicher Lauf mit festen und neuen Start-URLs, danach Weiterleitung.
+
+    Einen offenen Lauf nach Zeitlimit oder Abbruch setzt er mit seinen
+    gespeicherten Einstellungen fort; normale Läufe (``fertig`` oder
+    ``budget_erreicht``) werden nicht erneut aufgerollt, sondern ein neuer
+    begrenzter Lauf gestartet. Danach werden ältere Läufe gelöscht, sodass
+    höchstens ``max_laeufe`` aufbewahrt bleiben.
+    """
     einst = aus_config(abschnitt)
     bis = int(db.zustand(ZUSTAND, 0) or 0)
     extra, hoechste = artikel_start_urls(db, einst.host_erlaubt, bis)
-    start = tuple(dict.fromkeys([*einst.start_urls, *extra]))
-    ergebnis = Crawler(einst.mit(start_urls=start), db, abrufer).starten()
+    speicher = Speicher(db)
+    letzter = speicher.letzter_lauf()
+    vorher = speicher.laeufe_anzahl()
+    if letzter is not None and letzter["status"] not in NORMALE_ENDE:
+        lauf_id = int(letzter["id"])
+        lauf_einst = Crawler.einstellungen_des_laufs(db, lauf_id).mit(
+            max_laeufe=einst.max_laeufe)
+        ergebnis = Crawler(lauf_einst, db, abrufer).fortsetzen(
+            lauf_id, start_urls=tuple(extra))
+        fortgesetzt = True
+        start_urls = len(extra)
+    else:
+        start = tuple(dict.fromkeys([*einst.start_urls, *extra]))
+        ergebnis = Crawler(einst.mit(start_urls=start), db, abrufer).starten()
+        fortgesetzt = False
+        start_urls = len(start)
     db.zustand_setzen(ZUSTAND, hoechste)
     weiter = weiterleiten(db, ergebnis.lauf_id)
+    entfernt = max(0, vorher + (0 if fortgesetzt else 1) - speicher.laeufe_anzahl())
     z = ergebnis.zaehler
     return {"lauf_id": ergebnis.lauf_id, "status": ergebnis.status,
-            "start_urls": len(start), "aus_artikeln": len(extra),
+            "start_urls": start_urls, "aus_artikeln": len(extra),
+            "fortgesetzt": fortgesetzt, "entfernte_laeufe": entfernt,
             "abgerufen": z.get("abgerufen", 0), "fehler": z.get("fehler", 0),
             "weitergeleitet": weiter["seiten"], "kennungen": weiter["kennungen"]}
