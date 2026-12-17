@@ -515,7 +515,7 @@ aus dem Coverage-Job der CI. Coverage zählt Statements, nicht Verhalten.
 | Tests | **1.586 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
 | Testdateien | 116 |
 | Statements gesamt (`orakel/` + `scripts/`) | 24.666 |
-| Coverage gesamt (Linux/CI) | **80,43 %** |
+| Coverage gesamt (Linux/CI) | **80,47 %** |
 | Coverage gesamt (Windows/lokal) | **80,51 %** |
 | Coverage der vier Kernmodule zusammen | **93,97 %** |
 | CI-Untergrenze Kern | 85 % |
@@ -672,10 +672,10 @@ Längste Funktionen (nur `orakel/`):
   im jeweiligen Pull Request.
 - Offene GitHub-Issues: **eines** (#383, Stand 10.12.2026).
 - Der Mess-Commit ist `84bb2e7` (Stufe-1-Änderungen). Die Tabellen in
-  Abschnitt 4 messen diesen Commit unter Windows lokal; der Linux-Wert
-  stammt aus dem letzten CI-Lauf und wird im nächsten Coverage-Job für
-  diesen Commit geprüft. Der frühere Mess-Commit `67153fb` liegt auf
-  `main`, `f3298d4` auf dem Branch `feature/trade-panel-verlauf`.
+  Abschnitt 4 messen diesen Commit: der Windows-Wert stammt aus dem
+  lokalen Lauf, der Linux-Wert aus dem Coverage-Job der CI. Der frühere
+  Mess-Commit `67153fb` liegt auf `main`, `f3298d4` auf dem Branch
+  `feature/trade-panel-verlauf`.
 
 ## 5. Was belastbar abgesichert ist
 
