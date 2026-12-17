@@ -1,12 +1,14 @@
 # Umgebungsvariablen
 
-**Stand:** 10. Dezember 2026. Diese Tabelle sammelt die Variablen, die der
+**Stand:** 17. Dezember 2026. Diese Tabelle sammelt die Variablen, die der
 Code, der Container und die Betriebsdateien lesen. `scripts/pruefe_doku_drift.py`
 prüft, dass jede im Code verwendete `ORAKEL_*`-Variable hier dokumentiert ist
 und dass die Dokumentation keine erfundene Variable nennt.
 
 | Variable | Bedeutung |
 |---|---|
+| `ORAKEL_ALARM_HINWEIS` | `0` schaltet den Windows-Balloon-Hinweis des Transport-Alarms ab; Standard ist an. |
+| `ORAKEL_ALARM_WEBHOOK_URL` | Optionale HTTPS-Webhook-URL für den Transport-Alarm; gilt als Secret, nur in der Benutzerumgebung und wird nie geloggt. |
 | `ORAKEL_AUTH_USER` | Benutzer für HTTP Basic; muss zusammen mit `ORAKEL_AUTH_PASS` gesetzt sein. |
 | `ORAKEL_AUTH_PASS` | Passwort für HTTP Basic; ohne beide Werte ist nur Loopback erlaubt. |
 | `ORAKEL_ALLOW_NO_AUTH` | Historische Altlast: Der Wert `1` hebt die Loopback-Sperre nicht auf; der Containerstart lehnt ihn bei externem Bind ab. |

@@ -27,9 +27,14 @@ Dieses Dokument beschreibt nur die Windows-Inbetriebnahme.
 |---|---|
 | `scripts/transport_client.py` | eigenständiger Client, ein Lauf mit `--once` |
 | `scripts/transport_client.example.toml` | Beispielkonfiguration ohne Secrets |
-| `scripts/windows_transport_task.ps1` | Installer/Deinstaller des Tasks |
+| `scripts/transport_alarm.py` | Fehleralarm, optionaler Webhook und Wächterprüfung |
+| `scripts/transport_nachholung.py` | manuelle Nachholung eines verpassten Tagesblocks mit Manifest |
+| `scripts/transport_nyse_kalender.py` | Abgleich des US500-Kalenders mit der offiziellen NYSE-Seite |
+| `scripts/windows_transport_run.ps1` | Task-Runner: Clientlauf, Alarmierung, Exit-Code |
+| `scripts/windows_transport_task.ps1` | Installer/Deinstaller von Transport- und Wächtertask |
 | `tests/test_transport_client.py` | Export-, HTTP- und Retry-Tests |
 | `tests/test_transport_client_state.py` | Fail-closed- und Neustarttests |
+| `tests/test_transport_betrieb.py` | Alarm-, Wächter- und Nachholtests |
 
 ## Konfiguration
 
@@ -58,6 +63,7 @@ US500 = { M15 = 70 }
 # Optional: Frühschluss-Kalender je Symbol (Datum in Serverzeit).
 [export.fruehschluss.US500]
 "2026-12-24" = { schluss = "21:00" }
+"2026-12-25" = { schluss = "21:00" }
 "2027-01-01" = { schluss = "21:00" }
 "2027-01-18" = { schluss = "21:00" }
 "2027-02-15" = { schluss = "21:00" }
@@ -124,6 +130,27 @@ Regeln:
   Zustandsreset ergänzen. `tests/test_transport_client.py` prüft, dass der
   Kalenderblock hier und in der Beispielkonfiguration gleich bleibt.
 
+### NYSE-Kalender abgleichen
+
+`scripts/transport_nyse_kalender.py` ruft die offizielle NYSE-Seite zu
+Feiertagen und Handelszeiten ab und vergleicht die dort genannten Termine ab
+einem Stichtag mit `[export.fruehschluss.US500]`. Fehlende oder zusätzliche
+Termine werden gemeldet; die Konfiguration wird nicht automatisch geändert.
+Verglichen wird nur das Datum, nicht der brokerspezifische `schluss` oder
+`mindest_kerzen`. Frühere Termine als der Stichtag bleiben aussen vor.
+
+```powershell
+.\venv\Scripts\python.exe scripts\transport_nyse_kalender.py `
+    --config "$env:LOCALAPPDATA\Orakel\Transport\transport.toml"
+```
+
+Standardstichtag ist das heutige Datum in der Serverzeitzone; für eine
+historische Prüfung `--ab-datum YYYY-MM-DD` angeben. Exit-Code `0` bedeutet
+Übereinstimmung, `1` meldet Abweichungen und `2` bedeutet Abruf-, Parser- oder
+Konfigurationsfehler. Nach der jährlichen NYSE-Ankündigung oder vor einem
+Frühschluss den Abgleich ausführen und gemeldete Termine manuell in die
+Konfiguration übernehmen.
+
 ## Einrichtung
 
 1. Im venv `MetaTrader5` installieren (nur Windows, 64-Bit):
@@ -158,7 +185,7 @@ Regeln:
 5. Vor dem Scheduler einen manuellen Lauf mit `--once` ausführen und Log sowie
    `status.json` prüfen. Der Server-Bootstrap muss bereits gesetzt sein.
 
-6. Task zunächst mit `-WhatIf` planen, dann registrieren:
+6. Task und Wächter zunächst mit `-WhatIf` planen, dann registrieren:
 
    ```powershell
    .\scripts\windows_transport_task.ps1 -Config "$env:LOCALAPPDATA\Orakel\Transport\transport.toml" `
@@ -174,7 +201,7 @@ Regeln:
    `-ServerZeitzone` muss zu `server_zeitzone` in der TOML passen; der Installer
    liest die TOML nicht.
 
-7. Task entfernen:
+7. Task und Wächter entfernen:
 
    ```powershell
    .\scripts\windows_transport_task.ps1 -Remove
@@ -182,34 +209,108 @@ Regeln:
 
 ## Task-Scheduler
 
-Der Installer registriert:
+Der Installer registriert zwei Tasks im angemeldeten Benutzerkonto:
 
-- einen täglichen Trigger zu `-UploadStart`, umgerechnet in lokale
-  Windows-Zeit (Hauptlauf, Standard `00:15` Serverzeit),
-- zusätzliche tägliche Trigger zu `-EarlyUploadStarts` (Standard `17:15` und
-  `23:15` Serverzeit), damit Frühschluss-Blöcke noch innerhalb der 4-Stunden-
-  Frischegrenze ankommen; `-EarlyUploadStarts @()` deaktiviert sie,
+- den Transporttask mit einem täglichen Trigger zu `-UploadStart`, umgerechnet
+  in lokale Windows-Zeit (Hauptlauf, Standard `00:15` Serverzeit), und
+- zusätzlichen täglichen Triggern zu `-EarlyUploadStarts` (Standard `13:15`,
+  `17:15` und `23:15` Serverzeit), damit Frühschluss-Blöcke noch innerhalb der
+  4-Stunden-Frischegrenze ankommen; `-EarlyUploadStarts @()` deaktiviert sie,
+  eine eigene Liste ersetzt die Standardzeiten vollständig,
+- den Wächtertask mit einem täglichen Trigger je Uploadzeit plus
+  `-WatchdogDelayMinutes` (Standard 60 Minuten): mit den Standardzeiten also
+  `01:15`, `14:15`, `18:15` und `00:15` Serverzeit. Jeder Wächterlauf prüft
+  den zuletzt vor mindestens 15 Minuten fälligen Upload aus der an ihn
+  übergebenen Zeitliste; dadurch überschneidet sich der Wächter um `00:15`
+  nicht mit dem gleichzeitig startenden Hauptlauf.
+
+Der Transporttask startet nicht mehr direkt den Client, sondern
+`windows_transport_run.ps1`. Der Runner führt `transport_client.py --once` aus
+und übergibt den Exit-Code an `transport_alarm.py`; der ursprüngliche Exit-Code
+bleibt das Ergebnis des Tasks. Beide Tasks haben:
+
 - `StartWhenAvailable` für einen verpassten Lauf nach Login oder Boot,
+- `WakeToRun`, damit Windows den Rechner aus Standby oder Ruhezustand weckt,
+  wenn Hardware und Energierichtlinie Weckzeitgeber zulassen,
 - `MultipleInstances = IgnoreNew`,
 - ein Ausführungslimit von 15 Minuten,
 - höchstens zwei native Neustarts im Abstand von 30 Minuten,
 - Start auch im Akkubetrieb; ein Wechsel auf Akku stoppt den Lauf nicht.
 
-Der Task läuft nur bei angemeldetem Benutzer. Ist das Konto abgemeldet, läuft
-nichts; `StartWhenAvailable` holt den Lauf nach dem nächsten Login nach, sofern
-der Block noch frisch ist. Ein gesperrter Desktop ist zulässig. Auto-Login ist
-optional und nur mit BitLocker/TPM und kontrolliertem physischem Zugang sinnvoll.
+### Schlaf, Ruhezustand und Abmeldung
 
-Abdeckungsgrenze der Trigger: Ein Lauf um `17:15` erfasst nur Blöcke, deren
-letzte Kerze nach `13:15` Serverzeit liegt; `23:15` erfasst nur Kerzen nach
-`19:15`, der Hauptlauf `00:15` nur nach `20:15` des Vortags. Ein noch früherer
-Schluss oder ein verpasster Lauf kann die 4-Stunden-Frischegrenze daher nicht
-mehr einhalten. Für solche Fälle sind weitere Triggerzeiten oder ein angepasster
-Laufzeitplan nötig; die Frischeprüfung wird dafür nicht gelockert.
+- Ein gesperrter Desktop ist zulässig; der Benutzer muss angemeldet bleiben.
+- Im Standby oder Ruhezustand weckt `WakeToRun` den Rechner zum Trigger, sofern
+  das Mainboard/BIOS Weckzeitgeber erlaubt und in den Windows-Energieoptionen
+  „Wecker zulassen“ aktiv ist. Vor der Inbetriebnahme prüfen:
+
+  ```powershell
+  powercfg /devicequery wake_armed
+  powercfg /waketimers
+  powercfg /query SCHEME_CURRENT SUB_SLEEP RTCWAKE
+  ```
+
+  Erscheint kein weckfähiges Gerät, kann der Rechner nicht aufgeweckt werden.
+  In der `RTCWAKE`-Abfrage müssen sowohl die Wechselstrom- als auch die
+  Gleichstromeinstellung auf `0x00000001` (Aktivieren) stehen. Steht
+  Gleichstrom auf `0x00000000`, wacht ein Laptop im Akkubetrieb trotz
+  `WakeToRun` und `-AllowStartIfOnBatteries` nicht aus dem Schlaf; dann den
+  Laptop nachts am Netz lassen oder die Einstellung in den erweiterten
+  Energieoptionen ändern. Nach dem Aufwachen braucht das Netz manchmal einige
+  Sekunden; die zwei Task-Neustarts im Abstand von 30 Minuten und der Alarm
+  decken das ab.
+- Ein vollständig heruntergefahrener Rechner wird nicht aufgeweckt. Verpasste
+  Läufe holt `StartWhenAvailable` erst beim nächsten Login nach; das reicht
+  wegen der 4-Stunden-Frischegrenze meist nicht für den Hauptlauf.
+- Bei abgemeldetem Konto laufen Transport- und Wächtertask nicht, weil MT5
+  eine angemeldete Desktop-Sitzung braucht. `StartWhenAvailable` startet beide
+  beim nächsten Login nach; der Wächter meldet dann den ausgebliebenen Lauf.
+  Für die nächtliche Abdeckung muss das Task-Konto angemeldet bleiben.
+- Auto-Login ist optional und nur mit BitLocker/TPM und kontrolliertem
+  physischem Zugang sinnvoll; es ist nicht Teil des Installers.
+
+Abdeckungsgrenze der Trigger: Ein Lauf um `13:15` erfasst nur Blöcke, deren
+letzte Kerze nach `09:15` Serverzeit liegt; `17:15` nur nach `13:15`; `23:15`
+nur nach `19:15`; der Hauptlauf `00:15` nur nach `20:15` des Vortags. Ein noch
+früherer Schluss oder ein verpasster Lauf kann die 4-Stunden-Frischegrenze
+daher nicht mehr einhalten. Für solche Fälle sind weitere Triggerzeiten über
+`-EarlyUploadStarts` oder ein angepasster Laufzeitplan nötig; die
+Frischeprüfung wird dafür nicht gelockert.
 
 Der Client schläft nie über Minuten und plant keine eigenen Retry-Timer. Die
 HTTP-Ebene hat höchstens zwei Versuche pro Lauf; die Scheduler-Ebene höchstens
 zwei folgenlose Restarts. Jeder Versuch sendet denselben Hash.
+
+## Fehleralarm und Wächter
+
+Jeder Exit-Code ungleich `0` erzeugt über `transport_alarm.py` einen Alarm:
+
+- `logs/alarms.jsonl` erhält eine Zeile je Alarm, `alarm.json` den letzten Stand,
+- auf Windows erscheint zusätzlich ein Balloon-Hinweis (`ORAKEL_ALARM_HINWEIS=0`
+  schaltet ihn ab),
+- optional wird ein Webhook per HTTPS aufgerufen, wenn die
+  Benutzerumgebungsvariable `ORAKEL_ALARM_WEBHOOK_URL` gesetzt ist. Die URL gilt
+  als Secret und wird nie in TOML, Task-Argumente, Repo, Status oder Logs
+  geschrieben. Ungeschützte HTTP-Ziele ausser `127.0.0.1`/`::1` werden
+  abgelehnt; der HTTP-Status wird nur als Zahl vermerkt.
+
+Der Wächtertask prüft nach jedem erwarteten Upload, ob `status.json` nach dem
+zuletzt fälligen Lauf aus `-UploadStart` und `-EarlyUploadStarts` aktualisiert
+wurde und ob der Status `erfolg` ist. Fehlt der Lauf oder endet er ohne Erfolg,
+schreibt er einen Alarm mit Grund `lauf_ausgeblieben` oder `kein_erfolg`. Ein
+`lauf_bereits_aktiv`-Eintrag im Transportlog nach der erwarteten Zeit gilt als
+laufender Vorgang und nicht als Ausfall. Der Wächter liest nur `status.json`
+und das Transportlog und löst keinen Upload aus; Frische- und
+Mindestkerzenprüfung bleiben unverändert. Ist die Konfiguration selbst
+unlesbar, schreibt der Alarm einen Fallback-Eintrag unter
+`%LOCALAPPDATA%\Orakel\Transport`, damit der Fehler nicht in einer versteckten
+Task stumm bleibt. Eine manuelle Prüfung ist möglich mit:
+
+```powershell
+.\venv\Scripts\python.exe scripts\transport_alarm.py `
+    --config "$env:LOCALAPPDATA\Orakel\Transport\transport.toml" --watchdog `
+    --erwartet-serverzeit "00:15,13:15,17:15,23:15"
+```
 
 ## Zustand und Fail-closed
 
@@ -305,8 +406,11 @@ und nennt eine Warnung, bis `orakel datenakte` den Stand nachzieht.
 ```powershell
 Get-ScheduledTask -TaskName "Orakel Transport"
 Get-ScheduledTaskInfo -TaskName "Orakel Transport"
+Get-ScheduledTask -TaskName "Orakel Transport Wächter"
 Get-Content "$env:LOCALAPPDATA\Orakel\Transport\status.json"
+Get-Content "$env:LOCALAPPDATA\Orakel\Transport\alarm.json"
 Get-Content "$env:LOCALAPPDATA\Orakel\Transport\logs\transport.jsonl" -Tail 50
+Get-Content "$env:LOCALAPPDATA\Orakel\Transport\logs\alarms.jsonl" -Tail 20
 ```
 
 ## Mischbetrieb mit dem CSV-Import
@@ -338,6 +442,71 @@ Versatz (`server_versatz_stunden`) stammen. Ein zweiter Feed liefert
 abweichende Zeitstempel und Preise; der zuletzt importierte Wert gewinnt, und
 die Sprungprüfung kann den Transport blockieren.
 
+## Kontrollierte Nachholung verpasster Blöcke
+
+Ein verpasster Tagesblock wird nicht automatisch nachgeholt. Für einen
+ausdrücklich freigegebenen Einzelfall gibt es das manuelle Skript
+`scripts/transport_nachholung.py`:
+
+1. Vor der Nachholung im Server-Ledger prüfen, ob der Tag schon gebucht ist.
+2. Auf dem Windows-Rechner mit laufendem MT5 den Tag exportieren und
+   bestätigen:
+
+   ```powershell
+   .\venv\Scripts\python.exe scripts\transport_nachholung.py `
+       --config "$env:LOCALAPPDATA\Orakel\Transport\transport.toml" `
+       --datum "2026-12-16" `
+       --grund "Task wegen Abmeldung ausgeblieben, Ledger geprüft" `
+       --bestaetigen
+   ```
+
+   Ohne `--bestaetigen`, mit leerem `--grund`, mit heutigem oder zukünftigem
+   Datum oder bei bereits vorhandenem Zielordner bricht das Skript ab. Es
+   exportiert alle konfigurierten Symbole und Zeitrahmen über dieselben
+   MT5-Funktionen wie der Client und prüft jeden Block mit denselben
+   Tagesregeln (Datum, OHLC, Mindestkerzen inklusive Frühschluss-Minimum).
+   Die Frischeprüfung wird nicht angewendet; der Export ist ausdrücklich
+   historisch. Der Clientzustand, `staging/`, `sent/`, der HTTP-Endpunkt und
+   der Transport-Token bleiben unberührt.
+
+   Ergebnis ist ein getrennter Ordner
+   `%LOCALAPPDATA%\Orakel\Transport\nachholung\YYYYMMDD` mit einer CSV je
+   Symbol/Zeitrahmen und `manifest.json`. Das Manifest nennt Datum, Grund,
+   Bestätigung, Erstellzeit, Config-Hash, Kerzenzahl, ersten und letzten
+   Zeitstempel, Mindestkerzen, SHA-256, den Arbeitsordner und die Argumente für
+   den bestehenden Server-CLI-Import. Es wird erst geschrieben, wenn alle
+   Blöcke geprüft sind.
+
+3. Ordner auf den Server übertragen und dort mit dem bestehenden CLI ohne
+   `--frisch` importieren. Beispiel für Railway:
+
+   ```powershell
+   railway volume files upload "$env:LOCALAPPDATA\Orakel\Transport\nachholung\20261216" /nachholung/20261216
+   ```
+
+   ```bash
+   railway ssh -- sh -c 'cd /app && ORAKEL_DB_PFAD=/data/orakel.db python -m orakel daten \
+     --csv /data/nachholung/20261216/EURUSD_M15_20261216.csv \
+           /data/nachholung/20261216/US500_M15_20261216.csv \
+     --server-zeitzone Europe/Athens'
+   ```
+
+   Die Dateiliste und die Zeitzonenargumente stehen im Manifest unter
+   `cli_import.argumente`; `--frisch` darf nicht ergänzt werden. Der Import
+   nutzt den vorhandenen CLI-Importpfad, bucht die SHA-256 in `datenimporte`
+   und baut die Datenakte neu. Ein zweiter Lauf mit demselben SHA-256 wird als
+   bereits importiert übersprungen.
+
+4. Nach dem Import Ledger und Datenakte prüfen (`datenimporte`, `orakel
+   datenakte`), Ergebnis und Manifest aufbewahren. Der Ordner `nachholung/`
+   liegt ausserhalb von `sent/` und wird von der automatischen Aufbewahrung
+   nicht gelöscht.
+
+Die Nachholung ersetzt keinen automatischen Lauf und lockert keine
+Serverprüfung für den HTTPS-Endpunkt. Sie ist nur für vollständige
+Tagesblöcke gedacht, die nachweislich nicht gebucht sind; unvollständige
+Blöcke oder fehlende Symbole brechen ab.
+
 ## Grenzen
 
 - Die automatisierte Prüfung deckt den Client mit Fake-MT5 und injiziertem
@@ -346,8 +515,12 @@ die Sprungprüfung kann den Transport blockieren.
   eine manuelle Windows-Abnahme. Verfahren und Abbruchkriterien stehen in der
   [Abnahme-Checkliste für PR #302](ABNAHME-PR-302.md).
 - Ein verpasster Tag kann nach Ablauf der Frischegrenze nicht als neuer
-  Delta-Upload nachgeholt werden. Exakt gebuchte Altblöcke nur im Rahmen der
-  serverseitigen Ledger-Reparatur wieder einspielen.
+  Delta-Upload nachgeholt werden. Für einen vollständigen, nachweislich nicht
+  gebuchten Tagesblock gibt es die manuelle Nachholung über den getrennten
+  Ordner und den bestehenden Server-CLI-Import ohne `--frisch` (siehe oben);
+  automatische Trigger und der HTTPS-Endpunkt bleiben unverändert streng.
+  Exakt gebuchte Altblöcke nur im Rahmen der serverseitigen
+  Ledger-Reparatur wieder einspielen.
 - Frühschluss-Tage müssen im lokalen `fruehschluss`-Kalender stehen; der Client
   errät sie nicht aus fehlenden Kerzen. Fehlt ein Termin, greift für diesen Tag
   die normale Frischeprüfung. Der Kalender ist jährlich bzw. nach Ankündigung

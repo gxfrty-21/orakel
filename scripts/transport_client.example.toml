@@ -30,6 +30,7 @@ US500 = { M15 = 70 }
 # mindest_kerzen ist je Datum optional und nennt den Mindestwert je Zeitrahmen.
 [export.fruehschluss.US500]
 "2026-12-24" = { schluss = "21:00" }
+"2026-12-25" = { schluss = "21:00" }
 "2027-01-01" = { schluss = "21:00" }
 "2027-01-18" = { schluss = "21:00" }
 "2027-02-15" = { schluss = "21:00" }
