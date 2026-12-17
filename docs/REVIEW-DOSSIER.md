@@ -496,7 +496,7 @@ Details: [ARCHITEKTUR-KERN.md](ARCHITEKTUR-KERN.md).
 | Python | 3.12.10 im lokalen `.venv` |
 | CPUs | 14 |
 | Messzeitpunkt | 17.12.2026, Windows lokal; Linux aus dem Coverage-Job der CI |
-| Suite | 1.535 Tests, 453,56 s Wanduhrzeit (Lauf mit Coverage) |
+| Suite | 1.536 Tests, 453,56 s Wanduhrzeit (Lauf mit Coverage) |
 | Datenbank | SQLite, WAL, ein schreibender Prozess |
 
 Die Laufzeit ist maschinen- und cacheabhängig. Sie ist keine Zusage für CI
@@ -512,10 +512,10 @@ aus dem Coverage-Job der CI. Coverage zählt Statements, nicht Verhalten.
 
 | Kennzahl | Wert |
 |---|---|
-| Tests | **1.535 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
+| Tests | **1.536 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
 | Testdateien | 114 |
-| Statements gesamt (`orakel/` + `scripts/`) | 23.706 |
-| Coverage gesamt (Linux/CI) | **80,38 %** |
+| Statements gesamt (`orakel/` + `scripts/`) | 23.707 |
+| Coverage gesamt (Linux/CI) | **80,39 %** |
 | Coverage gesamt (Windows/lokal) | **80,44 %** |
 | Coverage der vier Kernmodule zusammen | **93,97 %** |
 | CI-Untergrenze Kern | 85 % |
@@ -609,7 +609,7 @@ Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
 |---|---|
 | Versionierte Dateien (Mess-Commit) | 452 |
 | Python-Dateien | 233 |
-| Python-Zeilen | 76.908 |
+| Python-Zeilen | 76.926 |
 | Testdateien | 114 |
 | JavaScript-Dateien (`.js`) / ES-Module (`.mjs`) | 26 / 16 |
 | CSS / HTML | 10 / 11 (von den 11 HTML-Dateien sind 10 Test-Fixtures unter `tests/fixtures/crawler_site/`; Anwendungscode ist nur `orakel/web/static/index.html`) |
@@ -634,7 +634,7 @@ Größte Python-Dateien:
 | `scripts/strategiensatz_pruefung.py` | 1.027 |
 | `tests/test_schattenbuch.py` | 959 |
 | `orakel/company/learning.py` | 907 |
-| `orakel/betrieb.py` | 902 |
+| `orakel/betrieb.py` | 906 |
 | `tests/test_company.py` | 828 |
 | `scripts/pruefe_doku.py` | 803 |
 | `orakel/strategiebericht.py` | 794 |
