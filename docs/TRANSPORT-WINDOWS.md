@@ -29,6 +29,7 @@ Dieses Dokument beschreibt nur die Windows-Inbetriebnahme.
 | `scripts/transport_client.example.toml` | Beispielkonfiguration ohne Secrets |
 | `scripts/transport_alarm.py` | Fehleralarm, optionaler Webhook und Wächterprüfung |
 | `scripts/transport_nachholung.py` | manuelle Nachholung eines verpassten Tagesblocks mit Manifest |
+| `scripts/transport_nyse_kalender.py` | Abgleich des US500-Kalenders mit der offiziellen NYSE-Seite |
 | `scripts/windows_transport_run.ps1` | Task-Runner: Clientlauf, Alarmierung, Exit-Code |
 | `scripts/windows_transport_task.ps1` | Installer/Deinstaller von Transport- und Wächtertask |
 | `tests/test_transport_client.py` | Export-, HTTP- und Retry-Tests |
@@ -62,6 +63,7 @@ US500 = { M15 = 70 }
 # Optional: Frühschluss-Kalender je Symbol (Datum in Serverzeit).
 [export.fruehschluss.US500]
 "2026-12-24" = { schluss = "21:00" }
+"2026-12-25" = { schluss = "21:00" }
 "2027-01-01" = { schluss = "21:00" }
 "2027-01-18" = { schluss = "21:00" }
 "2027-02-15" = { schluss = "21:00" }
@@ -127,6 +129,27 @@ Regeln:
   des Konfigurationsfingerabdrucks; neue Termine lassen sich ohne
   Zustandsreset ergänzen. `tests/test_transport_client.py` prüft, dass der
   Kalenderblock hier und in der Beispielkonfiguration gleich bleibt.
+
+### NYSE-Kalender abgleichen
+
+`scripts/transport_nyse_kalender.py` ruft die offizielle NYSE-Seite zu
+Feiertagen und Handelszeiten ab und vergleicht die dort genannten Termine ab
+einem Stichtag mit `[export.fruehschluss.US500]`. Fehlende oder zusätzliche
+Termine werden gemeldet; die Konfiguration wird nicht automatisch geändert.
+Verglichen wird nur das Datum, nicht der brokerspezifische `schluss` oder
+`mindest_kerzen`. Frühere Termine als der Stichtag bleiben aussen vor.
+
+```powershell
+.\venv\Scripts\python.exe scripts\transport_nyse_kalender.py `
+    --config "$env:LOCALAPPDATA\Orakel\Transport\transport.toml"
+```
+
+Standardstichtag ist das heutige Datum in der Serverzeitzone; für eine
+historische Prüfung `--ab-datum YYYY-MM-DD` angeben. Exit-Code `0` bedeutet
+Übereinstimmung, `1` meldet Abweichungen und `2` bedeutet Abruf-, Parser- oder
+Konfigurationsfehler. Nach der jährlichen NYSE-Ankündigung oder vor einem
+Frühschluss den Abgleich ausführen und gemeldete Termine manuell in die
+Konfiguration übernehmen.
 
 ## Einrichtung
 

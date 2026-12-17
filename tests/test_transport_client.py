@@ -685,8 +685,9 @@ def test_beispiel_und_doku_haben_denselben_fruehschluss_kalender():
     assert (aus_doku["export"]["min_kerzen_pro_symbol"]
             == beispiel["export"]["min_kerzen_pro_symbol"])
     kalender = beispiel["export"]["fruehschluss"]["US500"]
-    assert len(kalender) == 23
+    assert len(kalender) == 24
     assert kalender["2026-12-24"] == {"schluss": "21:00"}
+    assert kalender["2026-12-25"] == {"schluss": "21:00"}
     assert kalender["2028-04-14"] == {
         "schluss": "17:00", "mindest_kerzen": {"M15": 60},
     }

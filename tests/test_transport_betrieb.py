@@ -75,10 +75,47 @@ class FakeMT5:
         self.beendet = True
 
 
-def _konfiguration(tmp_path: Path, zone: str = "UTC") -> Path:
+def _nyse_modul():
+    name = "transport_nyse_kalender_betrieb_test"
+    if name in sys.modules:
+        return sys.modules[name]
+    spec = importlib.util.spec_from_file_location(
+        name, ROOT / "scripts" / "transport_nyse_kalender.py"
+    )
+    assert spec is not None and spec.loader is not None
+    modul = importlib.util.module_from_spec(spec)
+    sys.modules[name] = modul
+    spec.loader.exec_module(modul)
+    return modul
+
+
+NYSE_HTML = """
+<html><body>
+<table>
+<tr><th>Holiday1</th><th>2026</th><th>2027</th><th>2028</th></tr>
+<tr><td>New Year’s Day</td><td>Thursday, January 1</td><td>Friday, January 1</td><td>—2</td></tr>
+<tr><td>Martin Luther King, Jr. Day</td><td>Monday, January 19</td><td>Monday, January 18</td><td>Monday, January 17</td></tr>
+<tr><td>Good Friday</td><td>Friday, April 3</td><td>Friday, March 263</td><td>Friday, April 143</td></tr>
+<tr><td>Juneteenth National Independence Day</td><td>Friday, June 19</td><td>Friday, June 184 (observed)</td><td>Monday, June 19</td></tr>
+<tr><td>Independence Day</td><td>Friday, July 3 (observed)</td><td>Monday, July 5 (observed)</td><td>Tuesday, July 45</td></tr>
+<tr><td>Thanksgiving Day</td><td>Thursday, November 266</td><td>Thursday, November 256</td><td>Thursday, November 236</td></tr>
+<tr><td>Christmas Day</td><td>Friday, December 257</td><td>Friday, December 248 (observed)</td><td>Monday, December 25</td></tr>
+</table>
+<p>***** Each market will close early at 1:00 p.m. (1:15 p.m. for eligible options) on Monday, July 3, 2028. NYSE American Equities late trading sessions will close at 5:00 p.m.</p>
+<p>****** Each market will close early at 1:00 p.m. (1:15 p.m. for eligible options) on Friday, November 27, 2026, November 26, 2027, and November 24, 2028, respectively (the day after Thanksgiving).</p>
+<p>******* Each market will close early at 1:00 p.m. (1:15 p.m. for eligible options) on Thursday, December 24, 2026.</p>
+</body></html>
+"""
+
+
+def _konfiguration(tmp_path: Path, zone: str = "UTC",
+                   symbole: list[str] | None = None) -> Path:
+    if symbole is None:
+        symbole = ["EURUSD"]
+    symbole_text = ", ".join(f'"{symbol}"' for symbol in symbole)
     pfad = tmp_path / "transport.toml"
     pfad.write_text(
-        f'''\n[endpoint]\nurl = "https://orakel.example/api/daten/import"\nkey_id = "windows-1"\ntoken_env = "ORAKEL_TRANSPORT_TOKEN"\ntimeout_sekunden = 5\n\n[export]\nsymbole = ["EURUSD"]\nzeitrahmen = ["M15"]\nserver_zeitzone = "{zone}"\nmin_kerzen_pro_tag = {{ M15 = 90 }}\nmax_alter_stunden = {{ M15 = 4 }}\nlookback_tage = 10\n\n[state]\npfad = "{(tmp_path / 'state').as_posix()}"\n\n[retry]\nhttp_versuche = 2\nbasis_sekunden = 0\njitter_sekunden = 0\n''',
+        f'''\n[endpoint]\nurl = "https://orakel.example/api/daten/import"\nkey_id = "windows-1"\ntoken_env = "ORAKEL_TRANSPORT_TOKEN"\ntimeout_sekunden = 5\n\n[export]\nsymbole = [{symbole_text}]\nzeitrahmen = ["M15"]\nserver_zeitzone = "{zone}"\nmin_kerzen_pro_tag = {{ M15 = 90 }}\nmax_alter_stunden = {{ M15 = 4 }}\nlookback_tage = 10\n\n[state]\npfad = "{(tmp_path / 'state').as_posix()}"\n\n[retry]\nhttp_versuche = 2\nbasis_sekunden = 0\njitter_sekunden = 0\n''',
         encoding="utf-8",
     )
     return pfad
@@ -311,3 +348,57 @@ def test_nachholung_verweigert_vorhandenen_ordner_und_unvollstaendigen_block(tmp
     with pytest.raises(nach.NachholFehler):
         nach.nachholen(cfg, tag, "Test", jetzt=jetzt, mt5=zweiter)
     assert zweiter.abrufe == 0
+
+
+def test_nyse_parser_erkennt_tabellendaten_mit_fussnoten_und_fruehschluesse():
+    nyse = _nyse_modul()
+    termine = nyse.parse_nyse_seite(NYSE_HTML)
+
+    assert date(2028, 1, 1) not in termine
+    assert "feiertag" in termine[date(2027, 3, 26)]
+    assert "feiertag" in termine[date(2027, 6, 18)]
+    assert "feiertag" in termine[date(2027, 7, 5)]
+    assert "feiertag" in termine[date(2027, 11, 25)]
+    assert "feiertag" in termine[date(2027, 12, 24)]
+    for tag in (date(2026, 11, 27), date(2027, 11, 26), date(2028, 11, 24),
+                date(2026, 12, 24), date(2028, 7, 3)):
+        assert "fruehschluss" in termine[tag]
+    assert date(2028, 7, 4) in termine
+    assert date(2028, 12, 25) in termine
+
+
+def test_nyse_vergleich_meldet_fehlende_und_zusaetzliche_termine():
+    nyse = _nyse_modul()
+    termine = nyse.parse_nyse_seite(NYSE_HTML)
+    ab = date(2026, 12, 17)
+    kalender = {
+        tag.isoformat(): {"schluss": "21:00"}
+        for tag in termine if tag >= ab and tag != date(2028, 12, 25)
+    }
+    kalender["2027-12-31"] = {"schluss": "21:00"}
+    kalender["2026-11-27"] = {"schluss": "21:00"}
+
+    ergebnis = nyse.vergleiche_kalender(termine, kalender, ab)
+
+    assert ergebnis["geprueft"] == len([tag for tag in termine if tag >= ab])
+    assert ergebnis["fehlend"] == ["2028-12-25"]
+    assert ergebnis["zusaetzlich"] == ["2027-12-31"]
+
+
+def test_nyse_main_vergleicht_kalender_aus_konfiguration(tmp_path, monkeypatch):
+    nyse = _nyse_modul()
+    termin = nyse.parse_nyse_seite(NYSE_HTML)
+    cfg_pfad = _konfiguration(tmp_path, symbole=["EURUSD", "US500"])
+    inhalt = cfg_pfad.read_text(encoding="utf-8")
+    zeilen = [f'"{tag.isoformat()}" = {{ schluss = "21:00" }}'
+              for tag in sorted(termin) if tag >= date(2026, 12, 17)]
+    cfg_pfad.write_text(
+        inhalt + "\n[export.fruehschluss.US500]\n" + "\n".join(zeilen) + "\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(nyse, "hole_seite", lambda: NYSE_HTML)
+
+    assert nyse.main(["--config", str(cfg_pfad), "--ab-datum", "2026-12-17"]) == 0
+
+    monkeypatch.setattr(nyse, "hole_seite", lambda: "<html><body>leer</body></html>")
+    assert nyse.main(["--config", str(cfg_pfad), "--ab-datum", "2026-12-17"]) == 2
