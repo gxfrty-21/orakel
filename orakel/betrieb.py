@@ -118,21 +118,33 @@ def ressourcen_snapshot(db: Facts) -> dict[str, Any]:
 
 @dataclass(frozen=True, slots=True)
 class BetriebsGrenzen:
-    """Harte Betriebsgrenzen. 0 bedeutet: diese Grenze ist absichtlich zu."""
+    """Harte Betriebsgrenzen und weiche Warnschwellen.
+
+    0 bedeutet: diese Grenze oder Warnung ist absichtlich aus.
+    """
 
     max_db_mb: float
     max_rss_mb: float
     min_freier_speicher_mb: float
+    warn_freier_speicher_mb: float
     max_takt_sekunden: float
     max_laeufe: int
 
     @classmethod
     def aus_config(cls, cfg: Config) -> "BetriebsGrenzen":
         b = cfg.abschnitt("betrieb")
+        minimum = _float(b.get("min_freier_speicher_mb"), 256.0)
+        standard_warnung = max(320.0, minimum + 64.0) if minimum > 0 else 320.0
+        warnung = _float(b.get("warn_freier_speicher_mb"), standard_warnung)
+        if warnung > 0 and minimum > 0 and warnung <= minimum:
+            raise ValueError(
+                "config.toml: [betrieb] warn_freier_speicher_mb muss größer "
+                "als min_freier_speicher_mb sein oder 0 zum Ausschalten")
         return cls(
             max_db_mb=_float(b.get("max_db_mb"), 512.0),
             max_rss_mb=_float(b.get("max_rss_mb"), 768.0),
-            min_freier_speicher_mb=_float(b.get("min_freier_speicher_mb"), 256.0),
+            min_freier_speicher_mb=minimum,
+            warn_freier_speicher_mb=warnung,
             max_takt_sekunden=_float(b.get("max_takt_sekunden"), 240.0),
             max_laeufe=_int(b.get("max_laeufe"), 1000, 100),
         )
@@ -142,6 +154,7 @@ class BetriebsGrenzen:
             "max_db_mb": self.max_db_mb,
             "max_rss_mb": self.max_rss_mb,
             "min_freier_speicher_mb": self.min_freier_speicher_mb,
+            "warn_freier_speicher_mb": self.warn_freier_speicher_mb,
             "max_takt_sekunden": self.max_takt_sekunden,
             "max_laeufe": self.max_laeufe,
         }
@@ -719,6 +732,16 @@ class Betrieb:
             warnungen.append({"stufe": "fehler", "job": "ressourcen",
                               "text": (f"Nur {frei:.1f} MB freier Speicher; Limit "
                                        f"{self.grenzen.min_freier_speicher_mb:g} MB.")})
+        elif (self.grenzen.warn_freier_speicher_mb > 0 and frei is not None
+                and frei <= self.grenzen.warn_freier_speicher_mb):
+            pause = (f", Pause-Limit {self.grenzen.min_freier_speicher_mb:g} MB"
+                     if self.grenzen.min_freier_speicher_mb > 0 else "")
+            warnungen.append({
+                "stufe": "warnung", "job": "ressourcen",
+                "text": (f"Nur {frei:.1f} MB freier Speicher auf dem Daten-Volume; "
+                         f"Warnschwelle {self.grenzen.warn_freier_speicher_mb:g} MB"
+                         f"{pause}."),
+            })
 
         if letzter is None:
             takt_zustand = "aus"
@@ -862,6 +885,7 @@ def betrieb_health(cfg: Config, db: Facts,
         "hinweise": sum(1 for w in warnungen if w.get("stufe") == "info"),
         "db_mb": daten["ressourcen"]["db_mb"],
         "rss_mb": daten["ressourcen"].get("rss_mb"),
+        "freier_speicher_mb": daten["ressourcen"].get("freier_speicher_mb"),
         # Vorwarnung vor der 4-h-Sperre; die Frischeprüfung bleibt unverändert.
         "daten_vorwarnung": daten["daten_vorwarnung"],
         # Kompakt für den offenen Health-Check; die vollen Details stehen

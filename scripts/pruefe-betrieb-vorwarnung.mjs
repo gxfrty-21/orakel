@@ -27,7 +27,9 @@ globalThis.fetch = async () => ({
     ok: true,
     takt: {status: 'laeuft', letzter: null, dauer_ms: 0},
     jobs: [],
-    ressourcen: {db_mb: 1, limits: {max_db_mb: 512}},
+    ressourcen: {db_mb: 1, freier_speicher_mb: 350,
+      limits: {max_db_mb: 512, min_freier_speicher_mb: 256,
+               warn_freier_speicher_mb: 320}},
     statistik: {gesamt: 0, fehler: 0, uebersprungen: 0},
     letzte_laeufe: [],
     warnungen: [],
@@ -55,6 +57,8 @@ try {
   assert.match(hinweise, /EURUSD M15/, 'Reihe fehlt in der Vorwarnung');
   assert.match(hinweise, /2[.,]5 h alt/, 'Alter fehlt in der Vorwarnung');
   assert.match(hinweise, /Sperre bei 4 h/, 'Sperre fehlt in der Vorwarnung');
+  const ressourcen = elemente.get('#betriebRes').innerHTML;
+  assert.match(ressourcen, /Warnung 320 MB/, 'Speicherwarnschwelle fehlt in den Ressourcen');
 
   globalThis.fetch = async () => ({
     ok: true,

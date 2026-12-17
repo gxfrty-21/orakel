@@ -37,6 +37,9 @@ bezeichnet deshalb Zugriffsklassen, keine Rechte-Stufen:
   innerhalb der Frischegrenze liegt; die Sperre ab vier Stunden bleibt
   unverändert. Dieselbe Vorwarnung zeigt die Betriebsseite (`#/betrieb`) im
   Hinweisbereich; `GET /api/betrieb` liefert sie als `daten_vorwarnung`.
+  Eine knappe Speicherwarnung für das Daten-Volume steht als Eintrag in
+  `betrieb.warnungen` (Text unter `GET /api/betrieb`, Zähler unter `/api/health`);
+  `betrieb.freier_speicher_mb` nennt den gemessenen freien Speicher.
 - `betrieb.latenz` nennt je Stufe (`artikel_abruf`, `intel_weiterleitung`,
   `paper_entscheidung`, `paper_order`) die Anzahl sowie `p50_ms` und
   `p95_ms`. Dieselben Stufen und die vollständigen Ketten stehen unter

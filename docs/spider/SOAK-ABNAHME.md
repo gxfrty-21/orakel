@@ -1,6 +1,6 @@
 # 24-Stunden-Soak – Abnahmekriterien und Bericht
 
-**Stand:** 2. Dezember 2026
+**Stand:** 2. Dezember 2026 (Speicherwarnung ergänzt am 16. Dezember 2026)
 **Geltung:** Dauerbetrieb der Orakel-Engine
 **Werkzeuge:** `scripts/soak_monitor.py`, `scripts/soak_abnahme.py`,
 `scripts/soak_auto_abnahme.py`, `scripts/soak_startklar.py`,
@@ -284,7 +284,15 @@ Alle Kriterien sind **harte Kriterien**. Ein einzelner Fehler führt zu
 | Backup-Restore | Backup vorhanden, `integrity_check` ok, Probe-Restore ok, Alter ≤ 48 h | Sicherung ist lesbar und aktuell |
 | DB-Grösse | < 512 MB | Produktives `max_db_mb`-Limit; zusätzlich werden Start, Ende und Delta berichtet |
 | Prozess-RSS | < 768 MB | Produktives `max_rss_mb`-Limit |
-| Freier Speicher | > 256 MB | Produktives `min_freier_speicher_mb`-Limit |
+| Freier Speicher | > 256 MB | Produktives `min_freier_speicher_mb`-Limit; die Frühwarnung bei 320 MB pausiert keine Jobs |
+
+Die Frühwarnung `warn_freier_speicher_mb` (Standard 320 MB) ist kein hartes
+Abbruchkriterium und kein Ressourcen-Skip: Sie pausiert keine Jobs und lässt
+die Abnahmekriterien unverändert. Fällt der freie Speicher in ihren Bereich,
+listet `scripts/soak_monitor.py` sie unter „Auffälligkeiten“ und
+`GET /api/betrieb` nennt den Grund. Für einen unauffälligen Soak sollte vor
+dem Start genug Platz für Backups geschaffen werden, zum Beispiel durch
+Entfernen alter Migrations-Backups.
 
 ### 3.2 Abbruchkriterien
 
