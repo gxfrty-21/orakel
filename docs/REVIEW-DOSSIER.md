@@ -496,7 +496,7 @@ Details: [ARCHITEKTUR-KERN.md](ARCHITEKTUR-KERN.md).
 | Python | 3.12.10 im lokalen `.venv` |
 | CPUs | 14 |
 | Messzeitpunkt | 17.12.2026, Windows lokal; Linux aus dem Coverage-Job der CI |
-| Suite | 1.536 Tests, 453,56 s Wanduhrzeit (Lauf mit Coverage) |
+| Suite | 1.549 Tests, 437,84 s Wanduhrzeit (Lauf mit Coverage) |
 | Datenbank | SQLite, WAL, ein schreibender Prozess |
 
 Die Laufzeit ist maschinen- und cacheabhängig. Sie ist keine Zusage für CI
@@ -512,16 +512,16 @@ aus dem Coverage-Job der CI. Coverage zählt Statements, nicht Verhalten.
 
 | Kennzahl | Wert |
 |---|---|
-| Tests | **1.536 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
+| Tests | **1.549 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
 | Testdateien | 114 |
-| Statements gesamt (`orakel/` + `scripts/`) | 23.707 |
-| Coverage gesamt (Linux/CI) | **80,39 %** |
-| Coverage gesamt (Windows/lokal) | **80,44 %** |
+| Statements gesamt (`orakel/` + `scripts/`) | 23.812 |
+| Coverage gesamt (Linux/CI) | **80,51 %** |
+| Coverage gesamt (Windows/lokal) | **80,55 %** |
 | Coverage der vier Kernmodule zusammen | **93,97 %** |
 | CI-Untergrenze Kern | 85 % |
 | Skip-/Xfail-Marker in Tests | 0 |
 
-Der Windows-Wert (80,44 %) stammt aus dem lokalen Lauf mit JUnit- und
+Der Windows-Wert (80,55 %) stammt aus dem lokalen Lauf mit JUnit- und
 Coverage-Bericht, der Linux-Wert aus dem Coverage-Job der CI. Die kleine
 Differenz ist plattformbedingt und selbst ein Prüfpunkt; geprüft wird der
 zur Laufzeit passende Wert.
@@ -562,10 +562,10 @@ Niedrige Coverage außerhalb des Kerns (nur Dateien ab 40 Statements):
 | `scripts/nexus_claim_baseline.py` | 67,2 % | 195 | 64 |
 | `orakel/web.py` | 71,3 % | 777 | 223 |
 | `orakel/__main__.py` | 73,2 % | 1197 | 321 |
+| `orakel/company/handlers.py` | 73,8 % | 252 | 66 |
 | `orakel/agents.py` | 74,3 % | 268 | 69 |
-| `orakel/company/handlers.py` | 74,6 % | 252 | 64 |
 | `scripts/soak_monitor.py` | 74,6 % | 276 | 70 |
-| `scripts/transport_client.py` | 76,7 % | 970 | 226 |
+| `scripts/transport_client.py` | 79,7 % | 1075 | 218 |
 | `orakel/spider.py` | 80,7 % | 384 | 74 |
 | `scripts/pruefe_doku_drift.py` | 84,8 % | 395 | 60 |
 
@@ -609,7 +609,7 @@ Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
 |---|---|
 | Versionierte Dateien (Mess-Commit) | 452 |
 | Python-Dateien | 233 |
-| Python-Zeilen | 76.926 |
+| Python-Zeilen | 77.379 |
 | Testdateien | 114 |
 | JavaScript-Dateien (`.js`) / ES-Module (`.mjs`) | 26 / 16 |
 | CSS / HTML | 10 / 11 (von den 11 HTML-Dateien sind 10 Test-Fixtures unter `tests/fixtures/crawler_site/`; Anwendungscode ist nur `orakel/web/static/index.html`) |
@@ -627,8 +627,8 @@ Größte Python-Dateien:
 |---|---:|
 | `orakel/kern/db.py` | 2.204 |
 | `orakel/__main__.py` | 1.907 |
+| `scripts/transport_client.py` | 1.516 |
 | `orakel/web.py` | 1.370 |
-| `scripts/transport_client.py` | 1.349 |
 | `scripts/baue_review_paket.py` | 1.323 |
 | `tests/test_data.py` | 1.218 |
 | `scripts/strategiensatz_pruefung.py` | 1.027 |
@@ -703,8 +703,8 @@ Reihenfolge nach Schaden bei Fehlverhalten, Größe der unbelegten Fläche und
 
 ### 6.1 Reale Datenstrecke Windows/MT5 — höchstes Risiko
 
-**Befund:** Der Transportclient ist mit 1.349 Zeilen und 970 Statements der
-zweitgrößte Python-Baustein, hat 76,7 % Coverage und ist nur mit Fake-MT5,
+**Befund:** Der Transportclient ist mit 1.516 Zeilen und 1.075 Statements der
+zweitgrößte Python-Baustein, hat 79,7 % Coverage und ist nur mit Fake-MT5,
 injiziertem HTTP und einem Loopback-Stub getestet. Die reale Abnahme auf
 Windows mit MT5, Broker-Symbolen, Zeitzonen und Abnahme-Server ist **nicht
 ausgeführt**. Das steht offen in [ABNAHME-PR-302.md](ABNAHME-PR-302.md).
