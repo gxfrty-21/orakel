@@ -232,6 +232,34 @@ def test_betrieb_liefert_die_daten_vorwarnung(cfg, monkeypatch):
                 if w["stufe"] in ("warnung", "fehler")]
 
 
+def test_betrieb_und_health_melden_speicherwarnung(cfg, monkeypatch):
+    import orakel.betrieb as betrieb_modul
+
+    cfg._d["betrieb"].update({"min_freier_speicher_mb": 256,
+                              "warn_freier_speicher_mb": 320})
+    monkeypatch.setattr(
+        betrieb_modul, "ressourcen_snapshot",
+        lambda _db: {"db_mb": 10.0, "rss_mb": 20.0,
+                     "freier_speicher_mb": 300.0,
+                     "speicher_gesamt_mb": 500.0, "prozess_pid": 1},
+    )
+
+    with TestClient(_app(cfg, monkeypatch)) as client:
+        betrieb = client.get("/api/betrieb", auth=AUTH)
+        health = client.get("/api/health")
+
+    assert betrieb.status_code == 200, betrieb.text
+    daten = betrieb.json()
+    assert daten["ok"] is False
+    assert daten["ressourcen"]["limits"]["warn_freier_speicher_mb"] == 320
+    warnungen = [w for w in daten["warnungen"] if w["job"] == "ressourcen"]
+    assert [(w["stufe"], "Daten-Volume" in w["text"]) for w in warnungen] == [
+        ("warnung", True)]
+    assert health.status_code == 200, health.text
+    assert health.json()["betrieb"]["warnungen"] == 1
+    assert health.json()["betrieb"]["freier_speicher_mb"] == 300.0
+
+
 def test_transport_ist_von_basic_auth_getrennt_aber_tokenpflichtig(cfg, monkeypatch):
     client = TestClient(_app(cfg, monkeypatch))
 

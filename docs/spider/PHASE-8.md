@@ -1,6 +1,7 @@
 # Phase 8 — Dauerbetrieb, Zeitplan, Backoff und Monitoring
 
-**Stand:** 10. November 2026 (tägliche Sicherung ergänzt am 9. Dezember 2026)
+**Stand:** 10. November 2026 (tägliche Sicherung ergänzt am 9. Dezember 2026,
+Speicherwarnung ergänzt am 16. Dezember 2026)
 **Grundlage:** `orakel/betrieb.py`, `orakel/scheduler.py`, `orakel/db.py`,
 `orakel/web.py`, `orakel/web/static/app.js`, `config.toml`
 
@@ -52,15 +53,29 @@ Job.
 
 ## 2. Ressourcenlimits
 
-`[betrieb]` enthält harte Grenzen:
+`[betrieb]` enthält harte Grenzen und eine Warnschwelle:
 
 | Grenze | Standard | Wirkung |
 |---|---:|---|
 | `max_db_mb` | 512 | schreibintensive Jobs pausieren |
 | `max_rss_mb` | 768 | schreibintensive Jobs pausieren |
 | `min_freier_speicher_mb` | 256 | schreibintensive Jobs pausieren |
+| `warn_freier_speicher_mb` | 320 | Warnung bei knappem Speicher auf dem Daten-Volume; pausiert keine Jobs; 0 schaltet sie aus |
 | `max_takt_sekunden` | 240 | Zeitlimit je Job; danach Status `fehler`, Ergebnis verworfen, keine weiteren Jobs im selben Takt |
 | `max_laeufe` | 1000 | altes Jobprotokoll wird gekürzt |
+
+Der Betrieb misst den freien Speicher im Ordner der SQLite-Datenbank, im
+Container also auf dem Daten-Volume `/data`. Fällt er auf
+`warn_freier_speicher_mb` oder darunter, erscheint eine Warnung mit Stufe
+`warnung` und Job `ressourcen` in `GET /api/betrieb`, im CLI-Betriebsstatus und
+im Dashboard; `GET /api/health` zählt sie unter `betrieb.warnungen`. So fallen
+wachsende Backups oder Datenbanken früh auf. Die Warnung pausiert keine Jobs
+und schaltet sich mit `warn_freier_speicher_mb = 0` ab. Bei oder unter
+`min_freier_speicher_mb` bleibt es bei der Fehlerwarnung und dem Pausieren
+schreibintensiver Jobs; die Warnschwelle muss deshalb darüber liegen (sonst
+lehnt der Betrieb die Konfiguration mit einem Fehler ab). Fehlt der Wert,
+liegt die Warnschwelle mindestens 64 MB über dem Pause-Limit, mindestens aber
+bei 320 MB.
 
 Als schreibintensiv gelten Spider, Company-Schicht und die tägliche Sicherung. Paper, Konferenz,
 Intelligence und Missionen laufen weiter, damit der Betrieb nicht wegen einer
@@ -85,7 +100,8 @@ Liefert:
 - DB-, RSS- und Speicherwerte samt Limits,
 - die letzten 20 Job-Läufe,
 - Zähler der letzten 24 Stunden,
-- Warnungen mit Stufe und Grund.
+- Warnungen mit Stufe und Grund, darunter die Speicherwarnung für das
+  Daten-Volume.
 
 `GET /api/health` bleibt ohne Login erreichbar und enthält zusätzlich eine
 kompakte `betrieb`-Zeile. Der Health-Endpunkt bleibt bewusst `200`, solange

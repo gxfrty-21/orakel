@@ -496,7 +496,7 @@ Details: [ARCHITEKTUR-KERN.md](ARCHITEKTUR-KERN.md).
 | Python | 3.12.10 im lokalen `.venv` |
 | CPUs | 14 |
 | Messzeitpunkt | 16.12.2026, Windows lokal; Linux aus dem Coverage-Job der CI |
-| Suite | 1.523 Tests, 399,28 s Wanduhrzeit (Lauf mit Coverage) |
+| Suite | 1.531 Tests, 408,81 s Wanduhrzeit (Lauf mit Coverage) |
 | Datenbank | SQLite, WAL, ein schreibender Prozess |
 
 Die Laufzeit ist maschinen- und cacheabhängig. Sie ist keine Zusage für CI
@@ -512,16 +512,16 @@ aus dem Coverage-Job der CI. Coverage zählt Statements, nicht Verhalten.
 
 | Kennzahl | Wert |
 |---|---|
-| Tests | **1.523 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
+| Tests | **1.531 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
 | Testdateien | 114 |
-| Statements gesamt (`orakel/` + `scripts/`) | 23.654 |
-| Coverage gesamt (Linux/CI) | **80,34 %** |
-| Coverage gesamt (Windows/lokal) | **80,39 %** |
+| Statements gesamt (`orakel/` + `scripts/`) | 23.663 |
+| Coverage gesamt (Linux/CI) | **80,36 %** |
+| Coverage gesamt (Windows/lokal) | **80,41 %** |
 | Coverage der vier Kernmodule zusammen | **93,97 %** |
 | CI-Untergrenze Kern | 85 % |
 | Skip-/Xfail-Marker in Tests | 0 |
 
-Der Windows-Wert (80,39 %) stammt aus dem lokalen Lauf mit JUnit- und
+Der Windows-Wert (80,41 %) stammt aus dem lokalen Lauf mit JUnit- und
 Coverage-Bericht, der Linux-Wert aus dem Coverage-Job der CI. Die kleine
 Differenz ist plattformbedingt und selbst ein Prüfpunkt; geprüft wird der
 zur Laufzeit passende Wert.
@@ -609,7 +609,7 @@ Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
 |---|---|
 | Versionierte Dateien (Mess-Commit) | 452 |
 | Python-Dateien | 233 |
-| Python-Zeilen | 76.599 |
+| Python-Zeilen | 76.734 |
 | Testdateien | 114 |
 | JavaScript-Dateien (`.js`) / ES-Module (`.mjs`) | 26 / 16 |
 | CSS / HTML | 10 / 11 (von den 11 HTML-Dateien sind 10 Test-Fixtures unter `tests/fixtures/crawler_site/`; Anwendungscode ist nur `orakel/web/static/index.html`) |
@@ -634,7 +634,7 @@ Größte Python-Dateien:
 | `scripts/strategiensatz_pruefung.py` | 1.027 |
 | `tests/test_schattenbuch.py` | 959 |
 | `orakel/company/learning.py` | 907 |
-| `orakel/betrieb.py` | 878 |
+| `orakel/betrieb.py` | 902 |
 | `tests/test_company.py` | 828 |
 | `scripts/pruefe_doku.py` | 803 |
 | `orakel/strategiebericht.py` | 794 |

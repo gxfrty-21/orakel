@@ -46,7 +46,8 @@ def cfg(tmp_path: Path) -> Config:
             "backoff_max_sekunden": 3600, "spider_backoff_max_sekunden": 3600,
             "grenze_pause_sekunden": 300, "max_takt_sekunden": 240,
             "max_db_mb": 512, "max_rss_mb": 768,
-            "min_freier_speicher_mb": 128, "max_laeufe": 1000,
+            "min_freier_speicher_mb": 128, "warn_freier_speicher_mb": 320,
+            "max_laeufe": 1000,
             "sicherung_aktiv": True, "sicherung_ordner": "backups",
             "sicherung_tage": 3, "sicherung_wochen": 0,
             # Tests warten auf den Evidenzlauf, statt ihn im Hintergrund zu lassen.

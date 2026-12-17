@@ -6,7 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from orakel.betrieb import Betrieb, betrieb_health, betrieb_status
+import orakel.betrieb as betrieb_modul
+from orakel.betrieb import Betrieb, BetriebsGrenzen, betrieb_health, betrieb_status
 from orakel.kern.data import synthetische_kerzen
 from orakel.kern.db import Facts
 
@@ -413,3 +414,84 @@ def test_sicherungsordner_als_datei_ist_ein_fehler(cfg):
 
     with pytest.raises(OSError):
         job.funktion()
+
+
+def _ressourcen_mit_freiem_speicher(frei_mb: float) -> dict:
+    return {
+        "db_mb": 10.0, "rss_mb": 20.0, "freier_speicher_mb": frei_mb,
+        "speicher_gesamt_mb": 500.0, "prozess_pid": 1,
+    }
+
+
+def _volume_status(cfg, monkeypatch, frei_mb: float, *,
+                   warnung: float = 320, minimum: float = 256):
+    cfg = _cfg_mit(cfg, warn_freier_speicher_mb=warnung,
+                   min_freier_speicher_mb=minimum)
+    db = Facts(cfg.db_pfad)
+    monkeypatch.setattr(betrieb_modul, "ressourcen_snapshot",
+                        lambda _db: _ressourcen_mit_freiem_speicher(frei_mb))
+    return cfg, db, betrieb_status(cfg, db, START)
+
+
+def test_volume_warnung_unter_warnschwelle(cfg, monkeypatch):
+    cfg, db, daten = _volume_status(cfg, monkeypatch, 300.0)
+
+    assert daten["ok"] is False
+    assert daten["ressourcen"]["limits"]["warn_freier_speicher_mb"] == 320
+    warnungen = [w for w in daten["warnungen"] if w["job"] == "ressourcen"]
+    assert len(warnungen) == 1
+    assert warnungen[0]["stufe"] == "warnung"
+    assert "300.0 MB" in warnungen[0]["text"]
+    assert "320 MB" in warnungen[0]["text"]
+    assert "Daten-Volume" in warnungen[0]["text"]
+    health = betrieb_health(cfg, db, START)
+    assert health["warnungen"] == 1
+    assert health["freier_speicher_mb"] == 300.0
+
+
+def test_volume_warnung_gilt_ab_der_schwelle(cfg, monkeypatch):
+    _, _, ueber_schwelle = _volume_status(cfg, monkeypatch, 320.1)
+    assert not [w for w in ueber_schwelle["warnungen"]
+                if w["job"] == "ressourcen"]
+
+    _, _, auf_schwelle = _volume_status(cfg, monkeypatch, 320.0)
+    assert [w["stufe"] for w in auf_schwelle["warnungen"]
+            if w["job"] == "ressourcen"] == ["warnung"]
+
+
+def test_volume_hartgrenze_bleibt_fehler_ohne_zusatzwarnung(cfg, monkeypatch):
+    _, _, daten = _volume_status(cfg, monkeypatch, 200.0)
+
+    warnungen = [w for w in daten["warnungen"] if w["job"] == "ressourcen"]
+    assert [w["stufe"] for w in warnungen] == ["fehler"]
+    assert "Nur 200.0 MB freier Speicher" in warnungen[0]["text"]
+
+
+def test_volume_warnung_ohne_pause_limit(cfg, monkeypatch):
+    _, _, daten = _volume_status(cfg, monkeypatch, 100.0, minimum=0)
+
+    warnung = next(w for w in daten["warnungen"] if w["job"] == "ressourcen")
+    assert warnung["stufe"] == "warnung"
+    assert "Pause-Limit" not in warnung["text"]
+
+
+def test_volume_warnung_null_schaltet_sie_aus(cfg, monkeypatch):
+    cfg, db, daten = _volume_status(cfg, monkeypatch, 5.0,
+                                     warnung=0, minimum=0)
+
+    assert not [w for w in daten["warnungen"]
+                if w["job"] == "ressourcen"]
+    assert betrieb_health(cfg, db, START)["warnungen"] == 0
+
+
+def test_volume_warnschwelle_hat_standard_320(cfg):
+    cfg._d["betrieb"].pop("warn_freier_speicher_mb", None)
+
+    assert BetriebsGrenzen.aus_config(cfg).warn_freier_speicher_mb == 320.0
+
+
+def test_volume_warnschwelle_muss_ueber_pause_limit_liegen(cfg):
+    cfg = _cfg_mit(cfg, min_freier_speicher_mb=256, warn_freier_speicher_mb=256)
+
+    with pytest.raises(ValueError, match="warn_freier_speicher_mb"):
+        BetriebsGrenzen.aus_config(cfg)
