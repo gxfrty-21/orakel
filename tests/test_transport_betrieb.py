@@ -392,6 +392,22 @@ def test_watchdog_nutzt_mehrere_erwartete_zeiten(tmp_path, monkeypatch):
     assert eintrag is not None and eintrag["grund"] == "lauf_ausgeblieben"
 
 
+def test_watchdog_ueberspringt_gleichzeitigen_hauptlauf(tmp_path, monkeypatch):
+    alarm = _modul()
+    cfg = alarm.client.load_config(_konfiguration(tmp_path))
+    monkeypatch.delenv(alarm.WEBHOOK_ENV, raising=False)
+    cfg.state.pfad.mkdir(parents=True, exist_ok=True)
+    (cfg.state.pfad / "status.json").write_text(
+        json.dumps({"status": "erfolg", "aktualisiert": "2025-01-03T23:20:00+00:00"}),
+        encoding="utf-8",
+    )
+    jetzt = datetime(2025, 1, 4, 0, 15, tzinfo=timezone.utc)
+
+    assert alarm.watchdog(
+        cfg, "00:15,13:15,17:15,23:15", jetzt=jetzt, hinweis=lambda text: True,
+    ) is None
+
+
 def test_watchdog_akzeptiert_lauf_bereits_aktiv_nach_erwarteter_zeit(tmp_path, monkeypatch):
     alarm = _modul()
     cfg = alarm.client.load_config(_konfiguration(tmp_path))

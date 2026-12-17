@@ -196,9 +196,13 @@ def letzte_erwartete_zeit(cfg: client.ClientKonfiguration, server_zeit: str,
 
 def _letzte_erwartete_aus_liste(cfg: client.ClientKonfiguration,
                                 server_zeiten: str | Sequence[str],
-                                jetzt: datetime) -> tuple[datetime, str]:
+                                jetzt: datetime, *,
+                                schonfrist_minuten: int = 15) -> tuple[datetime, str]:
+    # Ein Wächterlauf um 00:15 prüft den 23:15-Lauf des Vortags; der
+    # gleichzeitig startende Hauptlauf 00:15 ist noch nicht abschliessbar.
+    bezug = jetzt - timedelta(minutes=schonfrist_minuten)
     paare = [
-        (letzte_erwartete_zeit(cfg, zeit, jetzt), zeit)
+        (letzte_erwartete_zeit(cfg, zeit, bezug), zeit)
         for zeit in _erwartete_zeiten(server_zeiten)
     ]
     return max(paare, key=lambda paar: paar[0])

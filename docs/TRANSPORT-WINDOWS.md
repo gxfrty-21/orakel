@@ -220,7 +220,9 @@ Der Installer registriert zwei Tasks im angemeldeten Benutzerkonto:
 - den Wächtertask mit einem täglichen Trigger je Uploadzeit plus
   `-WatchdogDelayMinutes` (Standard 60 Minuten): mit den Standardzeiten also
   `01:15`, `14:15`, `18:15` und `00:15` Serverzeit. Jeder Wächterlauf prüft
-  den zuletzt fälligen Upload aus der an ihn übergebenen Zeitliste.
+  den zuletzt vor mindestens 15 Minuten fälligen Upload aus der an ihn
+  übergebenen Zeitliste; dadurch überschneidet sich der Wächter um `00:15`
+  nicht mit dem gleichzeitig startenden Hauptlauf.
 
 Der Transporttask startet nicht mehr direkt den Client, sondern
 `windows_transport_run.ps1`. Der Runner führt `transport_client.py --once` aus
