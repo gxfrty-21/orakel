@@ -217,8 +217,10 @@ Der Installer registriert zwei Tasks im angemeldeten Benutzerkonto:
   `17:15` und `23:15` Serverzeit), damit Frühschluss-Blöcke noch innerhalb der
   4-Stunden-Frischegrenze ankommen; `-EarlyUploadStarts @()` deaktiviert sie,
   eine eigene Liste ersetzt die Standardzeiten vollständig,
-- den Wächtertask eine Stunde nach dem Hauptlauf (Standard `01:15` Serverzeit,
-  einstellbar über `-WatchdogDelayMinutes`).
+- den Wächtertask mit einem täglichen Trigger je Uploadzeit plus
+  `-WatchdogDelayMinutes` (Standard 60 Minuten): mit den Standardzeiten also
+  `01:15`, `14:15`, `18:15` und `00:15` Serverzeit. Jeder Wächterlauf prüft
+  den zuletzt fälligen Upload aus der an ihn übergebenen Zeitliste.
 
 Der Transporttask startet nicht mehr direkt den Client, sondern
 `windows_transport_run.ps1`. Der Runner führt `transport_client.py --once` aus
@@ -243,11 +245,18 @@ bleibt das Ergebnis des Tasks. Beide Tasks haben:
   ```powershell
   powercfg /devicequery wake_armed
   powercfg /waketimers
+  powercfg /query SCHEME_CURRENT SUB_SLEEP RTCWAKE
   ```
 
   Erscheint kein weckfähiges Gerät, kann der Rechner nicht aufgeweckt werden.
-  Nach dem Aufwachen braucht das Netz manchmal einige Sekunden; die zwei
-  Task-Neustarts im Abstand von 30 Minuten und der Alarm decken das ab.
+  In der `RTCWAKE`-Abfrage müssen sowohl die Wechselstrom- als auch die
+  Gleichstromeinstellung auf `0x00000001` (Aktivieren) stehen. Steht
+  Gleichstrom auf `0x00000000`, wacht ein Laptop im Akkubetrieb trotz
+  `WakeToRun` und `-AllowStartIfOnBatteries` nicht aus dem Schlaf; dann den
+  Laptop nachts am Netz lassen oder die Einstellung in den erweiterten
+  Energieoptionen ändern. Nach dem Aufwachen braucht das Netz manchmal einige
+  Sekunden; die zwei Task-Neustarts im Abstand von 30 Minuten und der Alarm
+  decken das ab.
 - Ein vollständig heruntergefahrener Rechner wird nicht aufgeweckt. Verpasste
   Läufe holt `StartWhenAvailable` erst beim nächsten Login nach; das reicht
   wegen der 4-Stunden-Frischegrenze meist nicht für den Hauptlauf.
@@ -283,16 +292,22 @@ Jeder Exit-Code ungleich `0` erzeugt über `transport_alarm.py` einen Alarm:
   geschrieben. Ungeschützte HTTP-Ziele ausser `127.0.0.1`/`::1` werden
   abgelehnt; der HTTP-Status wird nur als Zahl vermerkt.
 
-Der Wächtertask prüft, ob `status.json` nach dem letzten erwarteten Hauptlauf
-(`-UploadStart`) aktualisiert wurde und ob der Status `erfolg` ist. Fehlt der
-Lauf oder endet er ohne Erfolg, schreibt er einen Alarm mit Grund
-`lauf_ausgeblieben` oder `kein_erfolg`. Der Wächter liest nur `status.json` und
-löst keinen Upload aus; Frische- und Mindestkerzenprüfung bleiben unverändert.
-Eine manuelle Prüfung ist möglich mit:
+Der Wächtertask prüft nach jedem erwarteten Upload, ob `status.json` nach dem
+zuletzt fälligen Lauf aus `-UploadStart` und `-EarlyUploadStarts` aktualisiert
+wurde und ob der Status `erfolg` ist. Fehlt der Lauf oder endet er ohne Erfolg,
+schreibt er einen Alarm mit Grund `lauf_ausgeblieben` oder `kein_erfolg`. Ein
+`lauf_bereits_aktiv`-Eintrag im Transportlog nach der erwarteten Zeit gilt als
+laufender Vorgang und nicht als Ausfall. Der Wächter liest nur `status.json`
+und das Transportlog und löst keinen Upload aus; Frische- und
+Mindestkerzenprüfung bleiben unverändert. Ist die Konfiguration selbst
+unlesbar, schreibt der Alarm einen Fallback-Eintrag unter
+`%LOCALAPPDATA%\Orakel\Transport`, damit der Fehler nicht in einer versteckten
+Task stumm bleibt. Eine manuelle Prüfung ist möglich mit:
 
 ```powershell
 .\venv\Scripts\python.exe scripts\transport_alarm.py `
-    --config "$env:LOCALAPPDATA\Orakel\Transport\transport.toml" --watchdog
+    --config "$env:LOCALAPPDATA\Orakel\Transport\transport.toml" --watchdog `
+    --erwartet-serverzeit "00:15,13:15,17:15,23:15"
 ```
 
 ## Zustand und Fail-closed
@@ -456,8 +471,9 @@ ausdrücklich freigegebenen Einzelfall gibt es das manuelle Skript
    `%LOCALAPPDATA%\Orakel\Transport\nachholung\YYYYMMDD` mit einer CSV je
    Symbol/Zeitrahmen und `manifest.json`. Das Manifest nennt Datum, Grund,
    Bestätigung, Erstellzeit, Config-Hash, Kerzenzahl, ersten und letzten
-   Zeitstempel, Mindestkerzen, SHA-256 und die Argumente für den bestehenden
-   Server-CLI-Import. Es wird erst geschrieben, wenn alle Blöcke geprüft sind.
+   Zeitstempel, Mindestkerzen, SHA-256, den Arbeitsordner und die Argumente für
+   den bestehenden Server-CLI-Import. Es wird erst geschrieben, wenn alle
+   Blöcke geprüft sind.
 
 3. Ordner auf den Server übertragen und dort mit dem bestehenden CLI ohne
    `--frisch` importieren. Beispiel für Railway:

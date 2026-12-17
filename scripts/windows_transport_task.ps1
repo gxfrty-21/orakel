@@ -168,11 +168,19 @@ $settings = New-ScheduledTaskSettingsSet `
     -DontStopIfGoingOnBatteries
 $principal = New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" `
     -LogonType Interactive -RunLevel Limited
-$watchdogServer = Get-ServerZeitPlus -Start $UploadStart -Minuten $WatchdogDelayMinutes
-$watchdogLokal = Get-LokaleStartzeit -Zone $ServerZeitzone -Start $watchdogServer
-$watchdogArgumente = "`"$Alarm`" --config `"$Config`" --watchdog --erwartet-serverzeit `"$UploadStart`""
+$watchdogServerZeiten = @()
+$watchdogLokalZeiten = @()
+foreach ($zeit in $zeiten) {
+    $watchdogServer = Get-ServerZeitPlus -Start $zeit -Minuten $WatchdogDelayMinutes
+    $watchdogServerZeiten += $watchdogServer
+    $watchdogLokalZeiten += Get-LokaleStartzeit -Zone $ServerZeitzone -Start $watchdogServer
+}
+$watchdogArgumente = "`"$Alarm`" --config `"$Config`" --watchdog --erwartet-serverzeit `"$($zeiten -join ',')`""
 $watchdogAction = New-ScheduledTaskAction -Execute $PythonExe -Argument $watchdogArgumente -WorkingDirectory $Root
-$watchdogTrigger = New-ScheduledTaskTrigger -Daily -At $watchdogLokal
+$watchdogTrigger = @()
+for ($i = 0; $i -lt $watchdogLokalZeiten.Count; $i++) {
+    $watchdogTrigger += New-ScheduledTaskTrigger -Daily -At $watchdogLokalZeiten[$i]
+}
 
 Write-Output ("Geplant: {0} Serverzeit = {1} lokale Zeit; nur bei angemeldetem Benutzer {2}\{3}." `
     -f $UploadStart, $lokalZeiten[0].ToString("yyyy-MM-dd HH:mm"), $env:USERDOMAIN, $env:USERNAME)
@@ -180,8 +188,10 @@ for ($i = 1; $i -lt $zeiten.Count; $i++) {
     Write-Output ("Frühschluss-Lauf: {0} Serverzeit = {1} lokale Zeit." `
         -f $zeiten[$i], $lokalZeiten[$i].ToString("yyyy-MM-dd HH:mm"))
 }
-Write-Output ("Wächter: {0} Serverzeit = {1} lokale Zeit." `
-    -f $watchdogServer, $watchdogLokal.ToString("yyyy-MM-dd HH:mm"))
+for ($i = 0; $i -lt $watchdogServerZeiten.Count; $i++) {
+    Write-Output ("Wächter: {0} Serverzeit = {1} lokale Zeit." `
+        -f $watchdogServerZeiten[$i], $watchdogLokalZeiten[$i].ToString("yyyy-MM-dd HH:mm"))
+}
 
 if ($PSCmdlet.ShouldProcess($TaskName, "täglichen Transporttask registrieren")) {
     Register-ScheduledTask `

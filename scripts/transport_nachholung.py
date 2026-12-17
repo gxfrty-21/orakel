@@ -120,6 +120,7 @@ def nachholen(cfg: client.ClientKonfiguration, tag: date, grund: str, *,
         "dateien": [eintrag for eintrag, _ in dateien],
         "cli_import": {
             "ohne_frisch": True,
+            "arbeitsordner": str(ziel),
             "argumente": _cli_argumente(cfg, dateinamen),
         },
     }
@@ -197,8 +198,10 @@ def main(argv: list[str] | None = None) -> int:
     for eintrag in manifest["dateien"]:
         print(f"  {eintrag['datei']}: {eintrag['kerzen']} Kerzen, "
               f"SHA-256 {eintrag['sha256'][:12]}…")
-    print("Import auf dem Server mit dem bestehenden CLI ohne --frisch:")
-    print("  " + " ".join(["python", "-m", "orakel", *manifest["cli_import"]["argumente"]]))
+    print("Import auf dem Server mit dem bestehenden CLI ohne --frisch")
+    print("  (Dateien liegen im Arbeitsordner des Manifests):")
+    print(f'  cd "{manifest["cli_import"]["arbeitsordner"]}" && '
+          + " ".join(["python", "-m", "orakel", *manifest["cli_import"]["argumente"]]))
     return 0
 
 

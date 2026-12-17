@@ -13,9 +13,10 @@ import json
 import os
 import subprocess
 import sys
+from collections.abc import Callable, Sequence
 from datetime import datetime, time, timedelta, timezone
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 from urllib.parse import urlparse
 from zoneinfo import ZoneInfo
 
@@ -24,14 +25,6 @@ import transport_client as client  # noqa: E402
 
 WEBHOOK_ENV = "ORAKEL_ALARM_WEBHOOK_URL"
 HINWEIS_ENV = "ORAKEL_ALARM_HINWEIS"
-
-
-def _zone(cfg: client.ClientKonfiguration):
-    if cfg.export.server_zeitzone:
-        return ZoneInfo(cfg.export.server_zeitzone)
-    if cfg.export.server_versatz_stunden is not None:
-        return timezone(timedelta(hours=cfg.export.server_versatz_stunden))
-    raise ValueError("Serverzeitzone fehlt in der Konfiguration.")
 
 
 def _status_lesen(cfg: client.ClientKonfiguration) -> dict[str, Any] | None:
@@ -110,8 +103,7 @@ def _sende_webhook(url: str, nachricht: dict[str, Any],
     return "fehlgeschlagen", antwort.status
 
 
-def _schreibe_alarm(cfg: client.ClientKonfiguration, eintrag: dict[str, Any]) -> None:
-    root = cfg.state.pfad
+def _schreibe_alarm(root: Path, eintrag: dict[str, Any]) -> None:
     try:
         logs = root / "logs"
         logs.mkdir(parents=True, exist_ok=True)
@@ -127,10 +119,10 @@ def _schreibe_alarm(cfg: client.ClientKonfiguration, eintrag: dict[str, Any]) ->
         print(f"WARNUNG Alarm konnte nicht gespeichert werden: {exc}", file=sys.stderr)
 
 
-def alarm_senden(cfg: client.ClientKonfiguration, grund: str, text: str, *,
-                 jetzt: datetime | None = None,
-                 hinweis: Callable[[str], Any] | None = None,
-                 sender: Any = None) -> dict[str, Any]:
+def alarm_ausloesen(root: Path, grund: str, text: str, *,
+                    jetzt: datetime | None = None,
+                    hinweis: Callable[[str], Any] | None = None,
+                    sender: Any = None) -> dict[str, Any]:
     zeit = (jetzt or datetime.now(timezone.utc)).astimezone(timezone.utc)
     eintrag: dict[str, Any] = {
         "ts": zeit.isoformat(),
@@ -149,19 +141,52 @@ def alarm_senden(cfg: client.ClientKonfiguration, grund: str, text: str, *,
         eintrag["kanal"]["webhook"] = status
         if http_status is not None:
             eintrag["kanal"]["http_status"] = http_status
-    _schreibe_alarm(cfg, eintrag)
+    _schreibe_alarm(root, eintrag)
     return eintrag
 
 
-def letzte_erwartete_zeit(cfg: client.ClientKonfiguration, server_zeit: str,
-                          jetzt: datetime) -> datetime:
+def alarm_senden(cfg: client.ClientKonfiguration, grund: str, text: str, *,
+                 jetzt: datetime | None = None,
+                 hinweis: Callable[[str], Any] | None = None,
+                 sender: Any = None) -> dict[str, Any]:
+    return alarm_ausloesen(
+        cfg.state.pfad, grund, text, jetzt=jetzt, hinweis=hinweis, sender=sender,
+    )
+
+
+def _fallback_pfad() -> Path:
+    basis = os.environ.get("LOCALAPPDATA", "").strip()
+    if basis:
+        return Path(basis) / "Orakel" / "Transport"
+    return Path.home() / ".orakel" / "Transport"
+
+
+def _wandle_serverzeit(server_zeit: str) -> time:
     try:
         wandzeit = time.fromisoformat(server_zeit)
     except ValueError as exc:
         raise ValueError("erwartet-serverzeit muss HH:MM sein.") from exc
     if wandzeit.tzinfo is not None:
         raise ValueError("erwartet-serverzeit muss HH:MM ohne Zeitzone sein.")
-    zone = _zone(cfg)
+    return wandzeit
+
+
+def _erwartete_zeiten(server_zeiten: str | Sequence[str]) -> list[str]:
+    if isinstance(server_zeiten, str):
+        teile = [teil.strip() for teil in server_zeiten.split(",")]
+    else:
+        teile = [str(teil).strip() for teil in server_zeiten]
+    if not teile or any(not teil for teil in teile):
+        raise ValueError("erwartet-serverzeit muss mindestens eine HH:MM-Zeit nennen.")
+    for teil in teile:
+        _wandle_serverzeit(teil)
+    return teile
+
+
+def letzte_erwartete_zeit(cfg: client.ClientKonfiguration, server_zeit: str,
+                          jetzt: datetime) -> datetime:
+    wandzeit = _wandle_serverzeit(server_zeit)
+    zone = client._zone(cfg)
     lokal = jetzt.astimezone(zone)
     kandidat = datetime.combine(lokal.date(), wandzeit, tzinfo=zone)
     if kandidat > lokal:
@@ -169,17 +194,55 @@ def letzte_erwartete_zeit(cfg: client.ClientKonfiguration, server_zeit: str,
     return kandidat.astimezone(timezone.utc)
 
 
-def watchdog(cfg: client.ClientKonfiguration, erwartet_serverzeit: str = "00:15", *,
+def _letzte_erwartete_aus_liste(cfg: client.ClientKonfiguration,
+                                server_zeiten: str | Sequence[str],
+                                jetzt: datetime) -> tuple[datetime, str]:
+    paare = [
+        (letzte_erwartete_zeit(cfg, zeit, jetzt), zeit)
+        for zeit in _erwartete_zeiten(server_zeiten)
+    ]
+    return max(paare, key=lambda paar: paar[0])
+
+
+def _lauf_bereits_aktiv_seit(cfg: client.ClientKonfiguration,
+                             erwartet: datetime) -> bool:
+    pfad = cfg.state.pfad / "logs" / "transport.jsonl"
+    try:
+        zeilen = pfad.read_text(encoding="utf-8").splitlines()
+    except (OSError, UnicodeError):
+        return False
+    for zeile in reversed(zeilen):
+        try:
+            eintrag = json.loads(zeile)
+        except json.JSONDecodeError:
+            continue
+        if not isinstance(eintrag, dict) or eintrag.get("ereignis") != "lauf_bereits_aktiv":
+            continue
+        try:
+            zeit = datetime.fromisoformat(str(eintrag.get("ts")))
+        except ValueError:
+            continue
+        if zeit.tzinfo is None:
+            zeit = zeit.replace(tzinfo=timezone.utc)
+        if zeit >= erwartet:
+            return True
+    return False
+
+
+def watchdog(cfg: client.ClientKonfiguration,
+             erwartet_serverzeit: str | Sequence[str] = "00:15", *,
              jetzt: datetime | None = None,
              hinweis: Callable[[str], Any] | None = None,
              sender: Any = None) -> dict[str, Any] | None:
     jetzt = jetzt or datetime.now(timezone.utc)
-    erwartet = letzte_erwartete_zeit(cfg, erwartet_serverzeit, jetzt)
+    erwartet, letzte_zeit = _letzte_erwartete_aus_liste(cfg, erwartet_serverzeit, jetzt)
     status = _status_lesen(cfg)
     if status is None:
+        if _lauf_bereits_aktiv_seit(cfg, erwartet):
+            return None
         return alarm_senden(
             cfg, "lauf_ausgeblieben",
-            f"Erwarteter Lauf um {erwartet_serverzeit} Serverzeit hat keine status.json geschrieben.",
+            f"Erwarteter Lauf um {letzte_zeit} Serverzeit hat keine status.json geschrieben.",
             jetzt=jetzt, hinweis=hinweis, sender=sender,
         )
     roh = status.get("aktualisiert")
@@ -190,9 +253,11 @@ def watchdog(cfg: client.ClientKonfiguration, erwartet_serverzeit: str = "00:15"
     if aktualisiert is not None and aktualisiert.tzinfo is None:
         aktualisiert = aktualisiert.replace(tzinfo=timezone.utc)
     if aktualisiert is None or aktualisiert < erwartet:
+        if _lauf_bereits_aktiv_seit(cfg, erwartet):
+            return None
         return alarm_senden(
             cfg, "lauf_ausgeblieben",
-            f"Erwarteter Lauf um {erwartet_serverzeit} Serverzeit hat keinen neuen Status geschrieben.",
+            f"Erwarteter Lauf um {letzte_zeit} Serverzeit hat keinen neuen Status geschrieben.",
             jetzt=jetzt, hinweis=hinweis, sender=sender,
         )
     if status.get("status") != "erfolg":
@@ -213,13 +278,21 @@ def main(argv: list[str] | None = None) -> int:
                          help="Exit-Code des soeben gelaufenen Transportclients")
     auswahl.add_argument("--watchdog", action="store_true",
                          help="prüft, ob der erwartete Lauf einen Erfolg geschrieben hat")
-    parser.add_argument("--erwartet-serverzeit", default="00:15", metavar="HH:MM",
-                        help="Server-Wandzeit des erwarteten Hauptlaufs (Standard 00:15)")
+    parser.add_argument("--erwartet-serverzeit", default="00:15",
+                        metavar="HH:MM[,HH:MM...]",
+                        help="Server-Wandzeit(en) der erwarteten Läufe, kommagetrennt")
     args = parser.parse_args(argv)
 
     try:
         cfg = client.load_config(args.config)
     except client.KonfigurationsFehler as exc:
+        if args.exit_code == 0:
+            print(f"FEHLER {exc.text}", file=sys.stderr)
+            return 3
+        text = f"Orakel Transport meldet Konfigurationsfehler: {exc.text}"
+        if args.exit_code is not None:
+            text = f"Orakel Transport endete mit Exit-Code {args.exit_code}; " + text
+        alarm_ausloesen(_fallback_pfad(), "konfiguration", text)
         print(f"FEHLER {exc.text}", file=sys.stderr)
         return 3
 
@@ -238,6 +311,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         watchdog(cfg, args.erwartet_serverzeit)
     except ValueError as exc:
+        alarm_senden(cfg, "konfiguration", f"Wächterzeit ungültig: {exc}")
         print(f"FEHLER {exc}", file=sys.stderr)
         return 3
     return 0

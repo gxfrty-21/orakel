@@ -34,7 +34,12 @@ def test_task_nutzt_runner_und_registriert_waechter():
     assert "transport_alarm.py" in text
     assert '-File `"$Runner`"' in text
     assert "--watchdog --erwartet-serverzeit" in text
-    assert "$watchdogTrigger = New-ScheduledTaskTrigger -Daily -At $watchdogLokal" in text
+    assert "$watchdogTrigger = @()" in text
+    assert ("$watchdogTrigger += New-ScheduledTaskTrigger -Daily -At $watchdogLokalZeiten[$i]"
+            in text)
+    assert "$watchdogServer = Get-ServerZeitPlus -Start $zeit -Minuten $WatchdogDelayMinutes" in text
+    assert "$watchdogServerZeiten += $watchdogServer" in text
+    assert "$($zeiten -join ',')" in text
     assert "Register-ScheduledTask `" in text
     assert "-TaskName $WatchdogTaskName `" in text
     assert "Get-ServerZeitPlus" in text

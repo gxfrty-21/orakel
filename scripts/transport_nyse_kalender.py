@@ -30,7 +30,7 @@ MONATE = {
 }
 _MONAT_RE = "(?:" + "|".join(MONATE) + ")"
 _TABELLEN_DATUM = re.compile(
-    rf"(?P<monat>{_MONAT_RE})\s+(?P<tag>[12]\d|3[01]|[1-9])\d*"
+    rf"(?P<monat>{_MONAT_RE})\s+(?P<tag>[12]\d|3[01]|[1-9])(?!\d)"
 )
 _PARA_DATUM = re.compile(
     rf"(?:(?P<monat>{_MONAT_RE})\s+)?(?P<tag>[12]\d|3[01]|[1-9]),\s*(?P<jahr>20\d\d)"
@@ -66,6 +66,11 @@ class _SeitenParser(HTMLParser):
             self._cell = []
         elif tag == "p":
             self._para = []
+        elif tag == "sup":
+            if self._cell is not None:
+                self._cell.append(" ")
+            elif self._para is not None:
+                self._para.append(" ")
         elif tag == "br":
             if self._cell is not None:
                 self._cell.append(" ")

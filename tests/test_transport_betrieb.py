@@ -93,13 +93,13 @@ NYSE_HTML = """
 <html><body>
 <table>
 <tr><th>Holiday1</th><th>2026</th><th>2027</th><th>2028</th></tr>
-<tr><td>New Year’s Day</td><td>Thursday, January 1</td><td>Friday, January 1</td><td>—2</td></tr>
+<tr><td>New Year’s Day</td><td>Thursday, January 1</td><td>Friday, January 1</td><td>—<sup>2</sup></td></tr>
 <tr><td>Martin Luther King, Jr. Day</td><td>Monday, January 19</td><td>Monday, January 18</td><td>Monday, January 17</td></tr>
-<tr><td>Good Friday</td><td>Friday, April 3</td><td>Friday, March 263</td><td>Friday, April 143</td></tr>
-<tr><td>Juneteenth National Independence Day</td><td>Friday, June 19</td><td>Friday, June 184 (observed)</td><td>Monday, June 19</td></tr>
-<tr><td>Independence Day</td><td>Friday, July 3 (observed)</td><td>Monday, July 5 (observed)</td><td>Tuesday, July 45</td></tr>
-<tr><td>Thanksgiving Day</td><td>Thursday, November 266</td><td>Thursday, November 256</td><td>Thursday, November 236</td></tr>
-<tr><td>Christmas Day</td><td>Friday, December 257</td><td>Friday, December 248 (observed)</td><td>Monday, December 25</td></tr>
+<tr><td>Good Friday</td><td>Friday, April 3</td><td>Friday, March 26<sup>3</sup></td><td>Friday, April 14<sup>3</sup></td></tr>
+<tr><td>Juneteenth National Independence Day</td><td>Friday, June 19</td><td>Friday, June 18<sup>4</sup> (observed)</td><td>Monday, June 19</td></tr>
+<tr><td>Independence Day</td><td>Friday, July 3 (observed)</td><td>Monday, July 5 (observed)</td><td>Tuesday, July 4<sup>5</sup></td></tr>
+<tr><td>Thanksgiving Day</td><td>Thursday, November 26<sup>6</sup></td><td>Thursday, November 25<sup>6</sup></td><td>Thursday, November 23<sup>6</sup></td></tr>
+<tr><td>Christmas Day</td><td>Friday, December 25<sup>7</sup></td><td>Friday, December 24<sup>8</sup> (observed)</td><td>Monday, December 25</td></tr>
 </table>
 <p>***** Each market will close early at 1:00 p.m. (1:15 p.m. for eligible options) on Monday, July 3, 2028. NYSE American Equities late trading sessions will close at 5:00 p.m.</p>
 <p>****** Each market will close early at 1:00 p.m. (1:15 p.m. for eligible options) on Friday, November 27, 2026, November 26, 2027, and November 24, 2028, respectively (the day after Thanksgiving).</p>
@@ -288,6 +288,7 @@ def test_nachholung_exportiert_getrennt_mit_manifest_ohne_frische(tmp_path):
     assert manifest["bestaetigt"] is True
     assert manifest["pruefung"] == {"block": "ok", "frische": "nicht_angewendet"}
     assert manifest["cli_import"]["ohne_frisch"] is True
+    assert manifest["cli_import"]["arbeitsordner"] == str(ziel)
     argumente = manifest["cli_import"]["argumente"]
     assert argumente[:3] == ["daten", "--csv", "EURUSD_M15_20250102.csv"]
     assert "--frisch" not in argumente
@@ -348,6 +349,84 @@ def test_nachholung_verweigert_vorhandenen_ordner_und_unvollstaendigen_block(tmp
     with pytest.raises(nach.NachholFehler):
         nach.nachholen(cfg, tag, "Test", jetzt=jetzt, mt5=zweiter)
     assert zweiter.abrufe == 0
+
+
+def test_alarm_konfigurationsfehler_nutzt_fallback_pfad(tmp_path, monkeypatch):
+    alarm = _modul()
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "localappdata"))
+    monkeypatch.delenv(alarm.WEBHOOK_ENV, raising=False)
+    monkeypatch.setenv(alarm.HINWEIS_ENV, "0")
+
+    code = alarm.main(["--config", str(tmp_path / "fehlt.toml"), "--exit-code", "2"])
+
+    assert code == 3
+    pfad = tmp_path / "localappdata" / "Orakel" / "Transport" / "alarm.json"
+    assert pfad.is_file()
+    eintrag = json.loads(pfad.read_text(encoding="utf-8"))
+    assert eintrag["grund"] == "konfiguration"
+    assert "Exit-Code 2" in eintrag["text"]
+    assert "Konfigurationsfehler" in eintrag["text"]
+
+
+def test_watchdog_nutzt_mehrere_erwartete_zeiten(tmp_path, monkeypatch):
+    alarm = _modul()
+    cfg = alarm.client.load_config(_konfiguration(tmp_path))
+    monkeypatch.delenv(alarm.WEBHOOK_ENV, raising=False)
+    cfg.state.pfad.mkdir(parents=True, exist_ok=True)
+    status_pfad = cfg.state.pfad / "status.json"
+    jetzt = datetime(2025, 1, 3, 14, 15, tzinfo=timezone.utc)
+    zeiten = "00:15,13:15,17:15,23:15"
+    hinweis = lambda text: True  # noqa: E731
+
+    status_pfad.write_text(
+        json.dumps({"status": "erfolg", "aktualisiert": "2025-01-03T13:20:00+00:00"}),
+        encoding="utf-8",
+    )
+    assert alarm.watchdog(cfg, zeiten, jetzt=jetzt, hinweis=hinweis) is None
+
+    status_pfad.write_text(
+        json.dumps({"status": "erfolg", "aktualisiert": "2025-01-03T00:20:00+00:00"}),
+        encoding="utf-8",
+    )
+    eintrag = alarm.watchdog(cfg, zeiten, jetzt=jetzt, hinweis=hinweis)
+    assert eintrag is not None and eintrag["grund"] == "lauf_ausgeblieben"
+
+
+def test_watchdog_akzeptiert_lauf_bereits_aktiv_nach_erwarteter_zeit(tmp_path, monkeypatch):
+    alarm = _modul()
+    cfg = alarm.client.load_config(_konfiguration(tmp_path))
+    monkeypatch.delenv(alarm.WEBHOOK_ENV, raising=False)
+    cfg.state.pfad.mkdir(parents=True, exist_ok=True)
+    (cfg.state.pfad / "status.json").write_text(
+        json.dumps({"status": "erfolg", "aktualisiert": "2025-01-03T00:20:00+00:00"}),
+        encoding="utf-8",
+    )
+    logs = cfg.state.pfad / "logs"
+    logs.mkdir(parents=True, exist_ok=True)
+    (logs / "transport.jsonl").write_text(
+        json.dumps({"ts": "2025-01-03T13:15:05+00:00", "ereignis": "lauf_bereits_aktiv"}) + "\n",
+        encoding="utf-8",
+    )
+    jetzt = datetime(2025, 1, 3, 14, 15, tzinfo=timezone.utc)
+
+    assert alarm.watchdog(
+        cfg, "00:15,13:15,17:15,23:15", jetzt=jetzt, hinweis=lambda text: True,
+    ) is None
+
+
+def test_nyse_parser_trennt_fussnote_vom_tag():
+    nyse = _nyse_modul()
+    html = (
+        "<table><tr><th>Holiday</th><th>2026</th><th>2027</th></tr>"
+        "<tr><td>Test</td><td>Thursday, January 1<sup>2</sup></td>"
+        "<td>Friday, January 12</td></tr></table>"
+        "<p>Each market will close early on Monday, July 3, 2028.</p>"
+    )
+    termine = nyse.parse_nyse_seite(html)
+
+    assert date(2026, 1, 1) in termine
+    assert date(2026, 1, 12) not in termine
+    assert date(2027, 1, 12) in termine
 
 
 def test_nyse_parser_erkennt_tabellendaten_mit_fussnoten_und_fruehschluesse():
