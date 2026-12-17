@@ -105,9 +105,11 @@ Liefert:
   Daten-Volume.
 
 `GET /api/health` bleibt ohne Login erreichbar und enthält zusätzlich eine
-kompakte `betrieb`-Zeile. Der Health-Endpunkt bleibt bewusst `200`, solange
-der Webserver antwortet; ein Job-Backoff darf keinen Container-Neustart-Loop
-auslösen.
+kompakte `betrieb`-Zeile. Die geladenen Speichergrenzen stehen darin als
+`betrieb.min_freier_speicher_mb` und `betrieb.warn_freier_speicher_mb` neben dem
+gemessenen `betrieb.freier_speicher_mb`. Der Health-Endpunkt bleibt bewusst
+`200`, solange der Webserver antwortet; ein Job-Backoff darf keinen
+Container-Neustart-Loop auslösen.
 
 ### CLI
 

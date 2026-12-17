@@ -294,6 +294,11 @@ Railway-Deployment (`deployment_status: success`) und prüft die Produktion:
   keinen Token; `/api/health` ist ohne Login erreichbar.
 - Zusätzlich: `ok: true`, eine Artikelzahl über 0 (fängt ein leeres Volume ab)
   und `/` ohne Zugangsdaten muss `401` liefern.
+- Die in `/api/health` gemeldeten Speichergrenzen
+  (`betrieb.min_freier_speicher_mb` und `betrieb.warn_freier_speicher_mb`)
+  müssen zu den Werten passen, die der Workflow mit der Konfigurationslogik des
+  Dienstes aus `config.toml` des ausgecheckten Commits ableitet. So werden die
+  aktiven Schwellen (192/208 MB) nach jedem Deployment automatisch bestätigt.
 
 Der Lauf beantwortet damit die Frage „ist der Deploy wirklich durch?“. Er startet
 erst nach dem Deploy und blockiert deshalb nicht Railways „Wait for CI“. Bei
@@ -317,8 +322,10 @@ Der freie Speicher auf dem `/data`-Volume wird im Betriebsstatus geprüft.
 Fällt er auf `warn_freier_speicher_mb` (Wert in `config.toml`: 208 MB) oder
 darunter, steht eine Warnung in `/api/betrieb` und im Dashboard; `/api/health`
 erhöht `betrieb.warnungen` und nennt den Wert unter
-`betrieb.freier_speicher_mb`. Bei oder unter `min_freier_speicher_mb` (Wert in
-`config.toml`: 192 MB) pausieren schreibintensive Jobs. So fallen wachsende Backups oder die Datenbank auf dem Volume früh auf.
+`betrieb.freier_speicher_mb`. Die geladenen Schwellen stehen dort unter
+`betrieb.min_freier_speicher_mb` (192 MB) und `betrieb.warn_freier_speicher_mb`
+(208 MB). Bei oder unter `min_freier_speicher_mb` (Wert in `config.toml`:
+192 MB) pausieren schreibintensive Jobs. So fallen wachsende Backups oder die Datenbank auf dem Volume früh auf.
 
 Der externe Watchdog ist als GitHub-Actions-Workflow in
 `.github/workflows/watchdog.yml` angelegt. Nach dem Push auf den Default-Branch

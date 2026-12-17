@@ -225,6 +225,16 @@ def test_health_zaehlt_info_hinweise_nicht_als_warnung(cfg):
     assert daten["daten_vorwarnung"]["aktiv"] is False
 
 
+def test_health_meldet_die_geladenen_speichergrenzen(cfg):
+    cfg = _cfg_mit(cfg, min_freier_speicher_mb=192, warn_freier_speicher_mb=208)
+    db = Facts(cfg.db_pfad)
+
+    daten = betrieb_health(cfg, db)
+
+    assert daten["min_freier_speicher_mb"] == 192.0
+    assert daten["warn_freier_speicher_mb"] == 208.0
+
+
 def _reihe_bis(db: Facts, ende: datetime, kerzen: int = 120) -> None:
     df = synthetische_kerzen("TEST", kerzen=kerzen, seed=1)
     df["ts"] = df["ts"] - (df["ts"].iloc[-1] - ende)
@@ -447,6 +457,8 @@ def test_volume_warnung_unter_warnschwelle(cfg, monkeypatch):
     health = betrieb_health(cfg, db, START)
     assert health["warnungen"] == 1
     assert health["freier_speicher_mb"] == 300.0
+    assert health["min_freier_speicher_mb"] == 256.0
+    assert health["warn_freier_speicher_mb"] == 320.0
 
 
 def test_volume_warnung_gilt_ab_der_schwelle(cfg, monkeypatch):

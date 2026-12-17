@@ -873,6 +873,7 @@ def betrieb_health(cfg: Config, db: Facts,
     daten = betrieb_status(cfg, db, jetzt_wert, kompakt=True)
     warnungen = daten["warnungen"]
     latenz = daten.get("latenz") or {}
+    grenzen = daten["ressourcen"]["limits"]
     return {
         "status": daten["takt"]["status"],
         "letzter_takt": daten["takt"]["letzter"],
@@ -886,6 +887,9 @@ def betrieb_health(cfg: Config, db: Facts,
         "db_mb": daten["ressourcen"]["db_mb"],
         "rss_mb": daten["ressourcen"].get("rss_mb"),
         "freier_speicher_mb": daten["ressourcen"].get("freier_speicher_mb"),
+        # Die geladenen Schwellen stehen direkt neben dem gemessenen Wert.
+        "min_freier_speicher_mb": grenzen["min_freier_speicher_mb"],
+        "warn_freier_speicher_mb": grenzen["warn_freier_speicher_mb"],
         # Vorwarnung vor der 4-h-Sperre; die Frischeprüfung bleibt unverändert.
         "daten_vorwarnung": daten["daten_vorwarnung"],
         # Kompakt für den offenen Health-Check; die vollen Details stehen

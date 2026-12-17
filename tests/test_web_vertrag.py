@@ -258,6 +258,8 @@ def test_betrieb_und_health_melden_speicherwarnung(cfg, monkeypatch):
     assert health.status_code == 200, health.text
     assert health.json()["betrieb"]["warnungen"] == 1
     assert health.json()["betrieb"]["freier_speicher_mb"] == 300.0
+    assert health.json()["betrieb"]["min_freier_speicher_mb"] == 256
+    assert health.json()["betrieb"]["warn_freier_speicher_mb"] == 320
 
 
 def test_transport_ist_von_basic_auth_getrennt_aber_tokenpflichtig(cfg, monkeypatch):
