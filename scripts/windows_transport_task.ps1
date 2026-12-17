@@ -3,10 +3,11 @@
 Registriert den täglichen Orakel-Transporttask für ein angemeldetes Windows-Konto.
 
 .DESCRIPTION
-Der Task startet den Client genau einmal pro Tag. Er läuft nur bei angemeldetem
-Benutzer, hat ein Ausführungslimit von 15 Minuten und höchstens zwei native
-Neustarts im Abstand von 30 Minuten. Der Token wird nicht als Argument oder in
-der Task-XML gespeichert; er kommt aus der Benutzerumgebungsvariable des Kontos.
+Der Task startet den Client täglich zur Haupt-Uploadzeit und zu den Frühschluss-
+Uploadzeiten. Er läuft nur bei angemeldetem Benutzer, hat ein Ausführungslimit
+von 15 Minuten und höchstens zwei native Neustarts im Abstand von 30 Minuten.
+Der Token wird nicht als Argument oder in der Task-XML gespeichert; er kommt aus
+der Benutzerumgebungsvariable des Kontos.
 
 .PARAMETER Config
 TOML-Konfiguration des Clients.
@@ -15,7 +16,10 @@ TOML-Konfiguration des Clients.
 IANA-Zone der im Client konfigurierten Serverzeit, z. B. Europe/Athens.
 
 .PARAMETER UploadStart
-Server-Wandzeit des täglichen Laufs, Standard 00:15.
+Server-Wandzeit des täglichen Hauptlaufs, Standard 00:15.
+
+.PARAMETER EarlyUploadStarts
+Server-Wandzeiten zusätzlicher täglicher Frühschluss-Läufe, Standard 17:15 und 23:15.
 
 .PARAMETER Remove
 Entfernt den Task, statt ihn anzulegen.
@@ -27,6 +31,7 @@ param(
     [string]$TaskName = "Orakel Transport",
     [string]$ServerZeitzone = "Europe/Athens",
     [string]$UploadStart = "00:15",
+    [string[]]$EarlyUploadStarts = @("17:15", "23:15"),
     [switch]$Remove
 )
 
@@ -60,7 +65,7 @@ function Get-LokaleStartzeit {
     param([string]$Zone, [string]$Start)
 
     if ($Start -notmatch '^([01]\d|2[0-3]):([0-5]\d)$') {
-        throw "UploadStart muss HH:MM sein, z. B. 00:15."
+        throw "Startzeit muss HH:MM sein, z. B. 00:15."
     }
     $teile = $Start.Split(':')
     $versatz = New-TimeSpan -Hours ([int]$teile[0]) -Minutes ([int]$teile[1])
@@ -105,21 +110,39 @@ if ($LASTEXITCODE -ne 0) {
     throw "Konfiguration ungültig: $check"
 }
 
-$lokal = Get-LokaleStartzeit -Zone $ServerZeitzone -Start $UploadStart
+$zeiten = @($UploadStart)
+foreach ($start in $EarlyUploadStarts) {
+    if ($start -and ($start -ne $UploadStart) -and ($zeiten -notcontains $start)) {
+        $zeiten += $start
+    }
+}
+$lokalZeiten = @()
+foreach ($zeit in $zeiten) {
+    $lokalZeiten += Get-LokaleStartzeit -Zone $ServerZeitzone -Start $zeit
+}
 $argumente = "`"$Client`" --config `"$Config`" --once"
 $action = New-ScheduledTaskAction -Execute $Python -Argument $argumente -WorkingDirectory $Root
-$trigger = New-ScheduledTaskTrigger -Daily -At $lokal
+$trigger = @()
+for ($i = 0; $i -lt $zeiten.Count; $i++) {
+    $trigger += New-ScheduledTaskTrigger -Daily -At $lokalZeiten[$i]
+}
 $settings = New-ScheduledTaskSettingsSet `
     -StartWhenAvailable `
     -MultipleInstances IgnoreNew `
     -ExecutionTimeLimit (New-TimeSpan -Minutes 15) `
     -RestartCount 2 `
-    -RestartInterval (New-TimeSpan -Minutes 30)
+    -RestartInterval (New-TimeSpan -Minutes 30) `
+    -AllowStartIfOnBatteries `
+    -DontStopIfGoingOnBatteries
 $principal = New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" `
     -LogonType Interactive -RunLevel Limited
 
 Write-Output ("Geplant: {0} Serverzeit = {1} lokale Zeit; nur bei angemeldetem Benutzer {2}\{3}." `
-    -f $UploadStart, $lokal.ToString("yyyy-MM-dd HH:mm"), $env:USERDOMAIN, $env:USERNAME)
+    -f $UploadStart, $lokalZeiten[0].ToString("yyyy-MM-dd HH:mm"), $env:USERDOMAIN, $env:USERNAME)
+for ($i = 1; $i -lt $zeiten.Count; $i++) {
+    Write-Output ("Frühschluss-Lauf: {0} Serverzeit = {1} lokale Zeit." `
+        -f $zeiten[$i], $lokalZeiten[$i].ToString("yyyy-MM-dd HH:mm"))
+}
 
 if ($PSCmdlet.ShouldProcess($TaskName, "täglichen Transporttask registrieren")) {
     Register-ScheduledTask `
@@ -128,7 +151,7 @@ if ($PSCmdlet.ShouldProcess($TaskName, "täglichen Transporttask registrieren"))
         -Trigger $trigger `
         -Settings $settings `
         -Principal $principal `
-        -Description "Orakel: abgeschlossenen MT5-Tagesblock einmalig hochladen; kein Bootstrap, keine Broker-Order." `
+        -Description "Orakel: abgeschlossene MT5-Tagesblöcke zu den geplanten Zeiten hochladen; kein Bootstrap, keine Broker-Order." `
         -Force | Out-Null
     $task = Get-ScheduledTask -TaskName $TaskName
     $info = Get-ScheduledTaskInfo -TaskName $TaskName

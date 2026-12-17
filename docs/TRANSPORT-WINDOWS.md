@@ -44,12 +44,31 @@ key_id = "windows-1"
 token_env = "ORAKEL_TRANSPORT_TOKEN"
 
 [export]
-symbole = ["EURUSD"]
+symbole = ["EURUSD", "US500"]
 zeitrahmen = ["M15"]
 server_zeitzone = "Europe/Athens"
 terminal_pfad = "C:/Program Files/MetaTrader 5/terminal64.exe"
 min_kerzen_pro_tag = { M15 = 90, H1 = 20 }
 max_alter_stunden = { M15 = 4, H1 = 24 }
+
+# Optional: symbol-spezifische Mindestkerzen pro Tag.
+[export.min_kerzen_pro_symbol]
+US500 = { M15 = 70 }
+
+# Optional: Frühschluss-Kalender je Symbol (Datum in Serverzeit).
+[export.fruehschluss.US500]
+"2026-12-24" = { schluss = "21:00" }
+"2027-01-01" = { schluss = "21:00" }
+"2027-01-18" = { schluss = "21:00" }
+"2027-02-15" = { schluss = "21:00" }
+"2027-03-26" = { schluss = "17:00", mindest_kerzen = { M15 = 60 } }
+"2027-05-31" = { schluss = "21:00" }
+"2027-06-18" = { schluss = "21:00" }
+"2027-07-05" = { schluss = "21:00" }
+"2027-09-06" = { schluss = "21:00" }
+"2027-11-25" = { schluss = "21:00" }
+"2027-11-26" = { schluss = "21:00" }
+"2027-12-24" = { schluss = "21:00" }
 
 [state]
 pfad = "%LOCALAPPDATA%/Orakel/Transport"
@@ -74,6 +93,24 @@ Regeln:
   einer der beiden Werte ist Pflicht; der Client rät keine Zeitzone.
 - Die Mindestzahlen sind eine lokale Vorprüfung. Die endgültige Entscheidung
   bleibt beim Server.
+- `min_kerzen_pro_symbol` ist optional und überschreibt `min_kerzen_pro_tag`
+  je Symbol und Zeitrahmen; nur konfigurierte Symbole und Zeitrahmen sind dort
+  erlaubt. US500 hat kürzere Handelstage als Devisen (z. B. freitags 88 Bars,
+  an Feiertagen 76–77); dafür ist `US500 = { M15 = 70 }` hinterlegt.
+- `fruehschluss` ist optional und nennt je Symbol die Tage mit erwartetem
+  früherem Handelsschluss (Datum in Serverzeit). `schluss` ist die Zeitgrenze:
+  Der Client behandelt den heutigen Tag nur dann als Tagesblock, wenn die
+  Serverzeit `schluss` erreicht hat und die letzte Kerze davor liegt. So wird
+  ein normaler Handelstag nicht vorzeitig hochgeladen. Die Frischeprüfung
+  bleibt unverändert: Der Block muss innerhalb von `max_alter_stunden` nach der
+  letzten Kerze ankommen, sonst blockiert der Client. `mindest_kerzen` ist je
+  Datum optional und eine Tabelle je Zeitrahmen (nur konfigurierte Zeitrahmen,
+  z. B. `{ M15 = 60 }` für einen sauberen Halbtag); andere Zeitrahmen und alle
+  anderen Tage behalten ihr Symbol-/Zeitrahmen-Minimum. Ein Datumseintrag ist
+  ein Kandidat aus dem US-Börsenkalender; er greift nur, wenn die Kerzenlage
+  den frühen Schluss bestätigt. Der Kalender ist Betriebsplanung und nicht Teil
+  des Konfigurationsfingerabdrucks; neue Termine lassen sich ohne
+  Zustandsreset ergänzen.
 
 ## Einrichtung
 
@@ -136,16 +173,27 @@ Regeln:
 Der Installer registriert:
 
 - einen täglichen Trigger zu `-UploadStart`, umgerechnet in lokale
-  Windows-Zeit,
+  Windows-Zeit (Hauptlauf, Standard `00:15` Serverzeit),
+- zusätzliche tägliche Trigger zu `-EarlyUploadStarts` (Standard `17:15` und
+  `23:15` Serverzeit), damit Frühschluss-Blöcke noch innerhalb der 4-Stunden-
+  Frischegrenze ankommen; `-EarlyUploadStarts @()` deaktiviert sie,
 - `StartWhenAvailable` für einen verpassten Lauf nach Login oder Boot,
 - `MultipleInstances = IgnoreNew`,
 - ein Ausführungslimit von 15 Minuten,
-- höchstens zwei native Neustarts im Abstand von 30 Minuten.
+- höchstens zwei native Neustarts im Abstand von 30 Minuten,
+- Start auch im Akkubetrieb; ein Wechsel auf Akku stoppt den Lauf nicht.
 
 Der Task läuft nur bei angemeldetem Benutzer. Ist das Konto abgemeldet, läuft
 nichts; `StartWhenAvailable` holt den Lauf nach dem nächsten Login nach, sofern
 der Block noch frisch ist. Ein gesperrter Desktop ist zulässig. Auto-Login ist
 optional und nur mit BitLocker/TPM und kontrolliertem physischem Zugang sinnvoll.
+
+Abdeckungsgrenze der Trigger: Ein Lauf um `17:15` erfasst nur Blöcke, deren
+letzte Kerze nach `13:15` Serverzeit liegt; `23:15` erfasst nur Kerzen nach
+`19:15`, der Hauptlauf `00:15` nur nach `20:15` des Vortags. Ein noch früherer
+Schluss oder ein verpasster Lauf kann die 4-Stunden-Frischegrenze daher nicht
+mehr einhalten. Für solche Fälle sind weitere Triggerzeiten oder ein angepasster
+Laufzeitplan nötig; die Frischeprüfung wird dafür nicht gelockert.
 
 Der Client schläft nie über Minuten und plant keine eigenen Retry-Timer. Die
 HTTP-Ebene hat höchstens zwei Versuche pro Lauf; die Scheduler-Ebene höchstens
@@ -288,6 +336,12 @@ die Sprungprüfung kann den Transport blockieren.
 - Ein verpasster Tag kann nach Ablauf der Frischegrenze nicht als neuer
   Delta-Upload nachgeholt werden. Exakt gebuchte Altblöcke nur im Rahmen der
   serverseitigen Ledger-Reparatur wieder einspielen.
+- Frühschluss-Tage müssen im lokalen `fruehschluss`-Kalender stehen; der Client
+  errät sie nicht aus fehlenden Kerzen. Fehlt ein Termin, greift für diesen Tag
+  die normale Frischeprüfung. Der Kalender ist jährlich bzw. nach Ankündigung
+  des Brokers zu pflegen. Ein datumsbezogenes `mindest_kerzen` muss zur erwarteten
+  verkürzten Sitzung passen und darf nicht zum Hochladen unvollständiger Blöcke
+  verwendet werden.
 - Der Client startet MT5 nicht und speichert kein Kontopasswort.
 - Die Aufbewahrung löscht nur abgelaufene `sent/`-, `quarantine/`- und Logdateien.
   Den Zustand selbst löscht der Client nicht automatisch.

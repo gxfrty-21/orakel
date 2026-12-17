@@ -6,7 +6,7 @@ import importlib.util
 import json
 import sys
 import threading
-from datetime import datetime, time, timedelta, timezone
+from datetime import date, datetime, time, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -14,6 +14,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 JETZT = datetime(2025, 1, 3, 0, 15, tzinfo=timezone.utc)
+FRUEH_JETZT = datetime(2025, 1, 2, 23, 15, tzinfo=timezone.utc)
 TOKEN = "transport-client-test-token"  # noqa: S105
 
 
@@ -31,9 +32,15 @@ def _modul():
 
 def _konfiguration(tmp_path: Path, *, url: str = "https://orakel.example/api/daten/import",
                     zeitrahmen: str = '"M15"', symbole: str = '"EURUSD"',
-                    zeitzone: str | None = '"UTC"') -> Path:
+                    zeitzone: str | None = '"UTC"', min_pro_symbol: str = "",
+                    fruehschluss: str = "") -> Path:
     pfad = tmp_path / "transport.toml"
     zone_zeile = "" if zeitzone is None else f"server_zeitzone = {zeitzone}\n"
+    min_pro_block = (
+        f"[export.min_kerzen_pro_symbol]\n{min_pro_symbol}\n"
+        if min_pro_symbol else ""
+    )
+    frueh_block = f"{fruehschluss}\n" if fruehschluss else ""
     pfad.write_text(
         f'''
 [endpoint]
@@ -50,7 +57,7 @@ zeitrahmen = [{zeitrahmen}]
 min_kerzen_pro_tag = {{ M15 = 90, H1 = 20 }}
 max_alter_stunden = {{ M15 = 4, H1 = 24 }}
 lookback_tage = 10
-
+{min_pro_block}{frueh_block}
 [state]
 pfad = "{(tmp_path / 'state').as_posix()}"
 sent_aufbewahrung_tage = 30
@@ -68,8 +75,10 @@ jitter_sekunden = 0
     return pfad
 
 
-def _bars(tag: str, anzahl: int = 96, *, minuten: int = 15) -> list[dict]:
-    start = datetime.fromisoformat(tag + "T00:00:00").replace(tzinfo=timezone.utc)
+def _bars(tag: str, anzahl: int = 96, *, minuten: int = 15,
+          start_stunde: int = 0) -> list[dict]:
+    start = (datetime.fromisoformat(tag + "T00:00:00").replace(tzinfo=timezone.utc)
+             + timedelta(hours=start_stunde))
     return [
         {
             "time": int((start + timedelta(minutes=minuten * i)).timestamp()),
@@ -90,13 +99,18 @@ class FakeMT5:
     TIMEFRAME_H1 = 16385
 
     def __init__(self, tage: dict[str, list[dict]] | None = None, *,
-                 tick: str | None = "2025-01-02T23:45:00", symbol_ok: bool = True):
+                 tick: str | None = "2025-01-02T23:45:00", symbol_ok: bool = True,
+                 tage_pro_symbol: dict[str, dict[str, list[dict]]] | None = None):
         self.tage = tage or {}
+        self.tage_pro_symbol = tage_pro_symbol or {}
         self.tick = tick
         self.symbol_ok = symbol_ok
         self.abrufe: list[tuple[int, int]] = []
         self.positionen: list[tuple[str, int]] = []
         self.beendet = False
+
+    def _tage_fuer(self, symbol: str) -> dict[str, list[dict]]:
+        return self.tage_pro_symbol.get(symbol, self.tage)
 
     def initialize(self, **kwargs) -> bool:
         return True
@@ -114,14 +128,14 @@ class FakeMT5:
 
     def copy_rates_from_pos(self, symbol: str, rahmen: int, start: int, anzahl: int):
         self.positionen.append((symbol, rahmen))
-        for tag in sorted(self.tage):
-            return self.tage[tag][-1:]
+        for tag in sorted(self._tage_fuer(symbol)):
+            return self._tage_fuer(symbol)[tag][-1:]
         return []
 
     def copy_rates_range(self, symbol: str, rahmen: int, anfang: int, ende: int):
         self.abrufe.append((anfang, ende))
         tag = datetime.fromtimestamp(anfang, tz=timezone.utc).date().isoformat()
-        return self.tage.get(tag, [])
+        return self._tage_fuer(symbol).get(tag, [])
 
 
 class FakeSender:
@@ -161,9 +175,10 @@ def _erfolg(code: str = "importiert", *, warnungen: list[str] | None = None):
     return antwort
 
 
-def _lauf(modul, cfg, fake_mt5, sender, *, token: str | None = TOKEN):
+def _lauf(modul, cfg, fake_mt5, sender, *, token: str | None = TOKEN,
+          jetzt: datetime | None = None):
     schlaf: list[float] = []
-    code = modul.run(cfg, mt5=fake_mt5, sender=sender, jetzt=JETZT,
+    code = modul.run(cfg, mt5=fake_mt5, sender=sender, jetzt=jetzt or JETZT,
                      schlaf=schlaf.append, token=token)
     return code, schlaf
 
@@ -237,6 +252,245 @@ def test_unvollstaendiger_tag_wird_nicht_gesendet(tmp_path):
     assert code == 2
     assert sender.aufrufe == []
     assert not (cfg.state.pfad / "staging" / "EURUSD_M15_20250102.csv").exists()
+
+
+def test_us500_kuerzerer_handelstag_mit_symbol_mindestkerzen_wird_gesendet(tmp_path):
+    modul = _modul()
+    cfg = _cfg(tmp_path, symbole='"US500"', min_pro_symbol="US500 = { M15 = 70 }")
+    fake = FakeMT5({"2025-01-02": _bars("2025-01-02", 88)})
+    sender = FakeSender()
+
+    code, _ = _lauf(modul, cfg, fake, sender)
+
+    assert code == 0
+    assert len(sender.aufrufe) == 1
+    assert sender.aufrufe[0][2]["X-Orakel-Dateiname"] == "US500_M15_20250102.csv"
+
+
+def test_fruehschluss_am_selben_tag_wird_vor_ablauf_der_frische_gesendet(tmp_path):
+    modul = _modul()
+    cfg = _cfg(
+        tmp_path,
+        symbole='"US500"',
+        min_pro_symbol="US500 = { M15 = 70 }",
+        fruehschluss='[export.fruehschluss.US500]\n"2025-01-02" = { schluss = "21:00" }',
+    )
+    fake = FakeMT5({"2025-01-02": _bars("2025-01-02", 76, start_stunde=1)},
+                   tick="2025-01-02T19:45:00")
+    sender = FakeSender()
+
+    code, _ = _lauf(modul, cfg, fake, sender, jetzt=FRUEH_JETZT)
+
+    assert code == 0
+    assert len(sender.aufrufe) == 1
+    assert sender.aufrufe[0][2]["X-Orakel-Dateiname"] == "US500_M15_20250102.csv"
+    assert next(iter(_state(cfg)["uploads"].values()))["letzte_kerze"] == "2025-01-02T19:45:00"
+
+
+def test_fruehschluss_halbtag_wird_mit_begrenztem_mindestziel_gesendet(tmp_path):
+    modul = _modul()
+    jetzt = datetime(2025, 1, 2, 17, 15, tzinfo=timezone.utc)
+    cfg = _cfg(
+        tmp_path,
+        symbole='"US500"',
+        min_pro_symbol="US500 = { M15 = 70 }",
+        fruehschluss=(
+            '[export.fruehschluss.US500]\n'
+            '"2025-01-02" = { schluss = "17:00", mindest_kerzen = { M15 = 60 } }'
+        ),
+    )
+    fake = FakeMT5({"2025-01-02": _bars("2025-01-02", 61, start_stunde=1)},
+                   tick="2025-01-02T16:00:00")
+    sender = FakeSender()
+
+    code, _ = _lauf(modul, cfg, fake, sender, jetzt=jetzt)
+
+    assert code == 0
+    assert len(sender.aufrufe) == 1
+    assert sender.aufrufe[0][2]["X-Orakel-Dateiname"] == "US500_M15_20250102.csv"
+
+
+def test_fruehschluss_greift_nicht_vor_schluss_oder_bei_normalem_handel(tmp_path):
+    modul = _modul()
+    cfg = modul.load_config(_konfiguration(
+        tmp_path,
+        symbole='"US500"',
+        min_pro_symbol="US500 = { M15 = 70 }",
+        fruehschluss='[export.fruehschluss.US500]\n"2025-01-02" = { schluss = "21:00" }',
+    ))
+    frueh = FakeMT5({"2025-01-02": _bars("2025-01-02", 76, start_stunde=1)})
+    vor_schluss = datetime(2025, 1, 2, 20, 30, tzinfo=timezone.utc)
+    assert modul._fruehschluss_zieltag(frueh, "US500", "M15", cfg, vor_schluss) is None
+    normal = FakeMT5({"2025-01-02": _bars("2025-01-02", 92, start_stunde=1)})
+    assert modul._fruehschluss_zieltag(normal, "US500", "M15", cfg, FRUEH_JETZT) is None
+
+
+def test_fruehschluss_um_mitternacht_bleibt_durch_frische_blockiert(tmp_path):
+    modul = _modul()
+    cfg = _cfg(
+        tmp_path,
+        symbole='"US500"',
+        min_pro_symbol="US500 = { M15 = 70 }",
+        fruehschluss='[export.fruehschluss.US500]\n"2025-01-02" = { schluss = "21:00" }',
+    )
+    fake = FakeMT5({"2025-01-02": _bars("2025-01-02", 76, start_stunde=1)})
+    sender = FakeSender()
+
+    code, _ = _lauf(modul, cfg, fake, sender, jetzt=JETZT)
+
+    assert code == 3
+    assert sender.aufrufe == []
+    eintrag = next(iter(_state(cfg)["uploads"].values()))
+    assert eintrag["status"] == "blockiert"
+    assert eintrag["grund"] == "daten_veraltet"
+
+
+def test_fruehschluss_mindestkerzen_bleiben_aktiv_und_je_tag_und_zeitrahmen_begrenzt(tmp_path):
+    modul = _modul()
+    cfg = modul.load_config(_konfiguration(
+        tmp_path,
+        zeitrahmen='"M15", "H1"',
+        symbole='"US500"',
+        min_pro_symbol="US500 = { M15 = 70 }",
+        fruehschluss=(
+            '[export.fruehschluss.US500]\n'
+            '"2025-01-02" = { schluss = "17:00", mindest_kerzen = { M15 = 60 } }'
+        ),
+    ))
+    assert modul._mindest_kerzen(cfg, "US500", "M15", date(2025, 1, 2)) == 60
+    assert modul._mindest_kerzen(cfg, "US500", "H1", date(2025, 1, 2)) == 20
+    assert modul._mindest_kerzen(cfg, "US500", "M15", date(2025, 1, 3)) == 70
+    assert modul._mindest_kerzen(cfg, "US500", "H1", date(2025, 1, 3)) == 20
+    mit = modul._kerzen_aus_roh(_bars("2025-01-02", 61, start_stunde=1))
+    modul._pruefe_tagesblock(mit, date(2025, 1, 2), "M15", cfg, symbol="US500")
+    zu_wenig = modul._kerzen_aus_roh(_bars("2025-01-02", 59, start_stunde=1))
+    with pytest.raises(modul.TransientFehler):
+        modul._pruefe_tagesblock(zu_wenig, date(2025, 1, 2), "M15", cfg, symbol="US500")
+    with pytest.raises(modul.TransientFehler):
+        modul._pruefe_tagesblock(mit, date(2025, 1, 3), "M15", cfg, symbol="US500")
+
+
+def test_fruehschluss_wird_validiert_und_aendert_den_config_hash_nicht(tmp_path):
+    modul = _modul()
+    ohne = modul.load_config(_konfiguration(
+        tmp_path, symbole='"US500"', min_pro_symbol="US500 = { M15 = 70 }"))
+    mit = modul.load_config(_konfiguration(
+        tmp_path,
+        symbole='"US500"',
+        min_pro_symbol="US500 = { M15 = 70 }",
+        fruehschluss='[export.fruehschluss.US500]\n"2025-01-02" = { schluss = "21:00" }',
+    ))
+    assert mit.config_hash == ohne.config_hash
+    assert mit.export.fruehschluss["US500"]["2025-01-02"].schluss == time(21, 0)
+    for schlecht in (
+        '[export.fruehschluss.XAUUSD]\n"2025-01-02" = { schluss = "21:00" }',
+        '[export.fruehschluss.US500]\n"2025-13-01" = { schluss = "21:00" }',
+        '[export.fruehschluss.US500]\n"2025-01-02" = { schluss = "25:00" }',
+        '[export.fruehschluss.US500]\n"2025-01-02" = { schluss = "21:00", extra = 1 }',
+        '[export.fruehschluss.US500]\n"2025-01-02" = { schluss = "21:00", mindest_kerzen = 0 }',
+        '[export.fruehschluss.US500]\n"2025-01-02" = { schluss = "21:00", mindest_kerzen = {} }',
+        '[export.fruehschluss.US500]\n"2025-01-02" = { schluss = "21:00", mindest_kerzen = { H1 = 20 } }',
+        '[export.fruehschluss.US500]\n"2025-01-02" = { schluss = "21:00", mindest_kerzen = { M15 = 0 } }',
+    ):
+        with pytest.raises(modul.KonfigurationsFehler):
+            modul.load_config(_konfiguration(
+                tmp_path, symbole='"US500"', fruehschluss=schlecht))
+
+
+def test_fruehschluss_nutzt_serverzeitzone_und_sommerzeit(tmp_path):
+    modul = _modul()
+    cfg = modul.load_config(_konfiguration(
+        tmp_path,
+        symbole='"US500"',
+        zeitzone='"Europe/Athens"',
+        fruehschluss='[export.fruehschluss.US500]\n"2025-07-02" = { schluss = "21:00" }',
+    ))
+    fake = FakeMT5({"2025-07-02": _bars("2025-07-02", 76, start_stunde=1)})
+    vorher = datetime(2025, 7, 2, 17, 45, tzinfo=timezone.utc)  # 20:45 EEST
+    assert modul._fruehschluss_zieltag(fake, "US500", "M15", cfg, vorher) is None
+    jetzt = datetime(2025, 7, 2, 18, 15, tzinfo=timezone.utc)  # 21:15 EEST
+    ziel = modul._fruehschluss_zieltag(fake, "US500", "M15", cfg, jetzt)
+    assert ziel is not None
+    assert ziel[0] == date(2025, 7, 2)
+    assert len(ziel[1]) == 76
+
+
+def test_fruehschluss_17_uhr_laesst_normalen_handelstag_aus_und_blockt_teilblock(tmp_path):
+    modul = _modul()
+    jetzt = datetime(2025, 1, 2, 17, 15, tzinfo=timezone.utc)
+    cfg = modul.load_config(_konfiguration(
+        tmp_path,
+        symbole='"US500"',
+        min_pro_symbol="US500 = { M15 = 70 }",
+        fruehschluss=(
+            '[export.fruehschluss.US500]\n'
+            '"2025-01-02" = { schluss = "17:00", mindest_kerzen = { M15 = 60 } }'
+        ),
+    ))
+    normal = FakeMT5({"2025-01-02": _bars("2025-01-02", 65, start_stunde=1)})
+    assert modul._fruehschluss_zieltag(normal, "US500", "M15", cfg, jetzt) is None
+    teil = FakeMT5({"2025-01-02": _bars("2025-01-02", 3, start_stunde=1)})
+    ziel = modul._fruehschluss_zieltag(teil, "US500", "M15", cfg, jetzt)
+    assert ziel is not None
+    with pytest.raises(modul.TransientFehler):
+        modul._pruefe_tagesblock(ziel[1], ziel[0], "M15", cfg, symbol="US500")
+
+
+def test_mehrere_symbole_werden_nacheinander_mit_ihrem_mindestblock_gesendet(tmp_path):
+    modul = _modul()
+    cfg = _cfg(tmp_path, symbole='"EURUSD", "US500"', min_pro_symbol="US500 = { M15 = 70 }")
+    fake = FakeMT5(tage_pro_symbol={
+        "EURUSD": {"2025-01-02": _bars("2025-01-02", 96)},
+        "US500": {"2025-01-02": _bars("2025-01-02", 88)},
+    })
+    sender = FakeSender()
+
+    code, _ = _lauf(modul, cfg, fake, sender)
+
+    assert code == 0
+    assert len(sender.aufrufe) == 2
+    assert [a[2]["X-Orakel-Dateiname"] for a in sender.aufrufe] == [
+        "EURUSD_M15_20250102.csv", "US500_M15_20250102.csv"
+    ]
+    assert [len(a[1].decode("utf-8").splitlines()) for a in sender.aufrufe] == [97, 89]
+    assert set(_state(cfg)["serien"]) == {"EURUSD|M15", "US500|M15"}
+
+
+def test_mindestkerzen_pro_symbol_aendert_config_hash_und_bleibt_ohne_eintrag_stabil(tmp_path):
+    modul = _modul()
+    ohne = modul.load_config(_konfiguration(tmp_path))
+    mit = modul.load_config(_konfiguration(
+        tmp_path, symbole='"EURUSD"', min_pro_symbol="EURUSD = { M15 = 80 }"))
+    wieder_ohne = modul.load_config(_konfiguration(tmp_path))
+
+    assert mit.config_hash != ohne.config_hash
+    assert wieder_ohne.config_hash == ohne.config_hash
+
+
+def test_symbol_mindestkerzen_werden_validiert_und_nur_fuer_das_symbol_genutzt(tmp_path):
+    modul = _modul()
+    with pytest.raises(modul.KonfigurationsFehler):
+        modul.load_config(_konfiguration(
+            tmp_path, symbole='"EURUSD"', min_pro_symbol="US500 = { M15 = 70 }"))
+    with pytest.raises(modul.KonfigurationsFehler):
+        modul.load_config(_konfiguration(
+            tmp_path, symbole='"US500"', min_pro_symbol="US500 = { H1 = 20 }"))
+    pfad = _konfiguration(tmp_path, symbole='"EURUSD"')
+    pfad.write_text(
+        pfad.read_text(encoding="utf-8").replace(
+            "lookback_tage = 10\n", "lookback_tage = 10\nmin_kerzen_pro_symbol = []\n"
+        ),
+        encoding="utf-8",
+    )
+    with pytest.raises(modul.KonfigurationsFehler):
+        modul.load_config(pfad)
+    cfg = modul.load_config(_konfiguration(
+        tmp_path, symbole='"EURUSD", "US500"', min_pro_symbol="US500 = { M15 = 70 }"))
+    assert cfg.export.min_kerzen_pro_symbol == {"US500": {"M15": 70}}
+    kerzen = modul._kerzen_aus_roh(_bars("2025-01-02", 88))
+    modul._pruefe_tagesblock(kerzen, date(2025, 1, 2), "M15", cfg, symbol="US500")
+    with pytest.raises(modul.TransientFehler):
+        modul._pruefe_tagesblock(kerzen, date(2025, 1, 2), "M15", cfg, symbol="EURUSD")
 
 
 def test_bootstrap_wird_nicht_wiederholt(tmp_path):
