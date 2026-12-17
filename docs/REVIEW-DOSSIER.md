@@ -515,7 +515,7 @@ aus dem Coverage-Job der CI. Coverage zählt Statements, nicht Verhalten.
 | Tests | **1.569 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
 | Testdateien | 115 |
 | Statements gesamt (`orakel/` + `scripts/`) | 24.370 |
-| Coverage gesamt (Linux/CI) | **80,51 %** |
+| Coverage gesamt (Linux/CI) | **80,43 %** |
 | Coverage gesamt (Windows/lokal) | **80,48 %** |
 | Coverage der vier Kernmodule zusammen | **93,97 %** |
 | CI-Untergrenze Kern | 85 % |
