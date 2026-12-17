@@ -287,8 +287,8 @@ Alle Kriterien sind **harte Kriterien**. Ein einzelner Fehler führt zu
 | Prozess-RSS | < 768 MB | Produktives `max_rss_mb`-Limit |
 | Freier Speicher | > 192 MB | Produktives `min_freier_speicher_mb`-Limit; die Frühwarnung bei 208 MB pausiert keine Jobs |
 
-Die Frühwarnung `warn_freier_speicher_mb` (Standard 208 MB) ist kein hartes
-Abbruchkriterium und kein Ressourcen-Skip: Sie pausiert keine Jobs und lässt
+Die Frühwarnung `warn_freier_speicher_mb` (Wert in `config.toml`: 208 MB) ist
+kein hartes Abbruchkriterium und kein Ressourcen-Skip: Sie pausiert keine Jobs und lässt
 die Abnahmekriterien unverändert. Fällt der freie Speicher in ihren Bereich,
 listet `scripts/soak_monitor.py` sie unter „Auffälligkeiten“ und
 `GET /api/betrieb` nennt den Grund. Für einen unauffälligen Soak sollte vor

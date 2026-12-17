@@ -47,8 +47,9 @@ Sicherung unverändert, verlangt die Prüfung gleiche Zeilenzahlen. Wurde
 parallel geschrieben, darf die Sicherung weniger Zeilen haben; mehr Zeilen,
 fehlende Tabellen oder zusätzliche Tabellen sind immer ein Fehler. Ablage und
 Aufbewahrung steuern `sicherung_ordner` (relativ zur Datenbank),
-`sicherung_tage` (Standard 2, ältere Tagesstände werden entfernt) und
-`sicherung_wochen` (Standard 0). Mit `sicherung_aktiv = false` entfällt der
+`sicherung_tage` (Wert in `config.toml`: 2, ältere Tagesstände werden
+entfernt; fehlt der Wert, gilt im Code 3) und `sicherung_wochen` (Standard 0).
+Mit `sicherung_aktiv = false` entfällt der
 Job.
 
 ## 2. Ressourcenlimits
