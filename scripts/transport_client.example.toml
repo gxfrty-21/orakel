@@ -10,13 +10,48 @@ timeout_sekunden = 60
 max_bytes = 5242880
 
 [export]
-symbole = ["EURUSD"]
+symbole = ["EURUSD", "US500"]
 zeitrahmen = ["M15"]
 server_zeitzone = "Europe/Athens"
 terminal_pfad = "C:/Program Files/MetaTrader 5/terminal64.exe"
 min_kerzen_pro_tag = { M15 = 90, H1 = 20 }
 max_alter_stunden = { M15 = 4, H1 = 24 }
 lookback_tage = 10
+
+# Optional: symbol-spezifische Mindestkerzen pro Tag. US500 hat kürzere
+# Handelstage (z. B. freitags 88 Bars, an Feiertagen 76–77).
+[export.min_kerzen_pro_symbol]
+US500 = { M15 = 70 }
+
+# Optional: Frühschluss-Kalender je Symbol (Datum in Serverzeit). Die letzte
+# Kerze muss vor "schluss" liegen; hochgeladen wird nur am selben Tag ab
+# "schluss" und weiterhin innerhalb der Frischegrenze. Normale Handelstage
+# werden durch die letzte Kerze >= "schluss" nicht vorzeitig hochgeladen.
+# mindest_kerzen ist je Datum optional und nennt den Mindestwert je Zeitrahmen.
+[export.fruehschluss.US500]
+"2026-12-24" = { schluss = "21:00" }
+"2027-01-01" = { schluss = "21:00" }
+"2027-01-18" = { schluss = "21:00" }
+"2027-02-15" = { schluss = "21:00" }
+"2027-03-26" = { schluss = "17:00", mindest_kerzen = { M15 = 60 } }
+"2027-05-31" = { schluss = "21:00" }
+"2027-06-18" = { schluss = "21:00" }
+"2027-07-05" = { schluss = "21:00" }
+"2027-09-06" = { schluss = "21:00" }
+"2027-11-25" = { schluss = "21:00" }
+"2027-11-26" = { schluss = "21:00" }
+"2027-12-24" = { schluss = "21:00" }
+"2028-01-17" = { schluss = "21:00" }
+"2028-02-21" = { schluss = "21:00" }
+"2028-04-14" = { schluss = "17:00", mindest_kerzen = { M15 = 60 } }
+"2028-05-29" = { schluss = "21:00" }
+"2028-06-19" = { schluss = "21:00" }
+"2028-07-03" = { schluss = "21:00" }
+"2028-07-04" = { schluss = "21:00" }
+"2028-09-04" = { schluss = "21:00" }
+"2028-11-23" = { schluss = "21:00" }
+"2028-11-24" = { schluss = "21:00" }
+"2028-12-25" = { schluss = "21:00" }
 
 [state]
 pfad = "%LOCALAPPDATA%/Orakel/Transport"

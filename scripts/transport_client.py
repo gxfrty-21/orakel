@@ -26,7 +26,7 @@ import time as time_mod
 import tomllib
 import uuid
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta, timezone
 from pathlib import Path
 from typing import Any
@@ -101,6 +101,12 @@ class EndpointKonfiguration:
 
 
 @dataclass(frozen=True, slots=True)
+class FruehschlussFenster:
+    schluss: time
+    mindest_kerzen: dict[str, int] | None = None
+
+
+@dataclass(frozen=True, slots=True)
 class ExportKonfiguration:
     symbole: tuple[str, ...]
     zeitrahmen: tuple[str, ...]
@@ -110,6 +116,8 @@ class ExportKonfiguration:
     min_kerzen_pro_tag: dict[str, int]
     max_alter_stunden: dict[str, float]
     lookback_tage: int
+    min_kerzen_pro_symbol: dict[str, dict[str, int]] = field(default_factory=dict)
+    fruehschluss: dict[str, dict[str, FruehschlussFenster]] = field(default_factory=dict)
 
 
 @dataclass(frozen=True, slots=True)
@@ -255,6 +263,10 @@ def _konfigurations_hash(endpoint: EndpointKonfiguration, export: ExportKonfigur
         "min_kerzen_pro_tag": export.min_kerzen_pro_tag,
         "max_alter_stunden": export.max_alter_stunden,
     }
+    # Der Frühschluss-Kalender ist Betriebsplanung und bleibt bewusst aus dem
+    # Fingerabdruck heraus; neue Termine blockieren keinen laufenden Zustand.
+    if export.min_kerzen_pro_symbol:
+        inhalt["min_kerzen_pro_symbol"] = export.min_kerzen_pro_symbol
     roh = json.dumps(inhalt, sort_keys=True, separators=(",", ":")).encode("utf-8")
     return hashlib.sha256(roh).hexdigest()
 
@@ -335,6 +347,117 @@ def load_config(pfad: str | Path) -> ClientKonfiguration:
         if tf in min_roh:
             min_kerzen[tf] = _ganzzahl(min_roh, tf, standard=min_kerzen[tf], minimum=1)
 
+    symbol_min_roh = roh_export.get("min_kerzen_pro_symbol")
+    if symbol_min_roh is None:
+        symbol_min_roh = {}
+    if not isinstance(symbol_min_roh, Mapping):
+        raise KonfigurationsFehler("konfiguration", "min_kerzen_pro_symbol muss eine Tabelle sein.")
+    min_kerzen_pro_symbol: dict[str, dict[str, int]] = {}
+    for symbol_roh, werte_roh in symbol_min_roh.items():
+        symbol_name = str(symbol_roh).strip().upper()
+        if symbol_name not in symbole:
+            raise KonfigurationsFehler(
+                "konfiguration",
+                f"min_kerzen_pro_symbol nennt unbekanntes Symbol {symbol_roh!r}.",
+            )
+        if not isinstance(werte_roh, Mapping):
+            raise KonfigurationsFehler(
+                "konfiguration",
+                f"min_kerzen_pro_symbol.{symbol_name} muss eine Tabelle sein.",
+            )
+        werte: dict[str, int] = {}
+        for tf_roh in werte_roh:
+            tf = str(tf_roh).strip().upper()
+            if tf not in zeitrahmen:
+                raise KonfigurationsFehler(
+                    "konfiguration",
+                    f"min_kerzen_pro_symbol.{symbol_name}: Zeitrahmen {tf_roh!r} ist nicht konfiguriert.",
+                )
+            werte[tf] = _ganzzahl(werte_roh, tf_roh, minimum=1)
+        if werte:
+            min_kerzen_pro_symbol[symbol_name] = werte
+
+    frueh_roh = roh_export.get("fruehschluss")
+    if frueh_roh is None:
+        frueh_roh = {}
+    if not isinstance(frueh_roh, Mapping):
+        raise KonfigurationsFehler("konfiguration", "fruehschluss muss eine Tabelle sein.")
+    fruehschluss: dict[str, dict[str, FruehschlussFenster]] = {}
+    for symbol_roh, tage_roh in frueh_roh.items():
+        symbol_name = str(symbol_roh).strip().upper()
+        if symbol_name not in symbole:
+            raise KonfigurationsFehler(
+                "konfiguration",
+                f"fruehschluss nennt unbekanntes Symbol {symbol_roh!r}.",
+            )
+        if not isinstance(tage_roh, Mapping):
+            raise KonfigurationsFehler(
+                "konfiguration",
+                f"fruehschluss.{symbol_name} muss eine Tabelle sein.",
+            )
+        tage: dict[str, FruehschlussFenster] = {}
+        for datum_roh, wert_roh in tage_roh.items():
+            datum_text = str(datum_roh).strip()
+            try:
+                datum = date.fromisoformat(datum_text)
+            except ValueError as exc:
+                raise KonfigurationsFehler(
+                    "konfiguration",
+                    f"fruehschluss.{symbol_name}: Datum {datum_roh!r} ist ungültig.",
+                ) from exc
+            if datum.isoformat() != datum_text:
+                raise KonfigurationsFehler(
+                    "konfiguration",
+                    f"fruehschluss.{symbol_name}: Datum {datum_roh!r} muss JJJJ-MM-TT sein.",
+                )
+            if not isinstance(wert_roh, Mapping):
+                raise KonfigurationsFehler(
+                    "konfiguration",
+                    f"fruehschluss.{symbol_name}.{datum_text} muss eine Tabelle sein.",
+                )
+            unbekannt = sorted(set(wert_roh) - {"schluss", "mindest_kerzen"})
+            if unbekannt:
+                raise KonfigurationsFehler(
+                    "konfiguration",
+                    f"fruehschluss.{symbol_name}.{datum_text}: unbekanntes Feld {unbekannt[0]!r}.",
+                )
+            schluss_roh = wert_roh.get("schluss")
+            if (not isinstance(schluss_roh, str)
+                    or not re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d", schluss_roh)):
+                raise KonfigurationsFehler(
+                    "konfiguration",
+                    f"fruehschluss.{symbol_name}.{datum_text}: schluss muss HH:MM sein.",
+                )
+            schluss = time.fromisoformat(schluss_roh)
+            mindest: dict[str, int] | None = None
+            if "mindest_kerzen" in wert_roh:
+                mindest_roh = wert_roh["mindest_kerzen"]
+                if not isinstance(mindest_roh, Mapping) or not mindest_roh:
+                    raise KonfigurationsFehler(
+                        "konfiguration",
+                        f"fruehschluss.{symbol_name}.{datum_text}: mindest_kerzen muss eine nichtleere Tabelle je Zeitrahmen sein.",
+                    )
+                mindest = {}
+                for tf_roh, minimum_roh in mindest_roh.items():
+                    tf_name = str(tf_roh).strip().upper()
+                    if tf_name not in zeitrahmen:
+                        raise KonfigurationsFehler(
+                            "konfiguration",
+                            f"fruehschluss.{symbol_name}.{datum_text}: unbekannter Zeitrahmen {tf_roh!r} in mindest_kerzen.",
+                        )
+                    if (isinstance(minimum_roh, bool)
+                            or not isinstance(minimum_roh, int) or minimum_roh < 1):
+                        raise KonfigurationsFehler(
+                            "konfiguration",
+                            f"fruehschluss.{symbol_name}.{datum_text}: mindest_kerzen.{tf_name} muss eine ganze Zahl >= 1 sein.",
+                        )
+                    mindest[tf_name] = minimum_roh
+            tage[datum.isoformat()] = FruehschlussFenster(
+                schluss=schluss, mindest_kerzen=mindest,
+            )
+        if tage:
+            fruehschluss[symbol_name] = tage
+
     alter_roh = roh_export.get("max_alter_stunden") or {}
     if not isinstance(alter_roh, Mapping):
         raise KonfigurationsFehler("konfiguration", "max_alter_stunden muss eine Tabelle sein.")
@@ -349,6 +472,7 @@ def load_config(pfad: str | Path) -> ClientKonfiguration:
         server_versatz_stunden=versatz_zahl,
         terminal_pfad=str(terminal_pfad).strip() if terminal_pfad else None,
         min_kerzen_pro_tag=min_kerzen, max_alter_stunden=max_alter, lookback_tage=lookback,
+        min_kerzen_pro_symbol=min_kerzen_pro_symbol, fruehschluss=fruehschluss,
     )
 
     roh_state = _abschnitt(daten, "state")
@@ -460,8 +584,26 @@ def _sha256_datei(pfad: Path) -> str:
     return summe.hexdigest()
 
 
+def _fruehschluss_eintrag(cfg: ClientKonfiguration, symbol: str, tag: date) -> FruehschlussFenster | None:
+    return cfg.export.fruehschluss.get(symbol.strip().upper(), {}).get(tag.isoformat())
+
+
+def _mindest_kerzen(cfg: ClientKonfiguration, symbol: str, zeitrahmen: str,
+                    tag: date | None = None) -> int:
+    if tag is not None:
+        eintrag = _fruehschluss_eintrag(cfg, symbol, tag)
+        if eintrag is not None and eintrag.mindest_kerzen is not None:
+            minimum = eintrag.mindest_kerzen.get(zeitrahmen)
+            if minimum is not None:
+                return minimum
+    basis = cfg.export.min_kerzen_pro_tag[zeitrahmen]
+    return cfg.export.min_kerzen_pro_symbol.get(
+        symbol.strip().upper(), {}
+    ).get(zeitrahmen, basis)
+
+
 def _pruefe_tagesblock(kerzen: Sequence[Kerze], tag: date, zeitrahmen: str,
-                       cfg: ClientKonfiguration) -> None:
+                       cfg: ClientKonfiguration, symbol: str) -> None:
     if not kerzen:
         raise TransientFehler("keine_kerzen", f"Keine Kerzen für {tag}.")
     if any(k.zeit.date() != tag for k in kerzen):
@@ -472,7 +614,7 @@ def _pruefe_tagesblock(kerzen: Sequence[Kerze], tag: date, zeitrahmen: str,
                 or kerze.high < max(kerze.open, kerze.close, kerze.low)
                 or kerze.low > min(kerze.open, kerze.close, kerze.high)):
             raise TransientFehler("datenqualitaet", f"Ungültige OHLC-Werte am {kerze.zeit}.")
-    mindestens = cfg.export.min_kerzen_pro_tag[zeitrahmen]
+    mindestens = _mindest_kerzen(cfg, symbol, zeitrahmen, tag)
     if len(kerzen) < mindestens:
         raise TransientFehler(
             "unvollstaendig",
@@ -521,22 +663,47 @@ def _server_jetzt(mt5: Any, symbol: str, zeitrahmen: str, cfg: ClientKonfigurati
     return max(lokal, tick_zeit) if tick_zeit else lokal
 
 
-def _finde_zieltag(mt5: Any, symbol: str, zeitrahmen: str, cfg: ClientKonfiguration,
-                   jetzt: datetime) -> tuple[date, list[Kerze]]:
-    heute = _server_jetzt(mt5, symbol, zeitrahmen, cfg, jetzt)
+def _hole_tageskerzen(mt5: Any, symbol: str, zeitrahmen: str, tag: date) -> list[Kerze]:
     konstante = getattr(mt5, f"TIMEFRAME_{zeitrahmen}", None)
     if konstante is None:
         raise Mt5Fehler("mt5_zeitrahmen", f"MT5 kennt den Zeitrahmen {zeitrahmen} nicht.")
+    anfang, ende = _tagesbereich(tag)
+    try:
+        roh = mt5.copy_rates_range(symbol, konstante, anfang, ende)
+    except (OSError, RuntimeError) as exc:
+        raise Mt5Fehler("mt5_abruf", f"MT5-Abruf für {symbol} fehlgeschlagen: {exc}") from exc
+    if roh is None:
+        raise Mt5Fehler("mt5_abruf", f"MT5-Abruf für {symbol} lieferte keine Antwort.")
+    return _kerzen_aus_roh(roh)
+
+
+def _fruehschluss_zieltag(mt5: Any, symbol: str, zeitrahmen: str, cfg: ClientKonfiguration,
+                          jetzt: datetime) -> tuple[date, list[Kerze]] | None:
+    server_now = jetzt.astimezone(_zone(cfg))
+    tag = server_now.date()
+    eintrag = _fruehschluss_eintrag(cfg, symbol, tag)
+    if eintrag is None:
+        return None
+    schluss = eintrag.schluss
+    if server_now.replace(tzinfo=None).time() < schluss:
+        return None
+    kerzen = _hole_tageskerzen(mt5, symbol, zeitrahmen, tag)
+    if not kerzen:
+        return None
+    if kerzen[-1].zeit.time() >= schluss:
+        return None
+    return tag, kerzen
+
+
+def _finde_zieltag(mt5: Any, symbol: str, zeitrahmen: str, cfg: ClientKonfiguration,
+                   jetzt: datetime) -> tuple[date, list[Kerze]]:
+    frueh = _fruehschluss_zieltag(mt5, symbol, zeitrahmen, cfg, jetzt)
+    if frueh is not None:
+        return frueh
+    heute = _server_jetzt(mt5, symbol, zeitrahmen, cfg, jetzt)
     for abstand in range(1, cfg.export.lookback_tage + 1):
         tag = heute - timedelta(days=abstand)
-        anfang, ende = _tagesbereich(tag)
-        try:
-            roh = mt5.copy_rates_range(symbol, konstante, anfang, ende)
-        except (OSError, RuntimeError) as exc:
-            raise Mt5Fehler("mt5_abruf", f"MT5-Abruf für {symbol} fehlgeschlagen: {exc}") from exc
-        if roh is None:
-            raise Mt5Fehler("mt5_abruf", f"MT5-Abruf für {symbol} lieferte keine Antwort.")
-        kerzen = _kerzen_aus_roh(roh)
+        kerzen = _hole_tageskerzen(mt5, symbol, zeitrahmen, tag)
         if kerzen:
             return tag, kerzen
     raise Mt5Fehler(
@@ -1074,7 +1241,7 @@ def _verarbeite_serie(cfg: ClientKonfiguration, zustand: dict[str, Any], mt5: An
             _log(cfg, "tag_blockiert", symbol=symbol, zeitrahmen=zeitrahmen, tag=str(tag),
                  grund=erfolg.get("grund"))
             return 3
-        _pruefe_tagesblock(kerzen, tag, zeitrahmen, cfg)
+        _pruefe_tagesblock(kerzen, tag, zeitrahmen, cfg, symbol=symbol)
         try:
             _pruefe_frische_zeit(kerzen[-1].zeit, tag, zeitrahmen, cfg, jetzt)
         except SerienFehler as exc:

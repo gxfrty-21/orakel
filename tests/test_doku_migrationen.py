@@ -62,10 +62,13 @@ def _fuehre_aus(befehl: str, cwd: Path) -> subprocess.CompletedProcess[str]:
     assert teile[0] == ".venv/bin/python", befehl
     umgebung = {k: v for k, v in os.environ.items() if k != "ORAKEL_DB_PFAD"}
     umgebung["PYTHONPATH"] = str(WURZEL)
+    # Die Ausgabe wird unten fest als UTF-8 gelesen; der Unterprozess muss
+    # deshalb unabhängig von der Windows-Standardcodepage UTF-8 schreiben.
+    umgebung["PYTHONIOENCODING"] = "utf-8"
     # Die Befehlszeile stammt aus docs/MIGRATIONEN.md im Repo; der Interpreter ist
     # der laufende, die Argumentliste fest, und shell=True wird nicht verwendet.
     return subprocess.run([sys.executable, *teile[1:]], cwd=cwd, env=umgebung,  # noqa: S603 - Repo-Doku, kein shell=True
-                          capture_output=True, text=True, timeout=300)
+                          capture_output=True, text=True, encoding="utf-8", timeout=300)
 
 
 def test_status_befehl_laeuft_auf_der_seed_kopie(tmp_path):
