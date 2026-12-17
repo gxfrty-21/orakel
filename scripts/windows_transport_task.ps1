@@ -19,7 +19,7 @@ IANA-Zone der im Client konfigurierten Serverzeit, z. B. Europe/Athens.
 Server-Wandzeit des täglichen Hauptlaufs, Standard 00:15.
 
 .PARAMETER EarlyUploadStarts
-Server-Wandzeiten zusätzlicher täglicher Frühschluss-Läufe, Standard 17:15 und 23:15.
+Server-Wandzeiten zusätzlicher täglicher Frühschluss-Läufe, Standard 13:15, 17:15 und 23:15.
 
 .PARAMETER WatchdogDelayMinutes
 Abstand in Minuten nach dem Hauptlauf, zu dem der Wächtertask prüft.
@@ -35,7 +35,7 @@ param(
     [string]$WatchdogTaskName = "",
     [string]$ServerZeitzone = "Europe/Athens",
     [string]$UploadStart = "00:15",
-    [string[]]$EarlyUploadStarts = @("17:15", "23:15"),
+    [string[]]$EarlyUploadStarts = @("13:15", "17:15", "23:15"),
     [int]$WatchdogDelayMinutes = 60,
     [switch]$Remove
 )

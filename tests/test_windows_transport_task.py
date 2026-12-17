@@ -18,7 +18,7 @@ def test_task_hat_haupt_und_fruehschluss_trigger_und_zwei_begrenzte_restarts():
     assert "-RestartInterval (New-TimeSpan -Minutes 30)" in text
     assert "-AllowStartIfOnBatteries" in text
     assert "-DontStopIfGoingOnBatteries" in text
-    assert '[string[]]$EarlyUploadStarts = @("17:15", "23:15")' in text
+    assert '[string[]]$EarlyUploadStarts = @("13:15", "17:15", "23:15")' in text
     assert "foreach ($start in $EarlyUploadStarts)" in text
     assert "-ne $UploadStart" in text
     assert "-notcontains $start" in text

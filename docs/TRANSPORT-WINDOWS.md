@@ -189,9 +189,10 @@ Der Installer registriert zwei Tasks im angemeldeten Benutzerkonto:
 
 - den Transporttask mit einem täglichen Trigger zu `-UploadStart`, umgerechnet
   in lokale Windows-Zeit (Hauptlauf, Standard `00:15` Serverzeit), und
-- zusätzlichen täglichen Triggern zu `-EarlyUploadStarts` (Standard `17:15` und
-  `23:15` Serverzeit), damit Frühschluss-Blöcke noch innerhalb der 4-Stunden-
-  Frischegrenze ankommen; `-EarlyUploadStarts @()` deaktiviert sie,
+- zusätzlichen täglichen Triggern zu `-EarlyUploadStarts` (Standard `13:15`,
+  `17:15` und `23:15` Serverzeit), damit Frühschluss-Blöcke noch innerhalb der
+  4-Stunden-Frischegrenze ankommen; `-EarlyUploadStarts @()` deaktiviert sie,
+  eine eigene Liste ersetzt die Standardzeiten vollständig,
 - den Wächtertask eine Stunde nach dem Hauptlauf (Standard `01:15` Serverzeit,
   einstellbar über `-WatchdogDelayMinutes`).
 
@@ -211,12 +212,13 @@ nichts; `StartWhenAvailable` holt den Lauf nach dem nächsten Login nach, sofern
 der Block noch frisch ist. Ein gesperrter Desktop ist zulässig. Auto-Login ist
 optional und nur mit BitLocker/TPM und kontrolliertem physischem Zugang sinnvoll.
 
-Abdeckungsgrenze der Trigger: Ein Lauf um `17:15` erfasst nur Blöcke, deren
-letzte Kerze nach `13:15` Serverzeit liegt; `23:15` erfasst nur Kerzen nach
-`19:15`, der Hauptlauf `00:15` nur nach `20:15` des Vortags. Ein noch früherer
-Schluss oder ein verpasster Lauf kann die 4-Stunden-Frischegrenze daher nicht
-mehr einhalten. Für solche Fälle sind weitere Triggerzeiten oder ein angepasster
-Laufzeitplan nötig; die Frischeprüfung wird dafür nicht gelockert.
+Abdeckungsgrenze der Trigger: Ein Lauf um `13:15` erfasst nur Blöcke, deren
+letzte Kerze nach `09:15` Serverzeit liegt; `17:15` nur nach `13:15`; `23:15`
+nur nach `19:15`; der Hauptlauf `00:15` nur nach `20:15` des Vortags. Ein noch
+früherer Schluss oder ein verpasster Lauf kann die 4-Stunden-Frischegrenze
+daher nicht mehr einhalten. Für solche Fälle sind weitere Triggerzeiten über
+`-EarlyUploadStarts` oder ein angepasster Laufzeitplan nötig; die
+Frischeprüfung wird dafür nicht gelockert.
 
 Der Client schläft nie über Minuten und plant keine eigenen Retry-Timer. Die
 HTTP-Ebene hat höchstens zwei Versuche pro Lauf; die Scheduler-Ebene höchstens
