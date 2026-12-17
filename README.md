@@ -225,7 +225,7 @@ Zeilenzahlen mit der laufenden Datenbank. War die Quelle während der Sicherung
 unverändert, verlangt die Prüfung gleiche Zeilenzahlen. Wurde parallel
 geschrieben, darf die Sicherung weniger Zeilen haben, aber nie mehr. Sie liegt
 standardmässig unter `<Datenbankordner>/backups`, entfernt Tagesstände, die
-älter als drei Tage sind, und läuft beim ersten Takt sowie danach alle 24
+älter als zwei Tage sind, und läuft beim ersten Takt sowie danach alle 24
 Stunden. Steuerung in `[betrieb]`: `sicherung_aktiv`, `sicherung_ordner`
 (relativ zur Datenbank), `sicherung_tage`, `sicherung_wochen`. Ergebnis und
 Dauer stehen als Job `sicherung` in `betrieb_laeufe` und in der Betriebsansicht.

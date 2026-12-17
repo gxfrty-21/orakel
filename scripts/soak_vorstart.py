@@ -37,10 +37,10 @@ DB_PFAD = "/data/orakel.db"
 BACKUP_ORDNER = "/data/backups"
 PRUEFSKRIPT = "/app/scripts/pruefe_backup.py"
 # Aufbewahrung auf dem Zielhost: Das Trial-Volume hat 433 MiB nutzbar und
-# verlangt 256 MiB freien Puffer, deshalb passen nur drei Tagesstaende ohne
-# Wochenstand. Das neue Backup entsteht vor jeder Loeschung und wird nie
-# entfernt; ohne diese Grenzen gilt der Standard 7 + 4 Staende.
-TAGESSTAENDE = 3
+# verlangt 192 MiB freien Puffer, deshalb gilt tage=2 ohne Wochenstand.
+# Das neue Backup entsteht vor jeder Loeschung und wird nie entfernt; ohne
+# diese Grenzen gilt der Standard 7 + 4 Staende.
+TAGESSTAENDE = 2
 WOCHENSTAENDE = 0
 PYTHON = "python"
 TIMEOUT_SEKUNDEN = 180.0

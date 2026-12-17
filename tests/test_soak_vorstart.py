@@ -137,7 +137,7 @@ def test_vorstart_fuehrt_backup_restore_und_startklar_aus(monkeypatch, capsys):
     assert "ERGEBNIS: STARTKLAR" in ausgabe
 
 
-def test_backup_haelt_nur_drei_tagesstaende(monkeypatch):
+def test_backup_nutzt_zwei_tage_aufbewahrung(monkeypatch):
     """Der Vorstart reicht die Aufbewahrungsgrenzen des Backup-Skripts durch."""
     modul = _modul()
     _argv(monkeypatch)
@@ -148,7 +148,7 @@ def test_backup_haelt_nur_drei_tagesstaende(monkeypatch):
 
     assert aufrufe[0] == [
         "--db", "/data/orakel.db", "--ordner", "/data/backups",
-        "--tage", "3", "--wochen", "0",
+        "--tage", "2", "--wochen", "0",
     ]
     # Die Restore-Prüfung liest nur; Aufbewahrungsgrenzen gehören nicht dazu.
     assert "--tage" not in aufrufe[1]

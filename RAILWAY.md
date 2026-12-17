@@ -314,10 +314,10 @@ darf keinen Container-Neustart-Loop auslösen. Ein echter 24-Stunden-Soak steht
 noch aus.
 
 Der freie Speicher auf dem `/data`-Volume wird im Betriebsstatus geprüft.
-Fällt er auf `warn_freier_speicher_mb` (Standard 320 MB) oder darunter, steht
+Fällt er auf `warn_freier_speicher_mb` (Standard 208 MB) oder darunter, steht
 eine Warnung in `/api/betrieb` und im Dashboard; `/api/health` erhöht
 `betrieb.warnungen` und nennt den Wert unter `betrieb.freier_speicher_mb`. Bei
-oder unter `min_freier_speicher_mb` (Standard 256 MB) pausieren schreibintensive
+oder unter `min_freier_speicher_mb` (Standard 192 MB) pausieren schreibintensive
 Jobs. So fallen wachsende Backups oder die Datenbank auf dem Volume früh auf.
 
 Der externe Watchdog ist als GitHub-Actions-Workflow in

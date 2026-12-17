@@ -47,7 +47,7 @@ Sicherung unverändert, verlangt die Prüfung gleiche Zeilenzahlen. Wurde
 parallel geschrieben, darf die Sicherung weniger Zeilen haben; mehr Zeilen,
 fehlende Tabellen oder zusätzliche Tabellen sind immer ein Fehler. Ablage und
 Aufbewahrung steuern `sicherung_ordner` (relativ zur Datenbank),
-`sicherung_tage` (Standard 3, ältere Tagesstände werden entfernt) und
+`sicherung_tage` (Standard 2, ältere Tagesstände werden entfernt) und
 `sicherung_wochen` (Standard 0). Mit `sicherung_aktiv = false` entfällt der
 Job.
 
@@ -55,12 +55,12 @@ Job.
 
 `[betrieb]` enthält harte Grenzen und eine Warnschwelle:
 
-| Grenze | Standard | Wirkung |
+| Grenze | Wert in `config.toml` | Wirkung |
 |---|---:|---|
 | `max_db_mb` | 512 | schreibintensive Jobs pausieren |
 | `max_rss_mb` | 768 | schreibintensive Jobs pausieren |
-| `min_freier_speicher_mb` | 256 | schreibintensive Jobs pausieren |
-| `warn_freier_speicher_mb` | 320 | Warnung bei knappem Speicher auf dem Daten-Volume; pausiert keine Jobs; 0 schaltet sie aus |
+| `min_freier_speicher_mb` | 192 | schreibintensive Jobs pausieren |
+| `warn_freier_speicher_mb` | 208 | Warnung bei knappem Speicher auf dem Daten-Volume; pausiert keine Jobs; 0 schaltet sie aus |
 | `max_takt_sekunden` | 240 | Zeitlimit je Job; danach Status `fehler`, Ergebnis verworfen, keine weiteren Jobs im selben Takt |
 | `max_laeufe` | 1000 | altes Jobprotokoll wird gekürzt |
 
@@ -73,9 +73,9 @@ wachsende Backups oder Datenbanken früh auf. Die Warnung pausiert keine Jobs
 und schaltet sich mit `warn_freier_speicher_mb = 0` ab. Bei oder unter
 `min_freier_speicher_mb` bleibt es bei der Fehlerwarnung und dem Pausieren
 schreibintensiver Jobs; die Warnschwelle muss deshalb darüber liegen (sonst
-lehnt der Betrieb die Konfiguration mit einem Fehler ab). Fehlt der Wert,
-liegt die Warnschwelle mindestens 64 MB über dem Pause-Limit, mindestens aber
-bei 320 MB.
+lehnt der Betrieb die Konfiguration mit einem Fehler ab). Fehlen die Werte in
+`config.toml`, gelten die Code-Standards: `min_freier_speicher_mb` 256 MB und
+`warn_freier_speicher_mb` mindestens 64 MB darüber, mindestens aber 320 MB.
 
 Als schreibintensiv gelten Spider, Company-Schicht und die tägliche Sicherung. Paper, Konferenz,
 Intelligence und Missionen laufen weiter, damit der Betrieb nicht wegen einer
