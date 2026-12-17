@@ -21,23 +21,33 @@ Server-Wandzeit des täglichen Hauptlaufs, Standard 00:15.
 .PARAMETER EarlyUploadStarts
 Server-Wandzeiten zusätzlicher täglicher Frühschluss-Läufe, Standard 17:15 und 23:15.
 
+.PARAMETER WatchdogDelayMinutes
+Abstand in Minuten nach dem Hauptlauf, zu dem der Wächtertask prüft.
+
 .PARAMETER Remove
-Entfernt den Task, statt ihn anzulegen.
+Entfernt beide Tasks, statt sie anzulegen.
 #>
 [CmdletBinding(SupportsShouldProcess = $true)]
 param(
     [string]$Config = (Join-Path $env:LOCALAPPDATA "Orakel\Transport\transport.toml"),
     [string]$Python = "python.exe",
     [string]$TaskName = "Orakel Transport",
+    [string]$WatchdogTaskName = "",
     [string]$ServerZeitzone = "Europe/Athens",
     [string]$UploadStart = "00:15",
     [string[]]$EarlyUploadStarts = @("17:15", "23:15"),
+    [int]$WatchdogDelayMinutes = 60,
     [switch]$Remove
 )
 
 $ErrorActionPreference = "Stop"
 $Client = Join-Path $PSScriptRoot "transport_client.py"
+$Alarm = Join-Path $PSScriptRoot "transport_alarm.py"
+$Runner = Join-Path $PSScriptRoot "windows_transport_run.ps1"
 $Root = Split-Path -Parent $PSScriptRoot
+if (-not $WatchdogTaskName) {
+    $WatchdogTaskName = "$TaskName Wächter"
+}
 
 function Resolve-ServerZeitzone {
     param([string]$Zone)
@@ -80,14 +90,27 @@ function Get-LokaleStartzeit {
     return [TimeZoneInfo]::ConvertTimeFromUtc($utc, [TimeZoneInfo]::Local)
 }
 
+function Get-ServerZeitPlus {
+    param([string]$Start, [int]$Minuten)
+
+    if ($Start -notmatch '^([01]\d|2[0-3]):([0-5]\d)$') {
+        throw "Startzeit muss HH:MM sein, z. B. 00:15."
+    }
+    $teile = $Start.Split(':')
+    $gesamt = (([int]$teile[0] * 60 + [int]$teile[1] + $Minuten) % 1440 + 1440) % 1440
+    return ("{0:D2}:{1:D2}" -f [int][Math]::Floor($gesamt / 60), ($gesamt % 60))
+}
+
 if ($Remove) {
-    if (Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue) {
-        if ($PSCmdlet.ShouldProcess($TaskName, "Task entfernen")) {
-            Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false
-            Write-Output "Task '$TaskName' entfernt."
+    foreach ($name in @($TaskName, $WatchdogTaskName)) {
+        if (Get-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue) {
+            if ($PSCmdlet.ShouldProcess($name, "Task entfernen")) {
+                Unregister-ScheduledTask -TaskName $name -Confirm:$false
+                Write-Output "Task '$name' entfernt."
+            }
+        } else {
+            Write-Output "Task '$name' existiert nicht."
         }
-    } else {
-        Write-Output "Task '$TaskName' existiert nicht."
     }
     return
 }
@@ -101,9 +124,17 @@ if (-not (Test-Path -LiteralPath $Config -PathType Leaf)) {
 if (-not (Test-Path -LiteralPath $Client -PathType Leaf)) {
     throw "Client fehlt: $Client"
 }
+if (-not (Test-Path -LiteralPath $Alarm -PathType Leaf)) {
+    throw "Alarmmelder fehlt: $Alarm"
+}
+if (-not (Test-Path -LiteralPath $Runner -PathType Leaf)) {
+    throw "Runner fehlt: $Runner"
+}
 if (-not (Get-Command $Python -ErrorAction SilentlyContinue)) {
     throw "Python nicht gefunden: $Python"
 }
+$PythonExe = (Get-Command $Python).Source
+$PowerShellExe = Join-Path $env:SystemRoot "System32\WindowsPowerShell\v1.0\powershell.exe"
 
 $check = & $Python $Client --config $Config --check-config
 if ($LASTEXITCODE -ne 0) {
@@ -120,8 +151,8 @@ $lokalZeiten = @()
 foreach ($zeit in $zeiten) {
     $lokalZeiten += Get-LokaleStartzeit -Zone $ServerZeitzone -Start $zeit
 }
-$argumente = "`"$Client`" --config `"$Config`" --once"
-$action = New-ScheduledTaskAction -Execute $Python -Argument $argumente -WorkingDirectory $Root
+$argumente = "-NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$Runner`" -Config `"$Config`" -Python `"$PythonExe`""
+$action = New-ScheduledTaskAction -Execute $PowerShellExe -Argument $argumente -WorkingDirectory $Root
 $trigger = @()
 for ($i = 0; $i -lt $zeiten.Count; $i++) {
     $trigger += New-ScheduledTaskTrigger -Daily -At $lokalZeiten[$i]
@@ -136,6 +167,11 @@ $settings = New-ScheduledTaskSettingsSet `
     -DontStopIfGoingOnBatteries
 $principal = New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" `
     -LogonType Interactive -RunLevel Limited
+$watchdogServer = Get-ServerZeitPlus -Start $UploadStart -Minuten $WatchdogDelayMinutes
+$watchdogLokal = Get-LokaleStartzeit -Zone $ServerZeitzone -Start $watchdogServer
+$watchdogArgumente = "`"$Alarm`" --config `"$Config`" --watchdog --erwartet-serverzeit `"$UploadStart`""
+$watchdogAction = New-ScheduledTaskAction -Execute $PythonExe -Argument $watchdogArgumente -WorkingDirectory $Root
+$watchdogTrigger = New-ScheduledTaskTrigger -Daily -At $watchdogLokal
 
 Write-Output ("Geplant: {0} Serverzeit = {1} lokale Zeit; nur bei angemeldetem Benutzer {2}\{3}." `
     -f $UploadStart, $lokalZeiten[0].ToString("yyyy-MM-dd HH:mm"), $env:USERDOMAIN, $env:USERNAME)
@@ -143,6 +179,8 @@ for ($i = 1; $i -lt $zeiten.Count; $i++) {
     Write-Output ("Frühschluss-Lauf: {0} Serverzeit = {1} lokale Zeit." `
         -f $zeiten[$i], $lokalZeiten[$i].ToString("yyyy-MM-dd HH:mm"))
 }
+Write-Output ("Wächter: {0} Serverzeit = {1} lokale Zeit." `
+    -f $watchdogServer, $watchdogLokal.ToString("yyyy-MM-dd HH:mm"))
 
 if ($PSCmdlet.ShouldProcess($TaskName, "täglichen Transporttask registrieren")) {
     Register-ScheduledTask `
@@ -153,7 +191,17 @@ if ($PSCmdlet.ShouldProcess($TaskName, "täglichen Transporttask registrieren"))
         -Principal $principal `
         -Description "Orakel: abgeschlossene MT5-Tagesblöcke zu den geplanten Zeiten hochladen; kein Bootstrap, keine Broker-Order." `
         -Force | Out-Null
+    Register-ScheduledTask `
+        -TaskName $WatchdogTaskName `
+        -Action $watchdogAction `
+        -Trigger $watchdogTrigger `
+        -Settings $settings `
+        -Principal $principal `
+        -Description "Orakel: prüft, ob der erwartete Transportlauf einen Erfolg geschrieben hat." `
+        -Force | Out-Null
     $task = Get-ScheduledTask -TaskName $TaskName
     $info = Get-ScheduledTaskInfo -TaskName $TaskName
     Write-Output "Task '$TaskName' registriert; Status: $($task.State); letzter Lauf: $($info.LastRunTime)."
+    $watchdogTask = Get-ScheduledTask -TaskName $WatchdogTaskName
+    Write-Output "Task '$WatchdogTaskName' registriert; Status: $($watchdogTask.State)."
 }

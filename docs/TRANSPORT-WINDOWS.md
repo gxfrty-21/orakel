@@ -27,9 +27,12 @@ Dieses Dokument beschreibt nur die Windows-Inbetriebnahme.
 |---|---|
 | `scripts/transport_client.py` | eigenständiger Client, ein Lauf mit `--once` |
 | `scripts/transport_client.example.toml` | Beispielkonfiguration ohne Secrets |
-| `scripts/windows_transport_task.ps1` | Installer/Deinstaller des Tasks |
+| `scripts/transport_alarm.py` | Fehleralarm, optionaler Webhook und Wächterprüfung |
+| `scripts/windows_transport_run.ps1` | Task-Runner: Clientlauf, Alarmierung, Exit-Code |
+| `scripts/windows_transport_task.ps1` | Installer/Deinstaller von Transport- und Wächtertask |
 | `tests/test_transport_client.py` | Export-, HTTP- und Retry-Tests |
 | `tests/test_transport_client_state.py` | Fail-closed- und Neustarttests |
+| `tests/test_transport_betrieb.py` | Alarm-, Wächter- und Nachholtests |
 
 ## Konfiguration
 
@@ -158,7 +161,7 @@ Regeln:
 5. Vor dem Scheduler einen manuellen Lauf mit `--once` ausführen und Log sowie
    `status.json` prüfen. Der Server-Bootstrap muss bereits gesetzt sein.
 
-6. Task zunächst mit `-WhatIf` planen, dann registrieren:
+6. Task und Wächter zunächst mit `-WhatIf` planen, dann registrieren:
 
    ```powershell
    .\scripts\windows_transport_task.ps1 -Config "$env:LOCALAPPDATA\Orakel\Transport\transport.toml" `
@@ -174,7 +177,7 @@ Regeln:
    `-ServerZeitzone` muss zu `server_zeitzone` in der TOML passen; der Installer
    liest die TOML nicht.
 
-7. Task entfernen:
+7. Task und Wächter entfernen:
 
    ```powershell
    .\scripts\windows_transport_task.ps1 -Remove
@@ -182,20 +185,28 @@ Regeln:
 
 ## Task-Scheduler
 
-Der Installer registriert:
+Der Installer registriert zwei Tasks im angemeldeten Benutzerkonto:
 
-- einen täglichen Trigger zu `-UploadStart`, umgerechnet in lokale
-  Windows-Zeit (Hauptlauf, Standard `00:15` Serverzeit),
-- zusätzliche tägliche Trigger zu `-EarlyUploadStarts` (Standard `17:15` und
+- den Transporttask mit einem täglichen Trigger zu `-UploadStart`, umgerechnet
+  in lokale Windows-Zeit (Hauptlauf, Standard `00:15` Serverzeit), und
+- zusätzlichen täglichen Triggern zu `-EarlyUploadStarts` (Standard `17:15` und
   `23:15` Serverzeit), damit Frühschluss-Blöcke noch innerhalb der 4-Stunden-
   Frischegrenze ankommen; `-EarlyUploadStarts @()` deaktiviert sie,
+- den Wächtertask eine Stunde nach dem Hauptlauf (Standard `01:15` Serverzeit,
+  einstellbar über `-WatchdogDelayMinutes`).
+
+Der Transporttask startet nicht mehr direkt den Client, sondern
+`windows_transport_run.ps1`. Der Runner führt `transport_client.py --once` aus
+und übergibt den Exit-Code an `transport_alarm.py`; der ursprüngliche Exit-Code
+bleibt das Ergebnis des Tasks. Beide Tasks haben:
+
 - `StartWhenAvailable` für einen verpassten Lauf nach Login oder Boot,
 - `MultipleInstances = IgnoreNew`,
 - ein Ausführungslimit von 15 Minuten,
 - höchstens zwei native Neustarts im Abstand von 30 Minuten,
 - Start auch im Akkubetrieb; ein Wechsel auf Akku stoppt den Lauf nicht.
 
-Der Task läuft nur bei angemeldetem Benutzer. Ist das Konto abgemeldet, läuft
+Die Tasks laufen nur bei angemeldetem Benutzer. Ist das Konto abgemeldet, läuft
 nichts; `StartWhenAvailable` holt den Lauf nach dem nächsten Login nach, sofern
 der Block noch frisch ist. Ein gesperrter Desktop ist zulässig. Auto-Login ist
 optional und nur mit BitLocker/TPM und kontrolliertem physischem Zugang sinnvoll.
@@ -210,6 +221,31 @@ Laufzeitplan nötig; die Frischeprüfung wird dafür nicht gelockert.
 Der Client schläft nie über Minuten und plant keine eigenen Retry-Timer. Die
 HTTP-Ebene hat höchstens zwei Versuche pro Lauf; die Scheduler-Ebene höchstens
 zwei folgenlose Restarts. Jeder Versuch sendet denselben Hash.
+
+## Fehleralarm und Wächter
+
+Jeder Exit-Code ungleich `0` erzeugt über `transport_alarm.py` einen Alarm:
+
+- `logs/alarms.jsonl` erhält eine Zeile je Alarm, `alarm.json` den letzten Stand,
+- auf Windows erscheint zusätzlich ein Balloon-Hinweis (`ORAKEL_ALARM_HINWEIS=0`
+  schaltet ihn ab),
+- optional wird ein Webhook per HTTPS aufgerufen, wenn die
+  Benutzerumgebungsvariable `ORAKEL_ALARM_WEBHOOK_URL` gesetzt ist. Die URL gilt
+  als Secret und wird nie in TOML, Task-Argumente, Repo, Status oder Logs
+  geschrieben. Ungeschützte HTTP-Ziele ausser `127.0.0.1`/`::1` werden
+  abgelehnt; der HTTP-Status wird nur als Zahl vermerkt.
+
+Der Wächtertask prüft, ob `status.json` nach dem letzten erwarteten Hauptlauf
+(`-UploadStart`) aktualisiert wurde und ob der Status `erfolg` ist. Fehlt der
+Lauf oder endet er ohne Erfolg, schreibt er einen Alarm mit Grund
+`lauf_ausgeblieben` oder `kein_erfolg`. Der Wächter liest nur `status.json` und
+löst keinen Upload aus; Frische- und Mindestkerzenprüfung bleiben unverändert.
+Eine manuelle Prüfung ist möglich mit:
+
+```powershell
+.\venv\Scripts\python.exe scripts\transport_alarm.py `
+    --config "$env:LOCALAPPDATA\Orakel\Transport\transport.toml" --watchdog
+```
 
 ## Zustand und Fail-closed
 
@@ -305,8 +341,11 @@ und nennt eine Warnung, bis `orakel datenakte` den Stand nachzieht.
 ```powershell
 Get-ScheduledTask -TaskName "Orakel Transport"
 Get-ScheduledTaskInfo -TaskName "Orakel Transport"
+Get-ScheduledTask -TaskName "Orakel Transport Wächter"
 Get-Content "$env:LOCALAPPDATA\Orakel\Transport\status.json"
+Get-Content "$env:LOCALAPPDATA\Orakel\Transport\alarm.json"
 Get-Content "$env:LOCALAPPDATA\Orakel\Transport\logs\transport.jsonl" -Tail 50
+Get-Content "$env:LOCALAPPDATA\Orakel\Transport\logs\alarms.jsonl" -Tail 20
 ```
 
 ## Mischbetrieb mit dem CSV-Import

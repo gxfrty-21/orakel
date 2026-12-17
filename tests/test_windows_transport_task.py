@@ -3,12 +3,13 @@ from __future__ import annotations
 
 from pathlib import Path
 
+ROOT = Path(__file__).resolve().parents[1]
+
 
 def test_task_hat_haupt_und_fruehschluss_trigger_und_zwei_begrenzte_restarts():
-    text = (Path(__file__).resolve().parents[1] / "scripts" /
-            "windows_transport_task.ps1").read_text(encoding="utf-8")
+    text = (ROOT / "scripts" / "windows_transport_task.ps1").read_text(encoding="utf-8")
 
-    assert text.count("New-ScheduledTaskTrigger -Daily") == 1
+    assert text.count("New-ScheduledTaskTrigger -Daily") == 2
     assert "Repetition" not in text
     assert "-StartWhenAvailable" in text
     assert "-MultipleInstances IgnoreNew" in text
@@ -17,7 +18,7 @@ def test_task_hat_haupt_und_fruehschluss_trigger_und_zwei_begrenzte_restarts():
     assert "-RestartInterval (New-TimeSpan -Minutes 30)" in text
     assert "-AllowStartIfOnBatteries" in text
     assert "-DontStopIfGoingOnBatteries" in text
-    assert "[string[]]$EarlyUploadStarts = @(\"17:15\", \"23:15\")" in text
+    assert '[string[]]$EarlyUploadStarts = @("17:15", "23:15")' in text
     assert "foreach ($start in $EarlyUploadStarts)" in text
     assert "-ne $UploadStart" in text
     assert "-notcontains $start" in text
@@ -25,12 +26,36 @@ def test_task_hat_haupt_und_fruehschluss_trigger_und_zwei_begrenzte_restarts():
     assert "$trigger += New-ScheduledTaskTrigger -Daily -At $lokalZeiten[$i]" in text
 
 
+def test_task_nutzt_runner_und_registriert_waechter():
+    text = (ROOT / "scripts" / "windows_transport_task.ps1").read_text(encoding="utf-8")
+
+    assert "windows_transport_run.ps1" in text
+    assert "transport_alarm.py" in text
+    assert '-File `"$Runner`"' in text
+    assert "--watchdog --erwartet-serverzeit" in text
+    assert "$watchdogTrigger = New-ScheduledTaskTrigger -Daily -At $watchdogLokal" in text
+    assert "Register-ScheduledTask `" in text
+    assert "-TaskName $WatchdogTaskName `" in text
+    assert "Get-ServerZeitPlus" in text
+
+
 def test_task_startet_keinen_systemdienst_und_uebergibt_kein_secret():
-    text = (Path(__file__).resolve().parents[1] / "scripts" /
-            "windows_transport_task.ps1").read_text(encoding="utf-8")
+    text = (ROOT / "scripts" / "windows_transport_task.ps1").read_text(encoding="utf-8")
+    runner = (ROOT / "scripts" / "windows_transport_run.ps1").read_text(encoding="utf-8")
+    alarm = (ROOT / "scripts" / "transport_alarm.py").read_text(encoding="utf-8")
 
     assert "-LogonType Interactive" in text
     assert "-RunLevel Limited" in text
     assert "SYSTEM" in text
-    assert "ORAKEL_TRANSPORT_TOKEN" not in text
-    assert "Authorization" not in text
+    for inhalt in (text, runner, alarm):
+        assert "ORAKEL_TRANSPORT_TOKEN" not in inhalt
+        assert "Authorization" not in inhalt
+
+
+def test_runner_gibt_exit_code_weiter_und_startet_alarm():
+    text = (ROOT / "scripts" / "windows_transport_run.ps1").read_text(encoding="utf-8")
+
+    assert "--once" in text
+    assert "--exit-code $Code" in text
+    assert "exit $Code" in text
+    assert "$LASTEXITCODE" in text
