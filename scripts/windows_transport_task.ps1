@@ -159,6 +159,7 @@ for ($i = 0; $i -lt $zeiten.Count; $i++) {
 }
 $settings = New-ScheduledTaskSettingsSet `
     -StartWhenAvailable `
+    -WakeToRun `
     -MultipleInstances IgnoreNew `
     -ExecutionTimeLimit (New-TimeSpan -Minutes 15) `
     -RestartCount 2 `

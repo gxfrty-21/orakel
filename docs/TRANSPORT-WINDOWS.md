@@ -202,15 +202,37 @@ und übergibt den Exit-Code an `transport_alarm.py`; der ursprüngliche Exit-Cod
 bleibt das Ergebnis des Tasks. Beide Tasks haben:
 
 - `StartWhenAvailable` für einen verpassten Lauf nach Login oder Boot,
+- `WakeToRun`, damit Windows den Rechner aus Standby oder Ruhezustand weckt,
+  wenn Hardware und Energierichtlinie Weckzeitgeber zulassen,
 - `MultipleInstances = IgnoreNew`,
 - ein Ausführungslimit von 15 Minuten,
 - höchstens zwei native Neustarts im Abstand von 30 Minuten,
 - Start auch im Akkubetrieb; ein Wechsel auf Akku stoppt den Lauf nicht.
 
-Die Tasks laufen nur bei angemeldetem Benutzer. Ist das Konto abgemeldet, läuft
-nichts; `StartWhenAvailable` holt den Lauf nach dem nächsten Login nach, sofern
-der Block noch frisch ist. Ein gesperrter Desktop ist zulässig. Auto-Login ist
-optional und nur mit BitLocker/TPM und kontrolliertem physischem Zugang sinnvoll.
+### Schlaf, Ruhezustand und Abmeldung
+
+- Ein gesperrter Desktop ist zulässig; der Benutzer muss angemeldet bleiben.
+- Im Standby oder Ruhezustand weckt `WakeToRun` den Rechner zum Trigger, sofern
+  das Mainboard/BIOS Weckzeitgeber erlaubt und in den Windows-Energieoptionen
+  „Wecker zulassen“ aktiv ist. Vor der Inbetriebnahme prüfen:
+
+  ```powershell
+  powercfg /devicequery wake_armed
+  powercfg /waketimers
+  ```
+
+  Erscheint kein weckfähiges Gerät, kann der Rechner nicht aufgeweckt werden.
+  Nach dem Aufwachen braucht das Netz manchmal einige Sekunden; die zwei
+  Task-Neustarts im Abstand von 30 Minuten und der Alarm decken das ab.
+- Ein vollständig heruntergefahrener Rechner wird nicht aufgeweckt. Verpasste
+  Läufe holt `StartWhenAvailable` erst beim nächsten Login nach; das reicht
+  wegen der 4-Stunden-Frischegrenze meist nicht für den Hauptlauf.
+- Bei abgemeldetem Konto laufen Transport- und Wächtertask nicht, weil MT5
+  eine angemeldete Desktop-Sitzung braucht. `StartWhenAvailable` startet beide
+  beim nächsten Login nach; der Wächter meldet dann den ausgebliebenen Lauf.
+  Für die nächtliche Abdeckung muss das Task-Konto angemeldet bleiben.
+- Auto-Login ist optional und nur mit BitLocker/TPM und kontrolliertem
+  physischem Zugang sinnvoll; es ist nicht Teil des Installers.
 
 Abdeckungsgrenze der Trigger: Ein Lauf um `13:15` erfasst nur Blöcke, deren
 letzte Kerze nach `09:15` Serverzeit liegt; `17:15` nur nach `13:15`; `23:15`

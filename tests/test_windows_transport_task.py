@@ -12,6 +12,7 @@ def test_task_hat_haupt_und_fruehschluss_trigger_und_zwei_begrenzte_restarts():
     assert text.count("New-ScheduledTaskTrigger -Daily") == 2
     assert "Repetition" not in text
     assert "-StartWhenAvailable" in text
+    assert "-WakeToRun" in text
     assert "-MultipleInstances IgnoreNew" in text
     assert "-ExecutionTimeLimit (New-TimeSpan -Minutes 15)" in text
     assert "-RestartCount 2" in text
