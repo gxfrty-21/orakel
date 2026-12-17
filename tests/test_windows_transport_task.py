@@ -44,11 +44,12 @@ def test_task_startet_keinen_systemdienst_und_uebergibt_kein_secret():
     text = (ROOT / "scripts" / "windows_transport_task.ps1").read_text(encoding="utf-8")
     runner = (ROOT / "scripts" / "windows_transport_run.ps1").read_text(encoding="utf-8")
     alarm = (ROOT / "scripts" / "transport_alarm.py").read_text(encoding="utf-8")
+    nachholung = (ROOT / "scripts" / "transport_nachholung.py").read_text(encoding="utf-8")
 
     assert "-LogonType Interactive" in text
     assert "-RunLevel Limited" in text
     assert "SYSTEM" in text
-    for inhalt in (text, runner, alarm):
+    for inhalt in (text, runner, alarm, nachholung):
         assert "ORAKEL_TRANSPORT_TOKEN" not in inhalt
         assert "Authorization" not in inhalt
 

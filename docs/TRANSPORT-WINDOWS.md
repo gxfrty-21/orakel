@@ -28,6 +28,7 @@ Dieses Dokument beschreibt nur die Windows-Inbetriebnahme.
 | `scripts/transport_client.py` | eigenständiger Client, ein Lauf mit `--once` |
 | `scripts/transport_client.example.toml` | Beispielkonfiguration ohne Secrets |
 | `scripts/transport_alarm.py` | Fehleralarm, optionaler Webhook und Wächterprüfung |
+| `scripts/transport_nachholung.py` | manuelle Nachholung eines verpassten Tagesblocks mit Manifest |
 | `scripts/windows_transport_run.ps1` | Task-Runner: Clientlauf, Alarmierung, Exit-Code |
 | `scripts/windows_transport_task.ps1` | Installer/Deinstaller von Transport- und Wächtertask |
 | `tests/test_transport_client.py` | Export-, HTTP- und Retry-Tests |
@@ -401,6 +402,70 @@ Versatz (`server_versatz_stunden`) stammen. Ein zweiter Feed liefert
 abweichende Zeitstempel und Preise; der zuletzt importierte Wert gewinnt, und
 die Sprungprüfung kann den Transport blockieren.
 
+## Kontrollierte Nachholung verpasster Blöcke
+
+Ein verpasster Tagesblock wird nicht automatisch nachgeholt. Für einen
+ausdrücklich freigegebenen Einzelfall gibt es das manuelle Skript
+`scripts/transport_nachholung.py`:
+
+1. Vor der Nachholung im Server-Ledger prüfen, ob der Tag schon gebucht ist.
+2. Auf dem Windows-Rechner mit laufendem MT5 den Tag exportieren und
+   bestätigen:
+
+   ```powershell
+   .\venv\Scripts\python.exe scripts\transport_nachholung.py `
+       --config "$env:LOCALAPPDATA\Orakel\Transport\transport.toml" `
+       --datum "2026-12-16" `
+       --grund "Task wegen Abmeldung ausgeblieben, Ledger geprüft" `
+       --bestaetigen
+   ```
+
+   Ohne `--bestaetigen`, mit leerem `--grund`, mit heutigem oder zukünftigem
+   Datum oder bei bereits vorhandenem Zielordner bricht das Skript ab. Es
+   exportiert alle konfigurierten Symbole und Zeitrahmen über dieselben
+   MT5-Funktionen wie der Client und prüft jeden Block mit denselben
+   Tagesregeln (Datum, OHLC, Mindestkerzen inklusive Frühschluss-Minimum).
+   Die Frischeprüfung wird nicht angewendet; der Export ist ausdrücklich
+   historisch. Der Clientzustand, `staging/`, `sent/`, der HTTP-Endpunkt und
+   der Transport-Token bleiben unberührt.
+
+   Ergebnis ist ein getrennter Ordner
+   `%LOCALAPPDATA%\Orakel\Transport\nachholung\YYYYMMDD` mit einer CSV je
+   Symbol/Zeitrahmen und `manifest.json`. Das Manifest nennt Datum, Grund,
+   Bestätigung, Erstellzeit, Config-Hash, Kerzenzahl, ersten und letzten
+   Zeitstempel, Mindestkerzen, SHA-256 und die Argumente für den bestehenden
+   Server-CLI-Import. Es wird erst geschrieben, wenn alle Blöcke geprüft sind.
+
+3. Ordner auf den Server übertragen und dort mit dem bestehenden CLI ohne
+   `--frisch` importieren. Beispiel für Railway:
+
+   ```powershell
+   railway volume files upload "$env:LOCALAPPDATA\Orakel\Transport\nachholung\20261216" /nachholung/20261216
+   ```
+
+   ```bash
+   railway ssh -- sh -c 'cd /app && ORAKEL_DB_PFAD=/data/orakel.db python -m orakel daten \
+     --csv /data/nachholung/20261216/EURUSD_M15_20261216.csv \
+           /data/nachholung/20261216/US500_M15_20261216.csv \
+     --server-zeitzone Europe/Athens'
+   ```
+
+   Die Dateiliste und die Zeitzonenargumente stehen im Manifest unter
+   `cli_import.argumente`; `--frisch` darf nicht ergänzt werden. Der Import
+   nutzt den vorhandenen CLI-Importpfad, bucht die SHA-256 in `datenimporte`
+   und baut die Datenakte neu. Ein zweiter Lauf mit demselben SHA-256 wird als
+   bereits importiert übersprungen.
+
+4. Nach dem Import Ledger und Datenakte prüfen (`datenimporte`, `orakel
+   datenakte`), Ergebnis und Manifest aufbewahren. Der Ordner `nachholung/`
+   liegt ausserhalb von `sent/` und wird von der automatischen Aufbewahrung
+   nicht gelöscht.
+
+Die Nachholung ersetzt keinen automatischen Lauf und lockert keine
+Serverprüfung für den HTTPS-Endpunkt. Sie ist nur für vollständige
+Tagesblöcke gedacht, die nachweislich nicht gebucht sind; unvollständige
+Blöcke oder fehlende Symbole brechen ab.
+
 ## Grenzen
 
 - Die automatisierte Prüfung deckt den Client mit Fake-MT5 und injiziertem
@@ -409,8 +474,12 @@ die Sprungprüfung kann den Transport blockieren.
   eine manuelle Windows-Abnahme. Verfahren und Abbruchkriterien stehen in der
   [Abnahme-Checkliste für PR #302](ABNAHME-PR-302.md).
 - Ein verpasster Tag kann nach Ablauf der Frischegrenze nicht als neuer
-  Delta-Upload nachgeholt werden. Exakt gebuchte Altblöcke nur im Rahmen der
-  serverseitigen Ledger-Reparatur wieder einspielen.
+  Delta-Upload nachgeholt werden. Für einen vollständigen, nachweislich nicht
+  gebuchten Tagesblock gibt es die manuelle Nachholung über den getrennten
+  Ordner und den bestehenden Server-CLI-Import ohne `--frisch` (siehe oben);
+  automatische Trigger und der HTTPS-Endpunkt bleiben unverändert streng.
+  Exakt gebuchte Altblöcke nur im Rahmen der serverseitigen
+  Ledger-Reparatur wieder einspielen.
 - Frühschluss-Tage müssen im lokalen `fruehschluss`-Kalender stehen; der Client
   errät sie nicht aus fehlenden Kerzen. Fehlt ein Termin, greift für diesen Tag
   die normale Frischeprüfung. Der Kalender ist jährlich bzw. nach Ankündigung

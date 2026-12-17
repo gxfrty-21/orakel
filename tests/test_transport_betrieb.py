@@ -1,11 +1,14 @@
 """Betriebstests für Fehleralarm, Wächter und Transport-Hilfsskripte."""
 from __future__ import annotations
 
+import hashlib
 import importlib.util
 import json
 import sys
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
+
+import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -20,6 +23,56 @@ def _modul():
     sys.modules[name] = modul
     spec.loader.exec_module(modul)
     return modul
+
+
+def _nachhol_modul():
+    name = "transport_nachholung_betrieb_test"
+    if name in sys.modules:
+        return sys.modules[name]
+    spec = importlib.util.spec_from_file_location(
+        name, ROOT / "scripts" / "transport_nachholung.py"
+    )
+    assert spec is not None and spec.loader is not None
+    modul = importlib.util.module_from_spec(spec)
+    sys.modules[name] = modul
+    spec.loader.exec_module(modul)
+    return modul
+
+
+def _kerzen(tag: date, anzahl: int = 90) -> list[dict]:
+    start = datetime(tag.year, tag.month, tag.day, tzinfo=timezone.utc)
+    kerzen = []
+    for i in range(anzahl):
+        basis = 100.0 + i * 0.01
+        kerzen.append({
+            "time": int((start + timedelta(minutes=15 * i)).timestamp()),
+            "open": basis, "high": basis + 0.1, "low": basis - 0.1,
+            "close": basis + 0.05, "tick_volume": 10, "real_volume": 0,
+            "spread": 5,
+        })
+    return kerzen
+
+
+class FakeMT5:
+    TIMEFRAME_M15 = 15
+
+    def __init__(self, kerzen: list[dict] | None = None):
+        self.kerzen = kerzen
+        self.abrufe = 0
+        self.beendet = False
+
+    def initialize(self, **kwargs) -> bool:
+        return True
+
+    def symbol_select(self, symbol: str, an: bool) -> bool:
+        return True
+
+    def copy_rates_range(self, symbol: str, rahmen: int, anfang: int, ende: int):
+        self.abrufe += 1
+        return self.kerzen
+
+    def shutdown(self) -> None:
+        self.beendet = True
 
 
 def _konfiguration(tmp_path: Path, zone: str = "UTC") -> Path:
@@ -170,3 +223,91 @@ def test_letzte_erwartete_zeit_nutzt_serverzeitzone(tmp_path):
     erwartet = alarm.letzte_erwartete_zeit(cfg, "00:15", jetzt)
 
     assert erwartet == datetime(2025, 1, 2, 22, 15, tzinfo=timezone.utc)
+
+
+def test_nachholung_exportiert_getrennt_mit_manifest_ohne_frische(tmp_path):
+    nach = _nachhol_modul()
+    cfg = nach.client.load_config(_konfiguration(tmp_path))
+    tag = date(2025, 1, 2)
+    fake = FakeMT5(_kerzen(tag))
+
+    ziel = nach.nachholen(
+        cfg, tag, "Task verpasst, Server-Ledger geprüft",
+        jetzt=datetime(2025, 1, 3, 12, 0, tzinfo=timezone.utc), mt5=fake,
+    )
+
+    assert ziel == cfg.state.pfad / "nachholung" / "20250102"
+    assert not (cfg.state.pfad / "state.json").exists()
+    assert not (cfg.state.pfad / "staging").exists()
+    assert not (cfg.state.pfad / "sent").exists()
+    csv_pfad = ziel / "EURUSD_M15_20250102.csv"
+    inhalt = csv_pfad.read_bytes()
+    assert inhalt.decode("utf-8").splitlines()[0] == nach.client.KOPFZEILE
+    assert len(inhalt.decode("utf-8").splitlines()) == 91
+    manifest = json.loads((ziel / "manifest.json").read_text(encoding="utf-8"))
+    assert manifest["schema"] == "transport-nachholung.v1"
+    assert manifest["datum"] == "2025-01-02"
+    assert manifest["grund"] == "Task verpasst, Server-Ledger geprüft"
+    assert manifest["bestaetigt"] is True
+    assert manifest["pruefung"] == {"block": "ok", "frische": "nicht_angewendet"}
+    assert manifest["cli_import"]["ohne_frisch"] is True
+    argumente = manifest["cli_import"]["argumente"]
+    assert argumente[:3] == ["daten", "--csv", "EURUSD_M15_20250102.csv"]
+    assert "--frisch" not in argumente
+    assert "--server-zeitzone" in argumente
+    eintrag = manifest["dateien"][0]
+    assert eintrag["kerzen"] == 90
+    assert eintrag["mindest_kerzen"] == 90
+    assert eintrag["von"] == "2025-01-02T00:00:00"
+    assert eintrag["bis"] == "2025-01-02T22:15:00"
+    assert eintrag["sha256"] == hashlib.sha256(inhalt).hexdigest()
+    assert fake.abrufe == 1
+
+
+def test_nachholung_main_verlangt_bestaetigung_grund_und_gueltiges_datum(tmp_path):
+    nach = _nachhol_modul()
+    cfg_pfad = _konfiguration(tmp_path)
+    basis = ["--config", str(cfg_pfad), "--datum", "2025-01-02", "--grund", "Test"]
+
+    assert nach.main(basis) == 2
+    assert nach.main([*basis, "--bestaetigen", "--grund", "   "]) == 2
+    assert nach.main(["--config", str(cfg_pfad), "--datum", "2025-1-2",
+                      "--grund", "Test", "--bestaetigen"]) == 2
+    assert nach.main(["--config", str(cfg_pfad), "--datum", "2099-01-01",
+                      "--grund", "Test", "--bestaetigen"]) == 3
+    assert not (tmp_path / "state" / "nachholung").exists()
+
+
+def test_nachholung_main_nutzt_bestehenden_import_ohne_frisch(tmp_path, monkeypatch):
+    nach = _nachhol_modul()
+    cfg_pfad = _konfiguration(tmp_path)
+    fake = FakeMT5(_kerzen(date(2025, 1, 2)))
+    monkeypatch.setattr(nach.client, "_terminal", lambda: fake)
+
+    code = nach.main([
+        "--config", str(cfg_pfad), "--datum", "2025-01-02",
+        "--grund", "Task verpasst", "--bestaetigen",
+    ])
+
+    assert code == 0
+    assert (tmp_path / "state" / "nachholung" / "20250102" / "manifest.json").is_file()
+    assert fake.beendet is True
+
+
+def test_nachholung_verweigert_vorhandenen_ordner_und_unvollstaendigen_block(tmp_path):
+    nach = _nachhol_modul()
+    cfg = nach.client.load_config(_konfiguration(tmp_path))
+    tag = date(2025, 1, 2)
+    jetzt = datetime(2025, 1, 3, 12, 0, tzinfo=timezone.utc)
+
+    with pytest.raises(nach.client.TransientFehler) as fehler:
+        nach.nachholen(cfg, tag, "Test", jetzt=jetzt,
+                       mt5=FakeMT5(_kerzen(tag, anzahl=89)))
+    assert fehler.value.grund == "unvollstaendig"
+    assert not (cfg.state.pfad / "nachholung").exists()
+
+    nach.nachholen(cfg, tag, "Test", jetzt=jetzt, mt5=FakeMT5(_kerzen(tag)))
+    zweiter = FakeMT5(_kerzen(tag))
+    with pytest.raises(nach.NachholFehler):
+        nach.nachholen(cfg, tag, "Test", jetzt=jetzt, mt5=zweiter)
+    assert zweiter.abrufe == 0
