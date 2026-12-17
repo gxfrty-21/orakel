@@ -6,6 +6,7 @@ import importlib.util
 import json
 import sys
 import threading
+import tomllib
 from datetime import date, datetime, time, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -669,3 +670,23 @@ def test_httptransport_sendet_header_und_folgt_keiner_umleitung():
         server.shutdown()
         server.server_close()
         thread.join(timeout=2)
+
+
+def test_beispiel_und_doku_haben_denselben_fruehschluss_kalender():
+    beispiel = tomllib.loads(
+        (ROOT / "scripts" / "transport_client.example.toml").read_text(encoding="utf-8")
+    )
+    doku = (ROOT / "docs" / "TRANSPORT-WINDOWS.md").read_text(encoding="utf-8")
+    bloecke = doku.split("```toml\n")[1:]
+    assert bloecke
+    aus_doku = tomllib.loads(bloecke[0].split("\n```", 1)[0])
+
+    assert aus_doku["export"]["fruehschluss"] == beispiel["export"]["fruehschluss"]
+    assert (aus_doku["export"]["min_kerzen_pro_symbol"]
+            == beispiel["export"]["min_kerzen_pro_symbol"])
+    kalender = beispiel["export"]["fruehschluss"]["US500"]
+    assert len(kalender) == 23
+    assert kalender["2026-12-24"] == {"schluss": "21:00"}
+    assert kalender["2028-04-14"] == {
+        "schluss": "17:00", "mindest_kerzen": {"M15": 60},
+    }
