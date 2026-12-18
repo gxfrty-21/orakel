@@ -36,6 +36,17 @@ def test_standardkonfiguration_ist_gueltig():
     validiere_config(basis_config())
 
 
+def test_feste_holdout_grenze_wird_geprueft():
+    daten = basis_config()
+    daten["validierung"]["holdout_grenze"] = "2023-12-31"
+    validiere_config(daten)
+    for wert in ("31.12.2023", "2023-02-30", "2023-12-31T00:00:00Z", 20231231):
+        daten = basis_config()
+        daten["validierung"]["holdout_grenze"] = wert
+        with pytest.raises(ValueError, match="holdout_grenze"):
+            validiere_config(daten)
+
+
 def test_nutzerkonfiguration_mit_zeitrahmen_ist_gueltig():
     daten = basis_config()
     daten["daten"].update({"max_kurs_alter_stunden_m1": 0.5,

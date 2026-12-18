@@ -1,9 +1,11 @@
 # Strategiensatz auf Stufe 1: Prüfplan
 
-**Stand:** 13.12.2026. **Status:** Plan. Es wurde nichts gerechnet und keine
-Konfiguration geändert. Plan, Universumsfilter und die vier Studienberichte
-sind versioniert. Die Schwellen in Abschnitt 5 sind eine praktische
-Mindestgrösse, kein Signifikanztest.
+**Stand:** 17.12.2026. **Status:** Stufe 1 begonnen; feste Holdout-Grenze im
+Richter umgesetzt, H1-Datenstand eingefroren, A/B-Teilung vorbereitet und
+Datenqualität auf Seite A geprüft. Es wurde keine Strategie gerechnet, kein
+Holdout geöffnet und keine Konfiguration geändert. Plan, Universumsfilter und
+die vier Studienberichte sind versioniert. Die Schwellen in Abschnitt 5 sind
+eine praktische Mindestgrösse, kein Signifikanztest.
 
 ## 1. Zweck und Grenzen
 
@@ -59,11 +61,26 @@ Die Werte stehen in `config.toml` (`[validierung]`) und im Richter
 - **Einfrieren:** Datenstand und Symbol-Liste bekommen vor dem Öffnen einen
   SHA-256-Hash. Ändert sich der Hash, ist der Lauf ungültig.
 
-Heute teilt der Richter je Symbol die letzten 15 % ab
-(`orakel/kern/judge.py`, `_aufteilung` mit `holdout_anteil`). Für diesen Plan
-wird die Grenze einmalig auf das feste Datum gesetzt. Das ist ein eigener,
-getesteter und freigabepflichtiger Schritt; der Plan ändert den Richter nicht.
-Die Gates bleiben dabei unverändert.
+Die feste Grenze ist als optionaler Schlüssel `holdout_grenze` in
+`[validierung]` umgesetzt: `holdout_grenze = "2023-12-31"` setzt den letzten
+Entwicklungstag (UTC); der Holdout beginnt am 01.01.2024 um 00:00 UTC. Ohne
+den Schlüssel bleibt die bisherige Aufteilung nach `holdout_anteil` (letzte
+15 %) unverändert. Die Gates bleiben unverändert; der Schlüssel wird in die
+Gates-Momentaufnahme der Experimente aufgenommen.
+
+Der eingefrorene H1-Stand vom 17.12.2026 (Filterlauf mit
+`daten/stufe1/symbols.json`) hat 2.400 Symbole aufgenommen (A 1.206, B 1.194).
+Die Hashes sind:
+
+- `daten_hash`: 3188051c98672264ab77304916f5e66446b31aef285167d6770e75c933a8f7f8
+- `symbolliste_sha256`: 659ba075f3f648662285f3a663324eabb597a00965307684578a415805c3b87d
+- `regeln_hash`: 41b6469be2556c35dc82d901c425c23d6fcc97b469caf89cdf85c683fb40ee81
+- `kandidaten_a_sha256`: b4425bc688ad61d939face07ba4151168a83803642ca9de884e0a35874389d4a
+
+Der `regeln_hash` hasht nur die inhaltlichen Regeln, nicht Daten- oder
+Listenpfade. Die Dateien `artifacts/stufe1-pruefung/universum.json` und
+`kandidaten-A.json` enthalten die vollständige Aufteilung und die Symbole
+beider Seiten.
 
 ## 4. Stichprobe, Teilung und Bestätigungsmenge
 
@@ -95,15 +112,16 @@ Die Gates bleiben dabei unverändert.
   Parameter und ein Hash über das Raster.
 - **Format:** `scripts/stufe1_universum.py` schreibt
   `artifacts/stufe1-pruefung/universum.json` (alle Symbole mit Kennzahlen und
-  Gründen, Regeln, Datenhash) und `kandidaten-A.json` (Seite A mit
-  `kandidaten_sha256`). Die Paarliste mit `strategie` und `parameter` schreibt
-  die nächste Stufe nach dem Walk-Forward als `paare-A.json`; `kandidaten-A.json`
-  bleibt die Symbolliste des Filters. Aufruf:
+  Gründen, Regeln, Datenhash, Hash der Handelsliste) und `kandidaten-A.json`
+  (Seite A mit `kandidaten_sha256`). Die Paarliste mit `strategie` und
+  `parameter` schreibt die nächste Stufe nach dem Walk-Forward als
+  `paare-A.json`; `kandidaten-A.json` bleibt die Symbolliste des Filters.
+  Aufruf:
   `PYTHONUTF8=1 .venv/Scripts/python.exe scripts/stufe1_universum.py --handelbar handelsliste.json`.
   `--handelbar` ist Pflicht; ohne Liste bricht der Filter ab. Die Liste lässt
   sich aus `daten/stufe1/symbols.json` erzeugen: `symbole[]` führt je Eintrag
-  `name`, `klasse` und `trade_mode` (11.063 Nasdaq-Symbole mit `trade_mode = 4`).
-  Das Skript liest dieses Format direkt.
+  `name`, `klasse` und `trade_mode` (11.040 Nasdaq-Symbole mit `trade_mode = 4`,
+  Stand 17.12.2026). Das Skript liest dieses Format direkt.
 - **In B gehen nur diese Paare.** Alles andere wird nicht geöffnet.
 
 ## 5. Mehrfachtests
@@ -131,8 +149,8 @@ Vorabregel wäre jeder Treffer verdächtig.
 
 ## 6. Ablauf
 
-1. Datenstand einfrieren, Qualität prüfen, Teilung A/B ziehen (neues
-   Hilfsskript).
+1. Datenstand einfrieren, Qualität prüfen, Teilung A/B ziehen (Hilfsskripte
+   `scripts/stufe1_universum.py` und `scripts/stufe1_qualitaet.py`).
 2. **Nur A, nur Entwicklung:** Walk-Forward bis 31.12.2023, Kandidatenliste
    schreiben und hashen.
 3. **Nur B, versiegeltes Fenster:** einmal öffnen, Gates anwenden, jede Zahl
@@ -153,14 +171,40 @@ Vorabregel wäre jeder Treffer verdächtig.
   (Abschnitte 3 und 4). Sie werden nach dem ersten Blick auf B nicht gesenkt.
 - Universumsfilter und A/B-Teilung stehen in `scripts/stufe1_universum.py`
   mit Test. Der Filter läuft erst, wenn der H1-Abruf fertig ist; sonst mischt
-  er einen halben Datenstand. Offen ist nur die feste Datumsgrenze in der
-  Aufteilung des Richters. Der Richter selbst bleibt sonst unverändert.
+  er einen halben Datenstand. Die feste Datumsgrenze ist im Richter umgesetzt
+  (`holdout_grenze`); alle Aufrufer übergeben ihre Zeitstempel. Offen bleiben
+  der Stufe-1-Lauf auf Seite A und die einmalige Öffnung von B.
 - Die Handelsliste kommt aus `daten/stufe1/symbols.json`. `--handelbar` ist
   Pflicht; ohne Liste, ohne Einträge oder mit einem Wert, der keine Zahl ist,
   bricht der Filter ab.
-- Der Filter startet nur, wenn der H1-Teil fertig ist: `h1_fertig ==
-  h1_gesamt` und Phase `m1` oder `fertig`. Den Fortschritt findet er über
-  `--daten`. Ein abgebrochener, unvollständiger Abruf und eine fehlende
-  Fortschrittsdatei sperren den Lauf.
+- Der Filter startet nur, wenn der H1-Teil fertig ist: `h1_fertig >=
+  h1_gesamt` und Phase `m1` oder `fertig`. Ein Überhang blockiert nicht; im
+  eingefrorenen Stand steht `h1_fertig = 13143` zu `h1_gesamt = 13134`.
+  `results.jsonl` enthält 107 Fehlerzeilen für 70 Symbole ohne H1-Reihe; diese
+  Symbole haben keine Datei und laufen nicht in den Filter. Der Zählerstand
+  belegt den Abschluss des Abrufs, nicht die Abdeckung jedes Symbols. Den
+  Fortschritt findet er über `--daten`. Ein abgebrochener, unvollständiger
+  Abruf und eine fehlende Fortschrittsdatei sperren den Lauf.
+- Die Datenqualitätsprüfung für Seite A steht in `scripts/stufe1_qualitaet.py`
+  mit Test. Sie prüft die Bindung der eingefrorenen Berichte (Kandidatenhash,
+  Datenhash, Regelnhash, Symbollistenhash) und vergleicht für jede
+  Kandidatendatei Dateidigest (`datei_sha256`), Reihendigest
+  (`reihen_sha256`) sowie Kerzenzahlen, Zeitraum, Preis- und Umsatzmedian mit
+  dem Eintrag in `universum.json`. Die Rohdatei wird vor jeder Normalisierung
+  geprüft, damit doppelte oder unsortierte Zeilen auffallen. Seite B wird
+  nicht gelesen. Geprüft wurden am 17.12.2026 alle **1.206 Kandidaten** mit
+  `orakel.kern.data.pruefe_daten` (H1; `max_luecke_pct = 5`,
+  `max_sprung_pct = 25`, `min_kerzen = 300` H1) zum Prüfzeitpunkt 12.12.2026
+  00:00 UTC: **0 Fehler**, 1.206 bestanden. Als Verletzung gilt ein Fehler im
+  Sinne von `pruefe_daten` (`ok = false`); Warnungen sind nach den bestehenden
+  Datenregeln nicht blockierend und bleiben im A-Lauf. Dokumentiert sind
+  1.206 Lückenwarnungen (Overnight- und Wochenendpausen), 624 Sprungwarnungen
+  über 25 %, 148 Reihen mit fehlenden Kalenderjahren und 12 am Datenstand
+  veraltete Reihen. Die 12 veralteten und 148 Reihen mit fehlenden
+  Kalenderjahren werden bewusst zugelassen, weil die bestehenden Regeln sie
+  als Warnung führen; sie sind im Bericht einzeln aufgeführt. Der Bericht
+  liegt unter `artifacts/stufe1-pruefung/qualitaet-A.json` (nicht
+  versioniert). Offen bleibt der Stufe-1-Lauf auf Seite A; Seite B bleibt
+  ungeöffnet.
 - Der Plan gilt nur für H1 und diese 8 Strategien. Andere Zeitrahmen und neue
   Strategien brauchen einen eigenen Plan.

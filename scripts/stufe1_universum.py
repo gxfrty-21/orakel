@@ -13,14 +13,20 @@ eine Zuordnung Symbol → trade_mode oder ``daten/stufe1/symbols.json``. Ohne
 Liste bricht der Filter ab.
 
 Der Lauf startet nur, wenn der H1-Teil des Stufe-1-Abrufs fertig ist
-(``h1_fertig == h1_gesamt``, Phase ``m1`` oder ``fertig``). Den Fortschritt
+(``h1_fertig >= h1_gesamt``, Phase ``m1`` oder ``fertig``). Den Fortschritt
 sucht ``finde_lauf_ordner`` über ``--daten``. So entsteht kein gemischter
-Datenstand.
+Datenstand. Die Datenqualitätsprüfung nach den bestehenden Datenregeln
+(Lücken, Sprünge, doppelte oder unmögliche Kerzen) für Seite A übernimmt
+``scripts/stufe1_qualitaet.py``; dieser Filter prüft nur die Aufnahmekriterien
+des Prüfplans.
 
 Der Filter rechnet keine Strategie, öffnet keinen Holdout und ändert keine
 Konfiguration. Er schreibt ``universum.json`` mit allen Entscheidungen und
-``kandidaten-A.json`` mit den Symbolen der Seite A. Die Paarliste mit Strategie
-und Parameter schreibt eine spätere Stufe als ``paare-A.json``.
+``kandidaten-A.json`` mit den Symbolen der Seite A. Jeder Eintrag behält seinen
+Dateidigest (``datei_sha256``) und Reihendigest (``reihen_sha256``); ``daten_hash``
+hasht beide Digests aller Reihen, ``symbolliste_sha256`` die Handelsliste. Die
+Paarliste mit Strategie und Parameter schreibt eine spätere Stufe als
+``paare-A.json``.
 """
 
 from __future__ import annotations
@@ -80,13 +86,30 @@ def lade_reihe(pfad: Path) -> pd.DataFrame:
     return df.sort_values("ts").reset_index(drop=True)
 
 
+def datei_hash(pfad: Path) -> str:
+    """SHA-256 über die unveränderten Dateibytes einer H1-Reihe."""
+    h = hashlib.sha256()
+    with pfad.open("rb") as fh:
+        for block in iter(lambda: fh.read(1 << 20), b""):
+            h.update(block)
+    return h.hexdigest()
+
+
 def reihen_hash(df: pd.DataFrame) -> str:
-    """Inhaltshash der Spalten, die in die Entscheidung eingehen."""
+    """Inhaltshash der Spalten, die in die Filterentscheidung eingehen."""
     h = hashlib.sha256()
     for spalte in ("ts", "close", "real_volume"):
         werte = pd.util.hash_pandas_object(df[spalte], index=False).to_numpy()
         h.update(werte.tobytes())
     return h.hexdigest()
+
+
+def handelsliste_hash(handelbar: dict[str, int | None]) -> str:
+    """SHA-256 über die kanonisch sortierte Handelsliste (Symbol → trade_mode)."""
+    text = json.dumps(
+        sorted(handelbar.items()), ensure_ascii=False, separators=(",", ":"),
+    )
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
 def _leer() -> dict[str, Any]:
@@ -137,7 +160,12 @@ def seite(symbol: str) -> str:
 
 
 def regeln_hash(regeln: dict[str, Any]) -> str:
-    text = json.dumps(regeln, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+    """SHA-256 der inhaltlichen Regeln ohne Herkunfts- und Aufrufpfade."""
+    inhalt = {
+        schluessel: wert for schluessel, wert in regeln.items()
+        if schluessel not in ("daten", "handelbar_datei")
+    }
+    text = json.dumps(inhalt, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
@@ -205,11 +233,12 @@ def baue_universum(
     for nummer, (symbol, pfad) in enumerate(reihen, start=1):
         try:
             df = lade_reihe(pfad)
+            roh_hash = datei_hash(pfad)
         except (OSError, ValueError, pd.errors.ParserError) as fehler:
             eintraege.append({
                 "symbol": symbol, "aufgenommen": False, "seite": None,
                 "gruende": [{"code": "nicht_lesbar", "text": f"nicht lesbar: {fehler}"}],
-                "_hash": None, **_leer(),
+                "datei_sha256": None, "reihen_sha256": None, **_leer(),
             })
             continue
         eintrag = pruefe_datei(
@@ -219,17 +248,22 @@ def baue_universum(
             mindest_kerzen_holdout=MINDEST_KERZEN_HOLDOUT,
             handelbar=handelbar, fenster=FENSTER_KERZEN,
         )
-        eintrag["_hash"] = reihen_hash(df)
+        eintrag["datei_sha256"] = roh_hash
+        eintrag["reihen_sha256"] = reihen_hash(df)
         eintraege.append(eintrag)
         if nummer % 500 == 0:
             print(f"{nummer} von {len(reihen)} Reihen geprüft …", flush=True)
 
     daten_hash = hashlib.sha256()
     for eintrag in eintraege:
+        datei_digest = eintrag.get("datei_sha256")
+        inhalt_digest = eintrag.get("reihen_sha256")
         daten_hash.update(
-            f"{eintrag['symbol']}\t{eintrag.pop('_hash') or 'nicht lesbar'}\n".encode()
+            f"{eintrag['symbol']}\t{datei_digest or 'nicht lesbar'}\t"
+            f"{inhalt_digest or 'nicht lesbar'}\n".encode()
         )
     daten_hash_text = daten_hash.hexdigest()
+    symbolliste_hash = handelsliste_hash(handelbar)
 
     aufgenommen = [e for e in eintraege if e["aufgenommen"]]
     zaehler: dict[str, int] = {}
@@ -278,6 +312,7 @@ def baue_universum(
         "regeln": regeln,
         "datenstand": datenstand,
         "daten_hash": daten_hash_text,
+        "symbolliste_sha256": symbolliste_hash,
         "regeln_hash": regeln_hash(regeln),
         "kandidaten_a_sha256": kandidaten_hash,
         "zusammenfassung": {
@@ -300,6 +335,7 @@ def baue_universum(
         "stand": stand,
         "regeln_hash": bericht["regeln_hash"],
         "daten_hash": daten_hash_text,
+        "symbolliste_sha256": symbolliste_hash,
         "kandidaten_sha256": kandidaten_hash,
         "hinweis": (
             "Nur die Symbole der Seite A. Die Paarliste mit Strategie und "
@@ -385,9 +421,12 @@ def _zahl(wert: Any) -> int:
 def pruefe_datenstand(lauf_ordner: Path) -> dict[str, Any]:
     """Gibt den Lauf frei, wenn der H1-Teil des Abrufs fertig ist.
 
-    Der H1-Teil gilt als fertig, wenn ``h1_fertig == h1_gesamt`` ist und die
-    Phase ``m1`` oder ``fertig`` lautet. In der Phase ``h1`` schreibt der Abruf
-    noch, oder er ist abgebrochen und unvollständig. Beides sperrt den Filter.
+    Der H1-Teil gilt als fertig, wenn ``h1_fertig >= h1_gesamt`` ist und die
+    Phase ``m1`` oder ``fertig`` lautet. Ein Überhang über ``h1_gesamt``
+    blockiert nicht; der Zählerstand meldet den H1-Teil dann als abgeschlossen.
+    Fehlgeschlagene Symbole haben keine H1-Reihe und laufen nicht in den Filter.
+    In der Phase ``h1`` schreibt der Abruf noch, oder er ist abgebrochen und
+    unvollständig. Beides sperrt den Filter.
     """
     fortschritt = lauf_ordner / "progress.json"
     if not fortschritt.is_file():

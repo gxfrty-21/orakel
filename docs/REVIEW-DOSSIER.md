@@ -496,7 +496,7 @@ Details: [ARCHITEKTUR-KERN.md](ARCHITEKTUR-KERN.md).
 | Python | 3.12.10 im lokalen `.venv` |
 | CPUs | 14 |
 | Messzeitpunkt | 17.12.2026, Windows lokal; Linux aus dem Coverage-Job der CI |
-| Suite | 1.569 Tests, 435,98 s Wanduhrzeit (Lauf mit Coverage) |
+| Suite | 1.586 Tests, 495,52 s Wanduhrzeit (Lauf mit Coverage) |
 | Datenbank | SQLite, WAL, ein schreibender Prozess |
 
 Die Laufzeit ist maschinen- und cacheabhängig. Sie ist keine Zusage für CI
@@ -512,16 +512,16 @@ aus dem Coverage-Job der CI. Coverage zählt Statements, nicht Verhalten.
 
 | Kennzahl | Wert |
 |---|---|
-| Tests | **1.569 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
-| Testdateien | 115 |
-| Statements gesamt (`orakel/` + `scripts/`) | 24.370 |
-| Coverage gesamt (Linux/CI) | **80,43 %** |
-| Coverage gesamt (Windows/lokal) | **80,48 %** |
+| Tests | **1.586 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
+| Testdateien | 116 |
+| Statements gesamt (`orakel/` + `scripts/`) | 24.666 |
+| Coverage gesamt (Linux/CI) | **80,47 %** |
+| Coverage gesamt (Windows/lokal) | **80,51 %** |
 | Coverage der vier Kernmodule zusammen | **93,97 %** |
 | CI-Untergrenze Kern | 85 % |
 | Skip-/Xfail-Marker in Tests | 0 |
 
-Der Windows-Wert (80,48 %) stammt aus dem lokalen Lauf mit JUnit- und
+Der Windows-Wert (80,51 %) stammt aus dem lokalen Lauf mit JUnit- und
 Coverage-Bericht, der Linux-Wert aus dem Coverage-Job der CI. Die kleine
 Differenz ist plattformbedingt und selbst ein Prüfpunkt; geprüft wird der
 zur Laufzeit passende Wert.
@@ -537,7 +537,7 @@ Kernmodule im Einzelnen:
 | `orakel/kern/paper.py` | 94,5 % | 327 |
 | `orakel/kern/risk.py` | 87,9 % | 99 |
 | `orakel/kern/backtest.py` | 96,9 % | 160 |
-| `orakel/kern/judge.py` | 93,9 % | 343 |
+| `orakel/kern/judge.py` | 93,9 % | 360 |
 
 Niedrige Coverage außerhalb des Kerns (nur Dateien ab 40 Statements):
 
@@ -584,7 +584,7 @@ Windows und Linux gab es am 13.12.2026 in keiner Datei (grösster Fall:
 |---|---|
 | `ruff check .` | **All checks passed** (Exit 0) |
 | `mypy` | **Success: no issues found in 8 source files** (Exit 0) |
-| Doku-Prüfung | **OK**: 55 Dateien inkl. diesem Dossier, 155 relative Links, 10 Ankerlinks, 379 Backtick-Pfade, 12 datierte Dokumente ohne Pfadprüfung, 0 Befunde |
+| Doku-Prüfung | **OK**: 55 Dateien inkl. diesem Dossier, 155 relative Links, 10 Ankerlinks, 387 Backtick-Pfade, 12 datierte Dokumente ohne Pfadprüfung, 0 Befunde |
 | Doku-Drift | **OK**: CLI, API-Routen, Umgebungsvariablen und Kopfzahlen stimmen überein |
 | `pip-audit` | **No known vulnerabilities found** (Exit 0) |
 | `git diff --check` | Exit 0 |
@@ -596,7 +596,7 @@ Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
   `holdout.py`, `evidenz_takt.py`, `experimente.py`) samt deren Kernimporten.
   Web, Company, Nexus, Scheduler und Skripte bleiben außen vor.
 - ruff nutzt eine **Schuldenliste**: 24 `per-file-ignores`-Einträge (19
-  Module in `orakel/`, 4 Soak-Skripte, `tests/**`) sowie 179
+  Module in `orakel/`, 4 Soak-Skripte, `tests/**`) sowie 197
   `noqa`-Kommentare. Neue blinde Fänge außerhalb der Liste lassen die CI
   scheitern; der Altbestand bleibt erlaubt.
 - Die Abhängigkeitsprüfung ist ein eigener, nicht blockierender CI-Job
@@ -607,10 +607,10 @@ Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
 
 | Kennzahl | Wert |
 |---|---|
-| Versionierte Dateien (Mess-Commit) | 457 |
-| Python-Dateien | 237 |
-| Python-Zeilen | 78.735 |
-| Testdateien | 115 |
+| Versionierte Dateien (Mess-Commit) | 459 |
+| Python-Dateien | 239 |
+| Python-Zeilen | 79.658 |
+| Testdateien | 116 |
 | JavaScript-Dateien (`.js`) / ES-Module (`.mjs`) | 26 / 16 |
 | CSS / HTML | 10 / 11 (von den 11 HTML-Dateien sind 10 Test-Fixtures unter `tests/fixtures/crawler_site/`; Anwendungscode ist nur `orakel/web/static/index.html`) |
 | SQL-Migrationen | 42 (21 hoch, 21 zurück) |
@@ -671,15 +671,17 @@ Längste Funktionen (nur `orakel/`):
   Dossier und PR #315 den Coverage-Bericht im CI; der letzte Check-Lauf steht
   im jeweiligen Pull Request.
 - Offene GitHub-Issues: **eines** (#383, Stand 10.12.2026).
-- Der bisherige Messstand war `87dd4e5` (Branch von PR #398); die Tabellen
-  in Abschnitt 4 messen diesen Branch. Der frühere Mess-Commit `67153fb`
-  liegt auf `main`, `f3298d4` auf dem Branch `feature/trade-panel-verlauf`.
+- Der Mess-Commit ist `84bb2e7` (Stufe-1-Änderungen). Die Tabellen in
+  Abschnitt 4 messen diesen Commit: der Windows-Wert stammt aus dem
+  lokalen Lauf, der Linux-Wert aus dem Coverage-Job der CI. Der frühere
+  Mess-Commit `67153fb` liegt auf `main`, `f3298d4` auf dem Branch
+  `feature/trade-panel-verlauf`.
 
 ## 5. Was belastbar abgesichert ist
 
 Diese Bereiche sind nicht perfekt, aber deutlich besser belegt als der Rest:
 
-- **Handelskern:** 93,74 % Coverage, mypy, Architekturvertrag und gezielte
+- **Handelskern:** 93,97 % Coverage, mypy, Architekturvertrag und gezielte
   Tests für Backtest, Richter, Risiko und Paper-Takt.
 - **Datenbankmigrationen:** Anwenden, Teilstände, Rollback, Sicherung und
   Altbestände sind in [MIGRATIONEN.md](MIGRATIONEN.md) und
@@ -734,8 +736,8 @@ Blöcken — und damit zu falschen Kennzahlen.
 
 ### 6.2 Web-/UI-Schicht — große Fläche, wenig direkte Tests
 
-**Befund:** `orakel/web.py` hat 1.367 Zeilen, 775 Statements und 71,0 %
-Coverage. `create_app()` ist mit 994 Zeilen die längste Funktion im Projekt.
+**Befund:** `orakel/web.py` hat 1.370 Zeilen, 777 Statements und 71,3 %
+Coverage. `create_app()` ist mit 996 Zeilen die längste Funktion im Projekt.
 Die UI-Tests laufen mit Chromium/CDP; echte Safari-/iPad-Hardware ist laut
 [IPHONE-SAFARI-CHECKLISTE.md](raumschiff/IPHONE-SAFARI-CHECKLISTE.md) weiterhin
 manuell offen.
@@ -761,8 +763,8 @@ Daten offenlegen, Aktionen auslösen oder Zahlen falsch anzeigen.
 
 ### 6.3 Hintergrundbetrieb und Company-Lauf — schwache Coverage
 
-**Befund:** `orakel/scheduler.py` hat 42,9 %, `orakel/sekretariat.py` 48,7 %,
-`orakel/company/handlers.py` 68,7 % Coverage. Der Betrieb läuft im
+**Befund:** `orakel/scheduler.py` hat 77,3 %, `orakel/sekretariat.py` 60,8 %,
+`orakel/company/handlers.py` 73,8 % Coverage. Der Betrieb läuft im
 Hintergrund, schreibt in SQLite und muss Absturz, Neustart, Doppelstart und
 Backoff aushalten.
 
@@ -786,7 +788,7 @@ Buchung ist schwer zu bemerken und schwer zu reparieren.
 
 **Befund:** mypy prüft acht Dateien: die vier Kernmodule und die vier
 Evidenzmodule (`evidenz.py`, `holdout.py`, `evidenz_takt.py`,
-`experimente.py`). 24 `per-file-ignores`-Einträge und 179 `noqa`-Kommentare
+`experimente.py`). 24 `per-file-ignores`-Einträge und 197 `noqa`-Kommentare
 erlauben breite Fänge und stilles Schlucken im Altbestand.
 Das ist bewusst als Schuldenliste dokumentiert, aber es verdeckt Fehler.
 
@@ -806,7 +808,7 @@ dort später und teurer gefunden.
 
 ### 6.5 Hotspots und Kopplung
 
-**Befund:** `orakel/kern/db.py` hat 2.204 Zeilen, `orakel/__main__.py` 1.884,
+**Befund:** `orakel/kern/db.py` hat 2.204 Zeilen, `orakel/__main__.py` 1.907,
 `web.py` 1.370. Die längsten Funktionen liegen bei 996, 421 und 373 Zeilen.
 Große Dateien sind nicht automatisch schlecht, erschweren aber Review,
 Testisolation und sichere Änderungen.

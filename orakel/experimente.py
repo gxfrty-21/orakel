@@ -27,6 +27,7 @@ import sqlite3
 from datetime import datetime
 from typing import Any, Mapping
 
+from .config import holdout_grenze_parsen
 from .holdout import parameter_hash
 from .kern.data import ZEITRAHMEN
 from .kern.db import Facts, jetzt
@@ -66,9 +67,11 @@ def _json_text(daten: Mapping[str, Any]) -> str:
 def gates_aus_config(cfg: Any) -> dict[str, Any]:
     """Momentaufnahme aller Gates aus ``cfg['validierung']``.
 
-    Fehlt eine Pflichtschwelle oder ist ein Wert keine endliche Zahl, ist die
-    Registrierung ungültig. Zusätzliche numerische Schlüssel werden mit
-    aufgenommen und damit ebenfalls eingefroren und verglichen.
+    Fehlt eine Pflichtschwelle oder ist ein Wert weder eine endliche Zahl noch
+    eine gültige feste Holdout-Grenze (``holdout_grenze`` als Datum
+    ``JJJJ-MM-TT``), ist die Registrierung ungültig. Zusätzliche numerische
+    Schlüssel werden mit aufgenommen und damit ebenfalls eingefroren und
+    verglichen.
     """
     try:
         quelle = cfg["validierung"]
@@ -86,6 +89,17 @@ def gates_aus_config(cfg: Any) -> dict[str, Any]:
         if not isinstance(key, str) or not key.strip():
             raise ValueError("Gate-Schlüssel müssen nicht leer sein")
         wert = quelle[key]
+        if key == "holdout_grenze":
+            try:
+                if holdout_grenze_parsen(wert) is None:
+                    raise ValueError
+            except ValueError as fehler:
+                raise ValueError(
+                    "Validierungs-Gate holdout_grenze muss ein gültiges Datum "
+                    "im Format JJJJ-MM-TT sein"
+                ) from fehler
+            werte[key] = wert
+            continue
         if isinstance(wert, bool) or not isinstance(wert, (int, float)):
             raise ValueError(f"Validierungs-Gate {key} muss eine Zahl sein")
         if not math.isfinite(float(wert)):

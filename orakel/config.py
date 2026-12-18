@@ -1,14 +1,34 @@
 from __future__ import annotations
 
 import copy
+import math
 import os
 import tomllib
 from dataclasses import dataclass
-import math
+from datetime import date, datetime
 from pathlib import Path
 from typing import Any
 
 STANDARD_PFAD = Path("config.toml")
+
+
+def holdout_grenze_parsen(wert: Any) -> date | None:
+    """Parst die optionale feste Holdout-Grenze (letzter Entwicklungstag, UTC)."""
+    if wert is None:
+        return None
+    if not isinstance(wert, str):
+        raise ValueError(
+            "holdout_grenze muss ein Datum im Format JJJJ-MM-TT sein"
+        )
+    try:
+        tag = datetime.strptime(wert, "%Y-%m-%d").date()
+        if tag.strftime("%Y-%m-%d") != wert:
+            raise ValueError
+    except ValueError as fehler:
+        raise ValueError(
+            "holdout_grenze muss ein gültiges Datum im Format JJJJ-MM-TT sein"
+        ) from fehler
+    return tag
 
 
 class Config:
@@ -71,6 +91,16 @@ class Config:
         """Skaliert die M15-Mindestzahl aus [daten] auf den Zeitrahmen."""
         from .kern.data import kerzen_minimum
         return kerzen_minimum(int(self["daten"].get("min_kerzen", 1)), zeitrahmen)
+
+    def mit_holdout_grenze(self, grenze: str) -> Config:
+        """Kopie mit fester Holdout-Grenze (letzter Entwicklungstag, UTC)."""
+        holdout_grenze_parsen(grenze)
+        daten = copy.deepcopy(self._d)
+        validierung = daten.setdefault("validierung", {})
+        if not isinstance(validierung, dict):
+            raise ValueError("config.toml: [validierung] muss ein Objekt sein")
+        validierung["holdout_grenze"] = grenze
+        return Config(daten, self.pfad)
 
     def fuer_zeitrahmen(self, zeitrahmen: str) -> Config:
         """Kopie mit Jahresbasis und Mindestkerzen des gelesenen Zeitrahmens.
@@ -217,6 +247,12 @@ def validiere_config(daten: dict[str, Any]) -> None:
                            'max_kurs_alter_stunden_h1'):
             if schluessel in (daten.get('daten') or {}):
                 _zahl(daten, 'daten', schluessel, minimum=0.000001)
+    validierung = daten.get('validierung')
+    if isinstance(validierung, dict):
+        try:
+            holdout_grenze_parsen(validierung.get('holdout_grenze'))
+        except ValueError as fehler:
+            raise ValueError(f"config.toml: [validierung] {fehler}") from fehler
     if kapital <= 0:  # pragma: no cover - von _zahl bereits abgelehnt
         raise ValueError('config.toml: [basis] start_kapital muss positiv sein')
 

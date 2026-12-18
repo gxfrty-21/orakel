@@ -201,7 +201,7 @@ def test_fruehe_ausstiege_behalten_einen_eindeutigen_schluessel(cfg, kerzen, mon
     kurz = kerzen.iloc[: min_kerzen - 1].reset_index(drop=True)
     zu_kurz = beurteile_walk_forward(kurz, "TEST", strategie, cfg, grenzen)
 
-    monkeypatch.setattr(judge, "_aufteilung", lambda n, v: None)
+    monkeypatch.setattr(judge, "_aufteilung", lambda n, v, ts=None: None)
     ohne_fenster = beurteile_walk_forward(kerzen, "TEST", strategie, cfg, grenzen)
 
     assert zu_kurz.urteil == "zu wenig Daten"
@@ -239,3 +239,81 @@ def test_holdout_gate_nutzt_nur_letzten_block(cfg, kerzen, monkeypatch):
     assert abgelehnt.urteil == "abgelehnt"
     assert abgelehnt.holdout["gruende"]
     assert any("Holdout" in g for g in abgelehnt.gruende)
+
+
+def test_feste_holdout_grenze_trennt_exakt_am_folgetag(cfg):
+    v = {**cfg["validierung"], "holdout_grenze": "2023-12-31",
+         "holdout_anteil": 0.5}
+    ts = pd.date_range("2023-01-01", periods=8_762, freq="h", tz="UTC")
+    assert str(ts[8_759])[:19] == "2023-12-31 23:00:00"
+    assert str(ts[8_760])[:19] == "2024-01-01 00:00:00"
+    auf = _aufteilung(len(ts), v, ts)
+    assert auf is not None
+    dev, holdout, train, grenzen = auf
+    assert (dev, holdout, train) == (8_760, 2, 6_132)
+    assert dev + holdout == len(ts)
+    assert grenzen[-1] == dev
+    assert _aufteilung(len(ts), v, list(ts)) == auf
+    assert _aufteilung(len(ts), v, ts.tz_localize(None)) == auf
+
+
+def test_feste_holdout_grenze_lehnt_unbrauchbare_daten_ab(cfg):
+    v = {**cfg["validierung"], "holdout_grenze": "2023-12-31"}
+    nur_dev = pd.date_range("2020-01-01", periods=1_000, freq="h", tz="UTC")
+    nur_holdout = pd.date_range("2025-01-01", periods=1_000, freq="h", tz="UTC")
+    ts = pd.date_range("2023-01-01", periods=8_762, freq="h", tz="UTC")
+    unsortiert = pd.DatetimeIndex([ts[1], ts[0], *ts[2:]])
+    assert _aufteilung(1_000, v, nur_dev) is None
+    assert _aufteilung(1_000, v, nur_holdout) is None
+    assert _aufteilung(len(ts), v) is None
+    assert _aufteilung(len(ts), v, unsortiert) is None
+    with pytest.raises(ValueError, match="holdout_grenze"):
+        _aufteilung(len(ts), {**v, "holdout_grenze": "2023-02-30"}, ts)
+
+
+def test_mit_holdout_grenze_laesst_konfiguration_unveraendert(cfg):
+    fest = cfg.mit_holdout_grenze("2023-12-31")
+    assert fest["validierung"]["holdout_grenze"] == "2023-12-31"
+    assert "holdout_grenze" not in cfg["validierung"]
+    with pytest.raises(ValueError, match="holdout_grenze"):
+        cfg.mit_holdout_grenze("31.12.2023")
+
+
+def test_walk_forward_nutzt_feste_holdout_grenze(cfg, kerzen, monkeypatch):
+    cfg2 = cfg.mit_holdout_grenze("2023-12-31")
+    df = kerzen.copy()
+    df["ts"] = pd.date_range("2023-11-01", periods=len(df), freq="h", tz="UTC")
+    aufrufe: list[tuple[int, int, int]] = []
+    _fakes(monkeypatch, aufrufe)
+    strategie = strategien(cfg2)["ema_cross"]
+    grenzen = RisikoGrenzen.aus_config(cfg2)
+    dev = int((df["ts"] < pd.Timestamp("2024-01-01", tz="UTC")).sum())
+
+    u = beurteile_walk_forward(df, "TEST", strategie, cfg2, grenzen)
+
+    assert dev == 1_464
+    assert u.holdout == {}
+    assert u.holdout_ab == "2024-01-01 00:00:00"
+    assert u.walk_forward_folds
+    assert all(ende <= dev for _, _, ende in aufrufe)
+
+
+def test_holdout_gate_nutzt_feste_grenze(cfg, kerzen, monkeypatch):
+    cfg2 = cfg.mit_holdout_grenze("2023-12-31")
+    df = kerzen.copy()
+    df["ts"] = pd.date_range("2023-11-01", periods=len(df), freq="h", tz="UTC")
+    aufrufe: list[tuple[int, int, int]] = []
+    _fakes(monkeypatch, aufrufe, gut=True)
+    strategie = strategien(cfg2)["ema_cross"]
+    grenzen = RisikoGrenzen.aus_config(cfg2)
+    dev = int((df["ts"] < pd.Timestamp("2024-01-01", tz="UTC")).sum())
+    u = Urteil("TEST", strategie.name, {"fast": 10, "slow": 50},
+               strategie.beschreibung, "bestanden")
+
+    pruefe_holdout(u, df, strategie, cfg2, grenzen,
+                   protokoll=_StillesProtokoll())
+
+    assert aufrufe == [(len(df), dev, len(df))]
+    assert u.holdout_bestanden is True
+    assert u.holdout["von"] == "2024-01-01 00:00:00"
+    assert u.holdout_ab == "2024-01-01 00:00:00"

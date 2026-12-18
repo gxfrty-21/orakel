@@ -20,6 +20,7 @@ from stufe1_universum import (  # noqa: E402
     main,
     pruefe_datenstand,
     pruefe_datei,
+    regeln_hash,
     seite,
     zeige_zeit,
 )
@@ -230,6 +231,11 @@ def test_datenstand_muss_h1_fertig_sein(tmp_path: Path) -> None:
     assert stand["frei"] is True
     assert stand["h1_fertig"] == 100
 
+    fortschritt(tmp_path, phase="m1", zaehler={"h1_fertig": 105, "h1_gesamt": 100})
+    ueberhang = pruefe_datenstand(tmp_path)
+    assert ueberhang["frei"] is True
+    assert ueberhang["h1_fertig"] == 105
+
     fortschritt(tmp_path, status="fertig", phase="fertig",
                 zaehler={"h1_fertig": 100, "h1_gesamt": 100})
     assert pruefe_datenstand(tmp_path)["frei"] is True
@@ -275,6 +281,7 @@ def test_ausgaben_enthalten_nur_a(reihen: Path, tmp_path: Path) -> None:
     assert universum["schema"] == "stufe1-universum.v1"
     assert universum["kandidaten_a_sha256"] == kandidaten["kandidaten_sha256"]
     assert universum["daten_hash"] == kandidaten["daten_hash"]
+    assert universum["symbolliste_sha256"] == kandidaten["symbolliste_sha256"]
     assert kandidaten["phase"] == "universum"
     assert "paare-A.json" in kandidaten["hinweis"]
     erwartet = sorted(
@@ -284,6 +291,10 @@ def test_ausgaben_enthalten_nur_a(reihen: Path, tmp_path: Path) -> None:
     assert [k["symbol"] for k in kandidaten["kandidaten"]] == erwartet
     assert bericht["zusammenfassung"]["a"] == len(erwartet)
     assert bericht["zusammenfassung"]["b"] >= 1
+    assert all(
+        len(e["datei_sha256"]) == 64 and len(e["reihen_sha256"]) == 64
+        for e in bericht["symbole"]
+    )
 
 
 def test_daten_hash_folgt_dem_inhalt(reihen: Path, tmp_path: Path) -> None:
@@ -312,6 +323,32 @@ def test_daten_hash_folgt_dem_inhalt(reihen: Path, tmp_path: Path) -> None:
         datenstand=frei(),
     )
     assert dritt["daten_hash"] != erst["daten_hash"]
+
+    df = pd.read_csv(kopie / "Nasdaq" / "ZTHIN.csv.gz", compression="gzip")
+    df.loc[0, "open"] = 99.0
+    df.to_csv(kopie / "Nasdaq" / "ZTHIN.csv.gz", index=False, compression="gzip")
+    viert = baue_universum(
+        kopie, tmp_path / "a4",
+        handelbar=handelbar_fuer(kopie / "Nasdaq"), handelbar_pfad="test.json",
+        datenstand=frei(),
+    )
+    assert viert["daten_hash"] != dritt["daten_hash"]
+
+
+def test_symbolliste_hash_folgt_der_handelsliste(reihen: Path, tmp_path: Path) -> None:
+    for symbol in gueltige_namen():
+        schreibe_reihe(reihen, symbol)
+    liste = handelbar_fuer(reihen)
+    erst = baue_universum(
+        tmp_path / "h1", tmp_path / "a1",
+        handelbar=liste, handelbar_pfad="test.json", datenstand=frei(),
+    )
+    geaendert = {**liste, "ZEXTRA": 4}
+    zweit = baue_universum(
+        tmp_path / "h1", tmp_path / "a2",
+        handelbar=geaendert, handelbar_pfad="test.json", datenstand=frei(),
+    )
+    assert erst["symbolliste_sha256"] != zweit["symbolliste_sha256"]
 
 
 def test_unlesbare_datei_wird_gemeldet(reihen: Path, tmp_path: Path) -> None:
@@ -369,6 +406,20 @@ def test_zeitgrenze_zaehlt_ab_stichtag() -> None:
     assert k["kerzen_dev"] == 1
     assert k["kerzen_holdout"] == 2
     assert k["bis"].startswith("2024-01-01")
+
+
+def test_regeln_hash_ignoriert_herkunftspfade() -> None:
+    regeln = {
+        "daten": "daten/stufe1/prepared/h1",
+        "handelbar_datei": "daten/stufe1/symbols.json",
+        "klasse": "Nasdaq",
+        "mindest_kerzen_dev": 8_000,
+    }
+    assert regeln_hash(regeln) == regeln_hash({
+        **regeln, "daten": "C:\\anderer\\pfad",
+        "handelbar_datei": "handelsliste.json",
+    })
+    assert regeln_hash(regeln) != regeln_hash({**regeln, "mindest_kerzen_dev": 7_999})
 
 
 def test_seite_ist_stabil_und_teilt_beide() -> None:
