@@ -518,7 +518,10 @@ Der Linux/CI-Wert **80,47 %** in Abschnitt 4.1 ist der letzte gemessene
 CI-Stand vom 17.12.2026 (Commit `db2bce4`); für den Branch
 `werkzeug/stufe1-a-lauf` wurde kein neuer Linux-Lauf gemessen. Der
 Windows-Wert und die übrigen Messwerte stammen aus dem lokalen Lauf vom
-18.12.2026.
+18.12.2026. Diese Windows-Messung schloss die im Arbeitsbaum vorhandene,
+nicht versionierte Datei scripts/mt5_stufe1.py per Coverage-Konfiguration
+(`omit`) aus; sie gehört weder zum Branch noch zum Paket. In einem sauberen
+Checkout des Commits gelten die Befehle in Abschnitt 8 ohne diese Option.
 
 ## 4. Gemessene Fakten
 
@@ -608,7 +611,7 @@ Windows und Linux gab es am 13.12.2026 in keiner Datei (grösster Fall:
 |---|---|
 | `ruff check .` | **All checks passed** (Exit 0) |
 | `mypy` | **Success: no issues found in 8 source files** (Exit 0) |
-| Doku-Prüfung | **OK**: 55 Dateien inkl. diesem Dossier, 155 relative Links, 10 Ankerlinks, 393 Backtick-Pfade, 12 datierte Dokumente ohne Pfadprüfung, 0 Befunde |
+| Doku-Prüfung | **OK**: 55 Dateien inkl. diesem Dossier, 155 relative Links, 10 Ankerlinks, 399 Backtick-Pfade (lokal inkl. nicht versionierter Doku-Datei; versionierter Stand 393), 12 datierte Dokumente ohne Pfadprüfung, 0 Befunde |
 | Doku-Drift | **OK**: CLI, API-Routen, Umgebungsvariablen und Kopfzahlen stimmen überein |
 | `pip-audit` | **No known vulnerabilities found** (Exit 0) |
 | `git diff --check` | Exit 0 |
@@ -704,8 +707,8 @@ Längste Funktionen (nur `orakel/`):
 - Die Tabellen in Abschnitt 4 messen den Python- und Teststand von
   `8670ba3`: Der Windows-Wert stammt aus dem lokalen Lauf vom 18.12.2026;
   der Linux-Wert ist der letzte CI-Stand vom 17.12.2026 zu `db2bce4` und
-  für diesen Branch nicht neu gemessen. Der Paket-Commit setzt auf
-  `8670ba3` auf und ändert nur Dossier, README und Freigabeliste. Die
+  für diesen Branch nicht neu gemessen. Die Paket-Commits setzen auf
+  `8670ba3` auf und ändern nur Dossier, README und Freigabeliste. Die
   früheren Mess-Commits `84bb2e7` und `67153fb` liegen auf `main`,
   `f3298d4` auf dem Branch `feature/trade-panel-verlauf`.
 
@@ -741,16 +744,17 @@ wurde für den Lauf nicht geändert.
   Manifestprüfungen sind bestanden; Seite B ist versiegelt und nicht
   geöffnet, der Holdout nicht geöffnet. Die lokale Sicherung liegt unter
   daten/stufe1-sicherung-20261218T180745Z.
-- **Probelauf:** Der im Manifest festgehaltene Probelauf auf Seite A bis
-  31.12.2023 prüfte vier Paare (CRWD/CTVA mit `trend_regime`/`donchian`):
-  0 Kandidaten, 4 abgelehnt; `paare-A.json` wurde nicht erstellt, Holdout-
-  und Seite-B-Flags blieben false.
+- **Probelauf:** Nach dem Manifest lief bis zur Manifestaktualisierung nur
+  ein Probelauf auf Seite A bis 31.12.2023; Holdout und Seite B blieben
+  ungeöffnet, `paare-A.json` wurde nicht geschrieben. Ein separates
+  Ergebnisartefakt des Probelaufs liegt nicht unter
+  `artifacts/stufe1-pruefung/`.
 - **Vollständiger A-Lauf (laufend):** Der Lauf läuft seit 18.12.2026,
   18:17 UTC, mit Journal `artifacts/stufe1-pruefung/lauf-A.journal.jsonl`
   (Schema `stufe1-lauf-journal.v1`, Bindungs-Hash `a79418dd…`) und Log
   `artifacts/stufe1-pruefung/lauf-A.log`. Momentaufnahme 18.12.2026,
-  19:18 UTC: 388 Journalzeilen (1 Kopf und 387 Ergebnisse: 368 abgelehnt,
-  19 bestanden) über 49 Symbole; der letzte Eintrag ist `AM · h1_retest`
+  19:26 UTC: 442 Journalzeilen (1 Kopf und 441 Ergebnisse: 418 abgelehnt,
+  23 bestanden) über 56 Symbole; der letzte Eintrag ist `AMH · donchian`
   (abgelehnt). Der Prozess läuft; `paare-A.json` und `lauf-A.json` sind noch
   nicht vorhanden. Seite B und der Holdout bleiben versiegelt.
 - **Offen:** Abschluss des A-Laufs, Prüfung der geschriebenen Kandidatenliste
@@ -1007,6 +1011,11 @@ schreibt sie mit `--schreiben` aus dem JUnit- und Coverage-Bericht neu und
 prüft ohne den Schalter alle Tabellen; die CI führt die Prüfung im
 Coverage-Job aus. Die Dossier-Prüfung (`pruefe_dossier_zahlen.py`) meldet
 `Dossier-Zahlen OK` für die Kopfzahlen.
+
+Die Messung vom 18.12.2026 lief wegen der lokalen, nicht versionierten
+Datei scripts/mt5_stufe1.py mit einer Coverage-Konfiguration, die diese
+Datei per `omit` ausschloss; in einem sauberen Checkout des Commits sind die
+Befehle oben ohne diese Zusatzoption gültig.
 
 ## 9. Offene Datenlücken
 
