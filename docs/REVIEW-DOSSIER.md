@@ -429,8 +429,8 @@ belegte Kandidatenliste, keine feststehende Wahrheit. Prüfe sie gegen den Code.
 > Konfiguration, Universum und Kandidaten der Seite A. Der vollständige
 > A-Lauf läuft seit 18.12.2026 und ist noch nicht abgeschlossen; Seite B und
 > der Holdout bleiben versiegelt. Einzelheiten und der aktuelle Journalstand
-> stehen in Abschnitt 4.5. Die Linux-Coverage ist für diesen Branch nicht neu
-> gemessen; der Tabellenwert ist der letzte CI-Stand vom 17.12.2026.
+> stehen in Abschnitt 4.5. Die Linux-Coverage misst der Coverage-Job der CI
+> für diesen Branch mit 80,46 % (Lauf vom 18.12.2026 zu `08f4e9c`).
 
 ## 0. Auftrag an die reviewende KI
 
@@ -514,11 +514,10 @@ Details: [ARCHITEKTUR-KERN.md](ARCHITEKTUR-KERN.md).
 Die Laufzeit ist maschinen- und cacheabhängig. Sie ist keine Zusage für CI
 oder Produktion.
 
-Der Linux/CI-Wert **80,47 %** in Abschnitt 4.1 ist der letzte gemessene
-CI-Stand vom 17.12.2026 (Commit `db2bce4`); für den Branch
-`werkzeug/stufe1-a-lauf` wurde kein neuer Linux-Lauf gemessen. Der
-Windows-Wert und die übrigen Messwerte stammen aus dem lokalen Lauf vom
-18.12.2026. Diese Windows-Messung schloss die im Arbeitsbaum vorhandene,
+Der Linux/CI-Wert **80,46 %** in Abschnitt 4.1 stammt aus dem Coverage-Job
+der CI für den Branch `werkzeug/stufe1-a-lauf` (Commit `08f4e9c`, Lauf vom
+18.12.2026). Der Windows-Wert und die übrigen Messwerte stammen aus dem
+lokalen Lauf vom 18.12.2026. Diese Windows-Messung schloss die im Arbeitsbaum vorhandene,
 nicht versionierte Datei scripts/mt5_stufe1.py per Coverage-Konfiguration
 (`omit`) aus; sie gehört weder zum Branch noch zum Paket. In einem sauberen
 Checkout des Commits gelten die Befehle in Abschnitt 8 ohne diese Option.
@@ -527,9 +526,9 @@ Checkout des Commits gelten die Befehle in Abschnitt 8 ohne diese Option.
 
 Alle Werte wurden mit den Befehlen aus Abschnitt 8 erhoben. Der Windows-Wert
 stammt aus dem lokalen Lauf mit JUnit- und Coverage-Bericht, der Linux-Wert
-aus dem Coverage-Job der CI. Für den Branch `werkzeug/stufe1-a-lauf` wurde
-kein neuer Linux-Lauf ausgeführt; der Linux-Tabellenwert ist der letzte
-CI-Stand vom 17.12.2026 zu `db2bce4`. Coverage zählt Statements, nicht
+aus dem Coverage-Job der CI. Der Linux-Tabellenwert stammt aus dem
+Coverage-Job der CI für den Branch `werkzeug/stufe1-a-lauf` (Commit
+`08f4e9c`, Lauf vom 18.12.2026). Coverage zählt Statements, nicht
 Verhalten.
 
 ### 4.1 Tests und Coverage
@@ -539,18 +538,17 @@ Verhalten.
 | Tests | **1.604 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
 | Testdateien | 117 |
 | Statements gesamt (`orakel/` + `scripts/`) | 25.240 |
-| Coverage gesamt (Linux/CI) | **80,47 %** |
+| Coverage gesamt (Linux/CI) | **80,46 %** |
 | Coverage gesamt (Windows/lokal) | **80,51 %** |
 | Coverage der vier Kernmodule zusammen | **93,97 %** |
 | CI-Untergrenze Kern | 85 % |
 | Skip-/Xfail-Marker in Tests | 0 |
 
 Der Windows-Wert (80,51 %) stammt aus dem lokalen Lauf mit JUnit- und
-Coverage-Bericht, der Linux-Wert aus dem Coverage-Job der CI. Der Linux-Wert
-(80,47 %) ist der letzte gemessene CI-Stand vom 17.12.2026 (Commit
-`db2bce4`); für den Branch `werkzeug/stufe1-a-lauf` wurde er nicht neu
-gemessen und ist deshalb kein Messwert dieses Branchs. Die kleine Differenz
-ist plattformbedingt und selbst ein Prüfpunkt; geprüft wird der zur Laufzeit
+Coverage-Bericht, der Linux-Wert aus dem Coverage-Job der CI. Er wurde für
+den Branch `werkzeug/stufe1-a-lauf` gemessen (Lauf `50374659664`, Commit
+`08f4e9c`, 18.12.2026). Die kleine Differenz ist
+plattformbedingt und selbst ein Prüfpunkt; geprüft wird der zur Laufzeit
 passende Wert.
 Den Windows-Wert misst der Workflow `Windows-Messung` nach
 (wöchentlich und bei Änderungen an den Messdateien); dabei sind 0,1
@@ -706,10 +704,10 @@ Längste Funktionen (nur `orakel/`):
   18.12.2026).
 - Die Tabellen in Abschnitt 4 messen den Python- und Teststand von
   `8670ba3`: Der Windows-Wert stammt aus dem lokalen Lauf vom 18.12.2026;
-  der Linux-Wert ist der letzte CI-Stand vom 17.12.2026 zu `db2bce4` und
-  für diesen Branch nicht neu gemessen. Die Paket-Commits setzen auf
-  `8670ba3` auf und ändern nur Dossier, README und Freigabeliste. Die
-  früheren Mess-Commits `84bb2e7` und `67153fb` liegen auf `main`,
+  der Linux-Wert stammt aus dem Coverage-Job der CI vom 18.12.2026 zum
+  Branch `werkzeug/stufe1-a-lauf` (Commit `08f4e9c`). Die Paket-Commits
+  setzen auf `8670ba3` auf und ändern nur Dossier, README und Freigabeliste.
+  Die früheren Mess-Commits `84bb2e7` und `67153fb` liegen auf `main`,
   `f3298d4` auf dem Branch `feature/trade-panel-verlauf`.
 
 ### 4.5 Stufe-1-Stand (18.12.2026)
@@ -727,8 +725,8 @@ wurde für den Lauf nicht geändert.
   mit «keine Kandidaten».
 - **Werkzeug:** `scripts/stufe1_a_lauf.py` (1.086 Zeilen) und
   `tests/test_stufe1_a_lauf.py` (734 Zeilen) sind mit den Commits `6bf1b83`
-  und `8670ba3` auf dem Branch `werkzeug/stufe1-a-lauf` ergänzt (nicht
-  gepusht). Das Werkzeug prüft Manifest-, Code-, Konfigurations- und
+  und `8670ba3` auf dem Branch `werkzeug/stufe1-a-lauf` ergänzt und mit
+  `08f4e9c` gepusht. Das Werkzeug prüft Manifest-, Code-, Konfigurations- und
   Artefaktbindung vor dem Lauf, liest nur Seite A und übergibt dem Richter
   nur Entwicklungskerzen bis 31.12.2023. Ein vollständiger Lauf führt ein
   Journal und schreibt `paare-A.json` und `lauf-A.json`; ein Probelauf
@@ -1035,9 +1033,6 @@ Diese Punkte konnte oder sollte dieses Dossier nicht belegen:
 - **Keine echte Issue-Historie:** Es gibt derzeit ein offenes Issue (#432,
   „[Watchdog] Orakel-Takt steht“, Stand 18.12.2026); das ist kein Beweis für
   Fehlerfreiheit.
-- **Keine neue Linux-Coverage:** Der Linux-Wert 80,47 % stammt vom letzten
-  CI-Lauf am 17.12.2026 zu `db2bce4`; für den Branch
-  `werkzeug/stufe1-a-lauf` wurde kein neuer Linux-Lauf gemessen.
 
 ## 10. Was nicht als Schwäche zählt
 
