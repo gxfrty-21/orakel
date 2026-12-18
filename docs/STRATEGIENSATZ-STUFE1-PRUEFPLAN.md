@@ -1,11 +1,13 @@
 # Strategiensatz auf Stufe 1: Prüfplan
 
-**Stand:** 17.12.2026. **Status:** Stufe 1 begonnen; feste Holdout-Grenze im
+**Stand:** 18.12.2026. **Status:** Stufe 1 begonnen; feste Holdout-Grenze im
 Richter umgesetzt, H1-Datenstand eingefroren, A/B-Teilung vorbereitet und
-Datenqualität auf Seite A geprüft. Es wurde keine Strategie gerechnet, kein
-Holdout geöffnet und keine Konfiguration geändert. Plan, Universumsfilter und
-die vier Studienberichte sind versioniert. Die Schwellen in Abschnitt 5 sind
-eine praktische Mindestgrösse, kein Signifikanztest.
+Datenqualität auf Seite A geprüft. Der A-Lauf ist vorab über ein Run-Manifest
+gebunden (Commit, Konfigurations-Hash, Universums-Hashes und
+Strategieversionen). Es wurde keine Strategie gerechnet, kein Holdout geöffnet
+und keine Konfiguration geändert. Plan, Universumsfilter und die vier
+Studienberichte sind versioniert. Die Schwellen in Abschnitt 5 sind eine
+praktische Mindestgrösse, kein Signifikanztest.
 
 ## 1. Zweck und Grenzen
 
@@ -146,6 +148,10 @@ Vorabregel wäre jeder Treffer verdächtig.
   nicht als Erfolgskriterium.
 - Jede Holdout-Öffnung wird protokolliert. Weitere Läufe nach dem Öffnen gelten
   als explorativ.
+- **Null Kandidaten in A:** Enthält die gültige Kandidatenliste `paare-A.json`
+  null Paare, wird Seite B nicht geöffnet. Stufe 1 endet mit dem Bericht
+  «keine Kandidaten». Gates, Raster, Zeitraum und Schwellen werden nicht
+  geändert, und es werden keine Ersatzpaare ergänzt.
 
 ## 6. Ablauf
 
@@ -153,8 +159,8 @@ Vorabregel wäre jeder Treffer verdächtig.
    `scripts/stufe1_universum.py` und `scripts/stufe1_qualitaet.py`).
 2. **Nur A, nur Entwicklung:** Walk-Forward bis 31.12.2023, Kandidatenliste
    schreiben und hashen.
-3. **Nur B, versiegeltes Fenster:** einmal öffnen, Gates anwenden, jede Zahl
-   protokollieren.
+3. **Nur B, versiegeltes Fenster:** einmal öffnen (nur wenn `paare-A.json`
+   mindestens ein Paar enthält), Gates anwenden, jede Zahl protokollieren.
 4. Auswertung nach Abschnitt 5. Der Bericht nennt alle abgelehnten Kandidaten.
 5. Stopp. Keine Aktivierung, keine Konfigurationsänderung.
 
