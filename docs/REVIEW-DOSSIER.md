@@ -1,6 +1,6 @@
 # Review-Dossier Orakel
 
-**Stand:** 17. Dezember 2026, Windows-Messstand lokal; der Linux-Wert kommt aus dem Coverage-Job der CI.
+**Stand:** 18. Dezember 2026, Windows-Messstand lokal; der Linux-Wert kommt aus dem Coverage-Job der CI.
 **Zweck:** Eine externe KI soll das Repository realistisch einschätzen und die
 schwächsten Bereiche identifizieren. Dieses Dossier liefert dafür Architektur,
 Randbedingungen, gemessene Zahlen, Dateipfade und konkrete Prüfaufträge.
@@ -420,6 +420,18 @@ belegte Kandidatenliste, keine feststehende Wahrheit. Prüfe sie gegen den Code.
 > Order-, Auswahl- und Risikopfade bleiben unverändert; `order_freigabe` bleibt
 > `false`. Tests: `tests/test_experimente.py`.
 
+> **Nachtrag 18.12.2026 (Stufe-1-A-Lauf und Dossier-Nachzug):** Das Dossier
+> und die Freigabeliste sind auf den Branch `werkzeug/stufe1-a-lauf` nachgezogen.
+> Der Prüfplan liegt in `041163a` (PR #431 gegen `main`, offen und nicht
+> gemergt); das Laufwerkzeug `scripts/stufe1_a_lauf.py` und seine Tests
+> `tests/test_stufe1_a_lauf.py` sind mit `6bf1b83` und `8670ba3` auf dem Branch
+> ergänzt. Ein lokales Run-Manifest bindet Commit, Werkzeug-Hash, Plan,
+> Konfiguration, Universum und Kandidaten der Seite A. Der vollständige
+> A-Lauf läuft seit 18.12.2026 und ist noch nicht abgeschlossen; Seite B und
+> der Holdout bleiben versiegelt. Einzelheiten und der aktuelle Journalstand
+> stehen in Abschnitt 4.5. Die Linux-Coverage ist für diesen Branch nicht neu
+> gemessen; der Tabellenwert ist der letzte CI-Stand vom 17.12.2026.
+
 ## 0. Auftrag an die reviewende KI
 
 Lies zuerst dieses Dossier, dann die in Abschnitt 7 genannten Dateien. Bewerte
@@ -495,26 +507,35 @@ Details: [ARCHITEKTUR-KERN.md](ARCHITEKTUR-KERN.md).
 | Betriebssystem | Windows 11 (Build 10.0.26300), AMD64 |
 | Python | 3.12.10 im lokalen `.venv` |
 | CPUs | 14 |
-| Messzeitpunkt | 17.12.2026, Windows lokal; Linux aus dem Coverage-Job der CI |
-| Suite | 1.586 Tests, 495,52 s Wanduhrzeit (Lauf mit Coverage) |
+| Messzeitpunkt | 18.12.2026, Windows lokal; Linux aus dem Coverage-Job der CI |
+| Suite | 1.604 Tests, 505,89 s Wanduhrzeit (Lauf mit Coverage) |
 | Datenbank | SQLite, WAL, ein schreibender Prozess |
 
 Die Laufzeit ist maschinen- und cacheabhängig. Sie ist keine Zusage für CI
 oder Produktion.
 
+Der Linux/CI-Wert **80,47 %** in Abschnitt 4.1 ist der letzte gemessene
+CI-Stand vom 17.12.2026 (Commit `db2bce4`); für den Branch
+`werkzeug/stufe1-a-lauf` wurde kein neuer Linux-Lauf gemessen. Der
+Windows-Wert und die übrigen Messwerte stammen aus dem lokalen Lauf vom
+18.12.2026.
+
 ## 4. Gemessene Fakten
 
 Alle Werte wurden mit den Befehlen aus Abschnitt 8 erhoben. Der Windows-Wert
 stammt aus dem lokalen Lauf mit JUnit- und Coverage-Bericht, der Linux-Wert
-aus dem Coverage-Job der CI. Coverage zählt Statements, nicht Verhalten.
+aus dem Coverage-Job der CI. Für den Branch `werkzeug/stufe1-a-lauf` wurde
+kein neuer Linux-Lauf ausgeführt; der Linux-Tabellenwert ist der letzte
+CI-Stand vom 17.12.2026 zu `db2bce4`. Coverage zählt Statements, nicht
+Verhalten.
 
 ### 4.1 Tests und Coverage
 
 | Kennzahl | Wert |
 |---|---|
-| Tests | **1.586 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
-| Testdateien | 116 |
-| Statements gesamt (`orakel/` + `scripts/`) | 24.666 |
+| Tests | **1.604 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
+| Testdateien | 117 |
+| Statements gesamt (`orakel/` + `scripts/`) | 25.240 |
 | Coverage gesamt (Linux/CI) | **80,47 %** |
 | Coverage gesamt (Windows/lokal) | **80,51 %** |
 | Coverage der vier Kernmodule zusammen | **93,97 %** |
@@ -522,9 +543,12 @@ aus dem Coverage-Job der CI. Coverage zählt Statements, nicht Verhalten.
 | Skip-/Xfail-Marker in Tests | 0 |
 
 Der Windows-Wert (80,51 %) stammt aus dem lokalen Lauf mit JUnit- und
-Coverage-Bericht, der Linux-Wert aus dem Coverage-Job der CI. Die kleine
-Differenz ist plattformbedingt und selbst ein Prüfpunkt; geprüft wird der
-zur Laufzeit passende Wert.
+Coverage-Bericht, der Linux-Wert aus dem Coverage-Job der CI. Der Linux-Wert
+(80,47 %) ist der letzte gemessene CI-Stand vom 17.12.2026 (Commit
+`db2bce4`); für den Branch `werkzeug/stufe1-a-lauf` wurde er nicht neu
+gemessen und ist deshalb kein Messwert dieses Branchs. Die kleine Differenz
+ist plattformbedingt und selbst ein Prüfpunkt; geprüft wird der zur Laufzeit
+passende Wert.
 Den Windows-Wert misst der Workflow `Windows-Messung` nach
 (wöchentlich und bei Änderungen an den Messdateien); dabei sind 0,1
 Prozentpunkte Abweichung erlaubt, weil der Runner einzelne Zeilen anders
@@ -561,11 +585,11 @@ Niedrige Coverage außerhalb des Kerns (nur Dateien ab 40 Statements):
 | `scripts/generiere_messzahlen.py` | 63,4 % | 476 | 174 |
 | `scripts/nexus_claim_baseline.py` | 67,2 % | 195 | 64 |
 | `orakel/web.py` | 71,3 % | 777 | 223 |
-| `scripts/transport_nyse_kalender.py` | 72,4 % | 221 | 61 |
 | `orakel/__main__.py` | 73,2 % | 1197 | 321 |
-| `orakel/company/handlers.py` | 73,8 % | 252 | 66 |
 | `orakel/agents.py` | 74,3 % | 268 | 69 |
+| `orakel/company/handlers.py` | 74,6 % | 252 | 64 |
 | `scripts/soak_monitor.py` | 74,6 % | 276 | 70 |
+| `scripts/stufe1_a_lauf.py` | 80,1 % | 574 | 114 |
 | `scripts/transport_client.py` | 80,3 % | 1075 | 212 |
 | `orakel/spider.py` | 80,7 % | 384 | 74 |
 
@@ -584,7 +608,7 @@ Windows und Linux gab es am 13.12.2026 in keiner Datei (grösster Fall:
 |---|---|
 | `ruff check .` | **All checks passed** (Exit 0) |
 | `mypy` | **Success: no issues found in 8 source files** (Exit 0) |
-| Doku-Prüfung | **OK**: 55 Dateien inkl. diesem Dossier, 155 relative Links, 10 Ankerlinks, 387 Backtick-Pfade, 12 datierte Dokumente ohne Pfadprüfung, 0 Befunde |
+| Doku-Prüfung | **OK**: 55 Dateien inkl. diesem Dossier, 155 relative Links, 10 Ankerlinks, 393 Backtick-Pfade, 12 datierte Dokumente ohne Pfadprüfung, 0 Befunde |
 | Doku-Drift | **OK**: CLI, API-Routen, Umgebungsvariablen und Kopfzahlen stimmen überein |
 | `pip-audit` | **No known vulnerabilities found** (Exit 0) |
 | `git diff --check` | Exit 0 |
@@ -596,9 +620,10 @@ Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
   `holdout.py`, `evidenz_takt.py`, `experimente.py`) samt deren Kernimporten.
   Web, Company, Nexus, Scheduler und Skripte bleiben außen vor.
 - ruff nutzt eine **Schuldenliste**: 24 `per-file-ignores`-Einträge (19
-  Module in `orakel/`, 4 Soak-Skripte, `tests/**`) sowie 197
-  `noqa`-Kommentare. Neue blinde Fänge außerhalb der Liste lassen die CI
-  scheitern; der Altbestand bleibt erlaubt.
+  Module in `orakel/`, 4 Soak-Skripte, `tests/**`) sowie 217
+  `noqa`-Kommentare (davon 20 im neuen Stufe-1-Werkzeug und seinen Tests).
+  Neue blinde Fänge außerhalb der Liste lassen die CI scheitern; der
+  Altbestand bleibt erlaubt.
 - Die Abhängigkeitsprüfung ist ein eigener, nicht blockierender CI-Job
   (`pip-audit` mit `continue-on-error`); sie ändert keine Pakete. Das lokale
   Qualitätstor bleibt davon getrennt, siehe [QUALITAET.md](QUALITAET.md).
@@ -607,10 +632,10 @@ Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
 
 | Kennzahl | Wert |
 |---|---|
-| Versionierte Dateien (Mess-Commit) | 459 |
-| Python-Dateien | 239 |
-| Python-Zeilen | 79.658 |
-| Testdateien | 116 |
+| Versionierte Dateien (Mess-Commit) | 461 |
+| Python-Dateien | 241 |
+| Python-Zeilen | 81.478 |
+| Testdateien | 117 |
 | JavaScript-Dateien (`.js`) / ES-Module (`.mjs`) | 26 / 16 |
 | CSS / HTML | 10 / 11 (von den 11 HTML-Dateien sind 10 Test-Fixtures unter `tests/fixtures/crawler_site/`; Anwendungscode ist nur `orakel/web/static/index.html`) |
 | SQL-Migrationen | 42 (21 hoch, 21 zurück) |
@@ -631,13 +656,13 @@ Größte Python-Dateien:
 | `orakel/web.py` | 1.370 |
 | `scripts/baue_review_paket.py` | 1.323 |
 | `tests/test_data.py` | 1.218 |
+| `scripts/stufe1_a_lauf.py` | 1.086 |
 | `scripts/strategiensatz_pruefung.py` | 1.027 |
 | `tests/test_schattenbuch.py` | 959 |
 | `orakel/company/learning.py` | 907 |
 | `orakel/betrieb.py` | 906 |
 | `tests/test_company.py` | 828 |
 | `scripts/pruefe_doku.py` | 803 |
-| `orakel/strategiebericht.py` | 794 |
 
 Die beiden Paketskripte haben 1.323 (`scripts/baue_review_paket.py`) und
 281 (`scripts/erzeuge_review_dokumente.py`) Zeilen, zusammen 1.604.
@@ -670,12 +695,68 @@ Längste Funktionen (nur `orakel/`):
 - PR #312 ergänzte die Prüfung deutscher Testzahlen, PR #314 die Messwerte im
   Dossier und PR #315 den Coverage-Bericht im CI; der letzte Check-Lauf steht
   im jeweiligen Pull Request.
-- Offene GitHub-Issues: **eines** (#383, Stand 10.12.2026).
-- Der Mess-Commit ist `84bb2e7` (Stufe-1-Änderungen). Die Tabellen in
-  Abschnitt 4 messen diesen Commit: der Windows-Wert stammt aus dem
-  lokalen Lauf, der Linux-Wert aus dem Coverage-Job der CI. Der frühere
-  Mess-Commit `67153fb` liegt auf `main`, `f3298d4` auf dem Branch
-  `feature/trade-panel-verlauf`.
+- Offene GitHub-Issues: **eines** (#432 „[Watchdog] Orakel-Takt steht“,
+  Stand 18.12.2026).
+- Der Python- und Teststand des Branch `werkzeug/stufe1-a-lauf` ist
+  `8670ba3`; PR #431 (Prüfplan aus `041163a`) ist gegen `main` offen, nicht
+  gemergt, mit `mergeStateStatus` CLEAN und 35 grünen Check-Runs (Stand
+  18.12.2026).
+- Die Tabellen in Abschnitt 4 messen den Python- und Teststand von
+  `8670ba3`: Der Windows-Wert stammt aus dem lokalen Lauf vom 18.12.2026;
+  der Linux-Wert ist der letzte CI-Stand vom 17.12.2026 zu `db2bce4` und
+  für diesen Branch nicht neu gemessen. Der Paket-Commit setzt auf
+  `8670ba3` auf und ändert nur Dossier, README und Freigabeliste. Die
+  früheren Mess-Commits `84bb2e7` und `67153fb` liegen auf `main`,
+  `f3298d4` auf dem Branch `feature/trade-panel-verlauf`.
+
+### 4.5 Stufe-1-Stand (18.12.2026)
+
+Der Stufe-1-Plan ist versioniert; Manifest, Journal, Log und Sicherungen
+liegen lokal und nicht im Review-Paket. Der versionierte Planstand
+(`041163a`) beschreibt den Stand vor dem lokalen A-Lauf; der Plan selbst
+wurde für den Lauf nicht geändert.
+
+- **Plan und PR:** `docs/STRATEGIENSATZ-STUFE1-PRUEFPLAN.md` ist in
+  `041163a` festgehalten. PR #431 gegen `main` ist offen und nicht gemergt
+  (`mergeStateStatus` CLEAN, 35 grüne Check-Runs). Der Plan lässt Gates,
+  Raster, Zeitraum und die Holdout-Grenze `2023-12-31` unverändert; bei
+  null Paaren in `paare-A.json` bleibt Seite B versiegelt und Stufe 1 endet
+  mit «keine Kandidaten».
+- **Werkzeug:** `scripts/stufe1_a_lauf.py` (1.086 Zeilen) und
+  `tests/test_stufe1_a_lauf.py` (734 Zeilen) sind mit den Commits `6bf1b83`
+  und `8670ba3` auf dem Branch `werkzeug/stufe1-a-lauf` ergänzt (nicht
+  gepusht). Das Werkzeug prüft Manifest-, Code-, Konfigurations- und
+  Artefaktbindung vor dem Lauf, liest nur Seite A und übergibt dem Richter
+  nur Entwicklungskerzen bis 31.12.2023. Ein vollständiger Lauf führt ein
+  Journal und schreibt `paare-A.json` und `lauf-A.json`; ein Probelauf
+  schreibt keine Paarliste. Die 18 Tests in `tests/test_stufe1_a_lauf.py`
+  decken unter anderem Holdout-Leerung, Seite-B-Schutz, Journal-Fortsetzung
+  und die Ablehnung manipulierter Bindungen ab.
+- **Manifestbindung (lokal):** `artifacts/stufe1-pruefung/run-manifest-A.json`
+  (SHA-256 `65799dee06b9917af94a1563abd8fdf303b67dd175f34cd8483a187cd9b243e2`,
+  Sidecar `run-manifest-A.sha256`) hat den Status `bindung_aktualisiert`
+  (erstellt 18.12.2026, 18:07:45 UTC) und bindet Commit `8670ba3`,
+  Werkzeug-Hash `6c4b3c435083f396d467d464a2598711553d6983e3779846f2e0e20b7c4fc9b4`,
+  Plan-Hash `706b03e3…` und Konfigurations-Hash `ad1ed904…`. Die
+  Manifestprüfungen sind bestanden; Seite B ist versiegelt und nicht
+  geöffnet, der Holdout nicht geöffnet. Die lokale Sicherung liegt unter
+  daten/stufe1-sicherung-20261218T180745Z.
+- **Probelauf:** Der im Manifest festgehaltene Probelauf auf Seite A bis
+  31.12.2023 prüfte vier Paare (CRWD/CTVA mit `trend_regime`/`donchian`):
+  0 Kandidaten, 4 abgelehnt; `paare-A.json` wurde nicht erstellt, Holdout-
+  und Seite-B-Flags blieben false.
+- **Vollständiger A-Lauf (laufend):** Der Lauf läuft seit 18.12.2026,
+  18:17 UTC, mit Journal `artifacts/stufe1-pruefung/lauf-A.journal.jsonl`
+  (Schema `stufe1-lauf-journal.v1`, Bindungs-Hash `a79418dd…`) und Log
+  `artifacts/stufe1-pruefung/lauf-A.log`. Momentaufnahme 18.12.2026,
+  19:18 UTC: 388 Journalzeilen (1 Kopf und 387 Ergebnisse: 368 abgelehnt,
+  19 bestanden) über 49 Symbole; der letzte Eintrag ist `AM · h1_retest`
+  (abgelehnt). Der Prozess läuft; `paare-A.json` und `lauf-A.json` sind noch
+  nicht vorhanden. Seite B und der Holdout bleiben versiegelt.
+- **Offen:** Abschluss des A-Laufs, Prüfung der geschriebenen Kandidatenliste
+  und `lauf-A.json`; eine Öffnung von Seite B richtet sich ausschließlich
+  nach dem Plan (nur bei mindestens einem Paar in `paare-A.json`). Keine
+  Änderung an Gates, Richter, `config.toml`, Raster oder Holdout-Grenze.
 
 ## 5. Was belastbar abgesichert ist
 
@@ -788,7 +869,7 @@ Buchung ist schwer zu bemerken und schwer zu reparieren.
 
 **Befund:** mypy prüft acht Dateien: die vier Kernmodule und die vier
 Evidenzmodule (`evidenz.py`, `holdout.py`, `evidenz_takt.py`,
-`experimente.py`). 24 `per-file-ignores`-Einträge und 197 `noqa`-Kommentare
+`experimente.py`). 24 `per-file-ignores`-Einträge und 217 `noqa`-Kommentare
 erlauben breite Fänge und stilles Schlucken im Altbestand.
 Das ist bewusst als Schuldenliste dokumentiert, aber es verdeckt Fehler.
 
@@ -942,8 +1023,12 @@ Diese Punkte konnte oder sollte dieses Dossier nicht belegen:
   Evidenz, nicht Rentabilität. Der Strategie-Nachweis ist ein eigenes,
   offenes Ziel ([ARCHITEKTUR-KERN.md](ARCHITEKTUR-KERN.md), Abschnitt
   „Feature-Stopp“).
-- **Keine echte Issue-Historie:** Es gibt derzeit ein offenes Issue (#383);
-  das ist kein Beweis für Fehlerfreiheit.
+- **Keine echte Issue-Historie:** Es gibt derzeit ein offenes Issue (#432,
+  „[Watchdog] Orakel-Takt steht“, Stand 18.12.2026); das ist kein Beweis für
+  Fehlerfreiheit.
+- **Keine neue Linux-Coverage:** Der Linux-Wert 80,47 % stammt vom letzten
+  CI-Lauf am 17.12.2026 zu `db2bce4`; für den Branch
+  `werkzeug/stufe1-a-lauf` wurde kein neuer Linux-Lauf gemessen.
 
 ## 10. Was nicht als Schwäche zählt
 

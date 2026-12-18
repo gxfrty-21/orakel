@@ -1183,6 +1183,10 @@
       "ziel": "dateien/scripts/strategiensatz_pruefung.py"
     },
     {
+      "quelle": "scripts/stufe1_a_lauf.py",
+      "ziel": "dateien/scripts/stufe1_a_lauf.py"
+    },
+    {
       "quelle": "scripts/stufe1_qualitaet.py",
       "ziel": "dateien/scripts/stufe1_qualitaet.py"
     },
@@ -1685,6 +1689,10 @@
     {
       "quelle": "tests/test_studien_config.py",
       "ziel": "dateien/tests/test_studien_config.py"
+    },
+    {
+      "quelle": "tests/test_stufe1_a_lauf.py",
+      "ziel": "dateien/tests/test_stufe1_a_lauf.py"
     },
     {
       "quelle": "tests/test_stufe1_qualitaet.py",
