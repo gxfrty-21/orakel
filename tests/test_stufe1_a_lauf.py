@@ -236,7 +236,7 @@ def umgebung(tmp_path: Path) -> dict[str, Any]:
         },
         "werkzeug": {
             "datei": "scripts/stufe1_a_lauf.py",
-            "sha256": datei_hash(Path(lauf.__file__)),
+            "sha256": lauf.text_sha256_lf(Path(lauf.__file__)),
         },
     }
     manifest_pfad = ausgabe / "run-manifest-A.json"
@@ -411,7 +411,7 @@ def test_probelauf_nutzt_nur_seite_a_und_schreibt_keine_paarliste(
     assert bericht["holdout"]["seite_b_geoeffnet"] is False
     assert bericht["bindung"]["werkzeug"] == {
         "datei": "scripts/stufe1_a_lauf.py",
-        "sha256": datei_hash(Path(lauf.__file__)),
+        "sha256": lauf.text_sha256_lf(Path(lauf.__file__)),
     }
     assert [e["symbol"] for e in bericht["eintraege"]] == [a]
     assert [e["strategie"] for e in bericht["eintraege"]] == ["trend_regime"]
@@ -701,7 +701,10 @@ def test_pruefe_codebasis_erkennt_aenderung_und_untracked(
     (repo / "scripts").mkdir()
     (repo / "orakel" / "x.py").write_text("x = 1\n", encoding="utf-8")
     (repo / "config.toml").write_text("a = 1\n", encoding="utf-8")
-    for name in ("level_reentry_pruefung.py", "stufe1_universum.py", "stufe1_qualitaet.py"):
+    for name in (
+        "level_reentry_pruefung.py", "stufe1_universum.py",
+        "stufe1_qualitaet.py", "stufe1_a_lauf.py",
+    ):
         (repo / "scripts" / name).write_text("x = 1\n", encoding="utf-8")
     _git_in(repo, "init", "-q")
     _git_in(repo, "config", "user.email", "test@example.invalid")
@@ -716,8 +719,13 @@ def test_pruefe_codebasis_erkennt_aenderung_und_untracked(
     (repo / "orakel" / "x.py").write_text("x = 2\n", encoding="utf-8")
     with pytest.raises(SystemExit, match="weicht vom Manifest-Commit"):
         lauf.pruefe_codebasis(commit)
-
     _git_in(repo, "checkout", "--", "orakel/x.py")
+
+    (repo / "scripts" / "stufe1_a_lauf.py").write_text("x = 2\n", encoding="utf-8")
+    with pytest.raises(SystemExit, match="weicht vom Manifest-Commit"):
+        lauf.pruefe_codebasis(commit)
+    _git_in(repo, "checkout", "--", "scripts/stufe1_a_lauf.py")
+
     (repo / "orakel" / "neu.py").write_text("y = 1\n", encoding="utf-8")
     with pytest.raises(SystemExit, match="ungebundene Änderungen"):
         lauf.pruefe_codebasis(commit)

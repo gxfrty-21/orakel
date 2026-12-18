@@ -11,9 +11,10 @@ unverändert.
 Vorab wird die Bindung geprüft: Run-Manifest samt Prüfsumme, Prüfplan,
 Konfigurations-Hash, Universums- und Kandidaten-Hashes, Qualitätsbindung,
 Strategieversionen und Raster-Hashes, die Werkzeugversion, Dateidigest jeder
-A-Reihe sowie der Codebaum unter ``orakel/`` und ``config.toml`` gegen den
-Manifest-Commit. Seite B wird weder geladen noch gelesen; im Probelauf werden
-nur ausdrücklich genannte A-Symbole und Strategien gerechnet.
+A-Reihe sowie der Codebaum unter ``orakel/``, ``config.toml`` und den
+Prüfskripten einschließlich des Laufwerkzeugs gegen den Manifest-Commit.
+Seite B wird weder geladen noch gelesen; im Probelauf werden nur ausdrücklich
+genannte A-Symbole und Strategien gerechnet.
 
 Der Holdout ist versiegelt. Für jede A-Reihe werden nur die Entwicklungskerzen
 bis zur Grenze an den Richter gegeben; von der ersten Holdout-Kerze bleibt nur
@@ -86,6 +87,7 @@ CODE_PFADE = (
     "scripts/level_reentry_pruefung.py",
     "scripts/stufe1_universum.py",
     "scripts/stufe1_qualitaet.py",
+    "scripts/stufe1_a_lauf.py",
 )
 
 
@@ -444,7 +446,10 @@ def lade_kontext(
             f"statt {werkzeug_rel!r})"
         )
     werkzeug_sha = werkzeug_block.get("sha256")
-    if not isinstance(werkzeug_sha, str) or datei_hash(werkzeug_pfad) != werkzeug_sha:
+    if (
+        not isinstance(werkzeug_sha, str)
+        or text_sha256_lf(werkzeug_pfad) != werkzeug_sha
+    ):
         raise SystemExit("Werkzeugversion passt nicht zum Manifest-Hash")
     binding = {
         "manifest": {"datei": manifest_pfad.as_posix(), "sha256": manifest_sha},
