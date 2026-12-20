@@ -149,9 +149,9 @@ nicht geöffnet wurde.
 
 - Bericht: `artifacts/level-reentry-utc/level-reentry-pruefung.json` (Schema
   `level-reentry-pruefung.v1`, `datenversion="utc"`, Stand
-  `2026-12-20T12:39:17+01:00`, SHA-256
-  `7f6b5f23e9a22a04bdd60ab3a433d1972efc8c90f916a63cfc021fdbe62d852f`) und
-  `.md` (SHA-256 `30fcac261b6f6a630fa38efd6e8775b9e1f64b329c0337cc19d996c24b0b4359`).
+  `2026-12-20T14:22:12+01:00`, SHA-256
+  `55c3879fab06bddbcc6a808f9beb4981e7e48aff454dcbbb40ba3d415a55e3b0`) und
+  `.md` (SHA-256 `3c597b9338f96ff099d4a529bb56a2f0a2f081d949ab16edb93db0db1dd3e188`).
   Der Bericht entstand in einem vollständigen Lauf direkt aus dem finalen
   Skript, ohne nachträgliche Normalisierung.
   Die 1.206 `parameter`-Werte, Urteile, Gründe, Erfüllungen und
@@ -168,7 +168,7 @@ nicht geöffnet wurde.
   Kandidatenliste (`8ceae296326c5a3dc23fa19513f4f1e14b3d2f6900b99836a7b81e01e760da42`),
   Qualitätsbericht (`0ce4d3e00d35d09a11e9f86391b4c11be40926cd60af34c3cd03af5f750348a8`)
   und Werkzeug `scripts/level_reentry_versiegelt.py` (`text_sha256_lf`
-  `0cabf1f572c14c3a3315a4348ae76afd4afd672134e699d9035d34ac6243fb17`).
+  `71a95bcaf76e60969c8c634f30e77d5cea473c5cb7680db4d16c2412b0e07431`).
   Die Pfade im Bindung-Block sind relativ; die `datenquelle` ist relativ
   (`daten/stufe1/prepared/h1-utc`, nur Entwicklung bis `2023-12-31`).
 - Der Top-Level-Block `holdout` setzt `holdout_grenze="2023-12-31"`,
@@ -196,17 +196,21 @@ nicht geöffnet wurde.
   sie oder ist das Profil nicht ladbar, bricht der Lauf mit einer klaren
   Fehlermeldung ab (kein stiller Fallback auf eine leere Klasse). Der
   Datenordner wird aus der Manifestbindung abgeleitet; ist er dort nicht
-  ableitbar, bricht der Lauf ebenfalls ab. Die Ableitung erwartet den
-  Manifestpfad innerhalb des Repos; Pfade ausserhalb sind in der an diesen
-  Bericht gebundenen Werkzeugfassung nicht abgefangen. Die
+  ableitbar, bricht der Lauf ebenfalls ab. Die Ableitung löst den
+  Manifestpfad gegen das Repo auf und lehnt Pfade ausserhalb des Repos sowie
+  Manifeste auf Wurzelebene ab. Die
   Markdown-Anpassungen prüfen jede erwartete Textstelle (genau ein Treffer
   beziehungsweise die erwartete Zahl bestandener Überschriften); fehlt eine
   Stelle oder ist sie mehrdeutig, bricht der Lauf mit
   `MarkdownAnpassungFehler` ab, bevor JSON oder Markdown geschrieben werden.
+  JSON und Markdown werden zuerst vollständig in temporäre Dateien geschrieben
+  und erst danach nacheinander in die Zieldateien übernommen; scheitert das
+  Schreiben oder Ersetzen, werden temporäre Dateien entfernt und bestehende
+  Berichte wiederhergestellt, sodass keine Teilausgabe zurückbleibt.
   Aufruf: `PYTHONUTF8=1 .venv/Scripts/python.exe
   scripts/level_reentry_versiegelt.py --arbeiter 12`; ohne `--arbeiter` läuft
   es sequenziell, mit `--symbol` für Einzelprüfungen. Der Lauf mit 12 Arbeitern
-  dauerte 1.823,7 s. Das neue Skript ist nicht Teil der im A-Manifest
+  dauerte 1.285,7 s. Das neue Skript ist nicht Teil der im A-Manifest
   gebundenen CODE_PFADE-Dateien und ändert keine gebundenen Dateien.
 - Das unveränderte, manifestgebundene Werkzeug `scripts/level_reentry_pruefung.py`
   wurde für diesen Bericht nicht verwendet: Sein `pruefe_symbol`-Pfad ruft
@@ -215,8 +219,8 @@ nicht geöffnet wurde.
   unverändert (`level-reentry-pruefung.json` SHA-256
   `7c30cbf077546e3f36bc4c60e2849e1b8d91a5f1acde384be60d926d5e656ed0`,
   `.md` SHA-256 `65e36fd2e4154e815b04426ca9ded49b9cd868a2f85c16edec47d442808ab17a`).
-  `config.toml` blieb unverändert (SHA-256
-  `d03b845ab0460174332ade404253a269c3f5190e942df9edf7a19336a08297bc`),
+  `config.toml` blieb unverändert (SHA-256 LF-normalisiert
+  `7a5b53ddcea8123ff95c98633c7dedbf69c29c579480d91ab1d189b193ed17c2`),
   ebenso Bestandsdaten und die A-UTC-Artefakte; Seite B wurde nicht gelesen.
 
 ## Offene Punkte

@@ -28,8 +28,8 @@ import stufe1_a_lauf as lauf  # noqa: E402
 BERICHT_JSON = "artifacts/level-reentry-utc/level-reentry-pruefung.json"
 BERICHT_MD = "artifacts/level-reentry-utc/level-reentry-pruefung.md"
 BESTAND = {
-    "config.toml": "d03b845ab0460174332ade404253a269c3f5190e942df9edf7a19336a08297bc",
-    "config/stufe1-utc.toml": "26230fd08ad2981cbf6881cf9ba8cee0496b1709a926ede65f106ac1b3656ae3",
+    "config.toml": "7a5b53ddcea8123ff95c98633c7dedbf69c29c579480d91ab1d189b193ed17c2",
+    "config/stufe1-utc.toml": "591ffe5d117c2b32d049d239dc32991f539cef455093a63c854dadce3007f043",
     "artifacts/level-reentry/level-reentry-pruefung.json": (
         "7c30cbf077546e3f36bc4c60e2849e1b8d91a5f1acde384be60d926d5e656ed0"
     ),
@@ -97,11 +97,20 @@ def _fehlende_bestandspfade() -> list[str]:
     ]
 
 
+TEXT_BESTAND = {"config.toml", "config/stufe1-utc.toml"}
+
+
+def _bestand_sha(rel: str) -> str:
+    pfad = ROOT / rel
+    if rel in TEXT_BESTAND:
+        return lauf.text_sha256_lf(pfad)
+    return _sha(pfad)
+
+
 def _pruefe_bestand() -> None:
     for rel, soll in BESTAND.items():
-        pfad = ROOT / rel
-        assert pfad.is_file(), f"Bestandsdatei fehlt: {rel}"
-        assert _sha(pfad) == soll, f"Bestands-Hash weicht ab: {rel}"
+        assert (ROOT / rel).is_file(), f"Bestandsdatei fehlt: {rel}"
+        assert _bestand_sha(rel) == soll, f"Bestands-Hash weicht ab: {rel}"
 
 
 def test_versiegelter_lauf_auf_bc_schreibt_nur_tmp_und_schuetzt_bestand(
@@ -325,8 +334,14 @@ def test_markdown_anpassungen_werfen_bei_veralteter_vorlage(
     [
         {},
         {"datenversion": {}},
+        {"datenversion": "kein-objekt"},
         {"datenversion": {"manifest": ""}},
+        {"datenversion": {"manifest": None}},
         {"datenversion": {"manifest": "umrechnungsmanifest-A.json"}},
+        {"datenversion": {"manifest": str(ROOT / "manifest.json")}},
+        {"datenversion": {"manifest": str(ROOT.parent / "ausserhalb.json")}},
+        {"datenversion": {"manifest": "../ausserhalb.json"}},
+        {"datenversion": {"manifest": str(Path(ROOT.anchor) / "manifest.json")}},
     ],
 )
 def test_datenordner_ohne_manifestbindung_bricht_ab(
@@ -336,6 +351,86 @@ def test_datenordner_ohne_manifestbindung_bricht_ab(
         SystemExit, match="Datenordner nicht aus der Manifestbindung ableitbar",
     ):
         lrv._daten_ordner_rel(SimpleNamespace(binding=binding))
+
+
+@pytest.mark.parametrize(
+    "manifest",
+    [
+        str(ROOT / "daten/stufe1/prepared/h1-utc/umrechnungsmanifest-A.json"),
+        "daten/stufe1/prepared/h1-utc/umrechnungsmanifest-A.json",
+    ],
+)
+def test_datenordner_wird_aus_repo_internem_manifest_abgeleitet(
+    manifest: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    kontext = SimpleNamespace(binding={"datenversion": {"manifest": manifest}})
+    assert lrv._daten_ordner_rel(kontext) == "daten/stufe1/prepared/h1-utc"
+    assert lrv._daten_ordner_pfad(kontext) == (
+        ROOT / "daten/stufe1/prepared/h1-utc"
+    )
+
+
+def test_schreiben_atomar_hinterlaesst_bei_schreibfehler_nichts(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    ausgabe = tmp_path / "neu" / "ausgabe"
+    original = Path.write_text
+
+    def schreibe(self: Path, *args: Any, **kwargs: Any) -> int:
+        if self.name.endswith(".md.tmp"):
+            raise OSError("Datenträger voll")
+        return original(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "write_text", schreibe)
+    with pytest.raises(OSError, match="Datenträger voll"):
+        lrv._schreibe_bericht_atomar(ausgabe, "{}\n", "# Bericht\n")
+    assert not (tmp_path / "neu").exists()
+
+
+def test_schreiben_atomar_stellt_alte_dateien_bei_replacefehler_wieder_her(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    ausgabe = tmp_path / "ausgabe"
+    ausgabe.mkdir()
+    json_pfad = ausgabe / "level-reentry-pruefung.json"
+    md_pfad = ausgabe / "level-reentry-pruefung.md"
+    json_pfad.write_text("alt-json\n", encoding="utf-8")
+    md_pfad.write_text("alt-md\n", encoding="utf-8")
+    original = Path.replace
+
+    def ersetze(self: Path, ziel: Path) -> Path:
+        if self.name == "level-reentry-pruefung.md.tmp":
+            raise OSError("Ersetzen fehlgeschlagen")
+        return original(self, ziel)
+
+    monkeypatch.setattr(Path, "replace", ersetze)
+    with pytest.raises(OSError, match="Ersetzen fehlgeschlagen"):
+        lrv._schreibe_bericht_atomar(ausgabe, "neu-json\n", "neu-md\n")
+    assert json_pfad.read_text(encoding="utf-8") == "alt-json\n"
+    assert md_pfad.read_text(encoding="utf-8") == "alt-md\n"
+    assert sorted(p.name for p in ausgabe.iterdir()) == [
+        "level-reentry-pruefung.json",
+        "level-reentry-pruefung.md",
+    ]
+
+
+def test_schreiben_atomar_ersetzt_beide_dateien(
+    tmp_path: Path,
+) -> None:
+    ausgabe = tmp_path / "ausgabe"
+    lrv._schreibe_bericht_atomar(ausgabe, "erste-json\n", "erste-md\n")
+    lrv._schreibe_bericht_atomar(ausgabe, "zweite-json\n", "zweite-md\n")
+    assert (ausgabe / "level-reentry-pruefung.json").read_text(
+        encoding="utf-8",
+    ) == "zweite-json\n"
+    assert (ausgabe / "level-reentry-pruefung.md").read_text(
+        encoding="utf-8",
+    ) == "zweite-md\n"
+    assert sorted(p.name for p in ausgabe.iterdir()) == [
+        "level-reentry-pruefung.json",
+        "level-reentry-pruefung.md",
+    ]
 
 
 def test_main_schreibt_bei_markdownfehler_nichts(

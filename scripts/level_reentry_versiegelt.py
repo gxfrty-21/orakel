@@ -198,11 +198,8 @@ def _worker_init(config_pfad_text: str) -> None:
         raise SystemExit(
             f"Manifest-Holdout-Grenze ist {kontext.holdout_grenze}, erwartet 2023-12-31"
         )
-    daten_ordner = Path(_daten_ordner_rel(kontext))
-    if not daten_ordner.is_absolute():
-        daten_ordner = ROOT / daten_ordner
     _KONTEXT = kontext
-    _DATEN_ORDNER = daten_ordner
+    _DATEN_ORDNER = _daten_ordner_pfad(kontext)
     _KLASSE = _klasse(kontext)
 
 
@@ -227,12 +224,94 @@ def _relative_pfad(wert: Any) -> Any:
         return pfad.as_posix()
 
 
+DATENORDNER_FEHLER = "Datenordner nicht aus der Manifestbindung ableitbar"
+
+
 def _daten_ordner_rel(kontext: lauf.Laufkontext) -> str:
-    roh = dict(kontext.binding.get("datenversion") or {})
-    manifest_rel = _relative_pfad(roh.get("manifest"))
-    if isinstance(manifest_rel, str) and "/" in manifest_rel:
-        return manifest_rel.rsplit("/", 1)[0]
-    raise SystemExit("Datenordner nicht aus der Manifestbindung ableitbar")
+    binding = getattr(kontext, "binding", None)
+    if not isinstance(binding, dict):
+        raise SystemExit(DATENORDNER_FEHLER)
+    roh = binding.get("datenversion")
+    if not isinstance(roh, dict):
+        raise SystemExit(DATENORDNER_FEHLER)
+    manifest_wert = roh.get("manifest")
+    if not isinstance(manifest_wert, str) or not manifest_wert.strip():
+        raise SystemExit(DATENORDNER_FEHLER)
+    manifest = Path(manifest_wert).expanduser()
+    if not manifest.is_absolute():
+        manifest = ROOT / manifest
+    try:
+        manifest_rel = manifest.resolve().relative_to(ROOT.resolve())
+    except (ValueError, OSError):
+        raise SystemExit(DATENORDNER_FEHLER) from None
+    ordner = manifest_rel.parent
+    if ordner == Path("."):
+        raise SystemExit(DATENORDNER_FEHLER)
+    return ordner.as_posix()
+
+
+def _daten_ordner_pfad(kontext: lauf.Laufkontext) -> Path:
+    return ROOT / _daten_ordner_rel(kontext)
+
+
+def _schreibe_bericht_atomar(
+    ziel: Path, json_text: str, md_text: str,
+) -> tuple[Path, Path]:
+    """Schreibt JSON und Markdown als Paar; bei einem Fehler bleibt nichts zurueck."""
+    json_pfad = ziel / "level-reentry-pruefung.json"
+    md_pfad = ziel / "level-reentry-pruefung.md"
+    json_tmp = json_pfad.with_name(json_pfad.name + ".tmp")
+    md_tmp = md_pfad.with_name(md_pfad.name + ".tmp")
+    fehlende_ordner: list[Path] = []
+    aktuell = ziel
+    while not aktuell.exists():
+        fehlende_ordner.append(aktuell)
+        if aktuell.parent == aktuell:
+            break
+        aktuell = aktuell.parent
+    sicherungen: list[tuple[Path, Path]] = []
+    ersetzt: list[Path] = []
+    try:
+        ziel.mkdir(parents=True, exist_ok=True)
+        json_tmp.write_text(json_text, encoding="utf-8")
+        md_tmp.write_text(md_text, encoding="utf-8")
+        for ziel_datei in (json_pfad, md_pfad):
+            if ziel_datei.exists():
+                sicherung = ziel_datei.with_name(ziel_datei.name + ".bak")
+                ziel_datei.replace(sicherung)
+                sicherungen.append((ziel_datei, sicherung))
+        for tmp_datei, ziel_datei in ((json_tmp, json_pfad), (md_tmp, md_pfad)):
+            tmp_datei.replace(ziel_datei)
+            ersetzt.append(ziel_datei)
+    except BaseException:
+        for ziel_datei in reversed(ersetzt):
+            try:
+                ziel_datei.unlink(missing_ok=True)
+            except OSError:
+                pass
+        for ziel_datei, sicherung in reversed(sicherungen):
+            try:
+                sicherung.replace(ziel_datei)
+            except OSError:
+                pass
+        for tmp_datei in (json_tmp, md_tmp):
+            try:
+                tmp_datei.unlink(missing_ok=True)
+            except OSError:
+                pass
+        for ordner in fehlende_ordner:
+            try:
+                ordner.rmdir()
+            except OSError:
+                break
+        raise
+    else:
+        for _, sicherung in sicherungen:
+            try:
+                sicherung.unlink(missing_ok=True)
+            except OSError:
+                pass
+    return json_pfad, md_pfad
 
 
 def _klasse(kontext: lauf.Laufkontext) -> str:
@@ -398,9 +477,7 @@ def main() -> int:
     if "level_reentry" not in kontext.strategien:
         raise SystemExit("Strategie level_reentry ist im H1-Raster nicht registriert")
     strategie = kontext.strategien["level_reentry"]
-    daten_ordner = Path(_daten_ordner_rel(kontext))
-    if not daten_ordner.is_absolute():
-        daten_ordner = ROOT / daten_ordner
+    daten_ordner = _daten_ordner_pfad(kontext)
     klasse = _klasse(kontext)
 
     if args.symbol:
@@ -500,16 +577,11 @@ def main() -> int:
     }
 
     md_text = _markdown(bericht)
+    json_text = json.dumps(bericht, ensure_ascii=False, indent=2) + "\n"
     ziel = Path(args.ausgabe)
     if not ziel.is_absolute():
         ziel = ROOT / ziel
-    ziel.mkdir(parents=True, exist_ok=True)
-    json_pfad = ziel / "level-reentry-pruefung.json"
-    md_pfad = ziel / "level-reentry-pruefung.md"
-    json_pfad.write_text(
-        json.dumps(bericht, ensure_ascii=False, indent=2) + "\n", encoding="utf-8",
-    )
-    md_pfad.write_text(md_text + "\n", encoding="utf-8")
+    json_pfad, md_pfad = _schreibe_bericht_atomar(ziel, json_text, md_text + "\n")
     dauer = round(time.perf_counter() - start, 1)
     print(
         f"Fertig ({dauer}s): {zusammenfassung['kandidaten']} Kandidaten · "
