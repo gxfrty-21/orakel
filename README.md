@@ -822,19 +822,20 @@ Drift und wird mit Datei und Zeile gemeldet.
 | Tests | **1.694 bestanden** |
 | Python-Zeilen | 89.711 |
 | Statements gesamt (`orakel/` + `scripts/`) | 28.360 |
-| Coverage gesamt (Linux/CI) | **77,44 %** |
-| Coverage gesamt (Windows/lokal) | **77,44 %** |
-| Coverage der vier Kernmodule zusammen | **94,71 %** |
+| Coverage gesamt (Linux/CI) | **77,15 %** |
+| Coverage gesamt (Windows/lokal) | **77,17 %** |
+| Coverage der vier Kernmodule zusammen | **93,97 %** |
 | Versionierte Dateien (Mess-Commit) | 474 |
 | Python-Dateien | 250 |
 | Testdateien | 120 |
 | JavaScript-Dateien (`.js`) / ES-Module (`.mjs`) | 26 / 16 |
 
-Der Linux/CI-Wert **77,44 %** stammt aus dem Coverage-Job der CI für den
+Der Linux/CI-Wert **77,15 %** stammt aus dem Coverage-Job der CI für den
 Branch `werkzeug/stufe1-utc-level-reentry` (PR #434, Lauf vom 20.12.2026).
-Der Windows-Wert und die übrigen Zahlen stammen aus dem lokalen Lauf vom
-20.12.2026. Die Testzahl zählt die im CI bestandenen Tests; sechs lokale
-Integrationstests werden im CI ohne `daten/` und `artifacts/` übersprungen
+Der Windows-Wert **77,17 %** stammt aus der Windows-Messung der CI zu
+demselben Branch; die übrigen Zahlen stammen aus demselben sauberen
+Checkout. Die Testzahl zählt die dort bestandenen Tests; sechs lokale
+Integrationstests werden ohne `daten/` und `artifacts/` übersprungen
 (lokal: 1.700 bestanden).
 
 ## Qualitätstor

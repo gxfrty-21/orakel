@@ -521,17 +521,18 @@ Details: [ARCHITEKTUR-KERN.md](ARCHITEKTUR-KERN.md).
 | Python | 3.12.10 im lokalen `.venv` |
 | CPUs | 14 |
 | Messzeitpunkt | 20.12.2026, Windows lokal; Linux aus dem Coverage-Job der CI |
-| Suite | 1.694 Tests, 320,70 s Wanduhrzeit (Lauf mit Coverage) |
+| Suite | 1.694 Tests, 633,85 s Wanduhrzeit (Lauf mit Coverage) |
 | Datenbank | SQLite, WAL, ein schreibender Prozess |
 
 Die Laufzeit ist maschinen- und cacheabhängig. Sie ist keine Zusage für CI
 oder Produktion.
 
-Der Linux/CI-Wert **77,44 %** in Abschnitt 4.1 stammt aus dem Coverage-Job
+Der Linux/CI-Wert **77,15 %** in Abschnitt 4.1 stammt aus dem Coverage-Job
 der CI für den Branch `werkzeug/stufe1-utc-level-reentry` (PR #434, Lauf vom
-20.12.2026). Der Windows-Wert und die übrigen Messwerte stammen aus dem
-lokalen Lauf vom 20.12.2026. Alle versionierten Dateien einschliesslich
-`scripts/mt5_stufe1.py` wurden gemessen; eine `omit`-Option war nicht nötig.
+20.12.2026). Der Windows-Wert stammt aus der Windows-Messung der CI zum
+selben Stand; die übrigen Messwerte stammen aus demselben sauberen Checkout.
+Alle versionierten Dateien einschliesslich `scripts/mt5_stufe1.py` wurden
+gemessen; eine `omit`-Option war nicht nötig.
 
 ## 4. Gemessene Fakten
 
@@ -549,20 +550,21 @@ Verhalten.
 | Tests | **1.694 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
 | Testdateien | 120 |
 | Statements gesamt (`orakel/` + `scripts/`) | 28.360 |
-| Coverage gesamt (Linux/CI) | **77,44 %** |
-| Coverage gesamt (Windows/lokal) | **77,44 %** |
-| Coverage der vier Kernmodule zusammen | **94,71 %** |
+| Coverage gesamt (Linux/CI) | **77,15 %** |
+| Coverage gesamt (Windows/lokal) | **77,17 %** |
+| Coverage der vier Kernmodule zusammen | **93,97 %** |
 | CI-Untergrenze Kern | 85 % |
 | Übersprungene Tests im CI (lokale Daten/Artefakte fehlen) | 6 |
 
-Der Windows-Wert (77,44 %) stammt aus dem lokalen Lauf mit JUnit- und
+Der Windows-Wert (77,17 %) stammt aus dem lokalen Lauf mit JUnit- und
 Coverage-Bericht, der Linux-Wert aus dem Coverage-Job der CI. Beide wurden
 für den Branch `werkzeug/stufe1-utc-level-reentry` (PR #434) am 20.12.2026
-gemessen. Lokal liefen 1.700 Tests mit lokalen Daten und Artefakten; im CI
-werden sechs Integrationstests wegen fehlender lokaler Bestände übersprungen,
-deshalb zählt die Tabelle 1.694 bestandene Tests. Die kleine Differenz ist
-plattformbedingt und selbst ein Prüfpunkt; geprüft wird der zur Laufzeit
-passende Wert.
+auf einem sauberen Checkout gemessen; der Windows-Wert kommt aus der
+Windows-Messung der CI. Dort werden sechs Integrationstests wegen fehlender
+lokaler Bestände übersprungen, deshalb zählt die Tabelle 1.694 bestandene
+Tests; lokal mit Daten und Artefakten laufen alle 1.700 Tests. Die kleine
+Differenz ist plattformbedingt und selbst ein Prüfpunkt; geprüft wird der zur
+Laufzeit passende Wert.
 Den Windows-Wert misst der Workflow `Windows-Messung` nach
 (wöchentlich und bei Änderungen an den Messdateien); dabei sind 0,1
 Prozentpunkte Abweichung erlaubt, weil der Runner einzelne Zeilen anders
@@ -575,7 +577,7 @@ Kernmodule im Einzelnen:
 | `orakel/kern/paper.py` | 94,5 % | 327 |
 | `orakel/kern/risk.py` | 87,9 % | 99 |
 | `orakel/kern/backtest.py` | 96,9 % | 160 |
-| `orakel/kern/judge.py` | 95,8 % | 360 |
+| `orakel/kern/judge.py` | 93,9 % | 360 |
 
 Niedrige Coverage außerhalb des Kerns (nur Dateien ab 40 Statements):
 
@@ -592,20 +594,20 @@ Niedrige Coverage außerhalb des Kerns (nur Dateien ab 40 Statements):
 | `scripts/pruefe_doku.py` | 50,5 % | 390 | 193 |
 | `scripts/soak_abnahme.py` | 50,6 % | 261 | 129 |
 | `orakel/watchdog.py` | 54,8 % | 93 | 42 |
-| `scripts/stufe1_umrechnung.py` | 57,2 % | 1033 | 442 |
+| `scripts/stufe1_umrechnung.py` | 57,1 % | 1033 | 443 |
 | `scripts/soak_probe.py` | 57,4 % | 68 | 29 |
 | `orakel/nexus/__main__.py` | 58,9 % | 180 | 74 |
 | `scripts/gewinner_belastbarkeit.py` | 59,8 % | 276 | 111 |
+| `scripts/baue_review_paket.py` | 60,5 % | 777 | 307 |
 | `orakel/sekretariat.py` | 60,8 % | 457 | 179 |
-| `scripts/baue_review_paket.py` | 60,9 % | 777 | 304 |
+| `scripts/level_reentry_versiegelt.py` | 63,1 % | 306 | 113 |
 | `scripts/generiere_messzahlen.py` | 63,4 % | 476 | 174 |
 | `orakel/web.py` | 71,3 % | 777 | 223 |
 | `scripts/stufe1_universum.py` | 71,9 % | 320 | 90 |
 | `orakel/__main__.py` | 73,2 % | 1197 | 321 |
-| `orakel/agents.py` | 74,3 % | 268 | 69 |
 | `scripts/soak_monitor.py` | 74,6 % | 276 | 70 |
-| `scripts/stufe1_datenversion.py` | 77,1 % | 611 | 140 |
-| `scripts/stufe1_a_lauf.py` | 78,5 % | 706 | 152 |
+| `scripts/stufe1_datenversion.py` | 76,4 % | 611 | 144 |
+| `scripts/stufe1_a_lauf.py` | 78,3 % | 706 | 153 |
 | `scripts/transport_client.py` | 80,3 % | 1075 | 212 |
 | `orakel/spider.py` | 80,7 % | 384 | 74 |
 
@@ -772,7 +774,7 @@ Journal, Log und Sicherungen bleiben lokal und nicht im Review-Paket.
 
 Diese Bereiche sind nicht perfekt, aber deutlich besser belegt als der Rest:
 
-- **Handelskern:** 94,71 % Coverage, mypy, Architekturvertrag und gezielte
+- **Handelskern:** 93,97 % Coverage, mypy, Architekturvertrag und gezielte
   Tests für Backtest, Richter, Risiko und Paper-Takt.
 - **Datenbankmigrationen:** Anwenden, Teilstände, Rollback, Sicherung und
   Altbestände sind in [MIGRATIONEN.md](MIGRATIONEN.md) und
