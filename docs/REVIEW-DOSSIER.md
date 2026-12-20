@@ -530,7 +530,7 @@ oder Produktion. Die Suite-Zeit 312,69 s gilt für den Windows-Lauf; der
 Linux-Lauf mit Coverage benötigte 334,68 s (JUnit-Testzeit) beziehungsweise
 336 s Wanduhrzeit.
 
-Der Linux-Wert **77,18 %** in Abschnitt 4.1 stammt aus einem sauberen
+Der Linux-Wert **77,17 %** in Abschnitt 4.1 stammt aus einem sauberen
 lokalen Lauf am 20.12.2026 in einer Ubuntu-24.04-VM (Ubuntu 24.04.5,
 Python 3.12.3, Node 22.24.0, 8 virtuelle CPUs) mit denselben
 Coverage-Optionen für `orakel/` und `scripts/` wie im Coverage-Job der CI.
@@ -557,7 +557,7 @@ Abschnitt 3. Coverage zählt Statements, nicht Verhalten.
 | Tests | **1.706 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
 | Testdateien | 120 |
 | Statements gesamt (`orakel/` + `scripts/`) | 28.389 |
-| Coverage gesamt (Linux) | **77,18 %** |
+| Coverage gesamt (Linux) | **77,17 %** |
 | Coverage gesamt (Windows/lokal) | **77,21 %** |
 | Coverage der vier Kernmodule zusammen | **93,97 %** |
 | CI-Untergrenze Kern | 85 % |
@@ -569,7 +569,7 @@ Windows-Werte und die übrigen Zahlen wurden am 20.12.2026 in einem sauberen
 lokalen Checkout auf `7e44775` mit den Änderungen an `SymbolSpec` gemessen
 (ohne `daten/` und `artifacts/`). Dort werden sechs Integrationstests wegen
 fehlender lokaler Bestände übersprungen; von 1.712 gesammelten Tests zählt die
-Tabelle deshalb 1.706 bestandene. Der Linux-Wert **77,18 %** wurde am
+Tabelle deshalb 1.706 bestandene. Der Linux-Wert **77,17 %** wurde am
 20.12.2026 in einer sauberen lokalen Ubuntu-24.04-VM (Ubuntu 24.04.5,
 Python 3.12.3) mit denselben Coverage-Optionen für `orakel/` und `scripts/`
 wie im CI gemessen; auch dort werden von 1.712 gesammelten Tests 6
@@ -660,7 +660,7 @@ Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
 |---|---|
 | Versionierte Dateien (Mess-Commit) | 474 |
 | Python-Dateien | 250 |
-| Python-Zeilen | 89.830 |
+| Python-Zeilen | 89.832 |
 | Testdateien | 120 |
 | JavaScript-Dateien (`.js`) / ES-Module (`.mjs`) | 26 / 16 |
 | CSS / HTML | 10 / 11 (von den 11 HTML-Dateien sind 10 Test-Fixtures unter `tests/fixtures/crawler_site/`; Anwendungscode ist nur `orakel/web/static/index.html`) |

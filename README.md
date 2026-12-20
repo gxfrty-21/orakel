@@ -820,9 +820,9 @@ Drift und wird mit Datei und Zeile gemeldet.
 | Kennzahl | Wert |
 |---|---|
 | Tests | **1.706 bestanden** |
-| Python-Zeilen | 89.830 |
+| Python-Zeilen | 89.832 |
 | Statements gesamt (`orakel/` + `scripts/`) | 28.389 |
-| Coverage gesamt (Linux) | **77,18 %** |
+| Coverage gesamt (Linux) | **77,17 %** |
 | Coverage gesamt (Windows/lokal) | **77,21 %** |
 | Coverage der vier Kernmodule zusammen | **93,97 %** |
 | Versionierte Dateien (Mess-Commit) | 474 |
@@ -830,7 +830,7 @@ Drift und wird mit Datei und Zeile gemeldet.
 | Testdateien | 120 |
 | JavaScript-Dateien (`.js`) / ES-Module (`.mjs`) | 26 / 16 |
 
-Der Linux-Wert **77,18 %** stammt aus einem sauberen lokalen Lauf am
+Der Linux-Wert **77,17 %** stammt aus einem sauberen lokalen Lauf am
 20.12.2026 in einer Ubuntu-24.04-VM (Ubuntu 24.04.5, Python 3.12.3) mit
 denselben Coverage-Optionen für `orakel/` und `scripts/` wie im Coverage-Job
 der CI. Der Windows-Wert **77,21 %** und die übrigen Zahlen stammen aus einem
