@@ -367,7 +367,9 @@ def erstelle_manifest(
     tmp.replace(manifest_pfad)
     sha = hashlib.sha256(roh).hexdigest()
     sidecar = manifest_pfad.with_suffix(".sha256")
-    sidecar.write_text(f"{sha}  {manifest_pfad.name}\n", encoding="utf-8")
+    sidecar.write_text(
+        f"{sha}  {manifest_pfad.name}\n", encoding="utf-8", newline="\n"
+    )
     try:
         lauf.lade_kontext(
             manifest_pfad=manifest_pfad,
