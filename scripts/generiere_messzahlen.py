@@ -325,7 +325,8 @@ def kern_block(cov: Coverage) -> str:
     return "\n".join(bloecke)
 
 
-def niedrige_zeilen(cov: Coverage) -> list[tuple[str, float, int, int]]:
+def niedrige_zeilen(cov: Coverage,
+                    rand_toleranz: int = 0) -> list[tuple[str, float, int, int]]:
     """Dateien unter der Schwelle plus die zehn mit den meisten fehlenden Zeilen."""
     kandidaten: list[tuple[str, float, int, int]] = []
     for pfad, summary in cov.dateien.items():
@@ -341,9 +342,15 @@ def niedrige_zeilen(cov: Coverage) -> list[tuple[str, float, int, int]]:
             continue
         kandidaten.append((pfad, wert, statements, verfehlt))
     unten = [eintrag for eintrag in kandidaten if eintrag[1] < SCHWELLE]
-    oben = sorted((eintrag for eintrag in kandidaten
-                   if SCHWELLE <= eintrag[1] < OBERGRENZE),
-                  key=lambda eintrag: (-eintrag[3], eintrag[0]))[:ANZAHL_OBEN]
+    kandidaten_oben = sorted(
+        (eintrag for eintrag in kandidaten
+         if SCHWELLE <= eintrag[1] < OBERGRENZE),
+        key=lambda eintrag: (-eintrag[3], eintrag[0]))
+    if rand_toleranz and len(kandidaten_oben) >= ANZAHL_OBEN:
+        grenze = kandidaten_oben[ANZAHL_OBEN - 1][3] - rand_toleranz
+        oben = [eintrag for eintrag in kandidaten_oben if eintrag[3] >= grenze]
+    else:
+        oben = kandidaten_oben[:ANZAHL_OBEN]
     return sorted(unten + oben, key=lambda eintrag: (eintrag[1], eintrag[0]))
 
 
@@ -676,7 +683,8 @@ def main(argv: list[str] | None = None) -> int:
                             for name in KERN
                         ]
                     else:
-                        soll_rows = niedrige_zeilen(cov)
+                        soll_rows = niedrige_zeilen(cov, 0 if args.schreiben
+                                                    else TOLERANZ_FEHLT)
                     toleranz = 2.0 if kopf == NIEDRIG_KOPF else 1.0
                     fehler += [f"{DOSSIER_PRAEFIX}{meldung}" for meldung in
                                pruefe_coverage_block(text, kopf, soll_rows, toleranz)]
