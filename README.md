@@ -819,24 +819,25 @@ Drift und wird mit Datei und Zeile gemeldet.
 
 | Kennzahl | Wert |
 |---|---|
-| Tests | **1.694 bestanden** |
-| Python-Zeilen | 89.711 |
-| Statements gesamt (`orakel/` + `scripts/`) | 28.360 |
-| Coverage gesamt (Linux/CI) | **77,15 %** |
-| Coverage gesamt (Windows/lokal) | **77,17 %** |
+| Tests | **1.706 bestanden** |
+| Python-Zeilen | 89.830 |
+| Statements gesamt (`orakel/` + `scripts/`) | 28.389 |
+| Coverage gesamt (Linux) | **77,18 %** |
+| Coverage gesamt (Windows/lokal) | **77,21 %** |
 | Coverage der vier Kernmodule zusammen | **93,97 %** |
 | Versionierte Dateien (Mess-Commit) | 474 |
 | Python-Dateien | 250 |
 | Testdateien | 120 |
 | JavaScript-Dateien (`.js`) / ES-Module (`.mjs`) | 26 / 16 |
 
-Der Linux/CI-Wert **77,15 %** stammt aus dem Coverage-Job der CI für den
-Branch `werkzeug/stufe1-utc-level-reentry` (PR #434, Lauf vom 20.12.2026).
-Der Windows-Wert **77,17 %** stammt aus der Windows-Messung der CI zu
-demselben Branch; die übrigen Zahlen stammen aus demselben sauberen
-Checkout. Die Testzahl zählt die dort bestandenen Tests; sechs lokale
-Integrationstests werden ohne `daten/` und `artifacts/` übersprungen
-(lokal: 1.700 bestanden).
+Der Linux-Wert **77,18 %** stammt aus einem sauberen lokalen Lauf am
+20.12.2026 in einer Ubuntu-24.04-VM (Ubuntu 24.04.5, Python 3.12.3) mit
+denselben Coverage-Optionen für `orakel/` und `scripts/` wie im Coverage-Job
+der CI. Der Windows-Wert **77,21 %** und die übrigen Zahlen stammen aus einem
+sauberen lokalen Windows-Checkout am 20.12.2026 (Arbeitsstand auf `7e44775` mit
+den Änderungen an `SymbolSpec`, ohne `daten/` und `artifacts/`). Die Testzahl
+zählt die dort bestandenen Tests; sechs Integrationstests werden ohne `daten/`
+und `artifacts/` übersprungen (1.712 gesammelt, 1.706 bestanden).
 
 ## Qualitätstor
 

@@ -14,7 +14,7 @@ _spezifikation.loader.exec_module(modul)
 
 BEISPIEL = """| Tests | **884 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
 | Statements gesamt (`orakel/` + `scripts/`) | 15.730 |
-| Coverage gesamt (Linux/CI) | **77,31 %** |
+| Coverage gesamt (Linux) | **77,31 %** |
 | Coverage gesamt (Windows/lokal) | **77,34 %** |
 | Coverage der vier Kernmodule zusammen | **93,71 %** |
 | Versionierte Dateien (Mess-Commit) | 313 |
@@ -127,7 +127,7 @@ def test_fehlender_junit_bericht_ist_ein_fehler(tmp_path):
 
 
 def test_liest_statements_und_beide_coverage_werte():
-    werte = modul.dossier_coverage(BEISPIEL, "Coverage gesamt (Linux/CI)")
+    werte = modul.dossier_coverage(BEISPIEL, "Coverage gesamt (Linux)")
 
     assert werte == {"statements": 15730, "prozent": 77.31,
                      "kern_prozent": 93.71}

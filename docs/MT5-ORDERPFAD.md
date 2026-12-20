@@ -1,6 +1,6 @@
 # MT5-Orderpfad: Planung, Prüfung und bewusste Sperre
 
-**Stand:** 27. November 2026
+**Stand:** 20. Dezember 2026
 **Status:** Orderplanung implementiert und getestet; **keine echte Orderausführung**.
 Das ist keine offene Baustelle, sondern die Paper-Grenze aus
 [AGENTS.md](../AGENTS.md).
@@ -23,7 +23,7 @@ und einen separaten, dann einzeln geprüften Adapter.
 
 | Baustein | Aufgabe |
 |---|---|
-| `SymbolSpec` | Broker-Metadaten: Digits, Point, Min-/Max-Volumen, Volumenschritt, Stop-Level, Füllungsart |
+| `SymbolSpec` | Broker-Metadaten: Digits, Point, Min-/Max-Volumen, Volumenschritt, Stop-Level, `filling_mode`, `trade_exemode`; Füllungsart wird daraus abgeleitet |
 | `normalisiere_volumen` | Rundet **nach unten** auf den Volumenschritt; unter Minimum → `0` |
 | `plane_kauf` | Prüft Kurs, Stop, Stop-Level, Take-Profit und Risikobudget; baut den MT5-Request |
 | `gleiche_positionen` | Abgleich lokaler und Broker-Mengen: fehlend, zusätzlich, abweichend |
@@ -34,6 +34,24 @@ Der Request enthält die MT5-Felder `action`, `symbol`, `volume`, `type`,
 `type_filling`. Die Zahlenwerte der MT5-Konstanten sind dokumentiert, damit
 das Modul ohne installiertes `MetaTrader5` importierbar und in CI testbar
 bleibt.
+
+## Füllungsart aus Broker-Metadaten
+
+`SymbolSpec` verlangt die Rohwerte `filling_mode` (Bitmaske) und
+`trade_exemode` und leitet daraus `filling` ab. Es gibt keinen stillen
+Standardwert `ioc` mehr. Die Ableitung (`leite_fuellung`) wählt:
+
+1. `fok`, wenn das FOK-Bit (1) in `filling_mode` gesetzt ist,
+2. sonst `ioc`, wenn das IOC-Bit (2) gesetzt ist,
+3. sonst `return`, sofern der Ausführungsmodus nicht Market Execution (2) ist.
+
+Für Market Execution ohne FOK-/IOC-Bit wird der Auftrag mit `OrderFehler`
+abgelehnt, statt eine Füllungsart zu raten. BOC (Bit 4) gilt nur für
+Limit-/Stop-Limit-Orders und wird für Marktaufträge nicht gewählt. Unbekannte
+Bits oder Ausführungsmodi werden abgelehnt. Für die am 20. Dezember 2026
+lesend erfassten A-Symbole (`filling_mode=1`, `trade_exemode=3`) ergibt sich
+`fok`; der Request enthält dann `ORDER_FILLING_FOK`. Die Paper-Sperre und
+`order_freigabe=false` bleiben unverändert.
 
 ## Risikokette
 
@@ -87,7 +105,8 @@ Damit ist die reale Daten- und Orderabnahme **nicht** erbracht.
    Market Watch sichtbar machen.
 2. `scripts/mt5_abruf.py` für einen Monat ausführen und die CSV importieren.
 3. Symbol-Metadaten (`symbol_info`) einmalig auslesen und mit `SymbolSpec`
-   vergleichen: Digits, Point, Volumen-Schritt, Stop-Level, Füllungsarten.
+   vergleichen: Digits, Point, Volumen-Schritt, Stop-Level, `filling_mode` und
+   `trade_exemode`.
 4. Einen Kaufplan mit `plane_kauf` erzeugen und **ohne** Senden gegen die
    Terminal-Metadaten prüfen.
 5. Erst nach ausdrücklicher Policy-Änderung einen separaten Adapter für

@@ -7,8 +7,8 @@ Verglichen werden je nach Evidenz:
   nicht), Python-Zeilen und versionierte Dateien sowie die Strukturzahlen aus
   Abschnitt 4.3: Python-, Test- und JavaScript-Dateien (``.js``/``.mjs``).
 * ``--coverage``: Statements und Coverage aus dem JSON-Bericht des
-  Coverage-Jobs, inklusive der vier Kernmodule. Geprüft wird der zur Plattform
-  passende Wert (Windows/lokal bzw. Linux/CI).
+  Coverage-Laufs, inklusive der vier Kernmodule. Geprüft wird der zur Plattform
+  passende Wert (Windows/lokal bzw. Linux).
 
 Mindestens eine Evidenz ist Pflicht; fehlt sie, bricht die Prüfung ab, statt
 still zu schätzen.
@@ -66,7 +66,7 @@ def coverage_label() -> str:
     """Dossier-Zeile des Werts, der auf dieser Plattform gemessen wird."""
     if sys.platform == "win32":
         return "Coverage gesamt (Windows/lokal)"
-    return "Coverage gesamt (Linux/CI)"
+    return "Coverage gesamt (Linux)"
 
 
 def dossier_zahlen(text: str) -> dict[str, int]:
@@ -221,7 +221,7 @@ def vergleiche_coverage(dossier: dict[str, float],
 
     Unter Windows gilt 0,1 Prozentpunkte Toleranz: Der CI-Runner trifft
     einzelne Zeilen anders als der lokale Messrechner. Der Linux-Wert wird
-    im selben CI-Lauf gemessen und bleibt exakt (0,005).
+    im Linux-Lauf gemessen und bleibt exakt (0,005).
     """
     toleranz = WINDOWS_TOLERANZ if sys.platform == "win32" else 0.005
     abweichungen = []

@@ -37,7 +37,7 @@ def _zahlen_tabelle(tests: int) -> str:
         f"| Tests | **{tests} bestanden** |",
         "| Python-Zeilen | 100 |",
         "| Statements gesamt (`orakel/` + `scripts/`) | 200 |",
-        "| Coverage gesamt (Linux/CI) | **80,00 %** |",
+        "| Coverage gesamt (Linux) | **80,00 %** |",
         "| Coverage gesamt (Windows/lokal) | **80,10 %** |",
         "| Coverage der vier Kernmodule zusammen | **93,00 %** |",
         "| Versionierte Dateien (Mess-Commit) | 10 |",

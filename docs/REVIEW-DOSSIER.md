@@ -1,6 +1,6 @@
 # Review-Dossier Orakel
 
-**Stand:** 20. Dezember 2026, Windows-Messstand lokal; der Linux-Wert kommt aus dem Coverage-Job der CI.
+**Stand:** 20. Dezember 2026, Windows-Messstand lokal; der Linux-Wert kommt aus einem Linux-Lauf.
 **Zweck:** Eine externe KI soll das Repository realistisch einschätzen und die
 schwächsten Bereiche identifizieren. Dieses Dossier liefert dafür Architektur,
 Randbedingungen, gemessene Zahlen, Dateipfade und konkrete Prüfaufträge.
@@ -441,7 +441,8 @@ belegte Kandidatenliste, keine feststehende Wahrheit. Prüfe sie gegen den Code.
 > Symbole, 162 bestandene, 1.044 abgelehnte, 417 ohne Parameter und 82.398
 > Walk-Forward-Trades, mit 0 Abweichungen zu `lauf-A-utc.json`. Holdout und
 > Seite B blieben versiegelt. Die Messzahlen in Abschnitt 4 wurden am
-> 20.12.2026 nachgezogen; der Linux-Wert stammt aus dem Coverage-Job der CI.
+> 20.12.2026 nachgezogen; der Linux-Wert stammt aus einem lokalen Lauf in
+> einer Ubuntu-24.04-VM. Die Messumgebung steht in Abschnitt 3.
 > Einzelheiten stehen in [STUFE1-A-UTC-LOADER.md](STUFE1-A-UTC-LOADER.md) und
 > [LEVEL-REENTRY-SPEZIFIKATION.md](LEVEL-REENTRY-SPEZIFIKATION.md).
 
@@ -517,58 +518,65 @@ Details: [ARCHITEKTUR-KERN.md](ARCHITEKTUR-KERN.md).
 
 | Feld | Wert |
 |---|---|
-| Betriebssystem | Windows 11 (Build 10.0.26300), AMD64 |
-| Python | 3.12.10 im lokalen `.venv` |
-| CPUs | 14 |
-| Messzeitpunkt | 20.12.2026, Windows lokal; Linux aus dem Coverage-Job der CI |
-| Suite | 1.694 Tests, 633,85 s Wanduhrzeit (Lauf mit Coverage) |
+| Betriebssystem | Windows 11 (Build 10.0.26300), AMD64; Linux: Ubuntu 24.04.5 in QEMU-VM (WHPX) |
+| Python | 3.12.10 im lokalen Windows-`.venv`; 3.12.3 in der Linux-VM |
+| CPUs | 14 (Windows); 8 virtuelle CPUs (Linux-VM) |
+| Messzeitpunkt | 20.12.2026, Windows lokal; Linux aus einem Linux-Lauf |
+| Suite | 1.706 Tests, 312,69 s Wanduhrzeit (Lauf mit Coverage) |
 | Datenbank | SQLite, WAL, ein schreibender Prozess |
 
 Die Laufzeit ist maschinen- und cacheabhängig. Sie ist keine Zusage für CI
-oder Produktion.
+oder Produktion. Die Suite-Zeit 312,69 s gilt für den Windows-Lauf; der
+Linux-Lauf mit Coverage benötigte 334,68 s (JUnit-Testzeit) beziehungsweise
+336 s Wanduhrzeit.
 
-Der Linux/CI-Wert **77,15 %** in Abschnitt 4.1 stammt aus dem Coverage-Job
-der CI für den Branch `werkzeug/stufe1-utc-level-reentry` (PR #434, Lauf vom
-20.12.2026). Der Windows-Wert stammt aus der Windows-Messung der CI zum
-selben Stand; die übrigen Messwerte stammen aus demselben sauberen Checkout.
-Alle versionierten Dateien einschliesslich `scripts/mt5_stufe1.py` wurden
-gemessen; eine `omit`-Option war nicht nötig.
+Der Linux-Wert **77,18 %** in Abschnitt 4.1 stammt aus einem sauberen
+lokalen Lauf am 20.12.2026 in einer Ubuntu-24.04-VM (Ubuntu 24.04.5,
+Python 3.12.3, Node 22.24.0, 8 virtuelle CPUs) mit denselben
+Coverage-Optionen für `orakel/` und `scripts/` wie im Coverage-Job der CI.
+Dort werden 1.712 Tests gesammelt, 6 wegen fehlender lokaler Bestände
+übersprungen und 1.706 bestanden. Der Windows-Wert und die übrigen Messwerte
+stammen aus einem
+sauberen lokalen Windows-Checkout am 20.12.2026 (Arbeitsstand auf `7e44775` mit
+den Änderungen an `SymbolSpec`, ohne `daten/` und `artifacts/`); dort werden
+ebenfalls 1.712 Tests gesammelt und 6 übersprungen. Alle versionierten Dateien
+einschliesslich `scripts/mt5_stufe1.py` wurden gemessen; eine `omit`-Option war
+nicht nötig.
 
 ## 4. Gemessene Fakten
 
 Alle Werte wurden mit den Befehlen aus Abschnitt 8 erhoben. Der Windows-Wert
 stammt aus dem lokalen Lauf mit JUnit- und Coverage-Bericht, der Linux-Wert
-aus dem Coverage-Job der CI. Der Linux-Tabellenwert stammt aus dem
-Coverage-Job der CI für den Branch `werkzeug/stufe1-utc-level-reentry`
-(PR #434, Lauf vom 20.12.2026). Coverage zählt Statements, nicht
-Verhalten.
+aus einem Linux-Lauf. Die Linux-Messung entstand in der Ubuntu-24.04-VM aus
+Abschnitt 3. Coverage zählt Statements, nicht Verhalten.
 
 ### 4.1 Tests und Coverage
 
 | Kennzahl | Wert |
 |---|---|
-| Tests | **1.694 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
+| Tests | **1.706 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
 | Testdateien | 120 |
-| Statements gesamt (`orakel/` + `scripts/`) | 28.360 |
-| Coverage gesamt (Linux/CI) | **77,15 %** |
-| Coverage gesamt (Windows/lokal) | **77,17 %** |
+| Statements gesamt (`orakel/` + `scripts/`) | 28.389 |
+| Coverage gesamt (Linux) | **77,18 %** |
+| Coverage gesamt (Windows/lokal) | **77,21 %** |
 | Coverage der vier Kernmodule zusammen | **93,97 %** |
 | CI-Untergrenze Kern | 85 % |
 | Übersprungene Tests im CI (lokale Daten/Artefakte fehlen) | 6 |
 
-Der Windows-Wert (77,17 %) stammt aus dem lokalen Lauf mit JUnit- und
-Coverage-Bericht, der Linux-Wert aus dem Coverage-Job der CI. Beide wurden
-für den Branch `werkzeug/stufe1-utc-level-reentry` (PR #434) am 20.12.2026
-auf einem sauberen Checkout gemessen; der Windows-Wert kommt aus der
-Windows-Messung der CI. Dort werden sechs Integrationstests wegen fehlender
-lokaler Bestände übersprungen, deshalb zählt die Tabelle 1.694 bestandene
-Tests; lokal mit Daten und Artefakten laufen alle 1.700 Tests. Die kleine
-Differenz ist plattformbedingt und selbst ein Prüfpunkt; geprüft wird der zur
-Laufzeit passende Wert.
-Den Windows-Wert misst der Workflow `Windows-Messung` nach
-(wöchentlich und bei Änderungen an den Messdateien); dabei sind 0,1
-Prozentpunkte Abweichung erlaubt, weil der Runner einzelne Zeilen anders
-trifft als der lokale Rechner.
+Der Windows-Wert (77,21 %) stammt aus dem lokalen Lauf mit JUnit- und
+Coverage-Bericht, der Linux-Wert aus einem Linux-Lauf. Die
+Windows-Werte und die übrigen Zahlen wurden am 20.12.2026 in einem sauberen
+lokalen Checkout auf `7e44775` mit den Änderungen an `SymbolSpec` gemessen
+(ohne `daten/` und `artifacts/`). Dort werden sechs Integrationstests wegen
+fehlender lokaler Bestände übersprungen; von 1.712 gesammelten Tests zählt die
+Tabelle deshalb 1.706 bestandene. Der Linux-Wert **77,18 %** wurde am
+20.12.2026 in einer sauberen lokalen Ubuntu-24.04-VM (Ubuntu 24.04.5,
+Python 3.12.3) mit denselben Coverage-Optionen für `orakel/` und `scripts/`
+wie im CI gemessen; auch dort werden von 1.712 gesammelten Tests 6
+übersprungen und 1.706 bestehen. Geprüft wird der zur Laufzeit passende Wert.
+Den Windows-Wert misst der Workflow `Windows-Messung` nach (wöchentlich und
+bei Änderungen an den Messdateien); dabei sind 0,1 Prozentpunkte Abweichung
+erlaubt, weil der Runner einzelne Zeilen anders trifft als der lokale Rechner.
 
 Kernmodule im Einzelnen:
 
@@ -598,8 +606,8 @@ Niedrige Coverage außerhalb des Kerns (nur Dateien ab 40 Statements):
 | `scripts/soak_probe.py` | 57,4 % | 68 | 29 |
 | `orakel/nexus/__main__.py` | 58,9 % | 180 | 74 |
 | `scripts/gewinner_belastbarkeit.py` | 59,8 % | 276 | 111 |
-| `scripts/baue_review_paket.py` | 60,5 % | 777 | 307 |
 | `orakel/sekretariat.py` | 60,8 % | 457 | 179 |
+| `scripts/baue_review_paket.py` | 60,9 % | 777 | 304 |
 | `scripts/level_reentry_versiegelt.py` | 63,1 % | 306 | 113 |
 | `scripts/generiere_messzahlen.py` | 63,4 % | 476 | 174 |
 | `orakel/web.py` | 71,3 % | 777 | 223 |
@@ -608,7 +616,7 @@ Niedrige Coverage außerhalb des Kerns (nur Dateien ab 40 Statements):
 | `scripts/soak_monitor.py` | 74,6 % | 276 | 70 |
 | `scripts/stufe1_datenversion.py` | 76,4 % | 611 | 144 |
 | `scripts/stufe1_a_lauf.py` | 78,3 % | 706 | 153 |
-| `scripts/transport_client.py` | 80,3 % | 1075 | 212 |
+| `scripts/transport_client.py` | 80,0 % | 1075 | 215 |
 | `orakel/spider.py` | 80,7 % | 384 | 74 |
 
 Die Tabelle nennt alle Dateien ab 40 Statements unter 61 % Coverage sowie
@@ -626,7 +634,7 @@ Windows und Linux gab es am 13.12.2026 in keiner Datei (grösster Fall:
 |---|---|
 | `ruff check .` | **All checks passed** (Exit 0) |
 | `mypy` | **Success: no issues found in 8 source files** (Exit 0) |
-| Doku-Prüfung | **OK**: 58 Dateien inkl. diesem Dossier, 160 relative Links, 10 Ankerlinks, 460 Backtick-Pfade, 12 datierte Dokumente ohne Pfadprüfung, 0 Befunde |
+| Doku-Prüfung | **OK**: 58 Dateien inkl. diesem Dossier, 160 relative Links, 10 Ankerlinks, 469 Backtick-Pfade (Windows) bzw. 447 (Linux-VM), 12 datierte Dokumente ohne Pfadprüfung, 0 Befunde |
 | Doku-Drift | **OK**: CLI, API-Routen, Umgebungsvariablen und Kopfzahlen stimmen überein |
 | `pip-audit` | **No known vulnerabilities found** (Exit 0) |
 | `git diff --check` | Exit 0 |
@@ -652,7 +660,7 @@ Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
 |---|---|
 | Versionierte Dateien (Mess-Commit) | 474 |
 | Python-Dateien | 250 |
-| Python-Zeilen | 89.711 |
+| Python-Zeilen | 89.830 |
 | Testdateien | 120 |
 | JavaScript-Dateien (`.js`) / ES-Module (`.mjs`) | 26 / 16 |
 | CSS / HTML | 10 / 11 (von den 11 HTML-Dateien sind 10 Test-Fixtures unter `tests/fixtures/crawler_site/`; Anwendungscode ist nur `orakel/web/static/index.html`) |
@@ -720,9 +728,10 @@ Längste Funktionen (nur `orakel/`):
   (PR #434) führt die UTC-Datenversion und den versiegelten Level-Reentry-Lauf
   und ist gegen `main` offen.
 - Die Tabellen in Abschnitt 4 messen den Stand dieses Branches (PR #434):
-  Der Windows-Wert stammt aus dem lokalen Lauf vom 20.12.2026; der Linux-Wert
-  aus dem Coverage-Job der CI zu diesem Branch. Die Testzahl zählt die im CI
-  bestandenen Tests; sechs lokale Integrationstests werden dort übersprungen.
+  Der Windows-Wert stammt aus dem lokalen Windows-Lauf vom 20.12.2026, der
+  Linux-Wert aus einem lokalen Lauf in einer Ubuntu-24.04-VM am selben Tag.
+  Die Testzahl zählt die bestandenen Tests; sechs Integrationstests werden
+  ohne lokale Daten und Artefakte übersprungen.
 
 ### 4.5 Stufe-1-Stand (20.12.2026)
 

@@ -32,6 +32,25 @@ ORDER_FILLING_RETURN = 2
 FUELLUNGEN = {"fok": ORDER_FILLING_FOK, "ioc": ORDER_FILLING_IOC,
               "return": ORDER_FILLING_RETURN}
 
+# Symbol-Flags fuer SYMBOL_FILLING_MODE (Bitmaske, nicht zu verwechseln mit
+# den ORDER_FILLING_*-Werten fuer den Request).
+SYMBOL_FILLING_FOK = 1
+SYMBOL_FILLING_IOC = 2
+SYMBOL_FILLING_BOC = 4
+SYMBOL_FILLING_BITS = SYMBOL_FILLING_FOK | SYMBOL_FILLING_IOC | SYMBOL_FILLING_BOC
+
+# Werte von SYMBOL_TRADE_EXEMODE.
+SYMBOL_TRADE_EXECUTION_REQUEST = 0
+SYMBOL_TRADE_EXECUTION_INSTANT = 1
+SYMBOL_TRADE_EXECUTION_MARKET = 2
+SYMBOL_TRADE_EXECUTION_EXCHANGE = 3
+TRADE_EXEMODI = (
+    SYMBOL_TRADE_EXECUTION_REQUEST,
+    SYMBOL_TRADE_EXECUTION_INSTANT,
+    SYMBOL_TRADE_EXECUTION_MARKET,
+    SYMBOL_TRADE_EXECUTION_EXCHANGE,
+)
+
 
 class OrderFehler(ValueError):
     """Der Auftrag ist mit den gelieferten Symbol- oder Kontodaten nicht gültig."""
@@ -39,6 +58,35 @@ class OrderFehler(ValueError):
 
 class PaperOnlyError(RuntimeError):
     """Ein echter Broker-Auftrag wurde versucht; die Paper-Sperre greift."""
+
+
+def leite_fuellung(filling_mode: int, trade_exemode: int) -> str:
+    """Leitet die Füllungsart aus den MT5-Symbolmetadaten ab.
+
+    ``filling_mode`` ist die Bitmaske der erlaubten Füllungen (FOK=1, IOC=2,
+    BOC=4). RETURN hat kein Bit und ist in jedem Ausführungsmodus ausser
+    Market Execution zulässig. Deshalb wird FOK vor IOC vor RETURN gewählt;
+    bei Market Execution ohne FOK/IOC-Bit wird der Auftrag abgelehnt, statt
+    eine Füllungsart zu raten. BOC gilt nur für Limit-/Stop-Limit-Orders und
+    wird für Marktaufträge nicht gewählt.
+    """
+    if (isinstance(trade_exemode, bool) or not isinstance(trade_exemode, int)
+            or trade_exemode not in TRADE_EXEMODI):
+        raise OrderFehler(f"ungültiger trade_exemode {trade_exemode!r}")
+    if (isinstance(filling_mode, bool) or not isinstance(filling_mode, int)
+            or filling_mode < 0):
+        raise OrderFehler(f"ungültige filling_mode {filling_mode!r}")
+    if filling_mode & ~SYMBOL_FILLING_BITS:
+        raise OrderFehler(f"unbekannte filling_mode-Bits {filling_mode!r}")
+    if filling_mode & SYMBOL_FILLING_FOK:
+        return "fok"
+    if filling_mode & SYMBOL_FILLING_IOC:
+        return "ioc"
+    if trade_exemode == SYMBOL_TRADE_EXECUTION_MARKET:
+        raise OrderFehler(
+            f"Market Execution ohne FOK/IOC-Freigabe (filling_mode={filling_mode})"
+        )
+    return "return"
 
 
 @dataclass(frozen=True, slots=True)
@@ -51,8 +99,9 @@ class SymbolSpec:
     volume_min: float
     volume_max: float
     volume_step: float
+    filling_mode: int
+    trade_exemode: int
     stops_level: int = 0
-    filling: str = "ioc"
 
     def __post_init__(self) -> None:
         if not self.symbol.strip():
@@ -69,8 +118,15 @@ class SymbolSpec:
             raise OrderFehler(f"{self.symbol}: volume_step muss positiv sein")
         if self.stops_level < 0:
             raise OrderFehler(f"{self.symbol}: stops_level darf nicht negativ sein")
-        if self.filling not in FUELLUNGEN:
-            raise OrderFehler(f"{self.symbol}: unbekannte Füllungsart {self.filling!r}")
+        try:
+            leite_fuellung(self.filling_mode, self.trade_exemode)
+        except OrderFehler as fehler:
+            raise OrderFehler(f"{self.symbol}: {fehler}") from fehler
+
+    @property
+    def filling(self) -> str:
+        """Abgeleitete Füllungsart aus ``filling_mode`` und ``trade_exemode``."""
+        return leite_fuellung(self.filling_mode, self.trade_exemode)
 
 
 def _stellen(step: float) -> int:
