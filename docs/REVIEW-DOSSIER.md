@@ -518,28 +518,25 @@ Details: [ARCHITEKTUR-KERN.md](ARCHITEKTUR-KERN.md).
 
 | Feld | Wert |
 |---|---|
-| Betriebssystem | Windows 11 (Build 10.0.26300), AMD64; Linux: Ubuntu 24.04.5 in QEMU-VM (WHPX) |
-| Python | 3.12.10 im lokalen Windows-`.venv`; 3.12.3 in der Linux-VM |
-| CPUs | 14 (Windows); 8 virtuelle CPUs (Linux-VM) |
+| Betriebssystem | Windows 11 (Build 10.0.26300), AMD64; Linux: Ubuntu 24.04 (CI-Coverage-Job) |
+| Python | 3.12.10 im lokalen Windows-`.venv`; 3.12.16 im CI-Coverage-Job |
+| CPUs | 14 (Windows); CI-Runner (Linux) |
 | Messzeitpunkt | 20.12.2026, Windows lokal; Linux aus einem Linux-Lauf |
-| Suite | 1.706 Tests, 312,69 s Wanduhrzeit (Lauf mit Coverage) |
+| Suite | 1.712 Tests, 527,67 s Wanduhrzeit (Lauf mit Coverage) |
 | Datenbank | SQLite, WAL, ein schreibender Prozess |
 
 Die Laufzeit ist maschinen- und cacheabhängig. Sie ist keine Zusage für CI
-oder Produktion. Die Suite-Zeit 312,69 s gilt für den Windows-Lauf; der
-Linux-Lauf mit Coverage benötigte 334,68 s (JUnit-Testzeit) beziehungsweise
-336 s Wanduhrzeit.
+oder Produktion. Die Suite-Zeit 527,67 s gilt für den lokalen Windows-Lauf mit
+Coverage; der Linux-Coverage-Lauf der CI brauchte 220,51 s (JUnit-Testzeit).
 
-Der Linux-Wert **77,17 %** in Abschnitt 4.1 stammt aus einem sauberen
-lokalen Lauf am 20.12.2026 in einer Ubuntu-24.04-VM (Ubuntu 24.04.5,
-Python 3.12.3, Node 22.24.0, 8 virtuelle CPUs) mit denselben
-Coverage-Optionen für `orakel/` und `scripts/` wie im Coverage-Job der CI.
-Dort werden 1.712 Tests gesammelt, 6 wegen fehlender lokaler Bestände
-übersprungen und 1.706 bestanden. Der Windows-Wert und die übrigen Messwerte
-stammen aus einem
-sauberen lokalen Windows-Checkout am 20.12.2026 (Arbeitsstand auf `7e44775` mit
-den Änderungen an `SymbolSpec`, ohne `daten/` und `artifacts/`); dort werden
-ebenfalls 1.712 Tests gesammelt und 6 übersprungen. Alle versionierten Dateien
+Der Linux-Wert **77,17 %** in Abschnitt 4.1 stammt aus dem CI-Coverage-Lauf am
+20.12.2026 (Ubuntu 24.04, Python 3.12.16) mit denselben Coverage-Optionen für
+`orakel/` und `scripts/` wie im Coverage-Job der CI. Dort werden 1.718 Tests
+gesammelt, 6 wegen fehlender lokaler Bestände übersprungen und 1.712 bestanden.
+Der Windows-Wert und die übrigen Messwerte stammen aus einem sauberen lokalen
+Windows-Checkout am 20.12.2026 (Arbeitsstand auf `6715f82` mit Windows-RSS-Messung
+und Zeitplan-Kriterien, ohne `daten/` und `artifacts/`); dort werden ebenfalls
+1.718 Tests gesammelt und 6 übersprungen. Alle versionierten Dateien
 einschliesslich `scripts/mt5_stufe1.py` wurden gemessen; eine `omit`-Option war
 nicht nötig.
 
@@ -554,29 +551,29 @@ Abschnitt 3. Coverage zählt Statements, nicht Verhalten.
 
 | Kennzahl | Wert |
 |---|---|
-| Tests | **1.706 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
+| Tests | **1.712 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
 | Testdateien | 120 |
-| Statements gesamt (`orakel/` + `scripts/`) | 28.389 |
+| Statements gesamt (`orakel/` + `scripts/`) | 28.463 |
 | Coverage gesamt (Linux) | **77,17 %** |
-| Coverage gesamt (Windows/lokal) | **77,21 %** |
+| Coverage gesamt (Windows/lokal) | **77,24 %** |
 | Coverage der vier Kernmodule zusammen | **93,97 %** |
 | CI-Untergrenze Kern | 85 % |
 | Übersprungene Tests im CI (lokale Daten/Artefakte fehlen) | 6 |
 
-Der Windows-Wert (77,21 %) stammt aus dem lokalen Lauf mit JUnit- und
+Der Windows-Wert (77,24 %) stammt aus dem lokalen Lauf mit JUnit- und
 Coverage-Bericht, der Linux-Wert aus einem Linux-Lauf. Die
 Windows-Werte und die übrigen Zahlen wurden am 20.12.2026 in einem sauberen
-lokalen Checkout auf `7e44775` mit den Änderungen an `SymbolSpec` gemessen
-(ohne `daten/` und `artifacts/`). Dort werden sechs Integrationstests wegen
-fehlender lokaler Bestände übersprungen; von 1.712 gesammelten Tests zählt die
-Tabelle deshalb 1.706 bestandene. Der Linux-Wert **77,17 %** wurde am
-20.12.2026 in einer sauberen lokalen Ubuntu-24.04-VM (Ubuntu 24.04.5,
-Python 3.12.3) mit denselben Coverage-Optionen für `orakel/` und `scripts/`
-wie im CI gemessen; auch dort werden von 1.712 gesammelten Tests 6
-übersprungen und 1.706 bestehen. Geprüft wird der zur Laufzeit passende Wert.
-Den Windows-Wert misst der Workflow `Windows-Messung` nach (wöchentlich und
-bei Änderungen an den Messdateien); dabei sind 0,1 Prozentpunkte Abweichung
-erlaubt, weil der Runner einzelne Zeilen anders trifft als der lokale Rechner.
+lokalen Checkout auf `6715f82` mit Windows-RSS-Messung und Zeitplan-Kriterien
+gemessen (ohne `daten/` und `artifacts/`). Dort werden sechs Integrationstests
+wegen fehlender lokaler Bestände übersprungen; von 1.718 gesammelten Tests
+zählt die Tabelle deshalb 1.712 bestandene. Der Linux-Wert **77,17 %** stammt
+aus dem CI-Coverage-Lauf am 20.12.2026 (Ubuntu 24.04, Python 3.12.16) mit
+denselben Coverage-Optionen für `orakel/` und `scripts/`; auch dort werden von
+1.718 gesammelten Tests 6 übersprungen und 1.712 bestehen. Geprüft wird der zur
+Laufzeit passende Wert. Den Windows-Wert misst der Workflow `Windows-Messung`
+nach (wöchentlich und bei Änderungen an den Messdateien); dabei sind 0,1
+Prozentpunkte Abweichung erlaubt, weil der Runner einzelne Zeilen anders trifft
+als der lokale Rechner.
 
 Kernmodule im Einzelnen:
 
@@ -600,10 +597,10 @@ Niedrige Coverage außerhalb des Kerns (nur Dateien ab 40 Statements):
 | `scripts/strategiensatz_pruefung.py` | 43,8 % | 345 | 194 |
 | `scripts/messe_synthetisch.py` | 50,0 % | 274 | 137 |
 | `scripts/pruefe_doku.py` | 50,5 % | 390 | 193 |
-| `scripts/soak_abnahme.py` | 50,6 % | 261 | 129 |
 | `orakel/watchdog.py` | 54,8 % | 93 | 42 |
 | `scripts/stufe1_umrechnung.py` | 57,1 % | 1033 | 443 |
 | `scripts/soak_probe.py` | 57,4 % | 68 | 29 |
+| `scripts/soak_abnahme.py` | 58,4 % | 315 | 131 |
 | `orakel/nexus/__main__.py` | 58,9 % | 180 | 74 |
 | `scripts/gewinner_belastbarkeit.py` | 59,8 % | 276 | 111 |
 | `orakel/sekretariat.py` | 60,8 % | 457 | 179 |
@@ -616,7 +613,7 @@ Niedrige Coverage außerhalb des Kerns (nur Dateien ab 40 Statements):
 | `scripts/soak_monitor.py` | 74,6 % | 276 | 70 |
 | `scripts/stufe1_datenversion.py` | 76,4 % | 611 | 144 |
 | `scripts/stufe1_a_lauf.py` | 78,3 % | 706 | 153 |
-| `scripts/transport_client.py` | 80,0 % | 1075 | 215 |
+| `scripts/transport_client.py` | 80,3 % | 1075 | 212 |
 | `orakel/spider.py` | 80,7 % | 384 | 74 |
 
 Die Tabelle nennt alle Dateien ab 40 Statements unter 61 % Coverage sowie
@@ -660,7 +657,7 @@ Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
 |---|---|
 | Versionierte Dateien (Mess-Commit) | 474 |
 | Python-Dateien | 250 |
-| Python-Zeilen | 89.832 |
+| Python-Zeilen | 90.234 |
 | Testdateien | 120 |
 | JavaScript-Dateien (`.js`) / ES-Module (`.mjs`) | 26 / 16 |
 | CSS / HTML | 10 / 11 (von den 11 HTML-Dateien sind 10 Test-Fixtures unter `tests/fixtures/crawler_site/`; Anwendungscode ist nur `orakel/web/static/index.html`) |
@@ -688,7 +685,7 @@ Größte Python-Dateien:
 | `scripts/strategiensatz_pruefung.py` | 1.038 |
 | `tests/test_stufe1_utc_loader.py` | 1.013 |
 | `tests/test_schattenbuch.py` | 959 |
-| `scripts/mt5_stufe1.py` | 932 |
+| `orakel/betrieb.py` | 948 |
 
 Die beiden Paketskripte haben 1.323 (`scripts/baue_review_paket.py`) und
 281 (`scripts/erzeuge_review_dokumente.py`) Zeilen, zusammen 1.604.
@@ -727,10 +724,10 @@ Längste Funktionen (nur `orakel/`):
   `main` steht auf `92022cc`. Der Branch `werkzeug/stufe1-utc-level-reentry`
   (PR #434) führt die UTC-Datenversion und den versiegelten Level-Reentry-Lauf
   und ist gegen `main` offen.
-- Die Tabellen in Abschnitt 4 messen den Stand dieses Branches (PR #434):
-  Der Windows-Wert stammt aus dem lokalen Windows-Lauf vom 20.12.2026, der
-  Linux-Wert aus einem lokalen Lauf in einer Ubuntu-24.04-VM am selben Tag.
-  Die Testzahl zählt die bestandenen Tests; sechs Integrationstests werden
+- Die Tabellen in Abschnitt 4 messen den Stand dieses Branches (PR #436):
+  Der Windows-Wert stammt aus einem sauberen lokalen Windows-Checkout auf
+  `6715f82` vom 20.12.2026, der Linux-Wert aus dem CI-Coverage-Lauf am selben
+  Tag. Die Testzahl zählt die bestandenen Tests; sechs Integrationstests werden
   ohne lokale Daten und Artefakte übersprungen.
 
 ### 4.5 Stufe-1-Stand (20.12.2026)
@@ -746,8 +743,9 @@ Journal, Log und Sicherungen bleiben lokal und nicht im Review-Paket.
   (SHA-256 `47921e7b822f32ceb50bb8b74a42caa35db5cc61fe299f99c0de3ed5d30e1d65`)
   binden Seite A; `config.toml` blieb unverändert (SHA-256 LF-normalisiert
   `7a5b53ddcea8123ff95c98633c7dedbf69c29c579480d91ab1d189b193ed17c2`). Das
-  Manifest `run-manifest-A-utc.json`
-  (`704a3551495459944882df467dabbe5ac71a6ac5f85ebcdd35bc60645a147037`) und
+  Manifest `run-manifest-A-utc.json` (ursprüngliche Versiegelung
+  `704a3551495459944882df467dabbe5ac71a6ac5f85ebcdd35bc60645a147037`; nach
+  Neubindung siehe Level-Reentry) und
   der Qualitätsbericht `qualitaet-A-utc.json`
   (`0ce4d3e00d35d09a11e9f86391b4c11be40926cd60af34c3cd03af5f750348a8`) sind
   versiegelt: `holdout_geoeffnet=false`, `seite_b_geoeffnet=false` und
@@ -773,6 +771,13 @@ Journal, Log und Sicherungen bleiben lokal und nicht im Review-Paket.
   `71a95bcaf76e60969c8c634f30e77d5cea473c5cb7680db4d16c2412b0e07431`. Das
   Werkzeug schreibt JSON und Markdown atomar als Paar, lehnt Manifestpfade
   ausserhalb des Repos ab und prüft die Markdown-Anpassungen vor dem Schreiben.
+  Nach der Codeänderung an `orakel/betrieb.py` wurde das lokale Manifest auf
+  Basis `6715f82` neu erzeugt (SHA-256 `190cbe65…`, 184 Dateien) und der
+  Bericht ohne Holdout-Öffnung neu gebunden (JSON `97254193…`, MD `1db43753…`,
+  Stand `2026-12-20T23:02:53+01:00`). Die genannten Hashes `704a…`, `55c3879…`
+  und `3c597b9…` dokumentieren den ursprünglichen Lauf; die historischen
+  A-Artefakte `lauf-A-utc.json` und `paare-A-utc.json` bleiben an `704a…`
+  gebunden. Holdout und Seite B blieben versiegelt.
 - **Offene Punkte:** Der Level-Reentry-Bericht und die UTC-Artefakte sind
   lokal und nicht versioniert; die CI prüft Bindung und Zahlen über die
   Tests. Holdout und Seite B bleiben ohne dokumentierte Freigabe versiegelt.

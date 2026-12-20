@@ -171,6 +171,18 @@ nicht geöffnet wurde.
   `71a95bcaf76e60969c8c634f30e77d5cea473c5cb7680db4d16c2412b0e07431`).
   Die Pfade im Bindung-Block sind relativ; die `datenquelle` ist relativ
   (`daten/stufe1/prepared/h1-utc`, nur Entwicklung bis `2023-12-31`).
+- **Hinweis zur Neubindung (PR #436, 20.12.2026):** Nach einer Codeänderung
+  wurden das lokale, nicht versionierte Manifest und der Bericht ohne
+  Holdout-Öffnung neu erzeugt. Aktuell bindet der Bericht Manifest
+  `190cbe6578636af2a2f6638f429326aa94855c1e4117e8574af83926b23061b9`;
+  JSON-SHA-256
+  `972541937cfc7a97bad0716e53e67f0e59c36e7405db17d1ddca1a45a580a29b`,
+  Markdown-SHA-256
+  `1db43753f01c41acc9400d1d9441147b6231c078a5270f4facd9e7cb0140e545`,
+  Stand `2026-12-20T23:02:53+01:00`. Die oben genannten Hashes `704a…`,
+  `55c3879…` und `3c597b9…` dokumentieren den ursprünglichen Lauf;
+  `lauf-A-utc.json` bleibt an `704a…` gebunden. Holdout und Seite B blieben
+  versiegelt.
 - Der Top-Level-Block `holdout` setzt `holdout_grenze="2023-12-31"`,
   `entwicklung_bis_exklusiv_utc="2024-01-01T00:00:00Z"`,
   `holdout_beginn_utc="2024-01-01T00:00:00Z"`, `holdout_geoeffnet=false`,
