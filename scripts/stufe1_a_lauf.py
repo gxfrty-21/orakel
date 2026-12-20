@@ -2,19 +2,24 @@
 """Führt den Stufe-1-A-Lauf nur auf Seite A und nur bis zur Holdout-Grenze aus.
 
 Der Lauf folgt ``docs/STRATEGIENSATZ-STUFE1-PRUEFPLAN.md``: Er liest
-ausschließlich die in ``kandidaten-A.json`` eingefrorenen Symbole der Seite A,
-prüft jede Strategie im H1-Raster mit der eingefrorenen Konfiguration über
-``beurteile_walk_forward`` und schreibt die Kandidatenliste ``paare-A.json``.
-Die Richter-Regeln, Schwellen, das Raster und die Konfiguration bleiben
-unverändert.
+ausschließlich die eingefrorenen Symbole der Seite A (UTC:
+``kandidaten-A-utc.json``; Altmodus: ``kandidaten-A.json``), prüft jede
+Strategie im H1-Raster mit der eingefrorenen Konfiguration über
+``beurteile_walk_forward`` und schreibt die Kandidatenliste ``paare-A.json``
+beziehungsweise im UTC-Modus ``paare-A-utc.json``. Die Richter-Regeln,
+Schwellen, das Raster und die Konfiguration bleiben unverändert.
 
-Vorab wird die Bindung geprüft: Run-Manifest samt Prüfsumme, Prüfplan,
-Konfigurations-Hash, Universums- und Kandidaten-Hashes, Qualitätsbindung,
+Standard ist die manifestgebundene UTC-Datenversion aus
+``config/stufe1-utc.toml`` mit dem getrennten Laufmanifest
+``run-manifest-A-utc.json``. Vorab wird die Bindung geprüft: Run-Manifest samt
+Prüfsumme, Datenversionsprofil, Umrechnungsmanifest, UTC-Qualitätsbericht,
+Prüfplan, Konfigurations-Hash, Universums- und Kandidaten-Hashes,
 Strategieversionen und Raster-Hashes, die Werkzeugversion, Dateidigest jeder
-A-Reihe sowie der Codebaum unter ``orakel/``, ``config.toml`` und den
-Prüfskripten einschließlich des Laufwerkzeugs gegen den Manifest-Commit.
-Seite B wird weder geladen noch gelesen; im Probelauf werden nur ausdrücklich
-genannte A-Symbole und Strategien gerechnet.
+A-Reihe sowie der gebundene Codebaum unter ``orakel/``, ``config.toml``,
+``config/stufe1-utc.toml`` und den Prüfskripten. Das neue Manifest bindet die
+Codebasis per SHA-256 je Datei; das alte Manifest bleibt mit seiner
+Commit-Bindung unverändert. Seite B wird weder geladen noch gelesen; im
+Probelauf werden nur ausdrücklich genannte A-Symbole und Strategien gerechnet.
 
 Der Holdout ist versiegelt. Für jede A-Reihe werden nur die Entwicklungskerzen
 bis zur Grenze an den Richter gegeben; von der ersten Holdout-Kerze bleibt nur
@@ -22,14 +27,15 @@ der Zeitstempel als Grenzmarke stehen, Preis- und Volumenspalten sind leer.
 Der Richter erhält damit keine Holdout-Preise. Jedes Ergebnis wird mit
 ``holdout_geoeffnet = false`` und ``seite_b_geoeffnet = false`` ausgewiesen.
 
-Ein vollständiger Lauf schreibt ``paare-A.json`` und ``lauf-A.json`` in den
-Ausgabeordner. Enthält ``paare-A.json`` null Paare, bleibt Seite B versiegelt
-und Stufe 1 endet mit dem Bericht «keine Kandidaten»; Gates, Raster, Zeitraum
-und Schwellen werden nicht geändert und keine Ersatzpaare ergänzt. Ein
-Probelauf (``--probelauf --symbol ... --strategie ...``) schreibt nur
-``probelauf-A.json`` und niemals ``paare-A.json``. Ein vollständiger Lauf führt
-ein Journal und setzt nach einer Unterbrechung an der letzten gültigen Zeile
-fort.
+Ein vollständiger Lauf schreibt ``paare-A.json`` und ``lauf-A.json`` (UTC:
+``paare-A-utc.json`` und ``lauf-A-utc.json``) in den Ausgabeordner. Enthält
+die Paarliste null Paare, bleibt Seite B versiegelt und Stufe 1 endet mit dem
+Bericht «keine Kandidaten»; Gates, Raster, Zeitraum und Schwellen werden nicht
+geändert und keine Ersatzpaare ergänzt. Ein Probelauf (``--probelauf --symbol
+... --strategie ...``) schreibt nur ``probelauf-A.json`` beziehungsweise
+``probelauf-A-utc.json`` und niemals eine Paarliste. Ein vollständiger Lauf
+führt ein Journal (UTC: ``lauf-A-utc.journal.jsonl``) und setzt nach einer
+Unterbrechung an der letzten gültigen Zeile fort.
 """
 
 from __future__ import annotations
@@ -56,6 +62,7 @@ if str(WURZEL) not in sys.path:
 if str(WURZEL / "scripts") not in sys.path:
     sys.path.insert(0, str(WURZEL / "scripts"))
 
+import stufe1_datenversion as dv  # noqa: E402
 from level_reentry_pruefung import h1_config  # noqa: E402
 from stufe1_qualitaet import lade_eingefrorenen_stand  # noqa: E402
 from stufe1_universum import datei_hash  # noqa: E402
@@ -71,10 +78,11 @@ SCHEMA_LAUF = "stufe1-lauf-A.v1"
 SCHEMA_PROBELAUF = "stufe1-probelauf-A.v1"
 SCHEMA_JOURNAL = "stufe1-lauf-journal.v1"
 REGEL_NULL_KANDIDATEN = (
-    "Enthält die gültige Kandidatenliste paare-A.json null Paare, wird Seite B "
-    "nicht geöffnet. Stufe 1 endet mit dem Bericht «keine Kandidaten». Gates, "
-    "Raster, Zeitraum und Schwellen werden nicht geändert, und es werden keine "
-    "Ersatzpaare ergänzt."
+    "Enthält die gültige Kandidatenliste (paare-A.json im Altmodus, "
+    "paare-A-utc.json im UTC-Modus) null Paare, wird Seite B nicht geöffnet. "
+    "Stufe 1 endet mit dem Bericht «keine Kandidaten». Gates, Raster, Zeitraum "
+    "und Schwellen werden nicht geändert, und es werden keine Ersatzpaare "
+    "ergänzt."
 )
 KENNZAHLEN = (
     "trades", "netto", "rendite_pct", "profit_factor", "sharpe", "max_drawdown_pct",
@@ -89,6 +97,17 @@ CODE_PFADE = (
     "scripts/stufe1_qualitaet.py",
     "scripts/stufe1_a_lauf.py",
 )
+CODE_PFADE_UTC_DATEIEN = (
+    "config.toml",
+    "config/stufe1-utc.toml",
+    "scripts/level_reentry_pruefung.py",
+    "scripts/stufe1_universum.py",
+    "scripts/stufe1_qualitaet.py",
+    "scripts/stufe1_a_lauf.py",
+    "scripts/stufe1_datenversion.py",
+    "scripts/stufe1_qualitaet_utc.py",
+)
+CODE_PFADE_UTC_VERZEICHNISSE = ("orakel",)
 
 
 @dataclass(slots=True)
@@ -105,6 +124,8 @@ class Laufkontext:
     stichtag: pd.Timestamp
     holdout_beginn_utc: str
     binding: dict[str, Any]
+    datenversion: str = "alt"
+    datei_suffix: str = ""
 
 
 def _lies_json(pfad: Path) -> dict[str, Any]:
@@ -239,6 +260,123 @@ def pruefe_codebasis(commit: str) -> str:
     return kopf.stdout.strip() if kopf.returncode == 0 else ""
 
 
+def codebasis_aktuell(
+    dateien: tuple[str, ...] | None = None,
+    verzeichnisse: tuple[str, ...] | None = None,
+) -> dict[str, str]:
+    """Liefert die aktuelle Dateibindung der CODE_PFADE-UTC-Dateien."""
+    pfade = set(dateien if dateien is not None else CODE_PFADE_UTC_DATEIEN)
+    for ordner_name in (
+        verzeichnisse if verzeichnisse is not None else CODE_PFADE_UTC_VERZEICHNISSE
+    ):
+        basis = WURZEL / ordner_name
+        if not basis.is_dir():
+            raise SystemExit(f"Codebasis-Ordner fehlt: {basis}")
+        for pfad in basis.rglob("*"):
+            if not pfad.is_file() or "__pycache__" in pfad.parts:
+                continue
+            if pfad.suffix in (".pyc", ".pyo"):
+                continue
+            pfade.add(pfad.relative_to(WURZEL).as_posix())
+    ergebnis: dict[str, str] = {}
+    for rel in sorted(pfade):
+        ergebnis[rel] = text_sha256_lf(WURZEL / rel)
+    return ergebnis
+
+
+def pruefe_codebasis_dateien(
+    codebasis: Any,
+    dateien: tuple[str, ...] | None = None,
+    verzeichnisse: tuple[str, ...] | None = None,
+) -> str:
+    """Prüft die im UTC-Manifest gebundene Codebasis per Datei-SHA-256."""
+    if not isinstance(codebasis, dict):
+        raise SystemExit("Manifest: codebasis fehlt")
+    manifest_dateien = codebasis.get("dateien")
+    if not isinstance(manifest_dateien, dict) or not manifest_dateien:
+        raise SystemExit("Manifest: codebasis.dateien fehlt oder ist leer")
+    for pfad, sha in manifest_dateien.items():
+        segmente = pfad.split("/") if isinstance(pfad, str) else []
+        if (
+            not isinstance(pfad, str) or not pfad
+            or pfad.startswith("/") or "\\" in pfad or ":" in pfad
+            or any(teil in ("", ".", "..") for teil in segmente)
+        ):
+            raise SystemExit(f"Manifest: ungültiger Codebasis-Pfad: {pfad!r}")
+        if not isinstance(sha, str) or len(sha) != 64:
+            raise SystemExit(f"Manifest: ungültiger Codebasis-Hash: {pfad}")
+    ist = codebasis_aktuell(dateien=dateien, verzeichnisse=verzeichnisse)
+    pflicht = set(dateien if dateien is not None else CODE_PFADE_UTC_DATEIEN)
+    fehlende_pflicht = sorted(pflicht - set(manifest_dateien))
+    if fehlende_pflicht:
+        raise SystemExit(
+            "Codebasis weicht vom Manifest ab: Pflichtdatei fehlt im Manifest: "
+            + ", ".join(fehlende_pflicht[:5])
+        )
+    ungebunden = sorted((set(ist) - set(manifest_dateien)) - pflicht)
+    if ungebunden:
+        raise SystemExit(
+            "Codebasis enthält ungebundene Änderungen oder neue Dateien unter "
+            "orakel/, config.toml oder den Prüfskripten: "
+            + ", ".join(ungebunden[:5])
+        )
+    fehlend = sorted(set(manifest_dateien) - set(ist))
+    if fehlend:
+        raise SystemExit(
+            "Codebasis weicht vom Manifest ab: Datei fehlt: "
+            + ", ".join(fehlend[:5])
+        )
+    geaendert = sorted(
+        pfad for pfad, soll in manifest_dateien.items() if ist.get(pfad) != soll
+    )
+    if geaendert:
+        raise SystemExit(
+            "Code unter orakel/, config.toml oder den Prüfskripten weicht "
+            "von der Manifest-Codebasis ab: " + ", ".join(geaendert[:5])
+        )
+    kopf = _git("rev-parse", "HEAD")
+    return kopf.stdout.strip() if kopf.returncode == 0 else ""
+
+
+def _pruefe_qualitaet_utc(
+    qualitaet: dict[str, Any], manifest: dict[str, Any], version: dv.Datenversion,
+    anzahl: int,
+) -> None:
+    if qualitaet.get("schema") != dv.QUALITAET_SCHEMA:
+        raise SystemExit("Qualitätsbericht: unerwartetes Schema")
+    if qualitaet.get("datenversion") != "utc":
+        raise SystemExit("Qualitätsbericht: Datenversion ist nicht utc")
+    if _manifest_wert(manifest, "qualitaet_a", "freigegeben") is not True:
+        raise SystemExit("Manifest: Qualitätsbericht ist nicht als freigegeben gebunden")
+    z = qualitaet.get("zusammenfassung")
+    if not isinstance(z, dict):
+        raise SystemExit("Qualitätsbericht: Zusammenfassung fehlt")
+    if (
+        z.get("kandidaten") != anzahl
+        or z.get("geprueft") != anzahl
+        or z.get("bestanden") != anzahl
+        or z.get("fehlerhaft") != 0
+        or z.get("freigegeben") is not True
+        or z.get("invarianten_bestanden") is not True
+    ):
+        raise SystemExit(
+            "Qualitätsbericht passt nicht zur Kandidatenzahl oder ist nicht bestanden"
+        )
+    bindung = qualitaet.get("bindung")
+    if not isinstance(bindung, dict):
+        raise SystemExit("Qualitätsbericht: Bindung fehlt")
+    soll = {
+        "manifest_sha256": version.manifest_sha256,
+        "ziel_sha256_gesamt": version.ziel_sha256_gesamt,
+        "quelle_sha256_gesamt": version.quelle_sha256_gesamt,
+        "kandidaten_sha256": version.kandidaten_sha256,
+        "kandidaten_datei_sha256": version.kandidaten_datei_sha256,
+    }
+    for feld, wert in soll.items():
+        if bindung.get(feld) != wert:
+            raise SystemExit(f"Qualitätsbindung weicht ab: {feld}")
+
+
 def _pruefe_qualitaet(
     qualitaet: dict[str, Any], manifest: dict[str, Any], anzahl: int,
     hashes: dict[str, Any],
@@ -274,9 +412,74 @@ def _pruefe_qualitaet(
 def lade_kontext(
     *, manifest_pfad: Path, config_pfad: Path, universum_pfad: Path,
     kandidaten_pfad: Path, qualitaet_pfad: Path,
+    daten_ordner: Path | None = None, klasse: str | None = None,
 ) -> Laufkontext:
     """Prüft Manifest, Konfiguration, Artefakte und Strategien vor dem Lauf."""
     manifest, manifest_sha = lade_manifest(manifest_pfad)
+    utc_block = manifest.get("datenversion")
+    utc_modus = isinstance(utc_block, dict)
+    version_utc: dv.Datenversion | None = None
+    if utc_modus:
+        if utc_block.get("version") != "utc":
+            raise SystemExit("Manifest: datenversion.version ist nicht utc")
+        try:
+            version_utc = dv.lade_datenversion()
+        except SystemExit as fehler:
+            raise SystemExit(f"UTC-Datenversion nicht verwendbar: {fehler}") from fehler
+        soll = {
+            "manifest_sha256": version_utc.manifest_sha256,
+            "ziel_sha256_gesamt": version_utc.ziel_sha256_gesamt,
+            "quelle_sha256_gesamt": version_utc.quelle_sha256_gesamt,
+            "kandidaten_sha256": version_utc.kandidaten_sha256,
+            "kandidaten_datei_sha256": version_utc.kandidaten_datei_sha256,
+            "qualitaet_sha256": version_utc.qualitaet_sha256,
+        }
+        for feld, wert in soll.items():
+            if utc_block.get(feld) != wert:
+                raise SystemExit(
+                    f"Manifest: datenversion.{feld} weicht vom gebundenen Profil ab"
+                )
+        for feld, wert in (
+            ("o_pre_status", version_utc.o_pre_status),
+            ("o_pre_utc_sensitiv", version_utc.o_pre_utc_sensitiv),
+            ("zeitzone", version_utc.zeitzone),
+        ):
+            if utc_block.get(feld) is not None and utc_block.get(feld) != wert:
+                raise SystemExit(
+                    f"Manifest: datenversion.{feld} weicht vom gebundenen Profil ab"
+                )
+        daten_rel = utc_block.get("daten_ordner")
+        if not isinstance(daten_rel, str) or not daten_rel:
+            raise SystemExit("Manifest: datenversion.daten_ordner fehlt")
+        daten_manifest = Path(daten_rel)
+        if not daten_manifest.is_absolute():
+            daten_manifest = WURZEL / daten_manifest
+        if daten_manifest.resolve() != version_utc.daten_ordner.resolve():
+            raise SystemExit(
+                "Manifest: datenversion.daten_ordner weicht vom gebundenen Profil ab"
+            )
+        if utc_block.get("klasse") is not None and (
+            utc_block.get("klasse") != version_utc.klasse
+        ):
+            raise SystemExit("Manifest: datenversion.klasse weicht vom Profil ab")
+        if daten_ordner is not None and Path(daten_ordner).expanduser().resolve() != (
+            version_utc.daten_ordner.resolve()
+        ):
+            raise SystemExit(
+                "Datenordner passt nicht zur gebundenen UTC-Datenversion"
+            )
+        if klasse is not None and klasse != version_utc.klasse:
+            raise SystemExit("Klasse passt nicht zur gebundenen UTC-Datenversion")
+        if "qualitaet_datei_sha256" in utc_block and utc_block[
+            "qualitaet_datei_sha256"
+        ] != datei_hash(version_utc.qualitaet_pfad):
+            raise SystemExit(
+                "Manifest: datenversion.qualitaet_datei_sha256 weicht ab"
+            )
+        if "profil_sha256" in utc_block and utc_block[
+            "profil_sha256"
+        ] != datei_hash(version_utc.profil_pfad):
+            raise SystemExit("Manifest: datenversion.profil_sha256 weicht ab")
     if _manifest_wert(manifest, "versiegelung", "seite_b_geoeffnet") is not False:
         raise SystemExit("Manifest: Seite B ist nicht als ungeöffnet gebunden")
     if _manifest_wert(manifest, "holdout", "seite_b_versiegelt") is not True:
@@ -400,7 +603,40 @@ def lade_kontext(
             eintrag["datei_sha256"]
         ) != 64:
             raise SystemExit("Eingefrorener Eintrag ohne gültigen Dateidigest")
-    _pruefe_qualitaet(qualitaet, manifest, anzahl, hashes)
+    if utc_modus:
+        if version_utc is None:
+            raise SystemExit("UTC-Datenversion nicht geladen")
+        if hashes.get("kandidaten_a_sha256") != version_utc.kandidaten_sha256:
+            raise SystemExit("Kandidaten-Hash weicht vom gebundenen Profil ab")
+        if datei_hash(kandidaten_pfad) != version_utc.kandidaten_datei_sha256:
+            raise SystemExit(
+                "Kandidatenliste passt nicht zur gebundenen UTC-Datenversion"
+            )
+        if datei_hash(qualitaet_pfad) != version_utc.qualitaet_sha256:
+            raise SystemExit(
+                "Qualitätsbericht passt nicht zur gebundenen UTC-Datenversion"
+            )
+        if set(symbole_a) != set(version_utc.symbole):
+            raise SystemExit(
+                "Kandidatenliste deckt nicht die gebundene Seite A der "
+                "UTC-Datenversion"
+            )
+        for symbol in symbole_a:
+            if str(auswahl[symbol].get("datei_sha256")) != str(
+                version_utc.eintraege[symbol]["ziel_sha256"]
+            ):
+                raise SystemExit(
+                    f"Dateidigest weicht vom Umrechnungsmanifest ab: {symbol}"
+                )
+        _pruefe_qualitaet_utc(qualitaet, manifest, version_utc, anzahl)
+        try:
+            dv.pruefe_qualitaetsbericht(version_utc)
+        except SystemExit as fehler:
+            raise SystemExit(
+                f"UTC-Qualitätsbericht nicht verwendbar: {fehler}"
+            ) from fehler
+    else:
+        _pruefe_qualitaet(qualitaet, manifest, anzahl, hashes)
 
     raster = strategien(cfg)
     manifest_liste = _manifest_wert(manifest, "strategien", "liste")
@@ -430,8 +666,15 @@ def lade_kontext(
     ):
         raise SystemExit("Gesamtzahl der Rasterkombinationen weicht vom Manifest ab")
 
-    commit = _manifest_wert(manifest, "commit", "sha")
-    head = pruefe_codebasis(commit)
+    codebasis = manifest.get("codebasis")
+    if isinstance(codebasis, dict):
+        commit = str((manifest.get("commit") or {}).get("sha", ""))
+        head = pruefe_codebasis_dateien(codebasis)
+    elif utc_modus:
+        raise SystemExit("Manifest: codebasis fehlt im UTC-Laufmanifest")
+    else:
+        commit = _manifest_wert(manifest, "commit", "sha")
+        head = pruefe_codebasis(commit)
     werkzeug_pfad = Path(__file__).resolve()
     try:
         werkzeug_rel = werkzeug_pfad.relative_to(WURZEL).as_posix()
@@ -471,6 +714,26 @@ def lade_kontext(
         "raster_sha256": raster_sha,
         "werkzeug": {"datei": werkzeug_rel, "sha256": werkzeug_sha},
     }
+    if utc_modus and version_utc is not None:
+        binding["datenversion"] = {
+            "version": "utc",
+            "profil": version_utc.profil_pfad.as_posix(),
+            "profil_sha256": datei_hash(version_utc.profil_pfad),
+            "manifest": version_utc.manifest_pfad.as_posix(),
+            "manifest_sha256": version_utc.manifest_sha256,
+            "ziel_sha256_gesamt": version_utc.ziel_sha256_gesamt,
+            "quelle_sha256_gesamt": version_utc.quelle_sha256_gesamt,
+            "kandidaten_datei_sha256": version_utc.kandidaten_datei_sha256,
+            "qualitaet_pfad": version_utc.qualitaet_pfad.as_posix(),
+            "qualitaet_sha256": version_utc.qualitaet_sha256,
+            "o_pre_status": version_utc.o_pre_status,
+            "o_pre_utc_sensitiv": version_utc.o_pre_utc_sensitiv,
+        }
+    if isinstance(codebasis, dict):
+        binding["codebasis"] = {
+            "dateien": len(codebasis.get("dateien", {})),
+            "sha256": _bindung_hash(codebasis),
+        }
     return Laufkontext(
         cfg=cfg,
         grenzen=RisikoGrenzen.aus_config(cfg),
@@ -482,6 +745,8 @@ def lade_kontext(
         stichtag=stichtag,
         holdout_beginn_utc=beginn,
         binding=binding,
+        datenversion="utc" if utc_modus else "alt",
+        datei_suffix="-utc" if utc_modus else "",
     )
 
 
@@ -834,6 +1099,7 @@ def fuehre_probelauf_aus(
     bericht: dict[str, Any] = {
         "schema": SCHEMA_PROBELAUF,
         "phase": "entwicklung",
+        "datenversion": kontext.datenversion,
         "probelauf": True,
         "vollstaendig": False,
         "gueltige_paarliste": False,
@@ -849,7 +1115,7 @@ def fuehre_probelauf_aus(
         "paare_vorschau": paare,
         "eintraege": eintraege,
     }
-    ziel = ausgabe / "probelauf-A.json"
+    ziel = ausgabe / f"probelauf-A{kontext.datei_suffix}.json"
     _schreibe_json(ziel, bericht)
     return bericht, ziel
 
@@ -859,14 +1125,14 @@ def fuehre_voll_lauf_aus(
 ) -> tuple[dict[str, Any], dict[str, Any], Path, Path]:
     """Rechnet alle A-Symbole mit allen H1-Strategien bis zur Holdout-Grenze."""
     ausgabe.mkdir(parents=True, exist_ok=True)
-    paare_pfad = ausgabe / "paare-A.json"
+    paare_pfad = ausgabe / f"paare-A{kontext.datei_suffix}.json"
     if paare_pfad.exists():
         raise SystemExit(
             f"{paare_pfad} existiert bereits; der eingefrorene A-Lauf wird nicht "
             "überschrieben"
         )
     pruefe_alle_dateidigests(kontext, daten_ordner, klasse)
-    journal_pfad = ausgabe / "lauf-A.journal.jsonl"
+    journal_pfad = ausgabe / f"lauf-A{kontext.datei_suffix}.journal.jsonl"
     kopf = {
         "schema": SCHEMA_JOURNAL,
         "bindung_sha256": _bindung_hash(kontext.binding),
@@ -931,12 +1197,15 @@ def fuehre_voll_lauf_aus(
     paare_bericht: dict[str, Any] = {
         "schema": SCHEMA_PAARE,
         "phase": "entwicklung",
+        "datenversion": kontext.datenversion,
         "stand": _stand(),
         "status": "kandidaten" if paare else "keine_kandidaten",
         "bindung": kontext.binding,
         "holdout": _holdout_block(kontext),
         "regel_null_kandidaten": {
-            "bedingung": "Die gültige Kandidatenliste paare-A.json enthält null Paare.",
+            "bedingung": (
+                f"Die gültige Kandidatenliste {paare_pfad.name} enthält null Paare."
+            ),
             "folge": (
                 "Seite B wird nicht geöffnet. Stufe 1 endet mit dem Bericht "
                 "«keine Kandidaten»."
@@ -956,6 +1225,7 @@ def fuehre_voll_lauf_aus(
     lauf_bericht: dict[str, Any] = {
         "schema": SCHEMA_LAUF,
         "phase": "entwicklung",
+        "datenversion": kontext.datenversion,
         "stand": _stand(),
         "vollstaendig": True,
         "bindung": kontext.binding,
@@ -968,13 +1238,13 @@ def fuehre_voll_lauf_aus(
         },
         "zusammenfassung": fasse_zusammen(eintraege, list(kontext.strategien)),
         "paarliste": {
-            "datei": "paare-A.json",
+            "datei": paare_pfad.name,
             "anzahl": len(paare),
             "paare_sha256": p_hash,
         },
         "eintraege": eintraege,
     }
-    lauf_pfad = ausgabe / "lauf-A.json"
+    lauf_pfad = ausgabe / f"lauf-A{kontext.datei_suffix}.json"
     # Erst den Detailbericht schreiben, dann die versiegelte Paarliste.
     _schreibe_json(lauf_pfad, lauf_bericht)
     _schreibe_json(paare_pfad, paare_bericht)
@@ -984,17 +1254,28 @@ def fuehre_voll_lauf_aus(
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--daten", default="daten/stufe1/prepared/h1")
+    parser.add_argument("--daten", default=dv.standard_daten_ordner_text())
     parser.add_argument("--klasse", default="Nasdaq")
-    parser.add_argument("--universum", default="artifacts/stufe1-pruefung/universum.json")
-    parser.add_argument("--kandidaten", default="artifacts/stufe1-pruefung/kandidaten-A.json")
-    parser.add_argument("--qualitaet", default="artifacts/stufe1-pruefung/qualitaet-A.json")
-    parser.add_argument("--manifest", default="artifacts/stufe1-pruefung/run-manifest-A.json")
+    parser.add_argument(
+        "--universum", default="artifacts/stufe1-pruefung/universum-A-utc.json"
+    )
+    parser.add_argument(
+        "--kandidaten", default="artifacts/stufe1-pruefung/kandidaten-A-utc.json"
+    )
+    parser.add_argument(
+        "--qualitaet", default="artifacts/stufe1-pruefung/qualitaet-A-utc.json"
+    )
+    parser.add_argument(
+        "--manifest", default="artifacts/stufe1-pruefung/run-manifest-A-utc.json"
+    )
     parser.add_argument("--config", default="config.toml")
     parser.add_argument("--ausgabe", default=None)
     parser.add_argument(
         "--probelauf", action="store_true",
-        help="Kleiner Probelauf: nur --symbol und --strategie, schreibt nur probelauf-A.json",
+        help=(
+            "Kleiner Probelauf: nur --symbol und --strategie, schreibt nur "
+            "probelauf-A.json beziehungsweise probelauf-A-utc.json"
+        ),
     )
     parser.add_argument(
         "--symbol", nargs="+", default=None,
@@ -1017,7 +1298,8 @@ def main(argv: list[str] | None = None) -> int:
         if args.symbol or args.strategie:
             raise SystemExit(
                 "--symbol und --strategie sind nur mit --probelauf erlaubt; "
-                "paare-A.json entsteht nur aus dem vollständigen A-Lauf"
+                "paare-A.json beziehungsweise paare-A-utc.json entsteht nur aus "
+                "dem vollständigen A-Lauf"
             )
         ausgabe = Path(args.ausgabe) if args.ausgabe else Path("artifacts/stufe1-pruefung")
 
@@ -1031,6 +1313,8 @@ def main(argv: list[str] | None = None) -> int:
         universum_pfad=Path(args.universum),
         kandidaten_pfad=Path(args.kandidaten),
         qualitaet_pfad=Path(args.qualitaet),
+        daten_ordner=daten_ordner,
+        klasse=args.klasse,
     )
     if args.probelauf:
         symbole = sorted(set(args.symbol))
@@ -1055,8 +1339,8 @@ def main(argv: list[str] | None = None) -> int:
             f"{z['kandidaten']} · abgelehnt {z['abgelehnt']}"
         )
         print(
-            f"Geschrieben: {ziel}. paare-A.json wurde nicht geschrieben; "
-            "Seite B und der Holdout blieben versiegelt."
+            f"Geschrieben: {ziel}. paare-A{kontext.datei_suffix}.json wurde "
+            "nicht geschrieben; Seite B und der Holdout blieben versiegelt."
         )
         return 0
 

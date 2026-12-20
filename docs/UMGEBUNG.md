@@ -1,6 +1,6 @@
 # Umgebungsvariablen
 
-**Stand:** 17. Dezember 2026. Diese Tabelle sammelt die Variablen, die der
+**Stand:** 19. Dezember 2026. Diese Tabelle sammelt die Variablen, die der
 Code, der Container und die Betriebsdateien lesen. `scripts/pruefe_doku_drift.py`
 prüft, dass jede im Code verwendete `ORAKEL_*`-Variable hier dokumentiert ist
 und dass die Dokumentation keine erfundene Variable nennt.
@@ -23,6 +23,7 @@ und dass die Dokumentation keine erfundene Variable nennt.
 | `ORAKEL_HEALTH_URL` | Health-Endpunkt für den Watchdog. |
 | `ORAKEL_PING_URL` | Ziel für den Lebenszeichen-Ping im Nachtbetrieb. |
 | `ORAKEL_SEED_DB` | Pfad der Seed-Datenbank für Container und Seed-Skript. |
+| `ORAKEL_STUFE1_DATENVERSION_PROFIL` | Pfad zum getrennten Stufe-1-Datenversionsprofil; ohne Wert gilt `config/stufe1-utc.toml`. Gelesen von `scripts/stufe1_datenversion.py`. |
 | `ORAKEL_TAKT` | `1` aktiviert den Paper-Takt im Dienst; `serve --takt` setzt ihn ebenfalls. |
 | `ORAKEL_TRANSPORT_AKTIV` | `1` aktiviert den HTTPS-Transport `/api/daten/import`. |
 | `ORAKEL_TRANSPORT_KEY_ID` | Erwartete `X-Orakel-Key-Id` des Transport-Clients. |

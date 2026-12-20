@@ -175,6 +175,7 @@ def umgebung(tmp_path: Path) -> dict[str, Any]:
         "schema": "stufe1-run-manifest.v1",
         "status": "vorab_versiegelt",
         "commit": {"sha": _git_head()},
+        "codebasis": {"dateien": lauf.codebasis_aktuell()},
         "plan": {
             "datei": "docs/STRATEGIENSATZ-STUFE1-PRUEFPLAN.md",
             "text_sha256_lf": lauf.text_sha256_lf(
@@ -628,6 +629,44 @@ def test_manipulierte_oder_fehlende_werkzeugbindung_wird_abgelehnt(umgebung) -> 
         lauf.main(argumente)
 
     assert not (umgebung["ausgabe"] / "probelauf-A.json").exists()
+
+
+def test_codebasis_dateien_erkennt_aenderung_und_neue_datei(
+    tmp_path: Path, monkeypatch,
+) -> None:
+    repo = tmp_path / "repo"
+    (repo / "orakel").mkdir(parents=True)
+    (repo / "orakel" / "x.py").write_text("x = 1\n", encoding="utf-8")
+    (repo / "config.toml").write_text("a = 1\n", encoding="utf-8")
+    monkeypatch.setattr(lauf, "WURZEL", repo)
+    dateien = ("config.toml",)
+    verzeichnisse = ("orakel",)
+    basis = {"dateien": lauf.codebasis_aktuell(
+        dateien=dateien, verzeichnisse=verzeichnisse,
+    )}
+    assert set(basis["dateien"]) == {"config.toml", "orakel/x.py"}
+    lauf.pruefe_codebasis_dateien(
+        basis, dateien=dateien, verzeichnisse=verzeichnisse,
+    )
+
+    (repo / "orakel" / "x.py").write_text("x = 2\n", encoding="utf-8")
+    with pytest.raises(SystemExit, match="Codebasis"):
+        lauf.pruefe_codebasis_dateien(
+            basis, dateien=dateien, verzeichnisse=verzeichnisse,
+        )
+    (repo / "orakel" / "x.py").write_text("x = 1\n", encoding="utf-8")
+    (repo / "orakel" / "neu.py").write_text("y = 1\n", encoding="utf-8")
+    with pytest.raises(SystemExit, match="ungebundene"):
+        lauf.pruefe_codebasis_dateien(
+            basis, dateien=dateien, verzeichnisse=verzeichnisse,
+        )
+    (repo / "orakel" / "neu.py").unlink()
+    unvollstaendig = {"dateien": dict(basis["dateien"])}
+    del unvollstaendig["dateien"]["config.toml"]
+    with pytest.raises(SystemExit, match="Pflichtdatei fehlt"):
+        lauf.pruefe_codebasis_dateien(
+            unvollstaendig, dateien=dateien, verzeichnisse=verzeichnisse,
+        )
 
 
 def test_stream_lader_stoppt_vor_holdout_preisen(tmp_path: Path) -> None:

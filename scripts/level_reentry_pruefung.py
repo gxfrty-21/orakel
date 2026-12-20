@@ -1,10 +1,12 @@
 """Prüft den Kandidaten ``level_reentry`` mit echten H1-Kerzen am Richter.
 
-Der Lauf liest aufbereitete Stufe-1-Dateien (``prepared/h1``), baut die
-Konfiguration für H1 und ruft dieselben Funktionen wie der Strategie-Bericht
-auf: Walk-Forward, versiegelter Holdout, Robustheit, Zufallsvergleich und den
+Der Lauf liest standardmässig die manifestgebundene UTC-Datenversion
+(``prepared/h1-utc`` aus ``config/stufe1-utc.toml``), baut die Konfiguration
+für H1 und ruft dieselben Funktionen wie der Strategie-Bericht auf:
+Walk-Forward, versiegelter Holdout, Robustheit, Zufallsvergleich und den
 Kostentest mit 1×, 2×, 4× und 8× Kosten. Die Richter-Regeln, Schwellen und das
-Parameterraster werden nicht verändert.
+Parameterraster werden nicht verändert. Explizite alte Pfade ohne Manifest
+bleiben für den eingefrorenen Altbestand lesbar.
 
 Der Bericht landet als JSON und Markdown im Ausgabeordner. Das Skript committet
 nichts und ändert keine Datenbank des Projekts: Die Holdout-Öffnungen werden in
@@ -26,6 +28,10 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
+if str(ROOT / "scripts") not in sys.path:
+    sys.path.insert(0, str(ROOT / "scripts"))
+
+import stufe1_datenversion as dv  # noqa: E402
 
 from orakel.config import Config, RisikoGrenzen, load_config
 from orakel.evidenz import fingerabdruck_aus_df
@@ -85,20 +91,19 @@ def h1_config(
         ziel.unlink(missing_ok=True)
 
 
-def finde_datei(ordner: Path, symbol: str) -> Path:
-    treffer = sorted(ordner.rglob(f"{symbol}.csv.gz"))
+def _finde_datei_alt(ordner: Path, symbol: str) -> Path:
+    treffer = sorted(Path(ordner).rglob(f"{symbol}.csv.gz"))
     if not treffer:
         raise SystemExit(f"Keine H1-Datei für {symbol} unter {ordner}")
     return treffer[0]
 
 
-def lade(df_pfad: Path) -> pd.DataFrame:
-    """Lädt H1-Kerzen und behält den Spread.
+def finde_datei(ordner: Path, symbol: str) -> Path:
+    """Findet eine Seite-A-Datei gebunden; alte Ordner ohne Manifest bleiben lesbar."""
+    return dv.finde_datei_mit_fallback(Path(ordner), symbol, _finde_datei_alt)
 
-    Der Loader wird auch vom H1-Strategiensatz genutzt; dort braucht
-    ``hvn_absorption`` die Spread-Spalte. Ohne Spread bleiben die übrigen
-    Strategien unverändert.
-    """
+
+def _lade_alt(df_pfad: Path) -> pd.DataFrame:
     df = pd.read_csv(df_pfad)
     df = df.rename(columns={"tick_volume": "volume"})
     df["ts"] = pd.to_datetime(df["ts"], utc=True)
@@ -109,6 +114,17 @@ def lade(df_pfad: Path) -> pd.DataFrame:
     df = df[spalten]
     df = df.dropna().drop_duplicates(subset="ts", keep="last")
     return df.sort_values("ts").reset_index(drop=True)
+
+
+def lade(df_pfad: Path) -> pd.DataFrame:
+    """Lädt H1-Kerzen und behält den Spread.
+
+    Die manifestgebundene UTC-Datei wird über den zentralen Loader vollständig
+    geprüft. Der Loader wird auch vom H1-Strategiensatz genutzt; dort braucht
+    ``hvn_absorption`` die Spread-Spalte. Ohne Spread bleiben die übrigen
+    Strategien unverändert. Alte Pfade ohne Manifest nutzen den bisherigen Weg.
+    """
+    return dv.lade_mit_fallback(Path(df_pfad), _lade_alt, mit_spread=True)
 
 
 def kennzahlen_teil(k: dict[str, Any]) -> dict[str, Any]:
@@ -284,17 +300,45 @@ def rendere_markdown(bericht: dict[str, Any]) -> str:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", default="config.toml")
-    parser.add_argument("--daten", default="daten/stufe1/prepared/h1")
-    parser.add_argument("--symbol", nargs="*", default=SYMBOLE)
-    parser.add_argument("--ausgabe", default="artifacts/level-reentry")
+    parser.add_argument(
+        "--daten", default=None,
+        help="Standard: gebundener UTC-Datenordner aus config/stufe1-utc.toml",
+    )
+    parser.add_argument(
+        "--symbol", nargs="*", default=None,
+        help="Symbole aus Seite A; Standard im UTC-Betrieb: erforderlich",
+    )
+    parser.add_argument("--ausgabe", default="artifacts/level-reentry-utc")
     args = parser.parse_args()
+
+    standard_modus = args.daten is None
+    if standard_modus:
+        ordner = Path(dv.standard_daten_ordner_text())
+        if not ordner.is_absolute():
+            ordner = ROOT / ordner
+    else:
+        ordner = Path(args.daten)
+    gebunden = (ordner / dv.MANIFEST_NAME).is_file()
+    if standard_modus and not gebunden:
+        raise SystemExit(
+            "Gebundenes UTC-Umrechnungsmanifest fehlt im Standardordner: "
+            f"{ordner / dv.MANIFEST_NAME}; der Altmodus braucht einen "
+            "ausdrücklichen alten --daten-Pfad"
+        )
+    if args.symbol is None:
+        if gebunden:
+            raise SystemExit(
+                "--symbol braucht mindestens ein Symbol aus Seite A der "
+                "gebundenen UTC-Datenversion; die alten Standardsymbole sind "
+                "nicht Teil dieser Seite A"
+            )
+        args.symbol = list(SYMBOLE)
 
     cfg = h1_config(args.config)
     if "level_reentry" not in strategien(cfg):
         raise SystemExit("Strategie level_reentry ist im H1-Raster nicht registriert")
     strategie = strategien(cfg)["level_reentry"]
     grenzen = RisikoGrenzen.aus_config(cfg)
-    ordner = Path(args.daten)
     mindestens = int(cfg["daten"]["min_kerzen"])
 
     daten = {symbol: lade(finde_datei(ordner, symbol)) for symbol in args.symbol}
@@ -342,6 +386,7 @@ def main() -> int:
         "strategie": strategie.name,
         "beschreibung": strategie.beschreibung,
         "zeitrahmen": "H1",
+        "datenversion": "utc" if gebunden else "alt",
         "stand": jetzt(),
         "datenquelle": f"{ordner} (Stufe-1-Aufbereitung, echte H1-Kerzen)",
         "parameter_raster": list(strategie.grid),
