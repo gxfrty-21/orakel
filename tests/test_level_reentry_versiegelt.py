@@ -3,7 +3,7 @@
 Der Integrationstest schreibt ausschliesslich in ein temporäres Verzeichnis.
 Er prüft, dass der Lauf den Holdout versiegelt, die feste Stufe-1-Grenze
 2023-12-31 bindet und weder Bericht noch config.toml oder Bestandsartefakte
-verändert.
+verändert. Ohne lokale Bestandsdaten oder Artefakte wird er sauber übersprungen.
 """
 
 from __future__ import annotations
@@ -90,6 +90,13 @@ def _sha(pfad: Path) -> str:
     return hashlib.sha256(pfad.read_bytes()).hexdigest()
 
 
+def _fehlende_bestandspfade() -> list[str]:
+    return [
+        rel for rel in (*BESTAND, BERICHT_JSON, BERICHT_MD)
+        if not (ROOT / rel).is_file()
+    ]
+
+
 def _pruefe_bestand() -> None:
     for rel, soll in BESTAND.items():
         pfad = ROOT / rel
@@ -100,10 +107,13 @@ def _pruefe_bestand() -> None:
 def test_versiegelter_lauf_auf_bc_schreibt_nur_tmp_und_schuetzt_bestand(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    fehlend = _fehlende_bestandspfade()
+    if fehlend:
+        auswahl = ", ".join(fehlend[:5])
+        rest = f" und {len(fehlend) - 5} weitere" if len(fehlend) > 5 else ""
+        pytest.skip(f"Lokale Bestandsdaten/Artefakte fehlen: {auswahl}{rest}")
     _pruefe_bestand()
     vorher = {rel: _sha(ROOT / rel) for rel in (BERICHT_JSON, BERICHT_MD)}
-    if not (ROOT / BERICHT_JSON).is_file() or not (ROOT / BERICHT_MD).is_file():
-        raise AssertionError("Level-Reentry-Bericht fehlt")
 
     # Aufrufebene: Holdout-Öffnung ist verboten, der Richter bekommt nur
     # Entwicklung plus leere Sentinel-Zeile und kein Holdout-Urteil.
@@ -111,8 +121,7 @@ def test_versiegelter_lauf_auf_bc_schreibt_nur_tmp_und_schuetzt_bestand(
         raise AssertionError("pruefe_holdout darf nicht aufgerufen werden")
 
     monkeypatch.setattr(judge, "pruefe_holdout", verboten)
-    if hasattr(lr, "pruefe_holdout"):
-        monkeypatch.setattr(lr, "pruefe_holdout", verboten)
+    monkeypatch.setattr(lr, "pruefe_holdout", verboten)
     original_bewerte = lrv.beurteile_walk_forward
     aufrufe: list[tuple[str, Any, Any, Any]] = []
 
@@ -311,11 +320,22 @@ def test_markdown_anpassungen_werfen_bei_veralteter_vorlage(
         lrv._markdown({"kandidaten": []})
 
 
-def test_datenordner_ohne_manifestbindung_bricht_ab() -> None:
+@pytest.mark.parametrize(
+    "binding",
+    [
+        {},
+        {"datenversion": {}},
+        {"datenversion": {"manifest": ""}},
+        {"datenversion": {"manifest": "umrechnungsmanifest-A.json"}},
+    ],
+)
+def test_datenordner_ohne_manifestbindung_bricht_ab(
+    binding: dict[str, Any],
+) -> None:
     with pytest.raises(
         SystemExit, match="Datenordner nicht aus der Manifestbindung ableitbar",
     ):
-        lrv._daten_ordner_rel(SimpleNamespace(binding={"datenversion": {}}))
+        lrv._daten_ordner_rel(SimpleNamespace(binding=binding))
 
 
 def test_main_schreibt_bei_markdownfehler_nichts(
@@ -360,18 +380,17 @@ def test_main_schreibt_bei_markdownfehler_nichts(
         },
     )
 
-    def markdown_kaputt(_bericht):
-        raise lrv.MarkdownAnpassungFehler("Testvorlage veraltet")
-
-    monkeypatch.setattr(lrv, "_markdown", markdown_kaputt)
+    monkeypatch.setattr(
+        lr,
+        "rendere_markdown",
+        lambda _bericht: "# Titel\n\nVorlage ohne erwartete Anker\n",
+    )
     ausgabe = tmp_path / "ausgabe"
     monkeypatch.setattr(sys, "argv", [
         "level_reentry_versiegelt.py",
         "--symbol", "BC",
         "--ausgabe", str(ausgabe),
     ])
-    with pytest.raises(lrv.MarkdownAnpassungFehler, match="Testvorlage veraltet"):
+    with pytest.raises(lrv.MarkdownAnpassungFehler, match="Hinweis vor Regeln"):
         lrv.main()
     assert not ausgabe.exists()
-    assert not (ausgabe / "level-reentry-pruefung.json").exists()
-    assert not (ausgabe / "level-reentry-pruefung.md").exists()

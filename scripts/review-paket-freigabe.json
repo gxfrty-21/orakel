@@ -1821,6 +1821,58 @@
     {
       "quelle": "tests/test_studienberichte.py",
       "ziel": "dateien/tests/test_studienberichte.py"
+    },
+    {
+      "quelle": "config/stufe1-utc.toml",
+      "ziel": "dateien/config/stufe1-utc.toml"
+    },
+    {
+      "quelle": "docs/LEVEL-REENTRY-SPEZIFIKATION.md",
+      "ziel": "dateien/docs/LEVEL-REENTRY-SPEZIFIKATION.md"
+    },
+    {
+      "quelle": "docs/STUFE1-A-UTC-LOADER.md",
+      "ziel": "dateien/docs/STUFE1-A-UTC-LOADER.md"
+    },
+    {
+      "quelle": "docs/STUFE1-A-UTC-UMRECHNUNG.md",
+      "ziel": "dateien/docs/STUFE1-A-UTC-UMRECHNUNG.md"
+    },
+    {
+      "quelle": "scripts/level_reentry_versiegelt.py",
+      "ziel": "dateien/scripts/level_reentry_versiegelt.py"
+    },
+    {
+      "quelle": "scripts/mt5_stufe1.py",
+      "ziel": "dateien/scripts/mt5_stufe1.py"
+    },
+    {
+      "quelle": "scripts/stufe1_datenversion.py",
+      "ziel": "dateien/scripts/stufe1_datenversion.py"
+    },
+    {
+      "quelle": "scripts/stufe1_laufmanifest_utc.py",
+      "ziel": "dateien/scripts/stufe1_laufmanifest_utc.py"
+    },
+    {
+      "quelle": "scripts/stufe1_qualitaet_utc.py",
+      "ziel": "dateien/scripts/stufe1_qualitaet_utc.py"
+    },
+    {
+      "quelle": "scripts/stufe1_umrechnung.py",
+      "ziel": "dateien/scripts/stufe1_umrechnung.py"
+    },
+    {
+      "quelle": "tests/test_level_reentry_versiegelt.py",
+      "ziel": "dateien/tests/test_level_reentry_versiegelt.py"
+    },
+    {
+      "quelle": "tests/test_stufe1_umrechnung.py",
+      "ziel": "dateien/tests/test_stufe1_umrechnung.py"
+    },
+    {
+      "quelle": "tests/test_stufe1_utc_loader.py",
+      "ziel": "dateien/tests/test_stufe1_utc_loader.py"
     }
   ],
   "dokumente": [

@@ -196,7 +196,9 @@ nicht geöffnet wurde.
   sie oder ist das Profil nicht ladbar, bricht der Lauf mit einer klaren
   Fehlermeldung ab (kein stiller Fallback auf eine leere Klasse). Der
   Datenordner wird aus der Manifestbindung abgeleitet; ist er dort nicht
-  ableitbar, bricht der Lauf ebenfalls ab. Die
+  ableitbar, bricht der Lauf ebenfalls ab. Die Ableitung erwartet den
+  Manifestpfad innerhalb des Repos; Pfade ausserhalb sind in der an diesen
+  Bericht gebundenen Werkzeugfassung nicht abgefangen. Die
   Markdown-Anpassungen prüfen jede erwartete Textstelle (genau ein Treffer
   beziehungsweise die erwartete Zahl bestandener Überschriften); fehlt eine
   Stelle oder ist sie mehrdeutig, bricht der Lauf mit
