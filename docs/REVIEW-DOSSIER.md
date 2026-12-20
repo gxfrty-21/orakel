@@ -1,6 +1,6 @@
 # Review-Dossier Orakel
 
-**Stand:** 18. Dezember 2026, Windows-Messstand lokal; der Linux-Wert kommt aus dem Coverage-Job der CI.
+**Stand:** 20. Dezember 2026, Windows-Messstand lokal; der Linux-Wert kommt aus dem Coverage-Job der CI.
 **Zweck:** Eine externe KI soll das Repository realistisch einschätzen und die
 schwächsten Bereiche identifizieren. Dieses Dossier liefert dafür Architektur,
 Randbedingungen, gemessene Zahlen, Dateipfade und konkrete Prüfaufträge.
@@ -432,6 +432,19 @@ belegte Kandidatenliste, keine feststehende Wahrheit. Prüfe sie gegen den Code.
 > stehen in Abschnitt 4.5. Die Linux-Coverage misst der Coverage-Job der CI
 > für diesen Branch mit 80,46 % (Lauf vom 18.12.2026 zu `08f4e9c`).
 
+> **Nachtrag 20.12.2026 (UTC und Level-Reentry):** Der Branch
+> `werkzeug/stufe1-utc-level-reentry` (PR #434) stellt die Stufe-1-Studien
+> auf die manifestgebundene UTC-Datenversion `h1-utc` um und versiegelt den
+> Level-Reentry-Bericht mit fester Holdout-Grenze `2023-12-31`. Der
+> vollständige A-UTC-Lauf ergänzt 758 Kandidaten (darunter 162 bestandene
+> `level_reentry`); der versiegelte Level-Reentry-Bericht umfasst 1.206
+> Symbole, 162 bestandene, 1.044 abgelehnte, 417 ohne Parameter und 82.398
+> Walk-Forward-Trades, mit 0 Abweichungen zu `lauf-A-utc.json`. Holdout und
+> Seite B blieben versiegelt. Die Messzahlen in Abschnitt 4 wurden am
+> 20.12.2026 nachgezogen; der Linux-Wert stammt aus dem Coverage-Job der CI.
+> Einzelheiten stehen in [STUFE1-A-UTC-LOADER.md](STUFE1-A-UTC-LOADER.md) und
+> [LEVEL-REENTRY-SPEZIFIKATION.md](LEVEL-REENTRY-SPEZIFIKATION.md).
+
 ## 0. Auftrag an die reviewende KI
 
 Lies zuerst dieses Dossier, dann die in Abschnitt 7 genannten Dateien. Bewerte
@@ -507,49 +520,51 @@ Details: [ARCHITEKTUR-KERN.md](ARCHITEKTUR-KERN.md).
 | Betriebssystem | Windows 11 (Build 10.0.26300), AMD64 |
 | Python | 3.12.10 im lokalen `.venv` |
 | CPUs | 14 |
-| Messzeitpunkt | 18.12.2026, Windows lokal; Linux aus dem Coverage-Job der CI |
-| Suite | 1.604 Tests, 505,89 s Wanduhrzeit (Lauf mit Coverage) |
+| Messzeitpunkt | 20.12.2026, Windows lokal; Linux aus dem Coverage-Job der CI |
+| Suite | 1.694 Tests, 633,85 s Wanduhrzeit (Lauf mit Coverage) |
 | Datenbank | SQLite, WAL, ein schreibender Prozess |
 
 Die Laufzeit ist maschinen- und cacheabhängig. Sie ist keine Zusage für CI
 oder Produktion.
 
-Der Linux/CI-Wert **80,46 %** in Abschnitt 4.1 stammt aus dem Coverage-Job
-der CI für den Branch `werkzeug/stufe1-a-lauf` (Commit `08f4e9c`, Lauf vom
-18.12.2026). Der Windows-Wert und die übrigen Messwerte stammen aus dem
-lokalen Lauf vom 18.12.2026. Diese Windows-Messung schloss die im Arbeitsbaum vorhandene,
-nicht versionierte Datei scripts/mt5_stufe1.py per Coverage-Konfiguration
-(`omit`) aus; sie gehört weder zum Branch noch zum Paket. In einem sauberen
-Checkout des Commits gelten die Befehle in Abschnitt 8 ohne diese Option.
+Der Linux/CI-Wert **77,15 %** in Abschnitt 4.1 stammt aus dem Coverage-Job
+der CI für den Branch `werkzeug/stufe1-utc-level-reentry` (PR #434, Lauf vom
+20.12.2026). Der Windows-Wert stammt aus der Windows-Messung der CI zum
+selben Stand; die übrigen Messwerte stammen aus demselben sauberen Checkout.
+Alle versionierten Dateien einschliesslich `scripts/mt5_stufe1.py` wurden
+gemessen; eine `omit`-Option war nicht nötig.
 
 ## 4. Gemessene Fakten
 
 Alle Werte wurden mit den Befehlen aus Abschnitt 8 erhoben. Der Windows-Wert
 stammt aus dem lokalen Lauf mit JUnit- und Coverage-Bericht, der Linux-Wert
 aus dem Coverage-Job der CI. Der Linux-Tabellenwert stammt aus dem
-Coverage-Job der CI für den Branch `werkzeug/stufe1-a-lauf` (Commit
-`08f4e9c`, Lauf vom 18.12.2026). Coverage zählt Statements, nicht
+Coverage-Job der CI für den Branch `werkzeug/stufe1-utc-level-reentry`
+(PR #434, Lauf vom 20.12.2026). Coverage zählt Statements, nicht
 Verhalten.
 
 ### 4.1 Tests und Coverage
 
 | Kennzahl | Wert |
 |---|---|
-| Tests | **1.604 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
-| Testdateien | 117 |
-| Statements gesamt (`orakel/` + `scripts/`) | 25.240 |
-| Coverage gesamt (Linux/CI) | **80,46 %** |
-| Coverage gesamt (Windows/lokal) | **80,51 %** |
+| Tests | **1.694 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
+| Testdateien | 120 |
+| Statements gesamt (`orakel/` + `scripts/`) | 28.360 |
+| Coverage gesamt (Linux/CI) | **77,15 %** |
+| Coverage gesamt (Windows/lokal) | **77,17 %** |
 | Coverage der vier Kernmodule zusammen | **93,97 %** |
 | CI-Untergrenze Kern | 85 % |
-| Skip-/Xfail-Marker in Tests | 0 |
+| Übersprungene Tests im CI (lokale Daten/Artefakte fehlen) | 6 |
 
-Der Windows-Wert (80,51 %) stammt aus dem lokalen Lauf mit JUnit- und
-Coverage-Bericht, der Linux-Wert aus dem Coverage-Job der CI. Er wurde für
-den Branch `werkzeug/stufe1-a-lauf` gemessen (Lauf `50374659664`, Commit
-`08f4e9c`, 18.12.2026). Die kleine Differenz ist
-plattformbedingt und selbst ein Prüfpunkt; geprüft wird der zur Laufzeit
-passende Wert.
+Der Windows-Wert (77,17 %) stammt aus dem lokalen Lauf mit JUnit- und
+Coverage-Bericht, der Linux-Wert aus dem Coverage-Job der CI. Beide wurden
+für den Branch `werkzeug/stufe1-utc-level-reentry` (PR #434) am 20.12.2026
+auf einem sauberen Checkout gemessen; der Windows-Wert kommt aus der
+Windows-Messung der CI. Dort werden sechs Integrationstests wegen fehlender
+lokaler Bestände übersprungen, deshalb zählt die Tabelle 1.694 bestandene
+Tests; lokal mit Daten und Artefakten laufen alle 1.700 Tests. Die kleine
+Differenz ist plattformbedingt und selbst ein Prüfpunkt; geprüft wird der zur
+Laufzeit passende Wert.
 Den Windows-Wert misst der Workflow `Windows-Messung` nach
 (wöchentlich und bei Änderungen an den Messdateien); dabei sind 0,1
 Prozentpunkte Abweichung erlaubt, weil der Runner einzelne Zeilen anders
@@ -569,28 +584,30 @@ Niedrige Coverage außerhalb des Kerns (nur Dateien ab 40 Statements):
 | Datei | Coverage | Statements | fehlende Zeilen |
 |---|---:|---:|---:|
 | `scripts/backoff_fehlerfall.py` | 0,0 % | 86 | 86 |
+| `scripts/mt5_stufe1.py` | 0,0 % | 575 | 575 |
 | `scripts/seed_trade_panel.py` | 0,0 % | 85 | 85 |
 | `scripts/seed_widerspruch.py` | 0,0 % | 53 | 53 |
-| `scripts/deckel_festparameter.py` | 30,9 % | 236 | 163 |
-| `scripts/strategiensatz_pruefung.py` | 42,9 % | 340 | 194 |
+| `scripts/stufe1_laufmanifest_utc.py` | 0,0 % | 131 | 131 |
+| `scripts/deckel_festparameter.py` | 31,5 % | 241 | 165 |
+| `scripts/strategiensatz_pruefung.py` | 43,8 % | 345 | 194 |
 | `scripts/messe_synthetisch.py` | 50,0 % | 274 | 137 |
 | `scripts/pruefe_doku.py` | 50,5 % | 390 | 193 |
 | `scripts/soak_abnahme.py` | 50,6 % | 261 | 129 |
-| `scripts/level_reentry_pruefung.py` | 53,5 % | 142 | 66 |
 | `orakel/watchdog.py` | 54,8 % | 93 | 42 |
+| `scripts/stufe1_umrechnung.py` | 57,1 % | 1033 | 443 |
 | `scripts/soak_probe.py` | 57,4 % | 68 | 29 |
 | `orakel/nexus/__main__.py` | 58,9 % | 180 | 74 |
-| `scripts/gewinner_belastbarkeit.py` | 59,8 % | 266 | 107 |
+| `scripts/gewinner_belastbarkeit.py` | 59,8 % | 276 | 111 |
+| `scripts/baue_review_paket.py` | 60,5 % | 777 | 307 |
 | `orakel/sekretariat.py` | 60,8 % | 457 | 179 |
-| `scripts/baue_review_paket.py` | 60,9 % | 777 | 304 |
+| `scripts/level_reentry_versiegelt.py` | 63,1 % | 306 | 113 |
 | `scripts/generiere_messzahlen.py` | 63,4 % | 476 | 174 |
-| `scripts/nexus_claim_baseline.py` | 67,2 % | 195 | 64 |
 | `orakel/web.py` | 71,3 % | 777 | 223 |
+| `scripts/stufe1_universum.py` | 71,9 % | 320 | 90 |
 | `orakel/__main__.py` | 73,2 % | 1197 | 321 |
-| `orakel/agents.py` | 74,3 % | 268 | 69 |
-| `orakel/company/handlers.py` | 74,6 % | 252 | 64 |
 | `scripts/soak_monitor.py` | 74,6 % | 276 | 70 |
-| `scripts/stufe1_a_lauf.py` | 80,1 % | 574 | 114 |
+| `scripts/stufe1_datenversion.py` | 76,4 % | 611 | 144 |
+| `scripts/stufe1_a_lauf.py` | 78,3 % | 706 | 153 |
 | `scripts/transport_client.py` | 80,3 % | 1075 | 212 |
 | `orakel/spider.py` | 80,7 % | 384 | 74 |
 
@@ -601,7 +618,7 @@ fehlenden Zeilen sind fünf Zeilen Abweichung erlaubt; mehr Unterschied zwischen
 Windows und Linux gab es am 13.12.2026 in keiner Datei (grösster Fall:
 `orakel/arbeiter_lock.py`, 18 zu 23).
 
-5 Dateien mit mindestens 40 Statements liegen unter 50 % Coverage.
+7 Dateien mit mindestens 40 Statements liegen unter 50 % Coverage.
 
 ### 4.2 Statische Prüfungen
 
@@ -609,7 +626,7 @@ Windows und Linux gab es am 13.12.2026 in keiner Datei (grösster Fall:
 |---|---|
 | `ruff check .` | **All checks passed** (Exit 0) |
 | `mypy` | **Success: no issues found in 8 source files** (Exit 0) |
-| Doku-Prüfung | **OK**: 55 Dateien inkl. diesem Dossier, 155 relative Links, 10 Ankerlinks, 399 Backtick-Pfade (lokal inkl. nicht versionierter Doku-Datei; versionierter Stand 393), 12 datierte Dokumente ohne Pfadprüfung, 0 Befunde |
+| Doku-Prüfung | **OK**: 58 Dateien inkl. diesem Dossier, 160 relative Links, 10 Ankerlinks, 460 Backtick-Pfade, 12 datierte Dokumente ohne Pfadprüfung, 0 Befunde |
 | Doku-Drift | **OK**: CLI, API-Routen, Umgebungsvariablen und Kopfzahlen stimmen überein |
 | `pip-audit` | **No known vulnerabilities found** (Exit 0) |
 | `git diff --check` | Exit 0 |
@@ -621,8 +638,8 @@ Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
   `holdout.py`, `evidenz_takt.py`, `experimente.py`) samt deren Kernimporten.
   Web, Company, Nexus, Scheduler und Skripte bleiben außen vor.
 - ruff nutzt eine **Schuldenliste**: 24 `per-file-ignores`-Einträge (19
-  Module in `orakel/`, 4 Soak-Skripte, `tests/**`) sowie 217
-  `noqa`-Kommentare (davon 20 im neuen Stufe-1-Werkzeug und seinen Tests).
+  Module in `orakel/`, 4 Soak-Skripte, `tests/**`) sowie 265
+  `noqa`-Kommentare.
   Neue blinde Fänge außerhalb der Liste lassen die CI scheitern; der
   Altbestand bleibt erlaubt.
 - Die Abhängigkeitsprüfung ist ein eigener, nicht blockierender CI-Job
@@ -633,14 +650,14 @@ Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
 
 | Kennzahl | Wert |
 |---|---|
-| Versionierte Dateien (Mess-Commit) | 461 |
-| Python-Dateien | 241 |
-| Python-Zeilen | 81.478 |
-| Testdateien | 117 |
+| Versionierte Dateien (Mess-Commit) | 474 |
+| Python-Dateien | 250 |
+| Python-Zeilen | 89.711 |
+| Testdateien | 120 |
 | JavaScript-Dateien (`.js`) / ES-Module (`.mjs`) | 26 / 16 |
 | CSS / HTML | 10 / 11 (von den 11 HTML-Dateien sind 10 Test-Fixtures unter `tests/fixtures/crawler_site/`; Anwendungscode ist nur `orakel/web/static/index.html`) |
 | SQL-Migrationen | 42 (21 hoch, 21 zurück) |
-| Markdown-Dateien (Mess-Commit) | 55 |
+| Markdown-Dateien (Mess-Commit) | 58 |
 
 Der pytest-Job vergleicht die Zeilen zu Python-, Test- und
 JavaScript-Dateien sowie Python-Zeilen und versionierten Dateien mit
@@ -652,18 +669,18 @@ Größte Python-Dateien:
 | Datei | Zeilen |
 |---|---:|
 | `orakel/kern/db.py` | 2.204 |
+| `scripts/stufe1_umrechnung.py` | 1.943 |
 | `orakel/__main__.py` | 1.907 |
 | `scripts/transport_client.py` | 1.516 |
 | `orakel/web.py` | 1.370 |
+| `scripts/stufe1_a_lauf.py` | 1.370 |
 | `scripts/baue_review_paket.py` | 1.323 |
 | `tests/test_data.py` | 1.218 |
-| `scripts/stufe1_a_lauf.py` | 1.086 |
-| `scripts/strategiensatz_pruefung.py` | 1.027 |
+| `scripts/stufe1_datenversion.py` | 1.040 |
+| `scripts/strategiensatz_pruefung.py` | 1.038 |
+| `tests/test_stufe1_utc_loader.py` | 1.013 |
 | `tests/test_schattenbuch.py` | 959 |
-| `orakel/company/learning.py` | 907 |
-| `orakel/betrieb.py` | 906 |
-| `tests/test_company.py` | 828 |
-| `scripts/pruefe_doku.py` | 803 |
+| `scripts/mt5_stufe1.py` | 932 |
 
 Die beiden Paketskripte haben 1.323 (`scripts/baue_review_paket.py`) und
 281 (`scripts/erzeuge_review_dokumente.py`) Zeilen, zusammen 1.604.
@@ -697,68 +714,61 @@ Längste Funktionen (nur `orakel/`):
   Dossier und PR #315 den Coverage-Bericht im CI; der letzte Check-Lauf steht
   im jeweiligen Pull Request.
 - Offene GitHub-Issues: **eines** (#432 „[Watchdog] Orakel-Takt steht“,
-  Stand 18.12.2026).
-- Der Python- und Teststand des Branch `werkzeug/stufe1-a-lauf` ist
-  `8670ba3`; PR #431 (Prüfplan aus `041163a`) ist gegen `main` offen, nicht
-  gemergt, mit `mergeStateStatus` CLEAN und 35 grünen Check-Runs (Stand
-  18.12.2026).
-- Die Tabellen in Abschnitt 4 messen den Python- und Teststand von
-  `8670ba3`: Der Windows-Wert stammt aus dem lokalen Lauf vom 18.12.2026;
-  der Linux-Wert stammt aus dem Coverage-Job der CI vom 18.12.2026 zum
-  Branch `werkzeug/stufe1-a-lauf` (Commit `08f4e9c`). Die Paket-Commits
-  setzen auf `8670ba3` auf und ändern nur Dossier, README und Freigabeliste.
-  Die früheren Mess-Commits `84bb2e7` und `67153fb` liegen auf `main`,
-  `f3298d4` auf dem Branch `feature/trade-panel-verlauf`.
+  Stand 20.12.2026).
+- PR #431 (Prüfplan) und PR #433 (Stufe-1-A-Lauf) sind in `main` gemergt;
+  `main` steht auf `92022cc`. Der Branch `werkzeug/stufe1-utc-level-reentry`
+  (PR #434) führt die UTC-Datenversion und den versiegelten Level-Reentry-Lauf
+  und ist gegen `main` offen.
+- Die Tabellen in Abschnitt 4 messen den Stand dieses Branches (PR #434):
+  Der Windows-Wert stammt aus dem lokalen Lauf vom 20.12.2026; der Linux-Wert
+  aus dem Coverage-Job der CI zu diesem Branch. Die Testzahl zählt die im CI
+  bestandenen Tests; sechs lokale Integrationstests werden dort übersprungen.
 
-### 4.5 Stufe-1-Stand (18.12.2026)
+### 4.5 Stufe-1-Stand (20.12.2026)
 
-Der Stufe-1-Plan ist versioniert; Manifest, Journal, Log und Sicherungen
-liegen lokal und nicht im Review-Paket. Der versionierte Planstand
-(`041163a`) beschreibt den Stand vor dem lokalen A-Lauf; der Plan selbst
-wurde für den Lauf nicht geändert.
+Der Stufe-1-Plan (`041163a`, PR #431) und der erste A-Lauf (PR #433) sind in
+`main` gemergt (`92022cc`). Der Branch `werkzeug/stufe1-utc-level-reentry`
+(PR #434) führt die getrennte UTC-Datenversion `h1-utc` ein und schliesst den
+vollständigen A-Lauf sowie den versiegelten Level-Reentry-Lauf ab. Manifest,
+Journal, Log und Sicherungen bleiben lokal und nicht im Review-Paket.
 
-- **Plan und PR:** `docs/STRATEGIENSATZ-STUFE1-PRUEFPLAN.md` ist in
-  `041163a` festgehalten. PR #431 gegen `main` ist offen und nicht gemergt
-  (`mergeStateStatus` CLEAN, 35 grüne Check-Runs). Der Plan lässt Gates,
-  Raster, Zeitraum und die Holdout-Grenze `2023-12-31` unverändert; bei
-  null Paaren in `paare-A.json` bleibt Seite B versiegelt und Stufe 1 endet
-  mit «keine Kandidaten».
-- **Werkzeug:** `scripts/stufe1_a_lauf.py` (1.086 Zeilen) und
-  `tests/test_stufe1_a_lauf.py` (734 Zeilen) sind mit den Commits `6bf1b83`
-  und `8670ba3` auf dem Branch `werkzeug/stufe1-a-lauf` ergänzt und mit
-  `08f4e9c` gepusht. Das Werkzeug prüft Manifest-, Code-, Konfigurations- und
-  Artefaktbindung vor dem Lauf, liest nur Seite A und übergibt dem Richter
-  nur Entwicklungskerzen bis 31.12.2023. Ein vollständiger Lauf führt ein
-  Journal und schreibt `paare-A.json` und `lauf-A.json`; ein Probelauf
-  schreibt keine Paarliste. Die 18 Tests in `tests/test_stufe1_a_lauf.py`
-  decken unter anderem Holdout-Leerung, Seite-B-Schutz, Journal-Fortsetzung
-  und die Ablehnung manipulierter Bindungen ab.
-- **Manifestbindung (lokal):** `artifacts/stufe1-pruefung/run-manifest-A.json`
-  (SHA-256 `65799dee06b9917af94a1563abd8fdf303b67dd175f34cd8483a187cd9b243e2`,
-  Sidecar `run-manifest-A.sha256`) hat den Status `bindung_aktualisiert`
-  (erstellt 18.12.2026, 18:07:45 UTC) und bindet Commit `8670ba3`,
-  Werkzeug-Hash `6c4b3c435083f396d467d464a2598711553d6983e3779846f2e0e20b7c4fc9b4`,
-  Plan-Hash `706b03e3…` und Konfigurations-Hash `ad1ed904…`. Die
-  Manifestprüfungen sind bestanden; Seite B ist versiegelt und nicht
-  geöffnet, der Holdout nicht geöffnet. Die lokale Sicherung liegt unter
-  daten/stufe1-sicherung-20261218T180745Z.
-- **Probelauf:** Nach dem Manifest lief bis zur Manifestaktualisierung nur
-  ein Probelauf auf Seite A bis 31.12.2023; Holdout und Seite B blieben
-  ungeöffnet, `paare-A.json` wurde nicht geschrieben. Ein separates
-  Ergebnisartefakt des Probelaufs liegt nicht unter
-  `artifacts/stufe1-pruefung/`.
-- **Vollständiger A-Lauf (laufend):** Der Lauf läuft seit 18.12.2026,
-  18:17 UTC, mit Journal `artifacts/stufe1-pruefung/lauf-A.journal.jsonl`
-  (Schema `stufe1-lauf-journal.v1`, Bindungs-Hash `a79418dd…`) und Log
-  `artifacts/stufe1-pruefung/lauf-A.log`. Momentaufnahme 18.12.2026,
-  19:26 UTC: 442 Journalzeilen (1 Kopf und 441 Ergebnisse: 418 abgelehnt,
-  23 bestanden) über 56 Symbole; der letzte Eintrag ist `AMH · donchian`
-  (abgelehnt). Der Prozess läuft; `paare-A.json` und `lauf-A.json` sind noch
-  nicht vorhanden. Seite B und der Holdout bleiben versiegelt.
-- **Offen:** Abschluss des A-Laufs, Prüfung der geschriebenen Kandidatenliste
-  und `lauf-A.json`; eine Öffnung von Seite B richtet sich ausschließlich
-  nach dem Plan (nur bei mindestens einem Paar in `paare-A.json`). Keine
-  Änderung an Gates, Richter, `config.toml`, Raster oder Holdout-Grenze.
+- **UTC-Datenversion:** Profil `config/stufe1-utc.toml` und
+  Umrechnungsmanifest `daten/stufe1/prepared/h1-utc/umrechnungsmanifest-A.json`
+  (SHA-256 `47921e7b822f32ceb50bb8b74a42caa35db5cc61fe299f99c0de3ed5d30e1d65`)
+  binden Seite A; `config.toml` blieb unverändert (SHA-256 LF-normalisiert
+  `7a5b53ddcea8123ff95c98633c7dedbf69c29c579480d91ab1d189b193ed17c2`). Das
+  Manifest `run-manifest-A-utc.json`
+  (`704a3551495459944882df467dabbe5ac71a6ac5f85ebcdd35bc60645a147037`) und
+  der Qualitätsbericht `qualitaet-A-utc.json`
+  (`0ce4d3e00d35d09a11e9f86391b4c11be40926cd60af34c3cd03af5f750348a8`) sind
+  versiegelt: `holdout_geoeffnet=false`, `seite_b_geoeffnet=false` und
+  `holdout_preise_an_richter=false`; `O-pre` bleibt `UNVERIFIED`.
+- **A-UTC-Lauf:** 1.206 Seite-A-Symbole mit 8 Strategien, 9.648 Paare,
+  758 Kandidaten und 8.890 abgelehnte Paare. Je Strategie: `donchian` 138,
+  `ema_cross` 160, `level_reentry` 162, `momentum` 73, `rsi_reversion` 159,
+  `trend_regime` 66, `h1_retest` 0 und `hvn_absorption` 0 Kandidaten. Die
+  Kandidatenliste `kandidaten-A-utc.json` hat SHA-256
+  `8ceae296326c5a3dc23fa19513f4f1e14b3d2f6900b99836a7b81e01e760da42`, der
+  A-Bericht `lauf-A-utc.json` SHA-256
+  `9aab56cc8b68a69e4a6487d6a9a836ae7efef12bc2af3a748a042268e898ee00`; alle
+  Werte nur aus Entwicklung bis `2023-12-31`.
+- **Level-Reentry:** `scripts/level_reentry_versiegelt.py` erzeugt den
+  Bericht `artifacts/level-reentry-utc/level-reentry-pruefung.json`
+  (SHA-256 `55c3879fab06bddbcc6a808f9beb4981e7e48aff454dcbbb40ba3d415a55e3b0`)
+  und `.md`
+  (SHA-256 `3c597b9338f96ff099d4a529bb56a2f0a2f081d949ab16edb93db0db1dd3e188`)
+  für 1.206 Symbole: 162 bestanden, 1.044 abgelehnt, 417 ohne Parameter und
+  82.398 Walk-Forward-Trades; 0 Abweichungen zu `lauf-A-utc.json`. Der Holdout
+  bleibt versiegelt, Seite B wurde nicht gelesen. Werkzeugbindung
+  `text_sha256_lf`
+  `71a95bcaf76e60969c8c634f30e77d5cea473c5cb7680db4d16c2412b0e07431`. Das
+  Werkzeug schreibt JSON und Markdown atomar als Paar, lehnt Manifestpfade
+  ausserhalb des Repos ab und prüft die Markdown-Anpassungen vor dem Schreiben.
+- **Offene Punkte:** Der Level-Reentry-Bericht und die UTC-Artefakte sind
+  lokal und nicht versioniert; die CI prüft Bindung und Zahlen über die
+  Tests. Holdout und Seite B bleiben ohne dokumentierte Freigabe versiegelt.
+  Einzelheiten stehen in [STUFE1-A-UTC-LOADER.md](STUFE1-A-UTC-LOADER.md) und
+  [LEVEL-REENTRY-SPEZIFIKATION.md](LEVEL-REENTRY-SPEZIFIKATION.md).
 
 ## 5. Was belastbar abgesichert ist
 
@@ -1010,10 +1020,8 @@ prüft ohne den Schalter alle Tabellen; die CI führt die Prüfung im
 Coverage-Job aus. Die Dossier-Prüfung (`pruefe_dossier_zahlen.py`) meldet
 `Dossier-Zahlen OK` für die Kopfzahlen.
 
-Die Messung vom 18.12.2026 lief wegen der lokalen, nicht versionierten
-Datei scripts/mt5_stufe1.py mit einer Coverage-Konfiguration, die diese
-Datei per `omit` ausschloss; in einem sauberen Checkout des Commits sind die
-Befehle oben ohne diese Zusatzoption gültig.
+Die Messung vom 20.12.2026 umfasste alle versionierten Dateien;
+`scripts/mt5_stufe1.py` ist versioniert und wurde mitgemessen.
 
 ## 9. Offene Datenlücken
 

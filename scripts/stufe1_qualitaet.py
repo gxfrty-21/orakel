@@ -1,24 +1,24 @@
 #!/usr/bin/env python3
-"""Prüft die Datenqualität der eingefrorenen Stufe-1-Reihen auf Seite A.
+"""Prüft die Datenqualität der Seite A; Standard ist die UTC-Datenversion.
 
-Der Lauf liest ausschliesslich die in ``kandidaten-A.json`` eingefrorenen
-Symbole der Seite A und prüft jede Rohreihe mit den bestehenden Datenregeln aus
-``orakel.kern.data.pruefe_daten`` (H1-Takt, doppelte oder unmögliche Kerzen,
-Lücken und Sprünge mit ``max_luecke_pct`` und ``max_sprung_pct`` aus
-``config.toml``). Die versiegelte Seite B wird nicht gelesen.
+Im Standardbetrieb liest der Lauf ausschliesslich die über
+``config/stufe1-utc.toml`` und das Umrechnungsmanifest gebundenen Seite-A-Dateien
+aus ``prepared/h1-utc`` und delegiert an den UTC-Qualitätsbericht
+(``qualitaet-A-utc.json``, Schema ``stufe1-qualitaet-utc.v1``). Die versiegelte
+Seite B wird nicht gelesen; ``qualitaet-A.json`` wird nicht überschrieben.
 
-Die Prüfung ist an den eingefrorenen Stand gebunden: Kandidatenliste,
-Kandidatenhash, Datenhash, Regelnhash und Symbollistenhash müssen zu
-``kandidaten-A.json`` und ``universum.json`` passen. Für jede Kandidatendatei
-werden Dateidigest, Reihendigest und Kennzahlen gegen den Eintrag in
-``universum.json`` geprüft. Das Ergebnis landet als ``qualitaet-A.json`` im
-Ausgabeordner. Exit-Code 0 heisst «alle Kandidaten bestanden», 1 heisst
-«Befund oder Abweichung».
+Der bisherige Modus bleibt für den eingefrorenen Altbestand nutzbar, wenn
+``--universum`` ausdrücklich angegeben wird. Dann werden Kandidatenliste,
+Kandidatenhash, Datenhash, Regelnhash und Symbollistenhash gegen
+``kandidaten-A.json`` und ``universum.json`` geprüft; für jede Kandidatendatei
+werden Dateidigest, Reihendigest und Kennzahlen gegen ``universum.json``
+geprüft. Das Ergebnis landet dann als ``qualitaet-A.json`` im Ausgabeordner.
+Exit-Code 0 heisst «alle Kandidaten bestanden», 1 heisst «Befund oder
+Abweichung».
 
 Der Lauf rechnet keine Strategie, öffnet keinen Holdout und ändert keine
 Konfiguration. Der Prüfzeitpunkt ``--stand`` ist der Datenstand für die
-Frischeprüfung; Standard ist der 12.12.2026 um 00:00 UTC, damit der eingefrorene
-Bestand nicht wegen der Laufzeit des Prüflaufs als veraltet gilt.
+Frischeprüfung; Standard ist der 12.12.2026 um 00:00 UTC.
 """
 
 from __future__ import annotations
@@ -368,21 +368,57 @@ def schreibe_bericht(ausgabe: Path, bericht: dict[str, Any]) -> Path:
     return ziel
 
 
+def _utc_argumente(args: argparse.Namespace) -> list[str]:
+    """Übersetzt die Standardargumente für den getrennten UTC-Bericht."""
+    werte: list[str] = ["--config", args.config, "--stand", args.stand]
+    for flag, wert in (
+        ("--profil", args.profil),
+        ("--daten", args.daten),
+        ("--klasse", args.klasse),
+        ("--kandidaten", args.kandidaten),
+        ("--ausgabe", args.ausgabe),
+    ):
+        if wert is not None:
+            werte.extend([flag, wert])
+    if args.arbeiter is not None:
+        werte.extend(["--arbeiter", str(args.arbeiter)])
+    return werte
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--daten", default="daten/stufe1/prepared/h1")
-    parser.add_argument("--klasse", default="Nasdaq")
-    parser.add_argument("--universum", default="artifacts/stufe1-pruefung/universum.json")
-    parser.add_argument("--kandidaten", default="artifacts/stufe1-pruefung/kandidaten-A.json")
+    parser.add_argument("--profil", default=None)
+    parser.add_argument(
+        "--daten", default=None,
+        help="Standard: gebundener UTC-Datenordner aus config/stufe1-utc.toml",
+    )
+    parser.add_argument("--klasse", default=None)
+    parser.add_argument(
+        "--universum", default=None,
+        help="Nur Altmodus: expliziter universum.json-Pfad",
+    )
+    parser.add_argument("--kandidaten", default=None)
     parser.add_argument("--config", default="config.toml")
-    parser.add_argument("--ausgabe", default="artifacts/stufe1-pruefung")
+    parser.add_argument(
+        "--ausgabe", default=None,
+        help="Standard im UTC-Modus: qualitaet-Pfad aus dem Profil",
+    )
     parser.add_argument(
         "--stand", default=STANDARD_STAND,
         help="Prüfzeitpunkt für die Frischeprüfung (Standard: Datenstand)",
     )
+    parser.add_argument(
+        "--arbeiter", type=int, default=None,
+        help="Nur UTC-Modus: Anzahl paralleler Prüfprozesse",
+    )
     args = parser.parse_args(argv)
 
-    daten_ordner = Path(args.daten)
+    if args.universum is None:
+        from stufe1_qualitaet_utc import main as utc_main
+
+        return utc_main(_utc_argumente(args))
+
+    daten_ordner = Path(args.daten or "daten/stufe1/prepared/h1")
     if not daten_ordner.is_dir():
         raise SystemExit(f"Datenordner nicht gefunden: {daten_ordner}")
     try:
@@ -393,19 +429,23 @@ def main(argv: list[str] | None = None) -> int:
         raise SystemExit(f"--stand ist kein gültiger Zeitpunkt: {args.stand}")
     stand = stand.tz_localize("UTC") if stand.tzinfo is None else stand.tz_convert("UTC")
     cfg = load_config(Path(args.config)).fuer_zeitrahmen("H1")
+    klasse = args.klasse or "Nasdaq"
+    ausgabe = Path(args.ausgabe or "artifacts/stufe1-pruefung")
     universum_pfad = Path(args.universum)
-    kandidaten_pfad = Path(args.kandidaten)
+    kandidaten_pfad = Path(
+        args.kandidaten or "artifacts/stufe1-pruefung/kandidaten-A.json"
+    )
     kandidaten_bericht, auswahl = lade_eingefrorenen_stand(
         universum_pfad, kandidaten_pfad,
     )
     eintraege = pruefe_kandidaten(
-        daten_ordner, args.klasse, auswahl, cfg, stand,
+        daten_ordner, klasse, auswahl, cfg, stand,
     )
     bericht = erstelle_bericht(
         universum_pfad, kandidaten_pfad, kandidaten_bericht,
-        daten_ordner, args.klasse, stand, cfg, eintraege,
+        daten_ordner, klasse, stand, cfg, eintraege,
     )
-    ziel = schreibe_bericht(Path(args.ausgabe), bericht)
+    ziel = schreibe_bericht(ausgabe, bericht)
     z = bericht["zusammenfassung"]
     print(
         f"Qualität Seite A: {z['bestanden']}/{z['geprueft']} bestanden, "

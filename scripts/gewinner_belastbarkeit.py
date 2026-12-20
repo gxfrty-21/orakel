@@ -39,6 +39,10 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
+if str(ROOT / "scripts") not in sys.path:
+    sys.path.insert(0, str(ROOT / "scripts"))
+
+import stufe1_datenversion as dv  # noqa: E402
 
 from orakel.config import Config, RisikoGrenzen, load_config  # noqa: E402
 from orakel.kern.backtest import backtest  # noqa: E402
@@ -46,7 +50,8 @@ from orakel.kern.judge import aufteilung  # noqa: E402
 from orakel.kern.metrics import max_drawdown_pct, sharpe  # noqa: E402
 from orakel.kern.strategies import Strategie, strategien  # noqa: E402
 
-H1_ORDNER = ROOT / "daten/stufe1/prepared/h1"
+_H1_DATEN = Path(dv.standard_daten_ordner_text())
+H1_ORDNER = _H1_DATEN if _H1_DATEN.is_absolute() else ROOT / _H1_DATEN
 CONFIG = ROOT / "config.toml"
 BOOTSTRAP_STANDARD = 10_000
 SEED_STANDARD = 20261214
@@ -90,6 +95,10 @@ def h1_config(
 
 
 def finde_datei(ordner: Path, symbol: str) -> Path:
+    """Findet die Datei; für die UTC-Version nur über das gebundene Manifest."""
+    gebunden = dv.finde_datei_gebunden(ordner, symbol)
+    if gebunden is not None:
+        return gebunden
     treffer = sorted(ordner.rglob(f"{symbol}.csv.gz"))
     if not treffer:
         raise SystemExit(f"Keine H1-Datei für {symbol} unter {ordner}")
@@ -97,6 +106,10 @@ def finde_datei(ordner: Path, symbol: str) -> Path:
 
 
 def lade(df_pfad: Path) -> pd.DataFrame:
+    """Lädt H1-Kerzen; die UTC-Version nur manifestgebunden und hashgeprüft."""
+    gebunden = dv.lade_gebunden(df_pfad, mit_spread=False)
+    if gebunden is not None:
+        return gebunden
     df = pd.read_csv(df_pfad).rename(columns={"tick_volume": "volume"})
     df["ts"] = pd.to_datetime(df["ts"], utc=True)
     df = df[["ts", "open", "high", "low", "close", "volume"]]

@@ -22,11 +22,20 @@ des Prüfplans.
 
 Der Filter rechnet keine Strategie, öffnet keinen Holdout und ändert keine
 Konfiguration. Er schreibt ``universum.json`` mit allen Entscheidungen und
-``kandidaten-A.json`` mit den Symbolen der Seite A. Jeder Eintrag behält seinen
-Dateidigest (``datei_sha256``) und Reihendigest (``reihen_sha256``); ``daten_hash``
-hasht beide Digests aller Reihen, ``symbolliste_sha256`` die Handelsliste. Die
-Paarliste mit Strategie und Parameter schreibt eine spätere Stufe als
-``paare-A.json``.
+``kandidaten-A.json`` mit den Symbolen der Seite A (im UTC-Standardmodus
+getrennt ``universum-A-utc.json`` und ``kandidaten-A-utc.json``). Jeder Eintrag
+behält seinen Dateidigest (``datei_sha256``) und Reihendigest
+(``reihen_sha256``); ``daten_hash`` hasht beide Digests aller Reihen,
+``symbolliste_sha256`` die Handelsliste. Die Paarliste mit Strategie und
+Parameter schreibt eine spätere Stufe als ``paare-A.json`` beziehungsweise
+``paare-A-utc.json``.
+
+Standard ist inzwischen die manifestgebundene UTC-Datenversion
+(``config/stufe1-utc.toml``, ``daten/stufe1/prepared/h1-utc``). In diesem Modus
+werden ausschliesslich die gebundenen Seite-A-Symbole gelesen; Seite B wird
+nicht gelesen. Der Lauf schreibt getrennt ``universum-A-utc.json`` und
+``kandidaten-A-utc.json`` und lässt die alten Artefakte unangetastet. Explizite
+alte Ordner ohne Manifest nutzen weiter den bisherigen Filter.
 """
 
 from __future__ import annotations
@@ -34,11 +43,18 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import sys
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
 import pandas as pd
+
+WURZEL = Path(__file__).resolve().parents[1]
+if str(WURZEL / "scripts") not in sys.path:
+    sys.path.insert(0, str(WURZEL / "scripts"))
+
+import stufe1_datenversion as dv  # noqa: E402
 
 ENDUNG = ".csv.gz"
 STICHTAG = "2024-01-01T00:00:00Z"
@@ -465,27 +481,261 @@ def pruefe_datenstand(lauf_ordner: Path) -> dict[str, Any]:
     }
 
 
-def main() -> int:
+def _relativ(pfad: Path) -> str:
+    try:
+        return Path(pfad).resolve().relative_to(WURZEL).as_posix()
+    except ValueError:
+        return str(pfad)
+
+
+def baue_universum_utc(
+    version: Any, ausgabe: Path, *,
+    handelbar: dict[str, int | None] | None = None,
+    handelbar_pfad: str = "",
+) -> dict[str, Any]:
+    """Bindet das Universum der UTC-Datenversion ausschliesslich auf Seite A.
+
+    Es werden nur die in Profil und Umrechnungsmanifest gebundenen Symbole
+    gelesen. Seite B wird nicht gesucht und nicht gelesen. Ausgegeben werden
+    getrennte UTC-Artefakte; die alten Dateien ``universum.json`` und
+    ``kandidaten-A.json`` bleiben unberührt.
+    """
+    symbole = sorted(version.symbole)
+    if not symbole:
+        raise SystemExit("Gebundene UTC-Datenversion enthält keine Seite-A-Symbole")
+    if version.manifest.get("quelle", {}).get("symbole_sha256") != (
+        hashlib.sha256("\n".join(version.symbole).encode("utf-8") + b"\n").hexdigest()
+    ):
+        raise SystemExit("Gebundene Symbolliste passt nicht zum Umrechnungsmanifest")
+    if handelbar is not None:
+        fehlend = [
+            s for s in symbole
+            if s not in handelbar or handelbar[s] not in (None, 4)
+        ]
+        if fehlend:
+            raise SystemExit(
+                "Gebundene Seite A verletzt die Handelsliste: "
+                + ", ".join(fehlend[:10])
+            )
+    ausgabe = Path(ausgabe)
+    ausgabe.mkdir(parents=True, exist_ok=True)
+    stichtag_ts = zeige_zeit(STICHTAG)
+    ende_ts = zeige_zeit(ENDE)
+    eintraege: list[dict[str, Any]] = []
+    kandidaten: list[dict[str, Any]] = []
+    daten_hash = hashlib.sha256()
+    for symbol in symbole:
+        manifest_eintrag = version.eintraege[symbol]
+        pfad = version.pfad(symbol)
+        if not pfad.is_file():
+            raise SystemExit(f"Gebundene H1-Datei fehlt: {pfad}")
+        roh_hash = datei_hash(pfad)
+        if roh_hash != manifest_eintrag["ziel_sha256"]:
+            raise SystemExit(
+                f"H1-Datei {pfad} weicht vom Umrechnungsmanifest ab "
+                f"(Dateidigest {roh_hash} statt {manifest_eintrag['ziel_sha256']})"
+            )
+        df = lade_reihe(pfad)
+        # Die Handelsbarkeit ist bei fehlender Liste durch die gebundene
+        # Kandidatenliste belegt; ohne Liste wird sie nicht erneut behauptet.
+        handelbar_arg = handelbar if handelbar is not None else {symbol: 4}
+        eintrag = pruefe_datei(
+            symbol, df, stichtag_ts, ende_ts,
+            mindest_preis=MINDEST_PREIS, mindest_umsatz=MINDEST_UMSATZ,
+            mindest_kerzen_dev=MINDEST_KERZEN_DEV,
+            mindest_kerzen_holdout=MINDEST_KERZEN_HOLDOUT,
+            handelbar=handelbar_arg, fenster=FENSTER_KERZEN,
+        )
+        if not eintrag["aufgenommen"] or eintrag["seite"] != "A":
+            raise SystemExit(
+                f"Gebundenes Seite-A-Symbol {symbol} besteht den UTC-Filter nicht: "
+                f"{eintrag['gruende']}"
+            )
+        eintrag["datei_sha256"] = roh_hash
+        eintrag["reihen_sha256"] = reihen_hash(df)
+        eintraege.append(eintrag)
+        kandidaten.append({
+            "symbol": symbol,
+            "kerzen_dev": eintrag["kerzen_dev"],
+            "kerzen_holdout": eintrag["kerzen_holdout"],
+            "preis_median_usd": round(eintrag["preis_median_usd"], 2),
+            "umsatz_median_usd": round(eintrag["umsatz_median_usd"]),
+        })
+        daten_hash.update(
+            f"{symbol}\t{roh_hash}\t{eintrag['reihen_sha256']}\n".encode()
+        )
+    daten_hash_text = daten_hash.hexdigest()
+    symbolliste_hash = hashlib.sha256(
+        "\n".join(version.symbole).encode("utf-8") + b"\n"
+    ).hexdigest()
+    if symbolliste_hash != version.manifest["quelle"]["symbole_sha256"]:
+        raise SystemExit("Gebundene Symbolliste passt nicht zum Umrechnungsmanifest")
+    regeln = {
+        "daten": _relativ(version.daten_ordner),
+        "klasse": version.klasse,
+        "stichtag": STICHTAG,
+        "ende": ENDE,
+        "mindest_preis_usd": MINDEST_PREIS,
+        "mindest_umsatz_usd": MINDEST_UMSATZ,
+        "mindest_kerzen_dev": MINDEST_KERZEN_DEV,
+        "mindest_kerzen_holdout": MINDEST_KERZEN_HOLDOUT,
+        "fenster_kerzen": FENSTER_KERZEN,
+        "preis": "Median des Schlusskurses der letzten Fensterkerzen vor dem Stichtag",
+        "umsatz": (
+            "real_volume * close, Summe je UTC-Tag im Fenster, Median über "
+            "die Fenstertage"
+        ),
+        "teilung": "sha256(symbol), erste 8 Hexziffern, gerade = A, ungerade = B",
+        "ausgeschlossen": sorted(AUSGESCHLOSSEN),
+        "handelbar_datei": handelbar_pfad,
+        "datenversion": "utc",
+    }
+    regeln_h = regeln_hash(regeln)
+    kandidaten_text = json.dumps(
+        kandidaten, ensure_ascii=False, sort_keys=True, separators=(",", ":"),
+    )
+    kandidaten_hash = hashlib.sha256(kandidaten_text.encode("utf-8")).hexdigest()
+    stand = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    bindung = {
+        "version": "utc",
+        "profil": _relativ(version.profil_pfad),
+        "manifest": _relativ(version.manifest_pfad),
+        "manifest_sha256": version.manifest_sha256,
+        "ziel_sha256_gesamt": version.ziel_sha256_gesamt,
+        "quelle_sha256_gesamt": version.quelle_sha256_gesamt,
+        "nicht_ts_sha256_gesamt": str(
+            version.manifest["ziel"]["nicht_ts_sha256_gesamt"]
+        ),
+        "kandidaten_sha256": version.kandidaten_sha256,
+        "zeitzone": version.zeitzone,
+        "o_pre_status": version.o_pre_status,
+        "o_pre_utc_sensitiv": version.o_pre_utc_sensitiv,
+    }
+    kandidaten_bericht = {
+        "schema": "stufe1-kandidaten.v1",
+        "phase": "universum",
+        "stand": stand,
+        "datenversion": "utc",
+        "datenversion_bindung": bindung,
+        "regeln_hash": regeln_h,
+        "daten_hash": daten_hash_text,
+        "symbolliste_sha256": symbolliste_hash,
+        "kandidaten_sha256": kandidaten_hash,
+        "handelsliste_geprueft": handelbar is not None,
+        "hinweis": (
+            "Nur die Symbole der Seite A aus der gebundenen UTC-Datenversion. "
+            "Seite B wurde nicht gelesen. Die alte Kandidatenliste bleibt unverändert."
+        ),
+        "kandidaten": kandidaten,
+    }
+    bericht = {
+        "schema": "stufe1-universum.v1",
+        "stand": stand,
+        "datenversion": "utc",
+        "datenversion_bindung": bindung,
+        "regeln": regeln,
+        "daten_hash": daten_hash_text,
+        "symbolliste_sha256": symbolliste_hash,
+        "regeln_hash": regeln_h,
+        "kandidaten_a_sha256": kandidaten_hash,
+        "handelsliste_geprueft": handelbar is not None,
+        "zusammenfassung": {
+            "reihen": len(eintraege),
+            "aufgenommen": len(eintraege),
+            "a": len(eintraege),
+            "abgelehnt": 0,
+            "gruende": {},
+            "seite_b_gelesen": False,
+        },
+        "seite_b": {"versiegelt": True, "geoeffnet": False, "gelesen": False},
+        "symbole": eintraege,
+    }
+    for ziel, inhalt in (
+        (ausgabe / "universum-A-utc.json", bericht),
+        (ausgabe / "kandidaten-A-utc.json", kandidaten_bericht),
+    ):
+        tmp = ziel.with_name(ziel.name + ".tmp")
+        tmp.write_text(
+            json.dumps(inhalt, ensure_ascii=False, indent=2) + "\n", encoding="utf-8",
+        )
+        tmp.replace(ziel)
+    z = bericht["zusammenfassung"]
+    print(
+        f"Fertig UTC: {z['reihen']} Reihen · aufgenommen {z['aufgenommen']} "
+        f"(A {z['a']}, Seite B nicht gelesen) · abgelehnt {z['abgelehnt']}"
+    )
+    print(
+        "Geschrieben: "
+        f"{ausgabe / 'universum-A-utc.json'} und {ausgabe / 'kandidaten-A-utc.json'}"
+    )
+    return bericht
+
+
+def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--daten", default="daten/stufe1/prepared/h1")
-    parser.add_argument("--klasse", default="Nasdaq")
+    parser.add_argument(
+        "--daten", default=None,
+        help="Standard: gebundener UTC-Datenordner aus config/stufe1-utc.toml",
+    )
+    parser.add_argument("--klasse", default=None)
     parser.add_argument("--ausgabe", default="artifacts/stufe1-pruefung")
     parser.add_argument(
-        "--handelbar", required=True,
-        help="Pflicht: JSON mit Liste, Zuordnung oder symbols.json aus Stufe 1",
+        "--handelbar", default=None,
+        help=(
+            "JSON mit Liste, Zuordnung oder symbols.json; im Altmodus Pflicht, "
+            "im UTC-Modus optional zur erneuten Prüfung der Handelsbarkeit"
+        ),
     )
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
 
-    lauf_ordner = finde_lauf_ordner(Path(args.daten))
+    if args.daten is None:
+        utc_modus = True
+        daten_pfad = dv.lade_profil()["daten_ordner"]
+    else:
+        daten_pfad = Path(args.daten)
+        utc_modus = (daten_pfad / dv.MANIFEST_NAME).is_file()
+
+    if utc_modus:
+        try:
+            version = (
+                dv.lade_datenversion() if args.daten is None
+                else dv.lade_datenversion(daten_ordner=daten_pfad)
+            )
+        except SystemExit as ausnahme:
+            raise SystemExit(f"UTC-Datenversion nicht verwendbar: {ausnahme}") from ausnahme
+        if args.klasse is not None and args.klasse != version.klasse:
+            raise SystemExit(
+                f"--klasse {args.klasse!r} passt nicht zum Profil ({version.klasse!r})"
+            )
+        handelbar: dict[str, int | None] | None = None
+        handelbar_pfad = ""
+        if args.handelbar is not None:
+            pfad = Path(args.handelbar)
+            if not pfad.is_file():
+                raise SystemExit(f"Handelsliste nicht gefunden: {pfad}")
+            handelbar = lade_handelbar(pfad)
+            handelbar_pfad = str(pfad)
+        baue_universum_utc(
+            version, Path(args.ausgabe),
+            handelbar=handelbar, handelbar_pfad=handelbar_pfad,
+        )
+        return 0
+
+    if args.handelbar is None:
+        parser.error(
+            "--handelbar ist Pflicht: JSON mit Liste, Zuordnung oder symbols.json"
+        )
+    klasse = args.klasse or "Nasdaq"
+    lauf_ordner = finde_lauf_ordner(daten_pfad)
     datenstand = pruefe_datenstand(lauf_ordner)
     pfad = Path(args.handelbar)
     if not pfad.is_file():
         raise SystemExit(f"Handelsliste nicht gefunden: {pfad}")
-    handelbar = lade_handelbar(pfad)
+    handelbar_alt = lade_handelbar(pfad)
 
     baue_universum(
-        Path(args.daten), Path(args.ausgabe), klasse=args.klasse,
-        handelbar=handelbar, handelbar_pfad=str(pfad), datenstand=datenstand,
+        daten_pfad, Path(args.ausgabe), klasse=klasse,
+        handelbar=handelbar_alt, handelbar_pfad=str(pfad), datenstand=datenstand,
     )
     return 0
 

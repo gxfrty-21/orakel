@@ -33,7 +33,22 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "scripts"))
-from level_reentry_pruefung import finde_datei, h1_config, lade  # noqa: E402
+from level_reentry_pruefung import (  # noqa: E402
+    finde_datei as _finde_datei_alt,
+    h1_config,
+    lade as _lade_alt,
+)
+import stufe1_datenversion as dv  # noqa: E402
+
+
+def finde_datei(ordner: Path, symbol: str) -> Path:
+    """UTC-gebundene Suche mit Fallback für alte Pfade ohne Manifest."""
+    return dv.finde_datei_mit_fallback(ordner, symbol, _finde_datei_alt)
+
+
+def lade(df_pfad: Path) -> pd.DataFrame:
+    """UTC-gebundener Loader mit Fallback für alte Dateien ohne Manifest."""
+    return dv.lade_mit_fallback(df_pfad, _lade_alt, mit_spread=True)
 
 from orakel.config import Config, RisikoGrenzen  # noqa: E402
 from orakel.kern.backtest import BacktestErgebnis, backtest  # noqa: E402
@@ -464,7 +479,7 @@ def main() -> int:
         help="Bericht mit neu gewählten Parametern unter dem Vergleichsdeckel",
     )
     parser.add_argument("--config", default="config.toml")
-    parser.add_argument("--daten", default="daten/stufe1/prepared/h1")
+    parser.add_argument("--daten", default=dv.standard_daten_ordner_text())
     parser.add_argument("--deckel-vergleich", type=float, default=100.0)
     parser.add_argument("--ausgabe", default="artifacts/deckel-festparameter")
     args = parser.parse_args()

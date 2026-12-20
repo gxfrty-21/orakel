@@ -1,0 +1,15 @@
+# Getrennte Datenversionskonfiguration für Stufe-1-H1-Studien.
+# config.toml bleibt unverändert; diese Datei wählt ausschliesslich die
+# gebundene UTC-Datenversion, ihre Prüfberichte und die O-pre-Sperre.
+schema = "stufe1-datenversion.v1"
+version = "utc"
+daten_ordner = "daten/stufe1/prepared/h1-utc"
+klasse = "Nasdaq"
+manifest = "daten/stufe1/prepared/h1-utc/umrechnungsmanifest-A.json"
+manifest_sha256 = "47921e7b822f32ceb50bb8b74a42caa35db5cc61fe299f99c0de3ed5d30e1d65"
+kandidaten = "artifacts/stufe1-pruefung/kandidaten-A-utc.json"
+kandidaten_sha256 = "b4425bc688ad61d939face07ba4151168a83803642ca9de884e0a35874389d4a"
+qualitaet = "artifacts/stufe1-pruefung/qualitaet-A-utc.json"
+qualitaet_sha256 = "0ce4d3e00d35d09a11e9f86391b4c11be40926cd60af34c3cd03af5f750348a8"
+zeitzone = "Europe/Athens"
+o_pre_utc_sensitiv = "gesperrt_bis_freigabe"

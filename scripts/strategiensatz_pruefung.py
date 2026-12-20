@@ -42,10 +42,21 @@ if str(ROOT) not in sys.path:
 sys.path.insert(0, str(ROOT / "scripts"))
 from level_reentry_pruefung import (  # noqa: E402
     SYMBOLE,
-    finde_datei,
+    finde_datei as _finde_datei_alt,
     h1_config,
-    lade,
+    lade as _lade_alt,
 )
+import stufe1_datenversion as dv  # noqa: E402
+
+
+def finde_datei(ordner: Path, symbol: str) -> Path:
+    """UTC-gebundene Suche mit Fallback für alte Pfade ohne Manifest."""
+    return dv.finde_datei_mit_fallback(ordner, symbol, _finde_datei_alt)
+
+
+def lade(df_pfad: Path) -> pd.DataFrame:
+    """UTC-gebundener Loader mit Fallback für alte Dateien ohne Manifest."""
+    return dv.lade_mit_fallback(df_pfad, _lade_alt, mit_spread=True)
 
 from orakel.config import Config, RisikoGrenzen, load_config  # noqa: E402
 from orakel.evidenz import fingerabdruck_aus_df  # noqa: E402
@@ -801,7 +812,7 @@ def rendere_markdown(bericht: dict[str, Any]) -> str:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", default="config.toml")
-    parser.add_argument("--daten", default="daten/stufe1/prepared/h1")
+    parser.add_argument("--daten", default=dv.standard_daten_ordner_text())
     parser.add_argument("--symbol", nargs="*", default=SYMBOLE)
     parser.add_argument("--strategie", nargs="*", default=None)
     parser.add_argument(
