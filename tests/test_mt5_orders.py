@@ -4,13 +4,23 @@ import pytest
 
 from orakel.config import RisikoGrenzen
 from orakel.kern.mt5_orders import (
+    ORDER_FILLING_FOK,
     ORDER_FILLING_IOC,
+    ORDER_FILLING_RETURN,
     ORDER_TYPE_BUY,
+    SYMBOL_FILLING_BOC,
+    SYMBOL_FILLING_FOK,
+    SYMBOL_FILLING_IOC,
+    SYMBOL_TRADE_EXECUTION_EXCHANGE,
+    SYMBOL_TRADE_EXECUTION_INSTANT,
+    SYMBOL_TRADE_EXECUTION_MARKET,
+    SYMBOL_TRADE_EXECUTION_REQUEST,
     PaperOnlyError,
     PaperOrderGateway,
     OrderFehler,
     SymbolSpec,
     gleiche_positionen,
+    leite_fuellung,
     normalisiere_volumen,
     plane_kauf,
 )
@@ -18,7 +28,9 @@ from orakel.kern.mt5_orders import (
 
 def spec(**kw) -> SymbolSpec:
     basis = dict(symbol="EURUSD", digits=5, point=0.0001, volume_min=0.01,
-                 volume_max=100.0, volume_step=0.01, stops_level=10, filling="ioc")
+                 volume_max=100.0, volume_step=0.01, stops_level=10,
+                 filling_mode=SYMBOL_FILLING_FOK,
+                 trade_exemode=SYMBOL_TRADE_EXECUTION_EXCHANGE)
     basis.update(kw)
     return SymbolSpec(**basis)
 
@@ -54,7 +66,58 @@ def test_orderplan_enthaelt_vollstaendigen_mt5_request(cfg):
     assert plan.request["sl"] == 1.095
     assert plan.request["tp"] == 1.11
     assert plan.request["magic"] == 4711
-    assert plan.request["type_filling"] == ORDER_FILLING_IOC
+    assert plan.request["type_filling"] == ORDER_FILLING_FOK
+
+
+@pytest.mark.parametrize(
+    ("filling_mode", "trade_exemode", "erwartet", "erwartet_request"),
+    [
+        (SYMBOL_FILLING_FOK, SYMBOL_TRADE_EXECUTION_EXCHANGE, "fok", ORDER_FILLING_FOK),
+        (SYMBOL_FILLING_IOC, SYMBOL_TRADE_EXECUTION_EXCHANGE, "ioc", ORDER_FILLING_IOC),
+        (SYMBOL_FILLING_FOK | SYMBOL_FILLING_IOC,
+         SYMBOL_TRADE_EXECUTION_EXCHANGE, "fok", ORDER_FILLING_FOK),
+        (0, SYMBOL_TRADE_EXECUTION_EXCHANGE, "return", ORDER_FILLING_RETURN),
+        (SYMBOL_FILLING_BOC, SYMBOL_TRADE_EXECUTION_EXCHANGE, "return", ORDER_FILLING_RETURN),
+        (SYMBOL_FILLING_FOK, SYMBOL_TRADE_EXECUTION_MARKET, "fok", ORDER_FILLING_FOK),
+        (SYMBOL_FILLING_IOC, SYMBOL_TRADE_EXECUTION_MARKET, "ioc", ORDER_FILLING_IOC),
+        (SYMBOL_FILLING_IOC, SYMBOL_TRADE_EXECUTION_INSTANT, "ioc", ORDER_FILLING_IOC),
+        (0, SYMBOL_TRADE_EXECUTION_REQUEST, "return", ORDER_FILLING_RETURN),
+    ],
+)
+def test_fuellung_wird_aus_metadaten_abgeleitet(
+        cfg, filling_mode, trade_exemode, erwartet, erwartet_request):
+    symbol_spec = spec(filling_mode=filling_mode, trade_exemode=trade_exemode)
+    assert leite_fuellung(filling_mode, trade_exemode) == erwartet
+    assert symbol_spec.filling == erwartet
+    plan = plane_kauf(
+        spec=symbol_spec, ask=1.1000, stop=1.0950, equity=100_000.0,
+        cash=100_000.0, grenzen=RisikoGrenzen.aus_config(cfg),
+    )
+    assert plan.request["type_filling"] == erwartet_request
+
+
+@pytest.mark.parametrize("filling_mode", [0, SYMBOL_FILLING_BOC])
+def test_market_execution_ohne_fok_oder_ioc_wird_abgelehnt(filling_mode):
+    with pytest.raises(OrderFehler, match="Market Execution"):
+        spec(filling_mode=filling_mode,
+             trade_exemode=SYMBOL_TRADE_EXECUTION_MARKET)
+
+
+def test_ungueltige_fuellungsmetadaten_werden_abgelehnt():
+    with pytest.raises(OrderFehler, match="trade_exemode"):
+        spec(trade_exemode=99)
+    with pytest.raises(OrderFehler, match="trade_exemode"):
+        leite_fuellung(SYMBOL_FILLING_FOK, 99)
+    with pytest.raises(OrderFehler, match="filling_mode"):
+        spec(filling_mode=-1)
+    with pytest.raises(OrderFehler, match="filling_mode"):
+        leite_fuellung(-1, SYMBOL_TRADE_EXECUTION_EXCHANGE)
+    with pytest.raises(OrderFehler, match="filling_mode-Bits"):
+        spec(filling_mode=8)
+    with pytest.raises(OrderFehler, match="filling_mode-Bits"):
+        leite_fuellung(8, SYMBOL_TRADE_EXECUTION_EXCHANGE)
+    with pytest.raises(OrderFehler, match="Market Execution"):
+        leite_fuellung(0, SYMBOL_TRADE_EXECUTION_MARKET)
 
 
 def test_stop_unter_broker_mindestabstand_wird_abgelehnt(cfg):

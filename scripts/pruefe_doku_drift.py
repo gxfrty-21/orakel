@@ -53,7 +53,7 @@ ZAHLEN = {
     "Tests": "int_bestanden",
     "Python-Zeilen": "int",
     "Statements gesamt (`orakel/` + `scripts/`)": "int",
-    "Coverage gesamt (Linux/CI)": "prozent",
+    "Coverage gesamt (Linux)": "prozent",
     "Coverage gesamt (Windows/lokal)": "prozent",
     "Coverage der vier Kernmodule zusammen": "prozent",
     "Versionierte Dateien (Mess-Commit)": "int",

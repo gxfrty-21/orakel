@@ -883,7 +883,7 @@ def pruefe_messwerte(ausgabe: str, evidenz: dict | None) -> None:
                              f"({coverage['statements']}).")
         for label, soll in ((
                 'Coverage gesamt (Windows/lokal)' if sys.platform == 'win32'
-                else 'Coverage gesamt (Linux/CI)', coverage['prozent']),
+                else 'Coverage gesamt (Linux)', coverage['prozent']),
                 ('Coverage der vier Kernmodule zusammen',
                  coverage['kern_prozent'])):
             if abs(_dossier_prozent(text, label) - soll) > 0.005:

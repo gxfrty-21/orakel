@@ -71,8 +71,8 @@ ROW4 = re.compile(
 
 MONATE = ("Januar", "Februar", "März", "April", "Mai", "Juni", "Juli",
           "August", "September", "Oktober", "November", "Dezember")
-STAND_TEXT = "Windows-Messstand lokal; der Linux-Wert kommt aus dem Coverage-Job der CI."
-MESSZEITPUNKT_TEXT = "Windows lokal; Linux aus dem Coverage-Job der CI"
+STAND_TEXT = "Windows-Messstand lokal; der Linux-Wert kommt aus einem Linux-Lauf."
+MESSZEITPUNKT_TEXT = "Windows lokal; Linux aus einem Linux-Lauf"
 STAND_MUSTER = re.compile(
     r"^\*\*Stand:\*\* \d{1,2}\. [A-ZÄÖÜ][a-zäöü]+ \d{4}, "
     + re.escape(STAND_TEXT) + r"$", re.MULTILINE)
@@ -82,8 +82,8 @@ MESSZEITPUNKT_MUSTER = re.compile(
 TRENNER = r"(?:[ \t]+|\n)"
 ZEILEN_TRENNER = r"[ \t]+"
 SATZ_WINDOWS = ("Der Windows-Wert ({wert} %) stammt aus dem lokalen Lauf mit "
-                "JUnit- und\nCoverage-Bericht, der Linux-Wert aus dem "
-                "Coverage-Job der CI.")
+                "JUnit- und\nCoverage-Bericht, der Linux-Wert aus einem "
+                "Linux-Lauf.")
 WERT_PLATZHALTER = "{wert}"
 SATZ_SUITE = ("| Suite | {tests} Tests, {dauer} s Wanduhrzeit "
               "(Lauf mit Coverage) |")
@@ -187,7 +187,7 @@ def datum_kurz(tag: date) -> str:
 def plattform_label() -> str:
     if sys.platform == "win32":
         return "Coverage gesamt (Windows/lokal)"
-    return "Coverage gesamt (Linux/CI)"
+    return "Coverage gesamt (Linux)"
 
 
 @dataclass(frozen=True)

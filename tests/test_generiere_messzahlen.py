@@ -188,9 +188,9 @@ def test_messzahlen_nennen_markdown_zahl():
 def _prosa() -> str:
     satz = modul.SATZ_WINDOWS.replace(modul.WERT_PLATZHALTER, "80,99")
     return ("**Stand:** 13. Dezember 2026, Windows-Messstand lokal; der "
-            "Linux-Wert kommt aus dem Coverage-Job der CI.\n"
-            "| Messzeitpunkt | 13.12.2026, Windows lokal; Linux aus dem "
-            "Coverage-Job der CI |\n"
+            "Linux-Wert kommt aus einem Linux-Lauf.\n"
+            "| Messzeitpunkt | 13.12.2026, Windows lokal; Linux aus einem "
+            "Linux-Lauf |\n"
             + satz + "\n")
 
 
