@@ -1,6 +1,6 @@
 # 24-Stunden-Soak – Abnahmekriterien und Bericht
 
-**Stand:** 2. Dezember 2026 (Speicherwarnung ergänzt am 16. Dezember 2026)
+**Stand:** 20. Dezember 2026 (Speicherwarnung ergänzt am 16. Dezember 2026; Zeitplan-Kriterien der Simulation an die Config-Intervalle angepasst)
 **Geltung:** Dauerbetrieb der Orakel-Engine
 **Werkzeuge:** `scripts/soak_monitor.py`, `scripts/soak_abnahme.py`,
 `scripts/soak_auto_abnahme.py`, `scripts/soak_startklar.py`,
@@ -281,7 +281,7 @@ Alle Kriterien sind **harte Kriterien**. Ein einzelner Fehler führt zu
 | Fehlerhafte Jobläufe | 0 | Keine `fehler`-Einträge im Jobprotokoll |
 | Audit-Kette | alle Tiefen-Samples `ok` | Keine unbemerkte Manipulation oder Lücke |
 | Company-Queue | 0 Dead-Letter, 0 Blocked, max. Alter ≤ 3600 s | Queue darf nicht dauerhaft verstopfen |
-| Spider-Läufe | ≥ 3 erfolgreiche Läufe, wenn Spider konfiguriert ist | Der 6-stündliche Spider muss mehrfach erfolgreich gelaufen sein; ohne Spider-Konfiguration entfällt das Kriterium |
+| Spider-Läufe | ≥ 3 erfolgreiche Läufe, wenn Spider konfiguriert ist | Der konfigurierte Spider muss gemäss `spider_intervall_minuten` mehrfach erfolgreich gelaufen sein; ohne Spider-Konfiguration entfällt das Kriterium |
 | Backup-Restore | Backup vorhanden, `integrity_check` ok, Probe-Restore ok, Alter ≤ 48 h | Sicherung ist lesbar und aktuell |
 | DB-Grösse | < 512 MB | Produktives `max_db_mb`-Limit; zusätzlich werden Start, Ende und Delta berichtet |
 | Prozess-RSS | < 768 MB | Produktives `max_rss_mb`-Limit |
@@ -325,9 +325,16 @@ Die Simulation prüft zusätzlich deterministisch:
 | Takt-Monitor | `laeuft` |
 | Job-Fehler / Backoff / Skips | je 0 |
 | DB / RSS / freier Speicher | innerhalb der produktiven Grenzen |
-| Spider-Zeitplan | genau 0, 6, 12 und 18 Uhr |
-| Fünf-Minuten-Jobs | je 288 Läufe |
+| Job-Plan | aktive Jobs und Intervalle entsprechen `config.toml` |
+| Spider-Zeitplan | alle Läufe gemäss `spider_intervall_minuten` im 5-Minuten-Raster; nicht aktiv: keine Läufe |
+| Job-Zeitpläne (ohne Spider) | Läufe und Zeitpunkte je konfiguriertem Intervall im 5-Minuten-Raster |
 | Health-Simulation | 1440 Samples, maximale Lücke 60 s |
+
+Die Soll-Zeitpläne werden aus den aktiven Jobs und Intervallen in `config.toml`
+berechnet und gegen die tatsächlichen Aufrufzeitpunkte geprüft. Der erste Takt
+ist sofort fällig, danach der erste Takt ab Laufzeit + Intervall. Jobs mit
+Intervall 0 oder höchstens 5 Minuten laufen in jedem der 288 Takte; längere
+Intervalle laufen entsprechend seltener.
 
 Die Queue-Altersmessung der Simulation verwendet einen **absichtlich offenen
 synthetischen Task**. Der Wert zeigt, dass die Alterskennzahl funktioniert; er
