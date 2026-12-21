@@ -250,7 +250,7 @@ nicht geöffnet wurde.
   `7a5b53ddcea8123ff95c98633c7dedbf69c29c579480d91ab1d189b193ed17c2`),
   ebenso Bestandsdaten und die A-UTC-Artefakte; Seite B wurde nicht gelesen.
   Die spätere Zeitzonenumstellung und Neubindung vom 21.12.2026 steht im
-  Hinweis zur Neubindung unten.
+  Hinweis zur Neubindung oben.
 
 ## Offene Punkte
 

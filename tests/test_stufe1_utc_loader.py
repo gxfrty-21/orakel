@@ -973,7 +973,7 @@ def test_utc_laufmanifest_bindet_codebasis_und_neue_artefakte() -> None:
     assert kontext.binding["datenversion"]["version"] == "utc"
 
 
-def test_altartefakte_config_und_manifest_unveraendert() -> None:
+def test_config_hash_neu_und_altartefakte_unveraendert() -> None:
     assert lauf.text_sha256_lf(ROOT / "config.toml") == (
         "fd94383c6fddabc74034917e9544da55e0e1dc612e8bb12f12918e1dbec353cc"
     )
