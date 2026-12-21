@@ -63,10 +63,10 @@ min_kerzen = 1200
 max_luecke_pct = 5.0
 max_sprung_pct = 25.0
 max_alter_tage = 5
-# MT5 exportiert Serverzeit ohne Zone. Leer = UTC annehmen. Für mehrjährige
-# Historie eine IANA-Zone angeben (z. B. "Europe/Athens"); die Sommerzeit wird
-# korrekt umgerechnet.
-server_zeitzone = ""
+# MT5 exportiert Serverzeit ohne Zone. Die MetaQuotes-Demo nutzt
+# Europe/Athens (EET/EEST mit EU-Sommerzeit); die Sommerzeit wird korrekt
+# umgerechnet.
+server_zeitzone = "Europe/Athens"
 # Alternativ ein fester Broker-Versatz in Stunden (z. B. 3.0 für UTC+3 ohne
 # Sommerzeit). Nur eine der beiden Angaben setzen; ohne beide gilt UTC.
 # server_versatz_stunden = 3.0
