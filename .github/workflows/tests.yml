@@ -1140,6 +1140,80 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+  # Öffnet die Übersicht in echtem Chromium, prüft das Laden ohne
+  # JavaScript-Fehler, speichert einen Screenshot und vergleicht die sichtbaren
+  # Zahlen direkt mit einer isolierten SQLite-Testdatenbank im Temp-Ordner.
+  # Keine Seed-Kopie, keine Produktionsdatenbank.
+  dashboard_browser:
+    name: Dashboard-Browser-Check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+
+    steps:
+      - name: Repository auschecken
+        uses: actions/checkout@v5
+
+      - name: Python einrichten
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Node einrichten
+        uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: scripts/package-lock.json
+
+      - name: Python-Abhängigkeiten installieren
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+
+      - name: Playwright-Browser cachen
+        uses: actions/cache@v5
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ hashFiles('scripts/package-lock.json') }}
+          restore-keys: |
+            ${{ runner.os }}-playwright-
+
+      - name: Playwright und Chromium installieren
+        timeout-minutes: 5
+        working-directory: scripts
+        run: |
+          npm ci
+          # Systembibliotheken (u. a. libnss3, libgbm1, Fonts) mitinstallieren,
+          # damit der Job nicht von den Paketen des Runner-Images abhängt.
+          npx playwright install --with-deps chromium
+
+      - name: Dashboard-Browser-Check ausführen
+        timeout-minutes: 3
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts/dashboard-check
+          node scripts/pruefe-dashboard.mjs \
+            --screenshot artifacts/dashboard-check/dashboard.png \
+            --ergebnis artifacts/dashboard-check/ergebnis.json
+          node scripts/pruefe-json-erwartung.mjs \
+            artifacts/dashboard-check/ergebnis.json \
+            ok=true seitenfehler=0 lokaleFehler=0 gewinnTabs=3 \
+            positionen=2 validierungBestanden=2 validierungGesamt=3 \
+            negativprobe=true
+
+      - name: Screenshot und Ergebnis hochladen
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: dashboard-browser-check
+          path: |
+            artifacts/dashboard-check/dashboard.png
+            artifacts/dashboard-check/ergebnis.json
+          if-no-files-found: ignore
+          retention-days: 7
+
   # Qualitätstor aus Bereich 6.4: blinde Fänge (BLE001), stille
   # Fehlerschlucker (S110) und die Sicherheitsregeln aus flake8-bandit (S).
   # Die Regeln und die Schuldenliste des Altbestands stehen in ruff.toml;

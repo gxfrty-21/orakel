@@ -1075,6 +1075,10 @@
       "ziel": "dateien/scripts/pruefe-crawler-beschriftung.mjs"
     },
     {
+      "quelle": "scripts/pruefe-dashboard.mjs",
+      "ziel": "dateien/scripts/pruefe-dashboard.mjs"
+    },
+    {
       "quelle": "scripts/pruefe-globe-robustheit.mjs",
       "ziel": "dateien/scripts/pruefe-globe-robustheit.mjs"
     },
