@@ -359,7 +359,7 @@ def test_standardprofil_ist_getrennt_und_waehlt_h1_utc(monkeypatch) -> None:
     assert dv.standard_daten_ordner_text() == "daten/stufe1/prepared/h1-utc"
     config_text = (ROOT / "config.toml").read_text(encoding="utf-8")
     assert "h1-utc" not in config_text
-    assert 'server_zeitzone = ""' in config_text
+    assert 'server_zeitzone = "Europe/Athens"' in config_text
 
 
 def test_neuer_bericht_und_gebundener_loader(utc_umgebung) -> None:
@@ -930,7 +930,7 @@ def test_utc_laufmanifest_bindet_codebasis_und_neue_artefakte() -> None:
         pytest.skip("Lokale Stufe-1-UTC-Artefakte/Daten fehlen: " + ", ".join(fehlend))
     alt = ROOT / "artifacts/stufe1-pruefung"
     assert lauf.text_sha256_lf(ROOT / "config.toml") == (
-        "7a5b53ddcea8123ff95c98633c7dedbf69c29c579480d91ab1d189b193ed17c2"
+        "fd94383c6fddabc74034917e9544da55e0e1dc612e8bb12f12918e1dbec353cc"
     )
     for name, erwartet in (
         ("run-manifest-A.json", "65799dee06b9917af94a1563abd8fdf303b67dd175f34cd8483a187cd9b243e2"),
@@ -975,7 +975,7 @@ def test_utc_laufmanifest_bindet_codebasis_und_neue_artefakte() -> None:
 
 def test_altartefakte_config_und_manifest_unveraendert() -> None:
     assert lauf.text_sha256_lf(ROOT / "config.toml") == (
-        "7a5b53ddcea8123ff95c98633c7dedbf69c29c579480d91ab1d189b193ed17c2"
+        "fd94383c6fddabc74034917e9544da55e0e1dc612e8bb12f12918e1dbec353cc"
     )
     manifest = ROOT / "daten/stufe1/prepared/h1-utc/umrechnungsmanifest-A.json"
     if manifest.is_file():

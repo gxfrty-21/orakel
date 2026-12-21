@@ -2,7 +2,7 @@
 
 **Stand:** 2026-12-19
 
-**Status:** Umgesetzt als getrennte Änderung. Die neue UTC-Datenversion liegt unter `daten/stufe1/prepared/h1-utc/` mit Manifest `daten/stufe1/prepared/h1-utc/umrechnungsmanifest-A.json`. Bestandsdaten, `config.toml`, Gates, Richter und Holdout bleiben unverändert. Der Lauf am 2026-12-19 bestand die Abnahme T01–T10 vollständig; Einzelheiten im Abschnitt „Ergebnis des Laufs“.
+**Status:** Umgesetzt als getrennte Änderung. Die neue UTC-Datenversion liegt unter `daten/stufe1/prepared/h1-utc/` mit Manifest `daten/stufe1/prepared/h1-utc/umrechnungsmanifest-A.json`. Bestandsdaten, Gates, Richter und Holdout blieben von der Umrechnung unberührt; `config.toml` wurde am 21.12.2026 separat auf `[daten] server_zeitzone = "Europe/Athens"` umgestellt (siehe [STUFE1-A-UTC-LOADER.md](STUFE1-A-UTC-LOADER.md)). Der Lauf am 2026-12-19 bestand die Abnahme T01–T10 vollständig; Einzelheiten im Abschnitt „Ergebnis des Laufs“.
 
 ## Umfang und Regel
 
@@ -49,5 +49,5 @@ Optionen: `--quelle`, `--ziel`, `--kandidaten`, `--katalog`, `--qualitaet`, `--c
 ## Grenzen
 
 - Keine Strategie- oder Backtest-Neurechnung; Holdout und Seite B wurden nicht gelesen oder geöffnet.
-- Alte Hashes, `results.jsonl`-Metadaten und `qualitaet-A.json`-Bindungen gelten nicht für die neue Version. Der Wechsel der Loader und der getrennten Konfiguration auf `h1-utc` ist in [STUFE1-A-UTC-LOADER.md](STUFE1-A-UTC-LOADER.md) als getrennte Änderung umgesetzt; `config.toml` bleibt unverändert.
+- Alte Hashes, `results.jsonl`-Metadaten und `qualitaet-A.json`-Bindungen gelten nicht für die neue Version. Der Wechsel der Loader und der getrennten Konfiguration auf `h1-utc` ist in [STUFE1-A-UTC-LOADER.md](STUFE1-A-UTC-LOADER.md) als getrennte Änderung umgesetzt; `config.toml` blieb bei der Umrechnung unverändert und wurde am 21.12.2026 separat auf `Europe/Athens` umgestellt.
 - `O-pre` bleibt bis zu einer dokumentierten Freigabe durch den Datenverantwortlichen gesperrt.

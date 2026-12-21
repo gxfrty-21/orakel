@@ -443,7 +443,9 @@ Uhrzeit gelesen. Eine Tag/Monat-Vertauschung wird nicht geraten, und ein Datum
 ohne Uhrzeit wird abgelehnt (daraus würde eine falsche Mitternachtskerze) —
 unbekannte Formen brechen mit Meldung ab.
 
-MT5 exportiert Serverzeit ohne Zeitzone; standardmässig gilt sie als UTC. Mit
+MT5 exportiert Serverzeit ohne Zeitzone. Ohne Zonenangabe in Konfiguration und
+CLI gilt sie als UTC. In der mitgelieferten `config.toml` ist für die
+MetaQuotes-Demo `[daten] server_zeitzone = "Europe/Athens"` gesetzt; mit
 `--server-zeitzone Europe/Athens` (oder `[daten] server_zeitzone` in
 `config.toml`) wird sie als Ortszeit dieser IANA-Zone gelesen und nach UTC
 umgerechnet — inklusive Sommerzeitwechsel über mehrere Jahre. Bei der
