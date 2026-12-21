@@ -137,8 +137,13 @@ def importiere_datei(
     versatz: float | None = None, max_alter_stunden: float | None = None,
     frisch: bool = False, c: sqlite3.Connection | None = None,
     konflikte: Kerzenkonflikte | None = None,
+    dateiname: str | None = None,
 ) -> ImportErgebnis:
-    """Importiert eine CSV idempotent; ohne ``c`` in einer eigenen Transaktion."""
+    """Importiert eine CSV idempotent; ohne ``c`` in einer eigenen Transaktion.
+
+    ``dateiname`` überschreibt den im Ledger gespeicherten Namen, wenn die
+    Quelle wie beim Transport zunächst unter einem temporären Namen vorliegt.
+    """
     _pruefe_max_alter(max_alter_stunden)
     pfad = Path(datei)
     if c is not None:
@@ -146,13 +151,13 @@ def importiere_datei(
             db, pfad, symbol, zeitrahmen, daten_cfg=daten_cfg,
             zeitzone=zeitzone, versatz=versatz,
             max_alter_stunden=max_alter_stunden, frisch=frisch,
-            c=c, konflikte=konflikte)
+            c=c, konflikte=konflikte, dateiname=dateiname)
     with db.conn() as verbindung:
         return _importiere_auf_verbindung(
             db, pfad, symbol, zeitrahmen, daten_cfg=daten_cfg,
             zeitzone=zeitzone, versatz=versatz,
             max_alter_stunden=max_alter_stunden, frisch=frisch,
-            c=verbindung, konflikte=konflikte)
+            c=verbindung, konflikte=konflikte, dateiname=dateiname)
 
 
 def _importiere_auf_verbindung(
@@ -161,8 +166,10 @@ def _importiere_auf_verbindung(
     versatz: float | None, max_alter_stunden: float | None,
     frisch: bool, c: sqlite3.Connection,
     konflikte: Kerzenkonflikte | None,
+    dateiname: str | None = None,
 ) -> ImportErgebnis:
     datei_hash = datei_sha256(pfad)
+    ablage_name = dateiname or pfad.name
     vorhanden = vorhandener_import(
         db, datei_hash, symbol, zeitrahmen, daten_cfg=daten_cfg,
         zeitzone=zeitzone, versatz=versatz,
@@ -201,13 +208,13 @@ def _importiere_auf_verbindung(
             f"{frische_text(kennzahl)} — Daten veraltet; Import abgelehnt.")
     try:
         db.datenimport_merken(
-            sha256=datei_hash, datei=pfad.name, symbol=symbol,
+            sha256=datei_hash, datei=ablage_name, symbol=symbol,
             zeitrahmen=zeitrahmen, zeitzone=zeitzone or "",
             versatz=versatz_schluessel(versatz), kerzen=n,
             von=str(min_ts), bis=str(max_ts), c=c)
     except sqlite3.IntegrityError as exc:
         raise ParallelerImport(datei_hash) from exc
     return ImportErgebnis(
-        datei=pfad.name, symbol=symbol, zeitrahmen=zeitrahmen,
+        datei=ablage_name, symbol=symbol, zeitrahmen=zeitrahmen,
         sha256=datei_hash, kerzen=n, von=str(min_ts), bis=str(max_ts),
         kennzahl=kennzahl, uebersprungen=False, konflikte=konflikte)

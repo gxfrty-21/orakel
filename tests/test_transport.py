@@ -122,6 +122,28 @@ def test_gueltiger_upload_importiert_und_prueft_die_zusammengefuehrte_reihe(
     assert TOKEN not in " ".join(str(z["text"]) for z in db.ereignisse())
 
 
+def test_transport_ledger_speichert_endgueltigen_dateinamen(cfg, monkeypatch):
+    _transport_aktiv(monkeypatch)
+    db = Facts(cfg.db_pfad)
+    reihe = _frische_m15()
+    db.kerzen_speichern_df(SYMBOL, TF, reihe.iloc[:1200])
+    _bootstrap(db, cfg)
+    block = reihe.iloc[-100:]
+    erwartet = _dateiname(block)
+    client = _client(cfg, monkeypatch)
+
+    with client:
+        antwort = _post(client, block)
+
+    assert antwort.status_code == 200, antwort.text
+    assert antwort.json()["datei"] == erwartet
+    eintrag = db.datenimporte()[0]
+    assert eintrag["datei"] == erwartet
+    assert not eintrag["datei"].endswith(".part")
+    assert (cfg.daten_ordner / erwartet).exists()
+    assert not list((cfg.daten_ordner / "inbox").iterdir())
+
+
 def test_identischer_upload_ist_idempotent(cfg, monkeypatch):
     _transport_aktiv(monkeypatch)
     db = Facts(cfg.db_pfad)
