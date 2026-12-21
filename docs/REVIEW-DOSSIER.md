@@ -632,7 +632,7 @@ Windows und Linux gab es am 13.12.2026 in keiner Datei (grösster Fall:
 |---|---|
 | `ruff check .` | **All checks passed** (Exit 0) |
 | `mypy` | **Success: no issues found in 8 source files** (Exit 0) |
-| Doku-Prüfung | **OK**: 59 Dateien inkl. diesem Dossier, 160 relative Links, 10 Ankerlinks, 474 Backtick-Pfade (Windows) bzw. 447 (Linux-VM), 12 datierte Dokumente ohne Pfadprüfung, 0 Befunde |
+| Doku-Prüfung | **OK**: 59 Dateien inkl. diesem Dossier, 161 relative Links, 10 Ankerlinks, 473 Backtick-Pfade (Windows) bzw. 450 (Linux-VM), 12 datierte Dokumente ohne Pfadprüfung, 0 Befunde |
 | Doku-Drift | **OK**: CLI, API-Routen, Umgebungsvariablen und Kopfzahlen stimmen überein |
 | `pip-audit` | **No known vulnerabilities found** (Exit 0) |
 | `git diff --check` | Exit 0 |
@@ -726,11 +726,11 @@ Längste Funktionen (nur `orakel/`):
   `main` gemergt; `main` steht auf `812e30c`. Der Branch
   `werkzeug/stufe1-europe-athens` stellt `config.toml` auf `Europe/Athens` um
   und erneuert die Stufe-1-A-UTC-Bindung.
-- Die Tabellen in Abschnitt 4 messen den Stand dieses Branches
-  (`werkzeug/phase4-transport-rest`, Commit `a88145b`): Der Windows-Wert
-  stammt aus der Windows-Messung der CI am 21.12.2026, der Linux-Wert aus dem
-  CI-Coverage-Lauf am selben Tag. Die Testzahl zählt die bestandenen Tests;
-  sechs Integrationstests werden ohne lokale Daten und Artefakte übersprungen.
+- Die Tabellen in Abschnitt 4 messen den Stand der CI-Messung vom 21.12.2026
+  (Windows- und Linux-Lauf): Der Windows-Wert stammt aus der Windows-Messung
+  der CI, der Linux-Wert aus dem CI-Coverage-Lauf. Die Testzahl zählt die
+  bestandenen Tests; sechs Integrationstests werden ohne lokale Daten und
+  Artefakte übersprungen.
 
 ### 4.5 Stufe-1-Stand (21.12.2026)
 
