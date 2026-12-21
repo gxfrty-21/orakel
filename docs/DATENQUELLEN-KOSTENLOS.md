@@ -7,11 +7,13 @@ keine Downloads gestartet, nichts bezahlt. Keine Änderung an Daten,
 Konfiguration, Sperren oder Bewertungen. Paper-Sperre aktiv
 (`order_freigabe=false`, `takt_aktiv=false`).
 
-**Bezug:** `config.toml`, `docs/MT5-ORDERPFAD.md`, `docs/TRANSPORT-WINDOWS.md`,
+**Bezug:** `config.toml`, `docs/MT5-ORDERPFAD.md`, `docs/TRANSPORT-WINDOWS.md`
+sowie lokale, nicht versionierte (gitignorierte) Berichte:
 `artifacts/stufe1-pruefung/herkunft-mt5-A.md`,
 `artifacts/stufe1-pruefung/serverzeit-dst-A.md`,
-`artifacts/stufe1-pruefung/datenqualitaet-A.md` sowie der gitignorierte
-Fremddaten-Prüfbericht vom 2026-12-10.
+`artifacts/stufe1-pruefung/datenqualitaet-A.md` und der Fremddaten-Prüfbericht
+vom 2026-12-10. Diese Artefakte gehören nicht zum Repository-Inhalt und sind
+in einem frischen Klon nicht vorhanden.
 
 ## 1. Kurzfazit
 
@@ -32,8 +34,14 @@ US-Aktien und -ETFs bis 2003 zurück abdeckt.
 2. **Für unabhängige Stichproben bei Forex, Indizes und Metallen** sind
    **Dukascopy** (erste Wahl) und **HistData** (Ausweichweg für EURUSD) am
    besten geeignet. Beide reichen bei EURUSD bis 2000/2003 und bei
-   Index-CFDs bis 2010/2012 zurück. Die Nutzungsbedingungen sind restriktiv:
-   privat, nicht kommerziell, keine Weitergabe.
+   Index-CFDs bis 2010/2012 zurück. **Die Nutzungsbedingungen von Dukascopy
+   sind restriktiv:** privat, nicht kommerziell, keine Weitergabe, kein
+   Datenbankaufbau; automatisierte Abrufe/Scraper sind ohne vorherige
+   schriftliche Zustimmung untersagt. Der im Projekt getestete öffentliche
+   Feed über `dukascopy-node` brauchte kein Konto; ob er mit diesen
+   Bedingungen vereinbar ist, muss vor einer Nutzung geklärt werden. Für
+   **HistData** ist die Lizenz unklar (kein separates Lizenzdokument); auch
+   dort keine Weitergabe oder kommerzielle Nutzung annehmen.
 3. **Für die Lücke 04.–12.08.2025 bei US-Aktien/ETFs** kommt am ehesten eine
    **gezielte Stichprobe** mit wenigen Symbolen in Frage: Dukascopy-CFDs ohne
    Konto über den öffentlichen Feed oder die offiziellen Free-Tarife von
@@ -74,7 +82,7 @@ getestet. Die Tarife können sich ändern.
 
 | Quelle | Instrumente | Zeitspanne / Historie | Kerzen | Lizenz / Nutzungsgrenze | Kostenlos ohne Karte | Anmeldung / Key | Eignung als Ersatz oder Ergänzung |
 |---|---|---|---|---|---|---|---|
-| **Twelve Data Basic** | US-Aktien und -ETFs, Forex, Krypto; Commodities/Metalle und Indizes erst ab Grow; Basic umfasst 3 Märkte | US-Aktien 1-Minuten-Daten ab 10.02.2020; US-Intraday laut Marktseite ab 2022, symbolabhängig; Forex-Intraday ab 20.09.2019; max. 5.000 Punkte je Anfrage | M1, M5, M15, M30, H1 u. a. | Nur persönlich/intern, Basic nicht kommerziell, keine Weitergabe/Anzeige für Dritte ohne Zusatzlizenz | Ja, laut Preisseite ohne Karte | Konto und API-Key nötig; 8 Credits/Min., 800/Tag | **Ergänzung per Stichprobe** für US-Aktien/ETFs 2024/2025 und Forex; zu jung für 2003–2019; Indizes/Metalle nicht im Free-Tarif |
+| **Twelve Data Basic** | US-Aktien und -ETFs, Forex, Krypto; Commodities/Metalle erst ab Grow; Indizes in den geprüften Free-Unterlagen nicht belegt; Basic umfasst 3 Märkte | US-Aktien 1-Minuten-Daten ab 10.02.2020; US-Intraday laut Marktseite ab 2022, symbolabhängig; Forex-Intraday ab 20.09.2019; max. 5.000 Punkte je Anfrage | M1, M5, M15, M30, H1 u. a. | Nur persönlich/intern, Basic nicht kommerziell, keine Weitergabe/Anzeige für Dritte ohne Zusatzlizenz | Ja, laut Preisseite ohne Karte | Konto und API-Key nötig; 8 Credits/Min., 800/Tag | **Ergänzung per Stichprobe** für US-Aktien/ETFs 2024/2025 und Forex; zu jung für 2003–2019; Indizes/Metalle nicht im Free-Tarif |
 | **Tiingo Starter** | US-Aktien, ETFs, Fonds (IEX-Feed); Forex/Metalle laut Produktseite vorhanden, Intraday-Abdeckung nicht geprüft | IEX-Intraday für US-Aktien ab August 2017; EOD über 30 Jahre; FX-Intraday laut Produktseite ca. ab 2020 (Beta) | Intraday u. a. 1 min/5 min per REST; genaue 1-min-Verfügbarkeit symbolweise prüfen | Nur interne Nutzung (`Internal Use Only`); Weitergabe nur mit Redistributionslizenz | Ja, $0-Tarif; Karte nicht genannt | Konto und Token; 50 Anfragen/Stunde, 1.000/Tag, 500 Symbole/Monat, 1 GB/Monat | **Ergänzung per Stichprobe** für US-Aktien/ETFs in beiden Fenstern (seit 2017), aber nur IEX-Teilmarkt; kein Ersatz für den MT5-Vollbestand |
 | **Alpaca Basic** | US-Aktien und -ETFs; Indizes nur kostenpflichtig | Historie seit 2016 | 1Min bis 60Min u. a. | Persönlich, nicht kommerziell, keine Weitergabe/Redistribution | Ja, $0-Tarif; Karte nicht genannt | Konto und API-Key/Secret; 200 historische Calls/Min. | **Ergänzung per Stichprobe** für US-Aktien/ETFs in beiden Fenstern; Free-Feed nur IEX (ca. 2,5 % des US-Volumens) mit möglichen Minutenlücken |
 | **Massive (früher Polygon.io) Basic** | Getrennte Abos: US-Aktien/ETFs; Currencies inkl. Gold/Silber als FX-Paare; Indices | Aktien und Currencies: rollierende 2 Jahre. Indizes Basic: Historie ab 14.02.2023, aber SPX, DJI, RUT und VIX kostenpflichtig | Minuten-Aggregate und EOD | Nur persönlich/nicht kommerziell; keine Weitergabe oder Anzeige für Dritte ohne Commercial License | Ja, je Anlageklasse eigener $0-Tarif; Karte nicht genannt | Konto und API-Key; Stocks Basic 5 Calls/Min. | **Nur kurzfristige Ergänzung**: Im Dezember 2026 ist August 2025 noch im Zwei-Jahres-Fenster, Anfang September 2024 nicht mehr; kein Altbestand, keine großen Indizes |
@@ -90,7 +98,7 @@ getestet. Die Tarife können sich ändern.
 
 | Quelle | Instrumente | Zeitspanne / Historie | Kerzen | Lizenz / Nutzungsgrenze | Kostenlos ohne Karte | Konto / Key | Eignung als Ersatz oder Ergänzung |
 |---|---|---|---|---|---|---|---|
-| **Dukascopy** (Historical Data Feed, `dukascopy-node`) | FX, Metalle, Indizes, Rohstoffe, US-Aktien/ETF-CFDs (laut Instrumentenliste 546 Aktien- und 60 ETF-CFDs) | Offizielle Seiten nennen kein allgemeines Startdatum; im Projekt am 2026-12-10 gemessen: EURUSD M1 ab 2003-06-02, US500 M1 ab 2012-06-04; bei US-Aktien-CFDs laut Instrumentenliste meist ab 2015–2017 (symbolabhängig) | Tick und M1; M5/M15/H1 daraus aggregiert | Nur persönlich/nicht kommerziell, nicht übertragbar, keine Weitergabe, kein Datenbankaufbau; Broker-CFD-Kurse, kein konsolidierter US-Tape | Ja; offizieller Web-Export verlangt Demo-Login; der getestete Weg über `dukascopy-node` brauchte kein Konto | Kein Key im getesteten öffentlichen Feed; offizieller Export mit Demo-Login | **Beste Ergänzung für Stichproben** bei FX/Indizes/Metallen und einigen US-Aktien/ETFs; deckt 04.–12.08.2025 grundsätzlich ab (nicht getestet); kein Ersatz, kein Altbestand vor ca. 2015 bei US-Aktien; bekannte Schwächen: flache Phasen und Sonntagsfüllung |
+| **Dukascopy** (Historical Data Feed, `dukascopy-node`) | FX, Metalle, Indizes, Rohstoffe, US-Aktien/ETF-CFDs (laut Instrumentenliste 546 Aktien- und 60 ETF-CFDs) | Offizielle Seiten nennen kein allgemeines Startdatum; im Projekt am 2026-12-10 gemessen: EURUSD M1 ab 2003-06-02, US500 M1 ab 2012-06-04; bei US-Aktien-CFDs laut Instrumentenliste meist ab 2015–2017 (symbolabhängig) | Tick und M1; M5/M15/H1 daraus aggregiert | Nur persönlich/nicht kommerziell, nicht übertragbar, keine Weitergabe, kein Datenbankaufbau; automatisierte Abrufe/Scraper ohne vorherige schriftliche Zustimmung untersagt; Broker-CFD-Kurse, kein konsolidierter US-Tape | Ja; offizieller Web-Export verlangt Demo-Login; der getestete Weg über `dukascopy-node` brauchte kein Konto, die ToS sind aber vorher zu klären | Kein Key im getesteten öffentlichen Feed; offizieller Export mit Demo-Login | **Beste Ergänzung für Stichproben** bei FX/Indizes/Metallen und einigen US-Aktien/ETFs; deckt 04.–12.08.2025 grundsätzlich ab (nicht getestet); kein Ersatz, kein Altbestand vor ca. 2015 bei US-Aktien; bekannte Schwächen: flache Phasen und Sonntagsfüllung; automatisierte Nutzung nur nach rechtlicher Klärung |
 | **HistData.com** | 66 FX-Paare, Gold/Silber, WTI/Brent, ca. 10 Index-CFDs (u. a. SPX/USD); **keine US-Aktien/ETFs** | Im Projekt am 2026-12-10 gemessen: EURUSD M1 ab 2000-05-30, SPX/USD ab 2010-11-14; Jahresdateien 2024 und 2025 samt August 2025 verfügbar; Datei für November 2026 endete am 13.11. | Nur Tick und M1; H1 selbst aggregieren | Keine klare Redistributionslizenz; FAQ nennt keine Weitergabe-/Kommerzlizenz, keine Gewährleistung; vorsichtig als restriktiv behandeln | Ja, Web-Download ohne Konto, ohne Key, ohne Karte; FTP optional kostenpflichtig | Kein Konto/Key für normalen Download | **Ausweichweg für EURUSD und Index-CFDs**; für US500 ist die Serie laut Projektprüfung identisch mit Dukascopy, also keine unabhängige Zweitquelle; Zeitstempel EST ohne Sommerzeit (UTC−5) |
 | **Yahoo Finance / yfinance** | Aktien, ETFs, Indizes, Forex, Futures/Metalle über Yahoo-Symbole | Keine offizielle API; laut yfinance: Intraday nur ca. 60 Tage (M1 ca. 30 Tage, H1 ca. 730 Tage); Tagesdaten weit zurück | M1 bis H1, aber stark begrenzt | Yahoo-ToS verbieten automatisierte Sammlung ohne ausdrückliche Erlaubnis; Redistribution untersagt | Kein Key/Konto/Karte, aber **keine rechtssichere Nutzung** | Kein offizieller Key; inoffiziell | **Nicht geeignet**: M1 für August 2025 und vor September 2024 nicht erreichbar, H1 nur rollierend und inoffiziell |
 | **Stooq** | US-Aktien/ETFs, Welt-Indizes, FX, Rohstoffe | Bulk-Downloads Daily, Hourly, 5 min; konkrete Rückreichweite nicht dokumentiert; kein M1; Betrieb wird zum 01.01.2027 eingestellt | Daily, Hourly, 5 min | Nur persönlicher Gebrauch, kommerzielle Nutzung verboten, Weitergabe nur mit Zustimmung | Ja, kein Key für Bulk; Einzel-CSV teils mit CAPTCHA/Key | Kein Konto erkennbar | **Nicht geeignet** für neue Vorhaben: kein M1, rollierend, Einstellung angekündigt |
@@ -131,7 +139,7 @@ EURUSD ist im selben Zeitraum vollständig. Die Ursache ist
 
 | Kandidat für eine Prüfung | Deckt August 2025 grundsätzlich ab? | Hürde | Ehrliche Einschätzung |
 |---|---|---|---|
-| Dukascopy (US-Aktien-/ETF-CFDs) | Ja, soweit Symbol vorhanden und Historie reicht (bei US-CFDs meist 2015–2017 beginnend; August 2025 liegt darin) | ToS restriktiv; keine Börsenaktien, sondern CFD-Kurse; kein Test der konkreten Tage | **Zuerst für eine kleine Stichprobe geeignet**, wenn die Nutzung als private Forschung akzeptiert ist; kein automatischer Lückenfüller |
+| Dukascopy (US-Aktien-/ETF-CFDs) | Ja, soweit Symbol vorhanden und Historie reicht (bei US-CFDs meist 2015–2017 beginnend; August 2025 liegt darin) | ToS restriktiv (keine automatisierten Abrufe/Scraper, kein Datenbankaufbau, privat/nicht kommerziell); keine Börsenaktien, sondern CFD-Kurse; kein Test der konkreten Tage | **Zuerst für eine kleine Stichprobe geeignet**, wenn die Nutzung als private Forschung akzeptiert und die ToS-Frage geklärt ist; kein automatischer Lückenfüller |
 | Twelve Data Basic | Ja, US-Aktien 1-min ab 2020, Intraday ab 2022; August 2025 liegt im Bereich | Konto/API-Key nötig, 800 Credits/Tag, max. 5.000 Punkte je Anfrage; individuelles Startdatum prüfen | **Gezielte Stichprobe** weniger Symbole plausibel; ohne Konto nicht nutzbar |
 | Tiingo Starter (IEX) | Ja, IEX-Intraday seit August 2017 | Konto/Token, 500 Symbole/Monat, 1.000 Anfragen/Tag, 1 GB/Monat; nur IEX-Teilmarkt | **Gezielte Stichprobe** möglich; Lücken wegen IEX-Feed möglich, keine konsolidierten Kurse |
 | Alpaca Basic (IEX) | Ja, Historie seit 2016 | Konto/API-Key, Free-Feed nur IEX (ca. 2,5 % Volumen) | **Gezielte Stichprobe** möglich; nur IEX, lückenanfällig |
@@ -196,9 +204,11 @@ HistData als Stichprobenquelle geeignet.
    MetaQuotes/MT5 bleibt die Primärquelle; die offenen Datenfragen werden
    über den Broker-Support geklärt.
 2. **Dukascopy als erste Stichprobenquelle** für Forex, Indizes und Metalle
-   sowie für einzelne US-Aktien-CFDs nutzen, wenn die Nutzung als private,
-   nicht kommerzielle Forschung akzeptiert ist. Keine Weitergabe, kein
-   Massendownload, Sonntage und flache Füllkerzen filtern, UTC beachten.
+   sowie für einzelne US-Aktien-CFDs nutzen, **nur wenn die Nutzung als
+   private, nicht kommerzielle Forschung akzeptiert und die ToS-Frage
+   geklärt ist**; die ToS untersagen automatisierte Abrufe/Scraper und
+   Datenbankaufbau ohne vorherige schriftliche Zustimmung. Keine Weitergabe,
+   kein Massendownload, Sonntage und flache Füllkerzen filtern, UTC beachten.
 3. **HistData für EURUSD** als Ausweichweg und zur Gegenprobe der
    Zeitstempel (EST ohne Sommerzeit beachten); für US500 bringt HistData
    keinen Zusatznutzen, weil die Serie mit Dukascopy identisch ist.
@@ -221,7 +231,7 @@ HistData als Stichprobenquelle geeignet.
 | Entscheidung | Optionen | Auswirkung |
 |---|---|---|
 | Dürfen für Stichproben kostenlose Konten/API-Keys angelegt werden? | Nein (nur Dukascopy ohne Konto) / Ja, nur Twelve Data, Tiingo, Alpaca oder Massive Basic | Ohne Konto bleiben für US-Aktien/ETFs nur Dukascopy-CFDs als öffentliche Stichprobe; mit Konto sind mehrere unabhängige Feeds möglich |
-| Ist Dukascopy unter den restriktiven ToS (privat, nicht kommerziell, keine Weitergabe) als Stichprobenquelle akzeptiert? | Ja / Nein | Betrifft alle nicht-US-Aktien-Stichproben und die US-CFD-Stichprobe |
+| Ist Dukascopy unter den restriktiven ToS (privat, nicht kommerziell, keine Weitergabe, keine automatisierten Abrufe/Scraper, kein Datenbankaufbau) als Stichprobenquelle akzeptiert und rechtlich geklärt? | Ja / Nein | Betrifft alle nicht-US-Aktien-Stichproben und die US-CFD-Stichprobe; ohne Klärung bleibt nur die Broker-Auskunft |
 | Sollen Stichproben nur der Diagnose dienen oder später als separater Datensatz ergänzt werden? | Nur Diagnose / spätere Ergänzung mit neuem Prüfpass | Eine Ergänzung wäre eine eigene Aufgabe; die gebundenen A-UTC-Dateien und der Holdout bleiben bis dahin unberührt |
 | Bleibt die Klärung der Serverzeitbasis und der Lücke beim MetaQuotes-/Broker-Support? | Ja (empfohlen) / zusätzlich kostenlose Stichproben | Der Support kann die Zeitbasis und die Ursache der Lücke verbindlich beantworten; Stichproben können nur Hinweise liefern |
 
@@ -289,12 +299,11 @@ HistData als Stichprobenquelle geeignet.
   <https://support.google.com/docs/answer/3093281>,
   <https://cdn.investing.com/about-us/terms_and_conditions.html>
 
-**Projektinterne Belege:**
+**Projektinterne Belege (lokal, gitignoriert, nicht versioniert):**
 
 - `artifacts/stufe1-pruefung/herkunft-mt5-A.md`, `serverzeit-dst-A.md`,
-  `datenqualitaet-A.md`, `datenfragen-anfrage.md` (gitignoriert)
-- `artifacts/fremddaten/fremddaten-bericht.md` (gitignoriert, Stand
-  2026-12-10)
+  `datenqualitaet-A.md`, `datenfragen-anfrage.md`
+- `artifacts/fremddaten/fremddaten-bericht.md` (Stand 2026-12-10)
 
 ## 8. Grenzen dieser Recherche
 
