@@ -107,6 +107,10 @@
       "ziel": "dateien/docs/H1-RETEST.md"
     },
     {
+      "quelle": "docs/DATENQUELLEN-KOSTENLOS.md",
+      "ziel": "dateien/docs/DATENQUELLEN-KOSTENLOS.md"
+    },
+    {
       "quelle": "docs/EVIDENZ-SCHEMA.md",
       "ziel": "dateien/docs/EVIDENZ-SCHEMA.md"
     },

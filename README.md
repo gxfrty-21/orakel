@@ -825,7 +825,7 @@ Drift und wird mit Datei und Zeile gemeldet.
 | Coverage gesamt (Linux) | **77,17 %** |
 | Coverage gesamt (Windows/lokal) | **77,25 %** |
 | Coverage der vier Kernmodule zusammen | **93,97 %** |
-| Versionierte Dateien (Mess-Commit) | 474 |
+| Versionierte Dateien (Mess-Commit) | 475 |
 | Python-Dateien | 250 |
 | Testdateien | 120 |
 | JavaScript-Dateien (`.js`) / ES-Module (`.mjs`) | 26 / 16 |
