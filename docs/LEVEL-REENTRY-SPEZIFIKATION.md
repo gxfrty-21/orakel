@@ -141,13 +141,13 @@ Das Raster steht in `[research]` in `config.toml` und wurde nach dem Lauf
 Der gebundene Lauf auf `daten/stufe1/prepared/h1-utc` umfasst alle 1.206
 Seite-A-Symbole; die alten 8 Symbole bleiben ausgeschlossen. Der Bericht wurde
 am 20.12.2026 mit **versiegeltem Holdout** und der **festen Stufe-1-Grenze
-`2023-12-31`** neu erzeugt. Ergebnis im Entwicklungsteil: **162 bestanden,
+`2023-12-31`** neu erzeugt (Neubindung vom 21.12.2026 siehe Hinweis unten). Ergebnis im Entwicklungsteil: **162 bestanden,
 1.044 abgelehnt, 417 ohne Parameter**; 82.398 Walk-Forward-Trades. Das sind
 dieselben Entwicklungsurteile und Kennzahlen wie im A-Lauf (`lauf-A-utc.json`,
 Strategie `level_reentry`); ein Holdout-Urteil gibt es nicht, weil der Holdout
 nicht geöffnet wurde.
 
-- Bericht: `artifacts/level-reentry-utc/level-reentry-pruefung.json` (Schema
+- Ursprünglicher Bericht: `artifacts/level-reentry-utc/level-reentry-pruefung.json` (Schema
   `level-reentry-pruefung.v1`, `datenversion="utc"`, Stand
   `2026-12-20T14:22:12+01:00`, SHA-256
   `55c3879fab06bddbcc6a808f9beb4981e7e48aff454dcbbb40ba3d415a55e3b0`) und
@@ -171,9 +171,9 @@ nicht geöffnet wurde.
   `71a95bcaf76e60969c8c634f30e77d5cea473c5cb7680db4d16c2412b0e07431`).
   Die Pfade im Bindung-Block sind relativ; die `datenquelle` ist relativ
   (`daten/stufe1/prepared/h1-utc`, nur Entwicklung bis `2023-12-31`).
-- **Hinweis zur Neubindung (PR #436, 20.12.2026):** Nach einer Codeänderung
+- **Hinweis zur Neubindung (PR #436, 20.12.2026, historisch):** Nach einer Codeänderung
   wurden das lokale, nicht versionierte Manifest und der Bericht ohne
-  Holdout-Öffnung neu erzeugt. Aktuell bindet der Bericht Manifest
+  Holdout-Öffnung neu erzeugt. Damals band der Bericht Manifest
   `190cbe6578636af2a2f6638f429326aa94855c1e4117e8574af83926b23061b9`;
   JSON-SHA-256
   `972541937cfc7a97bad0716e53e67f0e59c36e7405db17d1ddca1a45a580a29b`,
@@ -183,6 +183,21 @@ nicht geöffnet wurde.
   `55c3879…` und `3c597b9…` dokumentieren den ursprünglichen Lauf;
   `lauf-A-utc.json` bleibt an `704a…` gebunden. Holdout und Seite B blieben
   versiegelt.
+- **Hinweis zur Neubindung (Zeitzone `Europe/Athens`, 21.12.2026):** Nach der
+  Umstellung von `config.toml` auf `[daten] server_zeitzone = "Europe/Athens"`
+  wurde das lokale, nicht versionierte Manifest auf Basis-Commit `bef5505` neu
+  erzeugt (SHA-256
+  `711e000361b169b4efbafd10208b01c2041702302763df1ed6c2489cc5957ce0`, 184
+  Dateien) und der Bericht ohne Holdout-Öffnung neu erzeugt. Aktuell bindet der
+  Bericht Manifest `711e0003…` und `config.toml` (`config_text_sha256_lf`
+  `fd94383c6fddabc74034917e9544da55e0e1dc612e8bb12f12918e1dbec353cc`);
+  JSON-SHA-256 `d56ea268356f3a9333f5d4e441d9fe5169fbf28dc2d32cbf819019ae2472a869`, Markdown-SHA-256 `ec3142109ddea71ee29c17492d1507a498ae077150c01287d2c93468af0be95d`, Stand
+  `2026-12-21T11:24:42+01:00`. Ergebnis und Zahlen bleiben unverändert: 162 bestanden, 1.044
+  abgelehnt, 417 ohne Parameter, 82.398 Walk-Forward-Trades und 0 Abweichungen
+  zu `lauf-A-utc.json`. Die oben genannten Hashes `704a…`, `55c3879…`,
+  `3c597b9…`, `190cbe65…`, `97254193…` und `1db43753…` dokumentieren die
+  früheren Läufe; `lauf-A-utc.json` und `paare-A-utc.json` bleiben an `704a…`
+  gebunden. Holdout und Seite B blieben versiegelt.
 - Der Top-Level-Block `holdout` setzt `holdout_grenze="2023-12-31"`,
   `entwicklung_bis_exklusiv_utc="2024-01-01T00:00:00Z"`,
   `holdout_beginn_utc="2024-01-01T00:00:00Z"`, `holdout_geoeffnet=false`,
@@ -231,9 +246,11 @@ nicht geöffnet wurde.
   unverändert (`level-reentry-pruefung.json` SHA-256
   `7c30cbf077546e3f36bc4c60e2849e1b8d91a5f1acde384be60d926d5e656ed0`,
   `.md` SHA-256 `65e36fd2e4154e815b04426ca9ded49b9cd868a2f85c16edec47d442808ab17a`).
-  `config.toml` blieb unverändert (SHA-256 LF-normalisiert
+  `config.toml` blieb bei diesem ursprünglichen Lauf unverändert (SHA-256 LF-normalisiert
   `7a5b53ddcea8123ff95c98633c7dedbf69c29c579480d91ab1d189b193ed17c2`),
   ebenso Bestandsdaten und die A-UTC-Artefakte; Seite B wurde nicht gelesen.
+  Die spätere Zeitzonenumstellung und Neubindung vom 21.12.2026 steht im
+  Hinweis zur Neubindung oben.
 
 ## Offene Punkte
 

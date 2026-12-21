@@ -28,7 +28,7 @@ import stufe1_a_lauf as lauf  # noqa: E402
 BERICHT_JSON = "artifacts/level-reentry-utc/level-reentry-pruefung.json"
 BERICHT_MD = "artifacts/level-reentry-utc/level-reentry-pruefung.md"
 BESTAND = {
-    "config.toml": "7a5b53ddcea8123ff95c98633c7dedbf69c29c579480d91ab1d189b193ed17c2",
+    "config.toml": "fd94383c6fddabc74034917e9544da55e0e1dc612e8bb12f12918e1dbec353cc",
     "config/stufe1-utc.toml": "591ffe5d117c2b32d049d239dc32991f539cef455093a63c854dadce3007f043",
     "artifacts/level-reentry/level-reentry-pruefung.json": (
         "7c30cbf077546e3f36bc4c60e2849e1b8d91a5f1acde384be60d926d5e656ed0"
@@ -37,7 +37,7 @@ BESTAND = {
         "65e36fd2e4154e815b04426ca9ded49b9cd868a2f85c16edec47d442808ab17a"
     ),
     "artifacts/stufe1-pruefung/run-manifest-A-utc.json": (
-        "190cbe6578636af2a2f6638f429326aa94855c1e4117e8574af83926b23061b9"
+        "711e000361b169b4efbafd10208b01c2041702302763df1ed6c2489cc5957ce0"
     ),
     "artifacts/stufe1-pruefung/lauf-A-utc.json": (
         "9aab56cc8b68a69e4a6487d6a9a836ae7efef12bc2af3a748a042268e898ee00"

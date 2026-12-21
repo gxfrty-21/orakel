@@ -632,7 +632,7 @@ Windows und Linux gab es am 13.12.2026 in keiner Datei (grösster Fall:
 |---|---|
 | `ruff check .` | **All checks passed** (Exit 0) |
 | `mypy` | **Success: no issues found in 8 source files** (Exit 0) |
-| Doku-Prüfung | **OK**: 59 Dateien inkl. diesem Dossier, 160 relative Links, 10 Ankerlinks, 474 Backtick-Pfade (Windows) bzw. 447 (Linux-VM), 12 datierte Dokumente ohne Pfadprüfung, 0 Befunde |
+| Doku-Prüfung | **OK**: 59 Dateien inkl. diesem Dossier, 161 relative Links, 10 Ankerlinks, 473 Backtick-Pfade (Windows) bzw. 450 (Linux-VM), 12 datierte Dokumente ohne Pfadprüfung, 0 Befunde |
 | Doku-Drift | **OK**: CLI, API-Routen, Umgebungsvariablen und Kopfzahlen stimmen überein |
 | `pip-audit` | **No known vulnerabilities found** (Exit 0) |
 | `git diff --check` | Exit 0 |
@@ -721,31 +721,36 @@ Längste Funktionen (nur `orakel/`):
   im jeweiligen Pull Request.
 - Offene GitHub-Issues: **eines** (#432 „[Watchdog] Orakel-Takt steht“,
   Stand 20.12.2026).
-- PR #431 (Prüfplan) und PR #433 (Stufe-1-A-Lauf) sind in `main` gemergt;
-  `main` steht auf `92022cc`. Der Branch `werkzeug/stufe1-utc-level-reentry`
-  (PR #434) führt die UTC-Datenversion und den versiegelten Level-Reentry-Lauf
-  und ist gegen `main` offen.
-- Die Tabellen in Abschnitt 4 messen den Stand dieses Branches
-  (`werkzeug/phase4-transport-rest`, Commit `a88145b`): Der Windows-Wert
-  stammt aus der Windows-Messung der CI am 21.12.2026, der Linux-Wert aus dem
-  CI-Coverage-Lauf am selben Tag. Die Testzahl zählt die bestandenen Tests;
-  sechs Integrationstests werden ohne lokale Daten und Artefakte übersprungen.
+- PR #431 (Prüfplan), PR #433 (Stufe-1-A-Lauf) und PR #434/#435 (UTC-Datenversion
+  und versiegelter Level-Reentry-Lauf) sowie PR #436, #437 und #438 sind in
+  `main` gemergt; `main` steht auf `812e30c`. Der Branch
+  `werkzeug/stufe1-europe-athens` stellt `config.toml` auf `Europe/Athens` um
+  und erneuert die Stufe-1-A-UTC-Bindung.
+- Die Tabellen in Abschnitt 4 messen den Stand der CI-Messung vom 21.12.2026
+  (Windows- und Linux-Lauf): Der Windows-Wert stammt aus der Windows-Messung
+  der CI, der Linux-Wert aus dem CI-Coverage-Lauf. Die Testzahl zählt die
+  bestandenen Tests; sechs Integrationstests werden ohne lokale Daten und
+  Artefakte übersprungen.
 
-### 4.5 Stufe-1-Stand (20.12.2026)
+### 4.5 Stufe-1-Stand (21.12.2026)
 
-Der Stufe-1-Plan (`041163a`, PR #431) und der erste A-Lauf (PR #433) sind in
-`main` gemergt (`92022cc`). Der Branch `werkzeug/stufe1-utc-level-reentry`
-(PR #434) führt die getrennte UTC-Datenversion `h1-utc` ein und schliesst den
-vollständigen A-Lauf sowie den versiegelten Level-Reentry-Lauf ab. Manifest,
-Journal, Log und Sicherungen bleiben lokal und nicht im Review-Paket.
+Der Stufe-1-Plan (`041163a`, PR #431), der erste A-Lauf (PR #433) und die
+getrennte UTC-Datenversion `h1-utc` samt versiegeltem Level-Reentry-Lauf
+(PR #434/#435) sind in `main` gemergt. Auf dem Branch
+`werkzeug/stufe1-europe-athens` wird `config.toml` für die MetaQuotes-Demo auf
+`Europe/Athens` umgestellt und die Stufe-1-A-UTC-Bindung samt Laufmanifest,
+Bericht, Tests und Dokumentation neu ausgestellt. Manifest, Journal, Log und
+Sicherungen bleiben lokal und nicht im Review-Paket.
 
 - **UTC-Datenversion:** Profil `config/stufe1-utc.toml` und
   Umrechnungsmanifest `daten/stufe1/prepared/h1-utc/umrechnungsmanifest-A.json`
   (SHA-256 `47921e7b822f32ceb50bb8b74a42caa35db5cc61fe299f99c0de3ed5d30e1d65`)
-  binden Seite A; `config.toml` blieb unverändert (SHA-256 LF-normalisiert
-  `7a5b53ddcea8123ff95c98633c7dedbf69c29c579480d91ab1d189b193ed17c2`). Das
+  binden Seite A; `config.toml` steht seit dem 21.12.2026 für die
+  MetaQuotes-Demo auf `[daten] server_zeitzone = "Europe/Athens"` (SHA-256
+  LF-normalisiert
+  `fd94383c6fddabc74034917e9544da55e0e1dc612e8bb12f12918e1dbec353cc`). Das
   Manifest `run-manifest-A-utc.json` (ursprüngliche Versiegelung
-  `704a3551495459944882df467dabbe5ac71a6ac5f85ebcdd35bc60645a147037`; nach
+  `704a3551495459944882df467dabbe5ac71a6ac5f85ebcdd35bc60645a147037`; aktuelle
   Neubindung siehe Level-Reentry) und
   der Qualitätsbericht `qualitaet-A-utc.json`
   (`0ce4d3e00d35d09a11e9f86391b4c11be40926cd60af34c3cd03af5f750348a8`) sind
@@ -762,9 +767,9 @@ Journal, Log und Sicherungen bleiben lokal und nicht im Review-Paket.
   Werte nur aus Entwicklung bis `2023-12-31`.
 - **Level-Reentry:** `scripts/level_reentry_versiegelt.py` erzeugt den
   Bericht `artifacts/level-reentry-utc/level-reentry-pruefung.json`
-  (SHA-256 `55c3879fab06bddbcc6a808f9beb4981e7e48aff454dcbbb40ba3d415a55e3b0`)
+  (SHA-256 `d56ea268356f3a9333f5d4e441d9fe5169fbf28dc2d32cbf819019ae2472a869`)
   und `.md`
-  (SHA-256 `3c597b9338f96ff099d4a529bb56a2f0a2f081d949ab16edb93db0db1dd3e188`)
+  (SHA-256 `ec3142109ddea71ee29c17492d1507a498ae077150c01287d2c93468af0be95d`)
   für 1.206 Symbole: 162 bestanden, 1.044 abgelehnt, 417 ohne Parameter und
   82.398 Walk-Forward-Trades; 0 Abweichungen zu `lauf-A-utc.json`. Der Holdout
   bleibt versiegelt, Seite B wurde nicht gelesen. Werkzeugbindung
@@ -772,11 +777,12 @@ Journal, Log und Sicherungen bleiben lokal und nicht im Review-Paket.
   `71a95bcaf76e60969c8c634f30e77d5cea473c5cb7680db4d16c2412b0e07431`. Das
   Werkzeug schreibt JSON und Markdown atomar als Paar, lehnt Manifestpfade
   ausserhalb des Repos ab und prüft die Markdown-Anpassungen vor dem Schreiben.
-  Nach der Codeänderung an `orakel/betrieb.py` wurde das lokale Manifest auf
-  Basis `6715f82` neu erzeugt (SHA-256 `190cbe65…`, 184 Dateien) und der
-  Bericht ohne Holdout-Öffnung neu gebunden (JSON `97254193…`, MD `1db43753…`,
-  Stand `2026-12-20T23:02:53+01:00`). Die genannten Hashes `704a…`, `55c3879…`
-  und `3c597b9…` dokumentieren den ursprünglichen Lauf; die historischen
+  Nach der Umstellung von `config.toml` auf `[daten] server_zeitzone =
+  "Europe/Athens"` wurde das lokale Manifest auf Basis `bef5505` neu erzeugt
+  (SHA-256 `711e0003…`, 184 Dateien) und der Bericht ohne Holdout-Öffnung neu
+  gebunden (JSON `d56ea268356f3a9333f5d4e441d9fe5169fbf28dc2d32cbf819019ae2472a869`, MD `ec3142109ddea71ee29c17492d1507a498ae077150c01287d2c93468af0be95d`, Stand `2026-12-21T11:24:42+01:00`). Die
+  genannten Hashes `704a…`, `55c3879…`, `3c597b9…`, `190cbe65…` und
+  `97254193…`/`1db43753…` dokumentieren die früheren Läufe; die historischen
   A-Artefakte `lauf-A-utc.json` und `paare-A-utc.json` bleiben an `704a…`
   gebunden. Holdout und Seite B blieben versiegelt.
 - **Offene Punkte:** Der Level-Reentry-Bericht und die UTC-Artefakte sind

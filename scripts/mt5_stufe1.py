@@ -15,9 +15,9 @@ Ablauf je Instrument:
      Rohdaten werden nie auf die Platte geschrieben.
 
 Die Aufbereitung folgt der Rang-1-Konvention: Die MT5-Zeitstempel werden
-unverändert als UTC gespeichert (``server_zeitzone = ""`` in der Rang-1-
-Konfiguration). Das Skript ändert keine Handelslogik, Risiko, Schwellen,
-``order_freigabe``, das DB-Schema oder die Konfiguration.
+unverändert als UTC gespeichert (unabhängig von ``[daten] server_zeitzone``;
+Umrechnung in ``scripts/stufe1_umrechnung.py``). Das Skript ändert keine
+Handelslogik, Risiko, Schwellen, ``order_freigabe``, DB-Schema oder Konfiguration.
 """
 from __future__ import annotations
 
