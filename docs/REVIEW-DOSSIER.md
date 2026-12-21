@@ -656,11 +656,11 @@ Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
 
 | Kennzahl | Wert |
 |---|---|
-| Versionierte Dateien (Mess-Commit) | 475 |
+| Versionierte Dateien (Mess-Commit) | 476 |
 | Python-Dateien | 250 |
 | Python-Zeilen | 90.287 |
 | Testdateien | 120 |
-| JavaScript-Dateien (`.js`) / ES-Module (`.mjs`) | 26 / 16 |
+| JavaScript-Dateien (`.js`) / ES-Module (`.mjs`) | 26 / 17 |
 | CSS / HTML | 10 / 11 (von den 11 HTML-Dateien sind 10 Test-Fixtures unter `tests/fixtures/crawler_site/`; Anwendungscode ist nur `orakel/web/static/index.html`) |
 | SQL-Migrationen | 42 (21 hoch, 21 zurück) |
 | Markdown-Dateien (Mess-Commit) | 59 |
@@ -709,7 +709,7 @@ Längste Funktionen (nur `orakel/`):
 
 - CI-Jobs in `.github/workflows/tests.yml`: `pytest`, `architektur`, `doku`,
   `doku_drift`, `review_paket`, `docker`, `text250`, `widerspruch_e2e`, `touch`,
-  `trade_panel`, `ruff`, `mypy`, `coverage` (plus `changes`).
+  `trade_panel`, `dashboard_browser`, `ruff`, `mypy`, `coverage` (plus `changes`).
 - Der Workflow `Windows-Messung` (`.github/workflows/windows-messung.yml`)
   läuft wöchentlich und bei Änderungen an den Messdateien; er prüft den
   Windows-Coverage-Wert und die Tabellen.

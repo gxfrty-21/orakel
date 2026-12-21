@@ -827,10 +827,10 @@ Drift und wird mit Datei und Zeile gemeldet.
 | Coverage gesamt (Linux) | **77,17 %** |
 | Coverage gesamt (Windows/lokal) | **77,23 %** |
 | Coverage der vier Kernmodule zusammen | **93,97 %** |
-| Versionierte Dateien (Mess-Commit) | 475 |
+| Versionierte Dateien (Mess-Commit) | 476 |
 | Python-Dateien | 250 |
 | Testdateien | 120 |
-| JavaScript-Dateien (`.js`) / ES-Module (`.mjs`) | 26 / 16 |
+| JavaScript-Dateien (`.js`) / ES-Module (`.mjs`) | 26 / 17 |
 
 Der Linux-Wert **77,17 %** stammt aus dem CI-Coverage-Lauf am 21.12.2026
 (Ubuntu 24.04, Python 3.12.16) mit denselben Coverage-Optionen für `orakel/`
@@ -1166,6 +1166,49 @@ bei Erfolg lädt er `lauf.log` und `negativtest.log` als Artefakt
 Job-Zusammenfassung. Das Seed-Skript verweigert eine fehlende
 Zieldatenbank, damit es nicht versehentlich eine neue Produktionsdatenbank
 anlegt.
+
+## Dashboard-Browser-Check
+
+`scripts/pruefe-dashboard.mjs` öffnet die Übersicht des Dashboards in einem
+echten Chromium (Playwright). Der Test legt eine isolierte SQLite-Testdatenbank
+im temporären Verzeichnis an, startet darauf den Orakel-Server nur auf
+`127.0.0.1` mit einem freien Port, öffnet die Seite, speichert einen
+Screenshot und räumt Server und Testdatenbank danach wieder auf. Er benutzt
+weder `daten/` noch `orakel.db` noch den Seed.
+
+Geprüft werden:
+
+- Laden der Seite und sichtbare Übersicht ohne JavaScript-Fehler (inklusive
+  `console.error`) und ohne fehlgeschlagene lokale Requests,
+- Bot-Zustand aus `zustand.paper_letzter_tick`,
+- Kontostand und Bargeld aus der letzten `konto`-Zeile,
+- Risiko-Status und Drawdown aus dem Verhältnis von Höchststand zu Equity,
+- Gewinn/Verlust in «Heute», «7 Tage» und «1 Monat» mit Betrag und Prozent,
+- offene Positionen mit letztem M15-Kurs, Einstieg, Stop, Ergebnis und Summe,
+- Validierungs-KPI, Kandidatenzahl sowie Auswahl mit Symbol und Profit Factor
+  aus SQLite.
+
+Die erwarteten Zahlen liest der Test direkt aus der Test-SQLite, nicht aus
+`/api/report`. Eine interne Negativprobe verfälscht den Kontostand im echten
+DOM und verlangt, dass derselbe Vergleich sie ablehnt.
+
+Voraussetzungen: Python mit `requirements.txt`, Node.js >= 20 sowie einmalig
+Playwright und Chromium:
+
+```bash
+npm ci --prefix scripts
+npm --prefix scripts exec playwright install chromium
+
+node scripts/pruefe-dashboard.mjs \
+  --screenshot artifacts/dashboard-check/dashboard.png \
+  --ergebnis artifacts/dashboard-check/ergebnis.json
+```
+
+Ohne Optionen schreibt der Lauf den Screenshot nach
+`artifacts/dashboard-check/dashboard.png`; `--ergebnis` schreibt ein
+maschinenlesbares Ergebnis. Der CI-Job `Dashboard-Browser-Check` führt denselben
+Lauf aus und lädt Screenshot und Ergebnis als Artefakt
+`dashboard-browser-check` hoch.
 
 ## Browser-Prüfung bei grosser Schrift
 
