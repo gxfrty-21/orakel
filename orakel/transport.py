@@ -319,7 +319,7 @@ async def _speichere_temp(request: Request, ziel: Path, max_bytes: int,
 
 def _importiere_serie(
     db: Facts, cfg: Config, pfad: Path, symbol: str, zeitrahmen: str,
-    *, teilwiederherstellung: bool = False,
+    *, dateiname: str, teilwiederherstellung: bool = False,
 ) -> tuple[Any, Any, dict[str, Any] | None]:
     """Importiert und prüft die zusammengeführte Reihe in einer Transaktion."""
     with db.conn() as c:
@@ -327,7 +327,7 @@ def _importiere_serie(
             ergebnis = importiere_datei(
                 db, pfad, symbol, zeitrahmen,
                 daten_cfg=cfg["daten"], zeitzone=_zeitzone(cfg),
-                versatz=_versatz(cfg), c=c,
+                versatz=_versatz(cfg), c=c, dateiname=dateiname,
             )
         except ParallelerImport as exc:
             raise TransportFehler(
@@ -462,7 +462,7 @@ async def verarbeite_anfrage(request: Request, cfg: Config) -> JSONResponse:
 
         try:
             ergebnis, q, kennzahl = _importiere_serie(
-                db, cfg, temp, symbol, zeitrahmen,
+                db, cfg, temp, symbol, zeitrahmen, dateiname=dateiname,
                 teilwiederherstellung=bool(bestehende_buchung),
             )
         except FrischeFehler as exc:

@@ -71,8 +71,8 @@ ROW4 = re.compile(
 
 MONATE = ("Januar", "Februar", "März", "April", "Mai", "Juni", "Juli",
           "August", "September", "Oktober", "November", "Dezember")
-STAND_TEXT = "Windows-Messstand lokal; der Linux-Wert kommt aus einem Linux-Lauf."
-MESSZEITPUNKT_TEXT = "Windows lokal; Linux aus einem Linux-Lauf"
+STAND_TEXT = "Windows-Messung der CI; der Linux-Wert kommt aus einem Linux-Lauf."
+MESSZEITPUNKT_TEXT = "Windows-Messung der CI; Linux aus einem Linux-Lauf"
 STAND_MUSTER = re.compile(
     r"^\*\*Stand:\*\* \d{1,2}\. [A-ZÄÖÜ][a-zäöü]+ \d{4}, "
     + re.escape(STAND_TEXT) + r"$", re.MULTILINE)
@@ -81,11 +81,11 @@ MESSZEITPUNKT_MUSTER = re.compile(
     + re.escape(MESSZEITPUNKT_TEXT) + r" \|$", re.MULTILINE)
 TRENNER = r"(?:[ \t]+|\n)"
 ZEILEN_TRENNER = r"[ \t]+"
-SATZ_WINDOWS = ("Der Windows-Wert ({wert} %) stammt aus dem lokalen Lauf mit "
-                "JUnit- und\nCoverage-Bericht, der Linux-Wert aus einem "
-                "Linux-Lauf.")
+SATZ_WINDOWS = ("Der Windows-Wert ({wert} %) stammt aus der Windows-Messung der CI mit "
+                "JUnit- und\nCoverage-Bericht, der Linux-Wert aus dem "
+                "CI-Coverage-Lauf.")
 WERT_PLATZHALTER = "{wert}"
-SATZ_SUITE = ("| Suite | {tests} Tests, {dauer} s Wanduhrzeit "
+SATZ_SUITE = ("| Suite | {tests} Tests, {dauer} s JUnit-Testzeit "
               "(Lauf mit Coverage) |")
 SATZ_UNTER50 = ("{anzahl} Dateien mit mindestens 40 Statements "
                 "liegen unter 50 % Coverage.")

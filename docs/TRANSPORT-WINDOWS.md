@@ -207,6 +207,124 @@ Konfiguration übernehmen.
    .\scripts\windows_transport_task.ps1 -Remove
    ```
 
+## HTTPS-Abnahmelauf gegen eine Abnahmeinstanz
+
+Dieser Lauf nutzt den echten Windows-Client mit MT5 und HTTPS. Er ist nur
+gegen eine ausdrücklich freigegebene Abnahme-Serverinstanz erlaubt. Niemals
+Produktionsdatenbank, Produktions-Ledger oder Produktions-Token verwenden.
+Die Abnahmeinstanz muss getrennt von Produktion laufen und Folgendes
+bereitstellen:
+
+- HTTPS-Endpunkt mit gültigem Zertifikat,
+- `ORAKEL_TRANSPORT_AKTIV=1`, `ORAKEL_TRANSPORT_KEY_ID` und
+  `ORAKEL_TRANSPORT_TOKEN` (mindestens 32 Zeichen),
+- optional `ORAKEL_TRANSPORT_SYMBOLE` als kommagetrennte Allowlist (z. B.
+  `EURUSD,US500`); ohne Angabe gelten die bereits in der Abnahmedatenbank
+  vorhandenen Symbole,
+- in der Serverkonfiguration `[daten] server_zeitzone = "Europe/Athens"`
+  passend zum Client,
+- einen gültigen Bootstrap-Marker für jedes Symbol-/Zeitrahmen-Paar,
+- einen vollständigen, abgeschlossenen Handelstag innerhalb der Frischegrenze
+  (M15: 4 Stunden nach der letzten Kerze),
+- den Ledger-Fix aus diesem Branch (oder neuer), damit `datenimporte.datei` den
+  endgültigen Dateinamen statt `.part` speichert.
+
+Schritte auf dem Windows-Rechner:
+
+1. Den getrennten Abnahmeordner anlegen und die Beispielkonfiguration
+   hineinkopieren:
+
+   ```powershell
+   $abnahme = Join-Path $env:LOCALAPPDATA "Orakel\Abnahme"
+   New-Item -ItemType Directory -Force -Path $abnahme | Out-Null
+   Copy-Item -Path "scripts\transport_client.example.toml" -Destination (Join-Path $abnahme "transport.toml")
+   ```
+
+   In `transport.toml` `[endpoint].url` und `[endpoint].key_id` der
+   Abnahmeinstanz eintragen, `[export].server_zeitzone = "Europe/Athens"`
+   setzen und `[state].pfad` auf den getrennten Ordner
+   `%LOCALAPPDATA%/Orakel/Abnahme/state` (absoluter Pfad mit Forward Slashes;
+   z. B. `(Join-Path $abnahme "state") -replace '\\', '/'`) zeigen lassen.
+   Keine Produktionskonfiguration und keinen Produktionszustand verwenden.
+2. Den Token nur in der aktuellen PowerShell-Sitzung und ohne Klartextanzeige
+   setzen:
+
+   ```powershell
+   $secure = Read-Host -Prompt "Transport-Token der Abnahmeinstanz" -AsSecureString
+   $env:ORAKEL_TRANSPORT_TOKEN = [System.Net.NetworkCredential]::new("", $secure).Password
+   $secure = $null
+   if (($env:ORAKEL_TRANSPORT_TOKEN).Length -lt 32) { throw "Token ist kürzer als 32 Zeichen." }
+   ```
+
+   `-AsSecureString` verbirgt die Eingabe; der Token gilt nur für diese Sitzung
+   und wird an gestartete Kindprozesse vererbt. Er darf nicht in der TOML, im
+   Repository, in Logs oder in Prozessargumenten stehen.
+3. Konfiguration ohne MT5- oder HTTP-Aktion prüfen:
+
+   ```powershell
+   .\venv\Scripts\python.exe scripts\transport_client.py `
+       --config "$env:LOCALAPPDATA\Orakel\Abnahme\transport.toml" --check-config
+   ```
+
+   Erwartung: Exit-Code `0`.
+4. Einen leeren, getrennten Abnahmezustand anlegen:
+
+   ```powershell
+   .\venv\Scripts\python.exe scripts\transport_client.py `
+       --config "$env:LOCALAPPDATA\Orakel\Abnahme\transport.toml" --init-state
+   ```
+
+   Erwartung: Exit-Code `0`; es wird nichts hochgeladen. `status.json` enthält
+   danach `status = "erfolg"`, aber nur `details.hinweis = "leerer Zustand
+   angelegt"` – das ist **kein** Abnahmeerfolg.
+5. Nach einem vollständigen, abgeschlossenen und frischen Handelstag den
+   eigentlichen Lauf starten. Für den M15-Block eines Handelstags ist der
+   Block ab `00:00` Serverzeit des Folgetags vollständig (Scheduler-Standard
+   `00:15`); die Frischegrenze endet 4 Stunden nach der letzten M15-Kerze, bei
+   regulärem Schluss um 23:45 Serverzeit also um `03:45` Serverzeit. Beispiel
+   Montagsblock: Dienstag `00:00–03:45` Serverzeit (`Europe/Athens`), das sind
+   Montag `22:00` bis Dienstag `01:45` UTC.
+
+   ```powershell
+   .\venv\Scripts\python.exe scripts\transport_client.py `
+       --config "$env:LOCALAPPDATA\Orakel\Abnahme\transport.toml" --once
+   $code = $LASTEXITCODE
+   ```
+
+   Erwartung: Exit-Code `0`. Am Montagmorgen ist der Freitagsblock zu alt;
+   `daten_veraltet` (Exit-Code `3`) ist dann korrekt und darf nicht umgangen
+   werden.
+6. Das Ergebnis erkennen und prüfen:
+
+   - `status.json` im Abnahmezustand nach `--once`: `status` ist `erfolg`,
+     `grund` ist `null`, `details.codes` ist vorhanden und enthält für jede
+     Serie `0` (Liste ohne Symbolzuordnung), und je Serie
+     `details.serien["<SYMBOL>|<TF>"].letzter_erfolgreicher_handelstag` ist
+     der erwartete Handelstag (z. B. `"2026-12-21"`), ebenso
+     `letzte_server_sha256`. Ein `status.json` nur mit `details.hinweis`
+     stammt von `--init-state`.
+   - `state.json`: `uploads["<SYMBOL>|<TF>|<JJJJ-MM-TT>"]` hat `status`
+     `erfolgreich` (oder `erfolgreich_degraded`), `grund = null`,
+     `http_status = 200`, `server_code` `importiert` oder
+     `bereits_vorhanden`, `staged_path` `sent/<SYMBOL>_<TF>_<JJJJMMTT>.csv`;
+     der SHA-256 stimmt mit der Datei in `sent/` überein. `staging/` ist leer;
+     `serien["<SYMBOL>|<TF>"].letzter_erfolgreicher_handelstag` nennt denselben
+     Handelstag.
+   - Auf dem Abnahmeserver im Ledger `datenimporte`: der endgültige Dateiname
+     (nicht `.part`), SHA-256, Symbol, Zeitrahmen, `zeitzone=Europe/Athens`,
+     Kerzenzahl sowie `von` und `bis` stehen korrekt; das Daten-Gate ist frei
+     oder eine dokumentierte Warnung liegt vor; im Ereignisprotokoll steht
+     `Transport` mit `ok`.
+   - Evidenz sichern: Datum und Uhrzeit in UTC, Commit, Host des Endpunkts
+     (ohne Token), Exit-Code, `status.json`, Upload-Zusammenfassung aus
+     `state.json`, Datei-SHA-256 aus `sent/`, Ledger-Zeile und Serverantwort.
+7. Bei Exit-Code `3`, `4` oder `5` oder bei HTTP `4xx`/`5xx` sofort abbrechen,
+   Evidenz sichern und die Ursache mit der Exit-Code- und HTTP-Tabelle oben
+   klären. Keine Sperre, Frischegrenze, Prüfung oder Serverregel umgehen.
+
+Der Task-Scheduler ist nicht Teil dieses manuellen Abnahmelaufs. Erst nach
+bestandenem `--once`-Lauf und ausdrücklicher Freigabe registrieren.
+
 ## Task-Scheduler
 
 Der Installer registriert zwei Tasks im angemeldeten Benutzerkonto:
