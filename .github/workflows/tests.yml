@@ -1147,7 +1147,7 @@ jobs:
   dashboard_browser:
     name: Dashboard-Browser-Check
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 15
 
     steps:
       - name: Repository auschecken
@@ -1181,12 +1181,14 @@ jobs:
             ${{ runner.os }}-playwright-
 
       - name: Playwright und Chromium installieren
-        timeout-minutes: 5
+        timeout-minutes: 10
         working-directory: scripts
         run: |
           npm ci
           # Systembibliotheken (u. a. libnss3, libgbm1, Fonts) mitinstallieren,
           # damit der Job nicht von den Paketen des Runner-Images abhängt.
+          # Der apt-Download der Fonts darf auf langsamen Mirrors mehrere
+          # Minuten dauern; deshalb ist das Step-Limit grosszügig.
           npx playwright install --with-deps chromium
 
       - name: Dashboard-Browser-Check ausführen
