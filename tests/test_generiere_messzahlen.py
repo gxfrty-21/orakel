@@ -203,9 +203,9 @@ def test_messzahlen_nennen_markdown_zahl():
 
 def _prosa() -> str:
     satz = modul.SATZ_WINDOWS.replace(modul.WERT_PLATZHALTER, "80,99")
-    return ("**Stand:** 13. Dezember 2026, Windows-Messstand lokal; der "
+    return ("**Stand:** 13. Dezember 2026, Windows-Messung der CI; der "
             "Linux-Wert kommt aus einem Linux-Lauf.\n"
-            "| Messzeitpunkt | 13.12.2026, Windows lokal; Linux aus einem "
+            "| Messzeitpunkt | 13.12.2026, Windows-Messung der CI; Linux aus einem "
             "Linux-Lauf |\n"
             + satz + "\n")
 
@@ -220,7 +220,7 @@ def test_formatiert_datum():
 def test_prueft_prosa_ohne_coverage():
     assert modul.pruefe_prosa(_prosa(), None) == []
 
-    assert modul.pruefe_prosa(_prosa().replace("Windows-Messstand", "Stand"),
+    assert modul.pruefe_prosa(_prosa().replace("Windows-Messung", "Stand"),
                               None)
 
 
@@ -244,8 +244,8 @@ def test_schreibt_prosa():
 
     neu = modul.schreibe_prosa(_prosa(), cov, date(2027, 1, 2))
 
-    assert "**Stand:** 2. Januar 2027, Windows-Messstand lokal" in neu
-    assert "| Messzeitpunkt | 02.01.2027, Windows lokal" in neu
+    assert "**Stand:** 2. Januar 2027, Windows-Messung der CI" in neu
+    assert "| Messzeitpunkt | 02.01.2027, Windows-Messung der CI" in neu
     with pytest.raises(ValueError):
         modul.schreibe_prosa("kein Dossier", cov, date(2027, 1, 2))
 
@@ -291,16 +291,16 @@ def test_meldet_laufzeit_null(tmp_path):
 
 def test_akzeptiert_umbruch_im_windows_satz():
     text = _prosa().replace(
-        "Lauf mit JUnit- und" + chr(10) + "Coverage-Bericht,",
-        "Lauf mit JUnit-" + chr(10) + "und Coverage-Bericht,")
+        "JUnit- und" + chr(10) + "Coverage-Bericht,",
+        "JUnit-" + chr(10) + "und Coverage-Bericht,")
 
     assert modul.pruefe_prosa(text, None) == []
 
 
 def test_lehnt_leerzeile_im_windows_satz_ab():
     text = _prosa().replace(
-        "Lauf mit JUnit- und" + chr(10) + "Coverage-Bericht,",
-        "Lauf mit JUnit- und" + chr(10) * 2 + "Coverage-Bericht,")
+        "JUnit- und" + chr(10) + "Coverage-Bericht,",
+        "JUnit- und" + chr(10) * 2 + "Coverage-Bericht,")
 
     assert modul.pruefe_prosa(text, None) == [
         "Satz zum Windows-Wert fehlt oder weicht ab."]
@@ -308,7 +308,7 @@ def test_lehnt_leerzeile_im_windows_satz_ab():
 
 def test_schreibt_suite_zeile():
     assert modul.suite_zeile(1234, 56.78) == (
-        "| Suite | 1.234 Tests, 56,78 s Wanduhrzeit (Lauf mit Coverage) |")
+        "| Suite | 1.234 Tests, 56,78 s JUnit-Testzeit (Lauf mit Coverage) |")
 
 
 def test_prueft_suite_zeile():

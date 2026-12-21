@@ -1,6 +1,6 @@
 # Review-Dossier Orakel
 
-**Stand:** 21. Dezember 2026, Windows-Messstand lokal; der Linux-Wert kommt aus einem Linux-Lauf.
+**Stand:** 21. Dezember 2026, Windows-Messung der CI; der Linux-Wert kommt aus einem Linux-Lauf.
 **Zweck:** Eine externe KI soll das Repository realistisch einschätzen und die
 schwächsten Bereiche identifizieren. Dieses Dossier liefert dafür Architektur,
 Randbedingungen, gemessene Zahlen, Dateipfade und konkrete Prüfaufträge.
@@ -518,11 +518,11 @@ Details: [ARCHITEKTUR-KERN.md](ARCHITEKTUR-KERN.md).
 
 | Feld | Wert |
 |---|---|
-| Betriebssystem | Windows 11 (Build 10.0.26300), AMD64; Linux: Ubuntu 24.04 (CI-Coverage-Job) |
-| Python | 3.12.10 im lokalen Windows-`.venv`; 3.12.16 im CI-Coverage-Job |
-| CPUs | 14 (Windows); CI-Runner (Linux) |
-| Messzeitpunkt | 21.12.2026, Windows lokal; Linux aus einem Linux-Lauf |
-| Suite | 1.714 Tests, 565,88 s Wanduhrzeit (Lauf mit Coverage) |
+| Betriebssystem | Windows (GitHub-Runner `windows-latest`); Linux: Ubuntu 24.04 (CI-Coverage-Job) |
+| Python | 3.12.10 im Windows-CI-Job; 3.12.16 im Linux-CI-Coverage-Job |
+| CPUs | GitHub-gehostete Runner (Windows und Linux); CPU-Zahl nicht erhoben |
+| Messzeitpunkt | 21.12.2026, Windows-Messung der CI; Linux aus einem Linux-Lauf |
+| Suite | 1.714 Tests, 565,88 s JUnit-Testzeit (Lauf mit Coverage) |
 | Datenbank | SQLite, WAL, ein schreibender Prozess |
 
 Die Laufzeit ist maschinen- und cacheabhängig. Sie ist keine Zusage für CI
@@ -543,8 +543,8 @@ nicht nötig.
 ## 4. Gemessene Fakten
 
 Alle Werte wurden mit den Befehlen aus Abschnitt 8 erhoben. Der Windows-Wert
-stammt aus dem lokalen Lauf mit JUnit- und Coverage-Bericht, der Linux-Wert
-aus einem Linux-Lauf. Die Linux-Messung stammt aus dem CI-Coverage-Lauf.
+stammt aus der Windows-Messung der CI mit JUnit- und Coverage-Bericht, der
+Linux-Wert aus dem CI-Coverage-Lauf.
 Coverage zählt Statements, nicht Verhalten.
 
 ### 4.1 Tests und Coverage
@@ -560,8 +560,8 @@ Coverage zählt Statements, nicht Verhalten.
 | CI-Untergrenze Kern | 85 % |
 | Übersprungene Tests im CI (lokale Daten/Artefakte fehlen) | 6 |
 
-Der Windows-Wert (77,23 %) stammt aus dem lokalen Lauf mit JUnit- und
-Coverage-Bericht, der Linux-Wert aus einem Linux-Lauf. Die
+Der Windows-Wert (77,23 %) stammt aus der Windows-Messung der CI mit JUnit- und
+Coverage-Bericht, der Linux-Wert aus dem CI-Coverage-Lauf. Die
 Windows-Werte und die übrigen Zahlen wurden am 21.12.2026 in der
 Windows-Messung der CI auf `a88145b` (ohne `daten/` und `artifacts/`) gemessen.
 Dort werden sechs Integrationstests wegen fehlender lokaler Bestände
@@ -632,7 +632,7 @@ Windows und Linux gab es am 13.12.2026 in keiner Datei (grösster Fall:
 |---|---|
 | `ruff check .` | **All checks passed** (Exit 0) |
 | `mypy` | **Success: no issues found in 8 source files** (Exit 0) |
-| Doku-Prüfung | **OK**: 59 Dateien inkl. diesem Dossier, 160 relative Links, 10 Ankerlinks, 475 Backtick-Pfade (Windows) bzw. 447 (Linux-VM), 12 datierte Dokumente ohne Pfadprüfung, 0 Befunde |
+| Doku-Prüfung | **OK**: 59 Dateien inkl. diesem Dossier, 160 relative Links, 10 Ankerlinks, 474 Backtick-Pfade (Windows) bzw. 447 (Linux-VM), 12 datierte Dokumente ohne Pfadprüfung, 0 Befunde |
 | Doku-Drift | **OK**: CLI, API-Routen, Umgebungsvariablen und Kopfzahlen stimmen überein |
 | `pip-audit` | **No known vulnerabilities found** (Exit 0) |
 | `git diff --check` | Exit 0 |
