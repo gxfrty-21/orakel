@@ -589,13 +589,14 @@ foreach ($name in $Namen) {
         throw "Task '$name': Task-XML enthält einen Token-Hinweis."
     }
 }
-foreach ($name in $Namen) {
+$ergebnis = foreach ($name in $Namen) {
     $info = Get-ScheduledTaskInfo -TaskName $name
     [pscustomobject]@{
         TaskName = $name; LastRunTime = $info.LastRunTime
         LastTaskResult = $info.LastTaskResult; NextRunTime = $info.NextRunTime
     }
-} | Format-Table -AutoSize
+}
+$ergebnis | Format-Table -AutoSize
 ```
 
 **Erwartung:**
