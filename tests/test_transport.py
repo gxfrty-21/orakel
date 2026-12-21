@@ -631,6 +631,49 @@ def test_upload_meldet_fehler_beim_datenakte_neuaufbau(cfg, monkeypatch):
     assert len(db.kerzen(SYMBOL, TF)) == 1250
 
 
+def test_aktueller_m15_schnappschuss_nutzt_bootstrap_und_frische_unveraendert(
+        cfg, monkeypatch):
+    _transport_aktiv(monkeypatch)
+    db = Facts(cfg.db_pfad)
+    reihe = _frische_m15()
+    tag = reihe["ts"].iloc[-1].date()
+    heute = reihe.loc[reihe["ts"].dt.date == tag].tail(12).copy()
+    assert 1 <= len(heute) < 96
+    basis = reihe.iloc[: len(reihe) - len(heute)]
+    assert len(basis) >= 1200
+    db.kerzen_speichern_df(SYMBOL, TF, basis)
+    client = _client(cfg, monkeypatch)
+
+    with client:
+        ohne_bootstrap = _post(client, heute)
+        assert ohne_bootstrap.status_code == 409
+        assert ohne_bootstrap.json()["code"] == "bootstrap_erforderlich"
+        assert db.datenimporte() == []
+        assert len(db.kerzen(SYMBOL, TF)) == len(basis)
+
+    _bootstrap(db, cfg)
+    with client:
+        erst = _post(client, heute)
+        assert erst.status_code == 200, erst.text
+        erste_antwort = erst.json()
+        assert erste_antwort["code"] == "importiert"
+        assert erste_antwort["kerzen"] == len(heute)
+        assert erste_antwort["frische"]["frisch"] is True
+        assert erste_antwort["datei"] == _dateiname(heute)
+
+        # Derselbe Handelstag mit aktualisierter Kerze: neuer Hash, neue Buchung.
+        neu = heute.copy()
+        neu.loc[neu.index[-1], "volume"] = neu["volume"].iloc[-1] + 1
+        zweit = _post(client, neu)
+        assert zweit.status_code == 200, zweit.text
+        assert zweit.json()["code"] == "importiert"
+        assert zweit.json()["datei"] == _dateiname(neu)
+
+    assert len(db.datenimporte()) == 2
+    assert transport.bootstrap_gesetzt(db, SYMBOL, TF) is True
+    assert {eintrag["datei"] for eintrag in db.datenimporte()} == {_dateiname(heute)}
+
+
 def test_cli_import_nach_bootstrap_blockiert_den_tagesblock_nicht(cfg, monkeypatch):
     """Mischbetrieb: der Marker bleibt gültig, ein älterer Block wird gebucht."""
     from orakel.kern.datenimport import importiere_datei

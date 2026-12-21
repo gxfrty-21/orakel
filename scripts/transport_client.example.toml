@@ -1,4 +1,5 @@
 # Beispielkonfiguration für scripts/transport_client.py.
+# Gilt für Tagesblöcke (--once) und Intraday-M15-Schnappschüsse (--intraday).
 # Kopie nach %LOCALAPPDATA%\Orakel\Transport\transport.toml legen und anpassen.
 # Hier stehen bewusst keine Tokens und keine Zugangsdaten.
 

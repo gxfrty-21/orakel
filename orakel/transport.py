@@ -1,10 +1,12 @@
-"""HTTPS-Transport für abgeschlossene MT5-Tagesblöcke.
+"""HTTPS-Transport für MT5-Tagesblöcke und aktuelle M15-Schnappschüsse.
 
 Der Endpunkt ist ein dünner Adapter auf den bestehenden CSV-Importkern. Er
 authentifiziert den Windows-Rechner mit einem zweckgebundenen Bearer-Token,
 prüft Dateiname, Grösse und Body-Hash und importiert die Datei in **einer**
 Transaktion. Erst danach werden die zusammengeführte Reihe, ihre Frische und
 ihre Datenqualität geprüft; ein Fehler rollt Kerzen und Ledger gemeinsam zurück.
+Ein Teilblock des laufenden M15-Tages durchläuft dieselben Prüfungen und wird
+nur bei gültigem Bootstrap-Marker und frischer zusammengeführter Reihe gebucht.
 
 Der Bootstrap-Marker wird nicht vom Client gesetzt. Er wird nach dem
 kontrollierten CLI-Import mit ``orakel transport-bootstrap`` angelegt und

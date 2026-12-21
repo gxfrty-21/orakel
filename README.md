@@ -563,7 +563,14 @@ Abnahmelage: [docs/MT5-ORDERPFAD.md](docs/MT5-ORDERPFAD.md).
 
 Der Server-Endpunkt `POST /api/daten/import` ist gemergt.
 Der Windows-Client und der Task-Scheduler sind implementiert; die
-Inbetriebnahme mit echtem MT5 steht noch aus. Anleitung: [docs/TRANSPORT-WINDOWS.md](docs/TRANSPORT-WINDOWS.md).
+Inbetriebnahme mit echtem MT5 steht noch aus. Der Windows-Client sendet im
+Standardmodus abgeschlossene Tagesblöcke (`--once`) und mit `--intraday`
+aktuelle M15-Schnappschüsse des laufenden Server-Handelstags; der Scheduler
+registriert dafür einen eigenen Intraday-Task und einen versetzten
+Intraday-Wächter, der nur in der Handelssitzung und nicht im Schlaf prüft.
+Frischegrenze,
+Bootstrap-Marker, Datenqualität und Paper-Sperre bleiben für beide Wege
+unverändert. Anleitung: [docs/TRANSPORT-WINDOWS.md](docs/TRANSPORT-WINDOWS.md).
 
 Der Endpunkt nimmt rohe MT5-CSV-Daten als `text/csv` oder
 `application/octet-stream` an. Er ist standardmässig deaktiviert und braucht
@@ -590,10 +597,13 @@ Content-Type: text/csv
 Der Dateiname muss `SYMBOL_TF_JJJJMMTT.csv` entsprechen; erlaubt sind `M15`
 und der konfigurierte Richter-Zeitrahmen (`[basis] richter_zeitrahmen`). Der
 Server berechnet den SHA-256 selbst und vergleicht ihn mit dem Header. Er
-akzeptiert regulär nur abgeschlossene, bereits serverseitig bekannte Reihen
-mit gültigem Bootstrap-Marker; eine exakt gebuchte Datei darf nach
-Totalverlust ausnahmsweise ihren eigenen Block reparieren (siehe unten). Die
-Datei wird zuerst als `.part` unter
+akzeptiert regulär nur serverseitig bekannte Reihen mit gültigem
+Bootstrap-Marker; das kann ein abgeschlossener Tagesblock oder ein aktueller
+M15-Schnappschuss desselben Tages sein. Auch ein Teilblock durchläuft die
+Prüfung der gesamten zusammengeführten Reihe samt Frischegrenze; ohne
+Bootstrap-Marker antwortet der Endpunkt weiter mit `409 bootstrap_erforderlich`.
+Eine exakt gebuchte Datei darf nach Totalverlust ausnahmsweise ihren eigenen
+Block reparieren (siehe unten). Die Datei wird zuerst als `.part` unter
 daten/inbox/ geschrieben und erst nach erfolgreichem Import nach
 daten/SYMBOL_TF_JJJJMMTT.csv verschoben; bei einem Fehler bleiben Kerzen und
 Ledger unverändert.
@@ -621,9 +631,14 @@ wird nie protokolliert.
 
 Grenzen: Es kommen nur Kerzen, die das Terminal geladen hat — „Max. bars in
 chart" und die Broker-Historie begrenzen die Tiefe, fehlende Bereiche werden
-übersprungen statt erfunden. Broker-Symbole können abweichen (`EURUSD.a`), und
-der Server-Endpunkt, der Windows-Client und der Task-Scheduler
-stehen bereit. Details: [docs/TRANSPORT-WINDOWS.md](docs/TRANSPORT-WINDOWS.md).
+übersprungen statt erfunden. Der Intraday-Modus sendet nur den heutigen
+M15-Block bis jetzt und nur innerhalb der bestehenden Frischegrenze (Standard
+vier Stunden); ausserhalb der Handelssitzung oder bei zu alten Kerzen
+überspringt er den Lauf. Verpasste oder ältere Blöcke holt er nicht nach; dafür bleibt der
+Tagesblock-Transport mit seinen Prüfungen zuständig. Broker-Symbole können
+abweichen (`EURUSD.a`), und der Server-Endpunkt, der Windows-Client und der
+Task-Scheduler stehen bereit. Details:
+[docs/TRANSPORT-WINDOWS.md](docs/TRANSPORT-WINDOWS.md).
 
 Nach dem Import prüft der Befehl die **zusammengeführte** Reihe je Symbol und
 Zeitrahmen (einzelne Blöcke dürfen kürzer als `min_kerzen` sein): Mindestzahl

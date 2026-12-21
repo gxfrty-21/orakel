@@ -1,13 +1,16 @@
 <#
 .SYNOPSIS
-Registriert den täglichen Orakel-Transporttask für ein angemeldetes Windows-Konto.
+Registriert die Orakel-Transporttasks für ein angemeldetes Windows-Konto.
 
 .DESCRIPTION
-Der Task startet den Client täglich zur Haupt-Uploadzeit und zu den Frühschluss-
-Uploadzeiten. Er läuft nur bei angemeldetem Benutzer, hat ein Ausführungslimit
-von 15 Minuten und höchstens zwei native Neustarts im Abstand von 30 Minuten.
-Der Token wird nicht als Argument oder in der Task-XML gespeichert; er kommt aus
-der Benutzerumgebungsvariable des Kontos.
+Der Tagesblock-Task startet den Client täglich zur Haupt-Uploadzeit und zu den
+Frühschluss-Uploadzeiten. Der Intraday-Task wiederholt den M15-Schnappschuss
+standardmässig alle 15 Minuten, ohne den Rechner dafür zu wecken. Ein eigener
+Intraday-Wächter prüft versetzt in der Handelssitzung, ob der Intraday-Task
+erfolgreich war; er weckt den Rechner nicht und holt verpasste Prüfungen nicht
+nach. Alle Tasks laufen nur bei angemeldetem Benutzer; der Token wird nicht als
+Argument oder in der Task-XML gespeichert, sondern kommt aus der
+Benutzerumgebungsvariable.
 
 .PARAMETER Config
 TOML-Konfiguration des Clients.
@@ -24,8 +27,27 @@ Server-Wandzeiten zusätzlicher täglicher Frühschluss-Läufe, Standard 13:15, 
 .PARAMETER WatchdogDelayMinutes
 Abstand in Minuten nach dem Hauptlauf, zu dem der Wächtertask prüft.
 
+.PARAMETER IntradayTaskName
+Name des Intraday-Tasks; Standard "<TaskName> Intraday".
+
+.PARAMETER IntradayStart
+Server-Wandzeit des ersten Intraday-Laufs, Standard 00:05.
+
+.PARAMETER IntradayIntervalMinutes
+Abstand der Intraday-Läufe in Minuten, Standard 15.
+
+.PARAMETER IntradayWatchdogTaskName
+Name des Intraday-Wächters; Standard "<TaskName> Intraday Wächter".
+
+.PARAMETER IntradayWatchdogOffsetMinutes
+Versatz des Intraday-Wächters nach dem Intraday-Start in Minuten; Standard -1
+errechnet automatisch 7 Minuten, bei kleinerem Intervall höchstens Intervall-1.
+
+.PARAMETER NoIntraday
+Registriert keinen Intraday-Task und keinen Intraday-Wächter (nur Tagesblock und Wächter).
+
 .PARAMETER Remove
-Entfernt beide Tasks, statt sie anzulegen.
+Entfernt Tagesblock-, Wächter-, Intraday- und Intraday-Wächter-Task, statt sie anzulegen.
 #>
 [CmdletBinding(SupportsShouldProcess = $true)]
 param(
@@ -33,10 +55,16 @@ param(
     [string]$Python = "python.exe",
     [string]$TaskName = "Orakel Transport",
     [string]$WatchdogTaskName = "",
+    [string]$IntradayTaskName = "",
+    [string]$IntradayWatchdogTaskName = "",
     [string]$ServerZeitzone = "Europe/Athens",
     [string]$UploadStart = "00:15",
     [string[]]$EarlyUploadStarts = @("13:15", "17:15", "23:15"),
     [int]$WatchdogDelayMinutes = 60,
+    [string]$IntradayStart = "00:05",
+    [int]$IntradayIntervalMinutes = 15,
+    [int]$IntradayWatchdogOffsetMinutes = -1,
+    [switch]$NoIntraday,
     [switch]$Remove
 )
 
@@ -47,6 +75,12 @@ $Runner = Join-Path $PSScriptRoot "windows_transport_run.ps1"
 $Root = Split-Path -Parent $PSScriptRoot
 if (-not $WatchdogTaskName) {
     $WatchdogTaskName = "$TaskName Wächter"
+}
+if (-not $IntradayTaskName) {
+    $IntradayTaskName = "$TaskName Intraday"
+}
+if (-not $IntradayWatchdogTaskName) {
+    $IntradayWatchdogTaskName = "$TaskName Intraday Wächter"
 }
 
 function Resolve-ServerZeitzone {
@@ -102,7 +136,7 @@ function Get-ServerZeitPlus {
 }
 
 if ($Remove) {
-    foreach ($name in @($TaskName, $WatchdogTaskName)) {
+    foreach ($name in @($TaskName, $WatchdogTaskName, $IntradayTaskName, $IntradayWatchdogTaskName)) {
         if (Get-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue) {
             if ($PSCmdlet.ShouldProcess($name, "Task entfernen")) {
                 Unregister-ScheduledTask -TaskName $name -Confirm:$false
@@ -139,6 +173,15 @@ $PowerShellExe = Join-Path $env:SystemRoot "System32\WindowsPowerShell\v1.0\powe
 $check = & $Python $Client --config $Config --check-config
 if ($LASTEXITCODE -ne 0) {
     throw "Konfiguration ungültig: $check"
+}
+if ($IntradayIntervalMinutes -lt 1 -or $IntradayIntervalMinutes -gt 60) {
+    throw "IntradayIntervalMinutes muss zwischen 1 und 60 liegen."
+}
+if ($IntradayWatchdogOffsetMinutes -lt 0) {
+    $IntradayWatchdogOffsetMinutes = [Math]::Min(7, $IntradayIntervalMinutes - 1)
+}
+if (-not $NoIntraday -and $IntradayWatchdogOffsetMinutes -ge $IntradayIntervalMinutes) {
+    throw "IntradayWatchdogOffsetMinutes muss kleiner als IntradayIntervalMinutes sein."
 }
 
 $zeiten = @($UploadStart)
@@ -181,6 +224,37 @@ $watchdogTrigger = @()
 for ($i = 0; $i -lt $watchdogLokalZeiten.Count; $i++) {
     $watchdogTrigger += New-ScheduledTaskTrigger -Daily -At $watchdogLokalZeiten[$i]
 }
+$intradayLokalStart = Get-LokaleStartzeit -Zone $ServerZeitzone -Start $IntradayStart
+$intradayArgumente = "-NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$Runner`" -Config `"$Config`" -Python `"$PythonExe`" -Intraday"
+$intradayAction = New-ScheduledTaskAction -Execute $PowerShellExe -Argument $intradayArgumente -WorkingDirectory $Root
+# PowerShell 5.1 erlaubt Repetition nicht am -Daily-Umschalter; ein -Once-Trigger
+# ohne RepetitionDuration wiederholt sich dagegen unbegrenzt im gewählten Abstand.
+$intradayTrigger = New-ScheduledTaskTrigger -Once -At $intradayLokalStart -RepetitionInterval (New-TimeSpan -Minutes $IntradayIntervalMinutes)
+# Der Intraday-Task weckt den Rechner nicht alle 15 Minuten; er läuft nur, wenn
+# der Rechner wach ist und der Benutzer angemeldet ist.
+$intradaySettings = New-ScheduledTaskSettingsSet `
+    -StartWhenAvailable `
+    -MultipleInstances IgnoreNew `
+    -ExecutionTimeLimit (New-TimeSpan -Minutes 10) `
+    -RestartCount 2 `
+    -RestartInterval (New-TimeSpan -Minutes 5) `
+    -AllowStartIfOnBatteries `
+    -DontStopIfGoingOnBatteries
+$intradayWatchdogServerStart = Get-ServerZeitPlus -Start $IntradayStart -Minuten $IntradayWatchdogOffsetMinutes
+$intradayWatchdogLokalStart = Get-LokaleStartzeit -Zone $ServerZeitzone -Start $intradayWatchdogServerStart
+$intradayWatchdogArgumente = "`"$Alarm`" --config `"$Config`" --intraday-watchdog --intraday-intervall-minuten $IntradayIntervalMinutes"
+$intradayWatchdogAction = New-ScheduledTaskAction -Execute $PythonExe -Argument $intradayWatchdogArgumente -WorkingDirectory $Root
+$intradayWatchdogTrigger = New-ScheduledTaskTrigger -Once -At $intradayWatchdogLokalStart -RepetitionInterval (New-TimeSpan -Minutes $IntradayIntervalMinutes)
+# Der Intraday-Wächter weckt den Rechner nicht und holt verpasste Prüfungen
+# nicht nach; ohne WakeToRun und ohne StartWhenAvailable entstehen im Schlaf
+# keine Fehlalarme. Die Sitzungserkennung nutzt frische MT5-Ticks.
+$intradayWatchdogSettings = New-ScheduledTaskSettingsSet `
+    -MultipleInstances IgnoreNew `
+    -ExecutionTimeLimit (New-TimeSpan -Minutes 5) `
+    -RestartCount 1 `
+    -RestartInterval (New-TimeSpan -Minutes 2) `
+    -AllowStartIfOnBatteries `
+    -DontStopIfGoingOnBatteries
 
 Write-Output ("Geplant: {0} Serverzeit = {1} lokale Zeit; nur bei angemeldetem Benutzer {2}\{3}." `
     -f $UploadStart, $lokalZeiten[0].ToString("yyyy-MM-dd HH:mm"), $env:USERDOMAIN, $env:USERNAME)
@@ -191,6 +265,12 @@ for ($i = 1; $i -lt $zeiten.Count; $i++) {
 for ($i = 0; $i -lt $watchdogServerZeiten.Count; $i++) {
     Write-Output ("Wächter: {0} Serverzeit = {1} lokale Zeit." `
         -f $watchdogServerZeiten[$i], $watchdogLokalZeiten[$i].ToString("yyyy-MM-dd HH:mm"))
+}
+if (-not $NoIntraday) {
+    Write-Output ("Intraday: ab {0} Serverzeit = {1} lokale Zeit, alle {2} Minuten; kein WakeToRun." `
+        -f $IntradayStart, $intradayLokalStart.ToString("yyyy-MM-dd HH:mm"), $IntradayIntervalMinutes)
+    Write-Output ("Intraday-Wächter: ab {0} Serverzeit = {1} lokale Zeit, alle {2} Minuten; kein WakeToRun, kein StartWhenAvailable." `
+        -f $intradayWatchdogServerStart, $intradayWatchdogLokalStart.ToString("yyyy-MM-dd HH:mm"), $IntradayIntervalMinutes)
 }
 
 if ($PSCmdlet.ShouldProcess($TaskName, "täglichen Transporttask registrieren")) {
@@ -215,4 +295,26 @@ if ($PSCmdlet.ShouldProcess($TaskName, "täglichen Transporttask registrieren"))
     Write-Output "Task '$TaskName' registriert; Status: $($task.State); letzter Lauf: $($info.LastRunTime)."
     $watchdogTask = Get-ScheduledTask -TaskName $WatchdogTaskName
     Write-Output "Task '$WatchdogTaskName' registriert; Status: $($watchdogTask.State)."
+    if (-not $NoIntraday) {
+        Register-ScheduledTask `
+            -TaskName $IntradayTaskName `
+            -Action $intradayAction `
+            -Trigger $intradayTrigger `
+            -Settings $intradaySettings `
+            -Principal $principal `
+            -Description "Orakel: aktuelle M15-Kerzen während der Handelssitzung hochladen; nur frisch, kein Bootstrap, keine Broker-Order." `
+            -Force | Out-Null
+        $intradayTask = Get-ScheduledTask -TaskName $IntradayTaskName
+        Write-Output "Task '$IntradayTaskName' registriert; Status: $($intradayTask.State)."
+        Register-ScheduledTask `
+            -TaskName $IntradayWatchdogTaskName `
+            -Action $intradayWatchdogAction `
+            -Trigger $intradayWatchdogTrigger `
+            -Settings $intradayWatchdogSettings `
+            -Principal $principal `
+            -Description "Orakel: meldet ausgebliebene oder fehlerhafte Intraday-Läufe nur in der Handelssitzung; kein WakeToRun, kein StartWhenAvailable." `
+            -Force | Out-Null
+        $intradayWatchdogTask = Get-ScheduledTask -TaskName $IntradayWatchdogTaskName
+        Write-Output "Task '$IntradayWatchdogTaskName' registriert; Status: $($intradayWatchdogTask.State)."
+    }
 }

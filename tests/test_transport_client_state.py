@@ -4,8 +4,9 @@ from __future__ import annotations
 import hashlib
 import importlib.util
 import json
+import os
 import sys
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
@@ -106,7 +107,7 @@ def _status(cfg) -> dict:
     return json.loads((cfg.state.pfad / "status.json").read_text(encoding="utf-8"))
 
 
-def _state_schreiben(cfg, uploads: dict) -> None:
+def _state_schreiben(cfg, uploads: dict, intraday: dict | None = None) -> None:
     root = cfg.state.pfad
     root.mkdir(parents=True, exist_ok=True)
     (root / "state.json").write_text(json.dumps({
@@ -114,6 +115,7 @@ def _state_schreiben(cfg, uploads: dict) -> None:
         "config_hash": cfg.config_hash,
         "serien": {},
         "uploads": uploads,
+        "intraday": intraday or {},
     }), encoding="utf-8")
 
 
@@ -343,6 +345,151 @@ def test_verbrauchtes_versuchsbudget_blockiert_vor_http(tmp_path):
     assert sender.aufrufe == []
     assert json.loads((cfg.state.pfad / "state.json").read_text(encoding="utf-8"))[
         "uploads"]["EURUSD|M15|2025-01-02"]["grund"] == "budget"
+
+
+def _intraday_record(tag: str, sha: str, *, status: str = "wartend",
+                     pfad: str | None = None) -> dict:
+    dateiname = f"EURUSD_M15_{tag.replace('-', '')}.csv"
+    return {
+        "symbol": "EURUSD", "zeitrahmen": "M15", "handelstag": tag,
+        "dateiname": dateiname, "sha256": sha,
+        "staged_path": pfad or f"intraday/{dateiname}", "status": status,
+        "versuche": 0, "letzte_kerze": f"{tag}T23:45:00",
+    }
+
+
+def test_alter_state_ohne_intraday_bereich_bleibt_lesbar(tmp_path):
+    modul = _modul()
+    cfg = modul.load_config(_konfiguration(tmp_path))
+    cfg.state.pfad.mkdir(parents=True, exist_ok=True)
+    (cfg.state.pfad / "state.json").write_text(json.dumps({
+        "schema": 1, "config_hash": cfg.config_hash,
+        "serien": {}, "uploads": {},
+    }), encoding="utf-8")
+
+    zustand = modul._lade_zustand(cfg)
+
+    assert zustand["uploads"] == {}
+    assert zustand["intraday"] == {}
+
+
+def test_fehlender_state_mit_intraday_datei_blockiert_vor_mt5_und_http(tmp_path):
+    modul = _modul()
+    cfg = modul.load_config(_konfiguration(tmp_path))
+    ordner = cfg.state.pfad / "intraday"
+    ordner.mkdir(parents=True)
+    (ordner / "EURUSD_M15_20250102.csv").write_bytes(b"unangetastet")
+    fake = FakeMT5()
+    sender = FakeSender()
+
+    code = modul.run_intraday(cfg, mt5=fake, sender=sender, jetzt=JETZT,
+                              schlaf=lambda _s: None, token=TOKEN)
+
+    assert code == 5
+    assert fake.abrufe == []
+    assert sender.aufrufe == []
+    assert (ordner / "EURUSD_M15_20250102.csv").read_bytes() == b"unangetastet"
+    status = json.loads(
+        (cfg.state.pfad / "status_intraday.json").read_text(encoding="utf-8")
+    )
+    assert status["status"] == "state_reparatur_erforderlich"
+    assert status["grund"] == "state_fehlt"
+
+
+def test_intraday_hash_mismatch_blockiert_vor_mt5_und_http(tmp_path):
+    modul = _modul()
+    cfg = modul.load_config(_konfiguration(tmp_path))
+    dateiname = "EURUSD_M15_20250102.csv"
+    (cfg.state.pfad / "intraday").mkdir(parents=True)
+    (cfg.state.pfad / "intraday" / dateiname).write_bytes(b"veraendert")
+    eintrag = _upload(dateiname, hashlib.sha256(b"erwartet").hexdigest(),
+                      pfad=f"intraday/{dateiname}")
+    _state_schreiben(cfg, {}, {"EURUSD|M15|2025-01-02": eintrag})
+    fake = FakeMT5()
+    sender = FakeSender()
+
+    code = modul.run_intraday(cfg, mt5=fake, sender=sender, jetzt=JETZT,
+                              schlaf=lambda _s: None, token=TOKEN)
+
+    assert code == 5
+    assert fake.abrufe == []
+    assert sender.aufrufe == []
+    status = json.loads(
+        (cfg.state.pfad / "status_intraday.json").read_text(encoding="utf-8")
+    )
+    assert status["status"] == "state_reparatur_erforderlich"
+    assert status["grund"] == "hash_mismatch"
+
+
+def test_alter_offener_intraday_record_blockiert_nicht_dauerhaft(tmp_path):
+    modul = _modul()
+    cfg = modul.load_config(_konfiguration(tmp_path))
+    root = cfg.state.pfad
+    ordner = root / "intraday"
+    ordner.mkdir(parents=True)
+    alt_body = b"alter-offener-snapshot"
+    alt_sha = hashlib.sha256(alt_body).hexdigest()
+    alt_datei = ordner / "EURUSD_M15_20250101.csv"
+    alt_datei.write_bytes(alt_body)
+    erfolg_body = b"alter-erfolgreicher-snapshot"
+    erfolg_datei = ordner / "EURUSD_M15_20241230.csv"
+    erfolg_datei.write_bytes(erfolg_body)
+    _state_schreiben(cfg, {}, {
+        "EURUSD|M15|2025-01-01": _intraday_record("2025-01-01", alt_sha),
+        "EURUSD|M15|2024-12-30": _intraday_record(
+            "2024-12-30", hashlib.sha256(erfolg_body).hexdigest(),
+            status="erfolgreich",
+        ),
+    })
+    alt_ts = (datetime.now(timezone.utc) - timedelta(days=60)).timestamp()
+    os.utime(alt_datei, (alt_ts, alt_ts))
+    os.utime(erfolg_datei, (alt_ts, alt_ts))
+
+    zustand = modul._lade_zustand(cfg)
+    modul._aufraeumen(cfg, zustand)
+    assert alt_datei.is_file()  # offener Record schuetzt seine Datei
+    assert not erfolg_datei.exists()  # erfolgreicher Record wird aufgeraeumt
+
+    fake = FakeMT5()
+    sender = FakeSender()
+    assert modul.run_intraday(cfg, mt5=fake, sender=sender, jetzt=JETZT,
+                              schlaf=lambda _s: None, token=TOKEN) == 0
+    eintrag = json.loads(
+        (root / "state.json").read_text(encoding="utf-8")
+    )["intraday"]["EURUSD|M15|2025-01-01"]
+    assert eintrag["status"] == "blockiert"
+    assert eintrag["grund"] == "nicht_mehr_aktuell"
+    # Auch der naechste Lauf bleibt ohne Datei-Fehler und Exit 5.
+    assert modul.run_intraday(cfg, mt5=fake, sender=sender, jetzt=JETZT,
+                              schlaf=lambda _s: None, token=TOKEN) == 0
+
+
+def test_offener_intraday_upload_mit_quarantaene_pfad_blockiert(tmp_path):
+    modul = _modul()
+    cfg = modul.load_config(_konfiguration(tmp_path))
+    dateiname = "EURUSD_M15_20250102.csv"
+    (cfg.state.pfad / "quarantine").mkdir(parents=True)
+    body = b"quarantaene"
+    (cfg.state.pfad / "quarantine" / dateiname).write_bytes(body)
+    _state_schreiben(cfg, {}, {
+        "EURUSD|M15|2025-01-02": _intraday_record(
+            "2025-01-02", hashlib.sha256(body).hexdigest(),
+            pfad=f"quarantine/{dateiname}",
+        ),
+    })
+    fake = FakeMT5()
+    sender = FakeSender()
+
+    code = modul.run_intraday(cfg, mt5=fake, sender=sender, jetzt=JETZT,
+                              schlaf=lambda _s: None, token=TOKEN)
+
+    assert code == 5
+    assert fake.abrufe == []
+    assert sender.aufrufe == []
+    status = json.loads(
+        (cfg.state.pfad / "status_intraday.json").read_text(encoding="utf-8")
+    )
+    assert status["grund"] == "state_unlesbar"
 
 
 def test_frische_lehnt_kerze_eines_anderen_handelstags_ab(tmp_path):

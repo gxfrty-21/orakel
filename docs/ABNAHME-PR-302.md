@@ -122,9 +122,15 @@ if (Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue) {
 - Die lokale Zeit entspricht der Umrechnung von `$UploadStart` Serverzeit am nächsten Server-Kalendertag; Abweichung von mehr als einer Minute ist ein Befund.
 - `-ServerZeitzone` muss exakt zu `[export].server_zeitzone` in der TOML passen. Das Scheduler-Skript hat **keinen** Parameter für `server_versatz_stunden`; bei einem festen Broker-Versatz ist der Scheduler-Trockenlauf nicht möglich, und die Abnahme stoppt an dieser Stelle als Befund.
 - `Get-ScheduledTask -TaskName $TaskName` liefert **kein** Objekt, weder vor noch nach dem Aufruf.
+- Bei unverändertem Aufruf plant der Installer zusätzlich den Intraday-Task
+  `$TaskName Intraday` (Standard: ab `00:05` Serverzeit alle 15 Minuten, ohne
+  `WakeToRun`) und den Intraday-Wächter `$TaskName Intraday Wächter` (Standard:
+  ab `00:12` Serverzeit, ohne `WakeToRun` und ohne `StartWhenAvailable`);
+  `-NoIntraday` blendet beide aus. Auch für sie gilt: `-WhatIf` registriert
+  nichts.
 - Keine Task-XML, keine Task-ID und kein Eintrag in der Windows-Aufgabenplanung wird erzeugt.
 
-Die tatsächlichen Task-Einstellungen (`StartWhenAvailable`, `IgnoreNew`, 15 Minuten, zwei Neustarts) sind durch den automatisierten Scheduler-Test abgedeckt. Eine reale Registrierung ist für diese Abnahme ausdrücklich ausgeschlossen.
+Die tatsächlichen Task-Einstellungen (`StartWhenAvailable`, `IgnoreNew`, Tagesblock 15 Minuten/zwei Neustarts, Intraday 10 Minuten/zwei Neustarts ohne `WakeToRun`, Intraday-Wächter ohne `WakeToRun` und ohne `StartWhenAvailable`) sind durch den automatisierten Scheduler-Test abgedeckt. Eine reale Registrierung ist für diese Abnahme ausdrücklich ausgeschlossen.
 
 ## 3. Reale Strecke mit MT5 und Abnahme-Server
 
