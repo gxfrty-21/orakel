@@ -37,7 +37,7 @@ BESTAND = {
         "65e36fd2e4154e815b04426ca9ded49b9cd868a2f85c16edec47d442808ab17a"
     ),
     "artifacts/stufe1-pruefung/run-manifest-A-utc.json": (
-        "b15da812b9baadd94b932cb4e31b875b197aff06b0f6ece588ac96fa2d5f65af"
+        "190cbe6578636af2a2f6638f429326aa94855c1e4117e8574af83926b23061b9"
     ),
     "artifacts/stufe1-pruefung/lauf-A-utc.json": (
         "9aab56cc8b68a69e4a6487d6a9a836ae7efef12bc2af3a748a042268e898ee00"

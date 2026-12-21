@@ -72,8 +72,50 @@ def _iso(wert: datetime) -> str:
     return wert.astimezone(timezone.utc).replace(microsecond=0).isoformat()
 
 
+def _rss_mb_windows() -> float | None:
+    """Liest den Spitzen-RSS unter Windows über die Win32-API."""
+    import ctypes
+    from ctypes import wintypes
+
+    class _ProcessMemoryCounters(ctypes.Structure):
+        _fields_ = [
+            ("cb", wintypes.DWORD),
+            ("PageFaultCount", wintypes.DWORD),
+            ("PeakWorkingSetSize", ctypes.c_size_t),
+            ("WorkingSetSize", ctypes.c_size_t),
+            ("QuotaPeakPagedPoolUsage", ctypes.c_size_t),
+            ("QuotaPagedPoolUsage", ctypes.c_size_t),
+            ("QuotaPeakNonPagedPoolUsage", ctypes.c_size_t),
+            ("QuotaNonPagedPoolUsage", ctypes.c_size_t),
+            ("PagefileUsage", ctypes.c_size_t),
+            ("PeakPagefileUsage", ctypes.c_size_t),
+        ]
+
+    try:
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        psapi = ctypes.WinDLL("psapi", use_last_error=True)
+        kernel32.GetCurrentProcess.restype = wintypes.HANDLE
+        psapi.GetProcessMemoryInfo.argtypes = [
+            wintypes.HANDLE,
+            ctypes.POINTER(_ProcessMemoryCounters),
+            wintypes.DWORD,
+        ]
+        psapi.GetProcessMemoryInfo.restype = wintypes.BOOL
+        speicher = _ProcessMemoryCounters()
+        speicher.cb = ctypes.sizeof(speicher)
+        if not psapi.GetProcessMemoryInfo(
+            kernel32.GetCurrentProcess(), ctypes.byref(speicher), speicher.cb
+        ):
+            return None
+        return round(speicher.PeakWorkingSetSize / (1024 * 1024), 1)
+    except Exception:
+        return None
+
+
 def _rss_mb() -> float | None:
     """Liest den Spitzen-RSS ohne zusätzliche Abhängigkeit."""
+    if sys.platform == "win32":
+        return _rss_mb_windows()
     try:
         import resource
 

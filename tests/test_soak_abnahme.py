@@ -5,10 +5,12 @@ import importlib.util
 import json
 import sqlite3
 import sys
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
+
+from orakel.config import load_config
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -385,3 +387,201 @@ def test_main_startet_ohne_erfolgreichen_vorstart_nicht(tmp_path, monkeypatch, c
     ausgabe = capsys.readouterr().out
     assert "SOAK_VORSTART FEHLER" in ausgabe
     assert "SOAK_NICHT_GESTARTET" in ausgabe
+
+
+def test_simulation_job_intervalle_aus_config(cfg):
+    modul = _modul("soak_abnahme_intervalle_test", ROOT / "scripts" / "soak_abnahme.py")
+    cfg._d["betrieb"].update({
+        "evidenz_intervall_minuten": 1,
+        "spider_intervall_minuten": 15,
+        "crawler_intervall_minuten": 60,
+        "sicherung_aktiv": True,
+    })
+    cfg._d["spider"]["aktiv"] = True
+    cfg._d["crawler"] = {"aktiv": True}
+    cfg._d["termine"] = {"aktiv": True, "laden_stunden": 24}
+    cfg._d["unternehmen"] = {"aktiv": False}
+
+    intervalle = modul._konfigurierte_job_intervalle(cfg)
+
+    assert intervalle == {
+        "paper": 0,
+        "konferenz": 0,
+        "agenda": 0,
+        "intel": 0,
+        "missionen": 0,
+        "evidenz": 60,
+        "sicherung": 86400,
+        "spider": 900,
+        "termine_laden": 86400,
+        "termine": 0,
+        "crawler": 3600,
+    }
+
+    cfg._d["betrieb"]["sicherung_aktiv"] = False
+    cfg._d["spider"]["aktiv"] = False
+    cfg._d["crawler"]["aktiv"] = False
+    cfg._d["termine"]["aktiv"] = False
+    cfg._d["unternehmen"]["aktiv"] = True
+
+    intervalle = modul._konfigurierte_job_intervalle(cfg)
+
+    assert "sicherung" not in intervalle
+    assert "spider" not in intervalle
+    assert "crawler" not in intervalle
+    assert "termine" not in intervalle and "termine_laden" not in intervalle
+    assert intervalle["unternehmen"] == 3600
+
+    cfg._d["betrieb"]["spider_intervall_minuten"] = "kaputt"
+    cfg._d["spider"]["aktiv"] = True
+    assert modul._konfigurierte_job_intervalle(cfg)["spider"] == 360 * 60
+
+
+def test_erwartete_takt_indizes_folgt_dem_fuenf_minuten_raster():
+    modul = _modul("soak_abnahme_takt_test", ROOT / "scripts" / "soak_abnahme.py")
+
+    assert modul._erwartete_takt_indizes(0) == list(range(288))
+    assert len(modul._erwartete_takt_indizes(60)) == 288
+
+    spider = modul._erwartete_takt_indizes(15 * 60)
+    assert len(spider) == 96
+    assert spider[:4] == [0, 3, 6, 9]
+    assert spider[-1] == 285
+
+    assert len(modul._erwartete_takt_indizes(60 * 60)) == 24
+    assert modul._erwartete_takt_indizes(24 * 3600) == [0]
+    sechs_stunden = modul._erwartete_takt_indizes(6 * 3600)
+    assert [index * 5 // 60 for index in sechs_stunden] == [0, 6, 12, 18]
+
+    with pytest.raises(ValueError):
+        modul._erwartete_takt_indizes(-60)
+
+
+def test_zeitplan_abweichungen_erkennt_fehlende_und_verspaetete_laeufe():
+    modul = _modul("soak_abnahme_zeitplan_test", ROOT / "scripts" / "soak_abnahme.py")
+    start = datetime(2026, 11, 15, 0, 0, tzinfo=timezone.utc)
+    t0 = start
+    t5 = start + timedelta(minutes=5)
+    t15 = start + timedelta(minutes=15)
+    t30 = start + timedelta(minutes=30)
+
+    assert modul._zeitplan_abweichungen([t0, t15], [t0, t15]) == {
+        "anzahl": 0,
+        "beispiele": [],
+    }
+
+    abweichung = modul._zeitplan_abweichungen([t0, t15], [t0, t5, t30])
+
+    assert abweichung["anzahl"] == 2
+    assert abweichung["beispiele"] == [
+        {"nummer": 2, "soll": t15.isoformat(), "ist": t5.isoformat()},
+        {"nummer": 3, "soll": None, "ist": t30.isoformat()},
+    ]
+
+
+def _plan_daten(modul, intervalle, start):
+    aufrufe = {
+        name: len(modul._erwartete_takt_indizes(intervall))
+        for name, intervall in intervalle.items()
+    }
+    aufrufe_zeiten = {
+        name: [
+            start + timedelta(seconds=i * modul.SIM_SCHRITT_SEKUNDEN)
+            for i in modul._erwartete_takt_indizes(intervall)
+        ]
+        for name, intervall in intervalle.items()
+    }
+    return aufrufe, aufrufe_zeiten
+
+
+def test_zeitplan_kriterien_gegen_projektconfig():
+    modul = _modul("soak_abnahme_plan_test", ROOT / "scripts" / "soak_abnahme.py")
+    cfg = load_config(ROOT / "config.toml")
+    soll_intervalle = modul._konfigurierte_job_intervalle(cfg)
+    ist_intervalle = dict(soll_intervalle)
+    start = datetime(2026, 11, 15, 0, 0, tzinfo=timezone.utc)
+    aufrufe, aufrufe_zeiten = _plan_daten(modul, soll_intervalle, start)
+
+    kriterien = {
+        k["name"]: k
+        for k in modul._zeitplan_kriterien(
+            start, soll_intervalle, ist_intervalle, aufrufe, aufrufe_zeiten
+        )
+    }
+
+    assert kriterien["Job-Plan"]["bestanden"] is True
+    assert kriterien["Spider-Zeitplan"]["bestanden"] is True
+    assert kriterien["Spider-Zeitplan"]["wert"]["intervall_minuten"] == 15
+    assert kriterien["Spider-Zeitplan"]["wert"]["soll_anzahl"] == 96
+    assert kriterien["Spider-Zeitplan"]["wert"]["ist_anzahl"] == 96
+
+    zeitplaene = kriterien["Job-Zeitpläne (ohne Spider)"]
+    assert zeitplaene["bestanden"] is True
+    assert zeitplaene["wert"]["soll_anzahl"] == {
+        "agenda": 288,
+        "crawler": 24,
+        "evidenz": 288,
+        "intel": 288,
+        "konferenz": 288,
+        "missionen": 288,
+        "paper": 288,
+        "sicherung": 1,
+        "termine": 288,
+        "termine_laden": 1,
+    }
+    assert zeitplaene["wert"]["ist_anzahl"] == zeitplaene["wert"]["soll_anzahl"]
+
+    # Abweichender Plan und ein fehlender Spider-Lauf müssen auffallen.
+    ist_intervalle["crawler"] = 30 * 60
+    aufrufe["spider"] -= 1
+    aufrufe_zeiten["spider"] = aufrufe_zeiten["spider"][:-1]
+    kriterien = {
+        k["name"]: k
+        for k in modul._zeitplan_kriterien(
+            start, soll_intervalle, ist_intervalle, aufrufe, aufrufe_zeiten
+        )
+    }
+
+    assert kriterien["Job-Plan"]["bestanden"] is False
+    assert kriterien["Spider-Zeitplan"]["bestanden"] is False
+    assert kriterien["Spider-Zeitplan"]["wert"]["ist_anzahl"] == 95
+    assert kriterien["Spider-Zeitplan"]["wert"]["abweichungen"]["anzahl"] == 1
+
+
+def test_zeitplan_kriterien_bei_inaktivem_spider_und_nicht_spider_abweichung(cfg):
+    modul = _modul("soak_abnahme_plan_rand_test", ROOT / "scripts" / "soak_abnahme.py")
+    cfg._d["spider"]["aktiv"] = False
+    start = datetime(2026, 11, 15, 0, 0, tzinfo=timezone.utc)
+    soll_intervalle = modul._konfigurierte_job_intervalle(cfg)
+    assert "spider" not in soll_intervalle
+    ist_intervalle = dict(soll_intervalle)
+    aufrufe, aufrufe_zeiten = _plan_daten(modul, soll_intervalle, start)
+
+    kriterien = {
+        k["name"]: k
+        for k in modul._zeitplan_kriterien(
+            start, soll_intervalle, ist_intervalle, aufrufe, aufrufe_zeiten
+        )
+    }
+
+    assert kriterien["Job-Plan"]["bestanden"] is True
+    assert kriterien["Spider-Zeitplan"]["bestanden"] is True
+    assert kriterien["Spider-Zeitplan"]["schwelle"] == "nicht aktiv, keine Läufe"
+    assert kriterien["Spider-Zeitplan"]["wert"]["intervall_minuten"] is None
+    assert kriterien["Spider-Zeitplan"]["wert"]["soll_anzahl"] == 0
+    assert kriterien["Job-Zeitpläne (ohne Spider)"]["bestanden"] is True
+
+    # Ein fehlender Nicht-Spider-Lauf muss das Zeitplan-Kriterium kippen.
+    aufrufe["sicherung"] = 0
+    aufrufe_zeiten["sicherung"] = []
+    kriterien = {
+        k["name"]: k
+        for k in modul._zeitplan_kriterien(
+            start, soll_intervalle, ist_intervalle, aufrufe, aufrufe_zeiten
+        )
+    }
+
+    zeitplaene = kriterien["Job-Zeitpläne (ohne Spider)"]
+    assert zeitplaene["bestanden"] is False
+    assert zeitplaene["wert"]["ist_anzahl"]["sicherung"] == 0
+    assert zeitplaene["wert"]["abweichungen"]["sicherung"]["anzahl"] == 1

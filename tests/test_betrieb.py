@@ -507,3 +507,12 @@ def test_volume_warnschwelle_muss_ueber_pause_limit_liegen(cfg):
 
     with pytest.raises(ValueError, match="warn_freier_speicher_mb"):
         BetriebsGrenzen.aus_config(cfg)
+
+
+def test_ressourcen_snapshot_meldet_rss_auf_diesem_system(cfg):
+    db = Facts(cfg.db_pfad)
+
+    snapshot = betrieb_modul.ressourcen_snapshot(db)
+
+    assert isinstance(snapshot["rss_mb"], float)
+    assert snapshot["rss_mb"] > 0

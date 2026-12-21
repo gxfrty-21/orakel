@@ -49,6 +49,22 @@ def test_waehlt_niedrige_coverage_nach_regel():
     assert pfade == ["orakel/a.py", "orakel/b.py", "orakel/c.py", "orakel/d.py"]
 
 
+def test_randkandidaten_der_zehnergrenze_mit_toleranz():
+    dateien = {f"orakel/top{i:02d}.py": _datei(100, 20 + i, 70.0)
+               for i in range(10)}
+    dateien["orakel/rand.py"] = _datei(100, 16, 70.0)
+    dateien["orakel/zuweit.py"] = _datei(100, 14, 70.0)
+    cov = _coverage(dateien)
+
+    ohne = [eintrag[0] for eintrag in modul.niedrige_zeilen(cov)]
+    mit = [eintrag[0] for eintrag in modul.niedrige_zeilen(cov, 5)]
+
+    assert "orakel/rand.py" not in ohne
+    assert "orakel/zuweit.py" not in ohne
+    assert "orakel/rand.py" in mit
+    assert "orakel/zuweit.py" not in mit
+
+
 def test_liest_und_ersetzt_zeilen():
     text = "| Tests | **1.000 bestanden** |\n| Python-Zeilen | 10 |"
     neu = "| Tests | **1.321 bestanden** |"

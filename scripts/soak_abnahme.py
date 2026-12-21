@@ -47,7 +47,6 @@ MAX_RSS_MB = 768.0
 MIN_FREIER_SPEICHER_MB = 192.0
 MAX_QUEUE_ALTER_SEKUNDEN = 3600.0
 MAX_BACKUP_ALTER_SEKUNDEN = 48 * 3600.0
-SPIDER_STUNDEN = [0, 6, 12, 18]
 MIN_TIEFEN_SAMPLES = 140
 MIN_SPIDER_LAEUFE = 3
 
@@ -145,6 +144,158 @@ def _kriterium(name: str, schwelle: str, wert: Any, bestanden: bool) -> dict[str
     return {"name": name, "schwelle": schwelle, "wert": wert, "bestanden": bool(bestanden)}
 
 
+def _int(wert: object, standard: int, minimum: int = 0) -> int:
+    """Gleiche Fallback-Regel wie ``orakel.betrieb._int``."""
+    try:
+        return max(minimum, int(wert))  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return standard
+
+
+def _konfigurierte_job_intervalle(cfg: Any) -> dict[str, int]:
+    """Aktive Jobs und ihre Intervalle laut config.toml (Sekunden)."""
+    b = cfg.abschnitt("betrieb")
+    intervalle = {
+        "paper": 0,
+        "konferenz": 0,
+        "agenda": 0,
+        "intel": 0,
+        "missionen": 0,
+        "evidenz": _int(b.get("evidenz_intervall_minuten"), 15, 1) * 60,
+    }
+    if bool(b.get("sicherung_aktiv", True)):
+        intervalle["sicherung"] = 24 * 3600
+    if bool(cfg.abschnitt("spider").get("aktiv", True)):
+        intervalle["spider"] = _int(b.get("spider_intervall_minuten"), 360, 1) * 60
+    if bool(cfg.abschnitt("termine").get("aktiv", False)):
+        t = cfg.abschnitt("termine")
+        intervalle["termine_laden"] = _int(t.get("laden_stunden"), 24, 1) * 3600
+        intervalle["termine"] = 0
+    if bool(cfg.abschnitt("unternehmen").get("aktiv", False)):
+        intervalle["unternehmen"] = (
+            _int(b.get("unternehmen_intervall_minuten"), 60, 1) * 60
+        )
+    if bool(cfg.abschnitt("crawler").get("aktiv", False)):
+        intervalle["crawler"] = _int(b.get("crawler_intervall_minuten"), 60, 1) * 60
+    return intervalle
+
+
+def _erwartete_takt_indizes(intervall_sekunden: int) -> list[int]:
+    """Taktindizes, zu denen ein Job im 5-Minuten-Raster fällig wird.
+
+    Der erste Takt ist sofort fällig. Danach gilt der erste Takt ab
+    Laufzeit + Intervall, wie in ``Betrieb._faellig``.
+    """
+    if intervall_sekunden < 0:
+        raise ValueError("Intervall darf nicht negativ sein")
+    if intervall_sekunden == 0:
+        return list(range(SIM_TAKTE))
+    faellig: list[int] = []
+    naechster = 0
+    for index in range(SIM_TAKTE):
+        jetzt = index * SIM_SCHRITT_SEKUNDEN
+        if jetzt >= naechster:
+            faellig.append(index)
+            naechster = jetzt + intervall_sekunden
+    return faellig
+
+
+def _zeitplan_abweichungen(
+    soll: list[datetime], ist: list[datetime]
+) -> dict[str, Any]:
+    """Vergleicht erwartete und tatsächliche Jobzeitpunkte."""
+    abweichungen = []
+    for nummer in range(max(len(soll), len(ist))):
+        s = soll[nummer] if nummer < len(soll) else None
+        i = ist[nummer] if nummer < len(ist) else None
+        if s != i:
+            abweichungen.append({
+                "nummer": nummer + 1,
+                "soll": s.isoformat() if s is not None else None,
+                "ist": i.isoformat() if i is not None else None,
+            })
+    return {"anzahl": len(abweichungen), "beispiele": abweichungen[:3]}
+
+
+def _zeitplan_kriterien(
+    start: datetime,
+    soll_intervalle: dict[str, int],
+    ist_intervalle: dict[str, int],
+    aufrufe: Counter[str],
+    aufrufe_zeiten: dict[str, list[datetime]],
+) -> list[dict[str, Any]]:
+    """Kriterien für Job-Plan, Spider-Zeitplan und die übrigen Job-Zeitpläne."""
+    soll_zeiten = {
+        name: [
+            start + timedelta(seconds=i * SIM_SCHRITT_SEKUNDEN)
+            for i in _erwartete_takt_indizes(intervall)
+        ]
+        for name, intervall in soll_intervalle.items()
+    }
+    nicht_spider = {name: n for name, n in aufrufe.items() if name != "spider"}
+    plan_ok = ist_intervalle == soll_intervalle
+    plan_abweichungen = {
+        name: _zeitplan_abweichungen(
+            soll_zeiten.get(name, []), aufrufe_zeiten.get(name, [])
+        )
+        for name in sorted(set(soll_zeiten) | set(aufrufe_zeiten))
+        if name != "spider"
+    }
+    plan_abweichungen = {
+        name: wert for name, wert in plan_abweichungen.items()
+        if wert["anzahl"]
+    }
+    spider_intervall = soll_intervalle.get("spider")
+    spider_soll = soll_zeiten.get("spider", [])
+    spider_ist = aufrufe_zeiten.get("spider", [])
+    spider_abw = _zeitplan_abweichungen(spider_soll, spider_ist)
+    return [
+        _kriterium(
+            "Job-Plan",
+            "aktive Jobs und Intervalle wie config.toml",
+            {
+                "soll": dict(sorted(soll_intervalle.items())),
+                "ist": dict(sorted(ist_intervalle.items())),
+            },
+            plan_ok,
+        ),
+        _kriterium(
+            "Spider-Zeitplan",
+            (
+                f"alle {spider_intervall // 60} min, {len(spider_soll)} Läufe"
+                if spider_intervall is not None
+                else "nicht aktiv, keine Läufe"
+            ),
+            {
+                "intervall_minuten": (
+                    spider_intervall // 60
+                    if spider_intervall is not None else None
+                ),
+                "soll_anzahl": len(spider_soll),
+                "ist_anzahl": len(spider_ist),
+                **({"abweichungen": spider_abw}
+                   if spider_abw["anzahl"] else {}),
+            },
+            spider_abw["anzahl"] == 0,
+        ),
+        _kriterium(
+            "Job-Zeitpläne (ohne Spider)",
+            "Läufe und Zeitpunkte je konfiguriertem Intervall",
+            {
+                "soll_anzahl": {
+                    name: len(zeiten)
+                    for name, zeiten in sorted(soll_zeiten.items())
+                    if name != "spider"
+                },
+                "ist_anzahl": dict(sorted(nicht_spider.items())),
+                **({"abweichungen": plan_abweichungen}
+                   if plan_abweichungen else {}),
+            },
+            not plan_abweichungen,
+        ),
+    ]
+
+
 def _simulation(config_pfad: Path) -> dict[str, Any]:
     start = datetime(2026, 11, 15, 0, 0, tzinfo=timezone.utc)
     with tempfile.TemporaryDirectory(prefix="orakel-soak-") as tmp:
@@ -161,18 +312,19 @@ def _simulation(config_pfad: Path) -> dict[str, Any]:
         # Zuerst den echten Plan lesen, dann alle Jobs durch Stubs ersetzen.
         basis = Betrieb(cfg, db, jetzt_funktion=uhr)
         aufrufe: Counter[str] = Counter()
-        spider_zeiten: list[datetime] = []
+        aufrufe_zeiten: dict[str, list[datetime]] = {}
 
         def stub(name: str):
             def lauf() -> dict[str, Any]:
                 aufrufe[name] += 1
-                if name == "spider":
-                    spider_zeiten.append(uhr.jetzt)
+                aufrufe_zeiten.setdefault(name, []).append(uhr.jetzt)
                 return {"ok": True, "job": name, "zeit": uhr.jetzt.isoformat()}
             return lauf
 
         jobs = {job.name: stub(job.name) for job in basis.jobs}
         betrieb = Betrieb(cfg, db, jetzt_funktion=uhr, jobs=jobs)
+        soll_intervalle = _konfigurierte_job_intervalle(cfg)
+        ist_intervalle = {job.name: job.intervall_sekunden for job in basis.jobs}
 
         # Ein absichtlich offener synthetischer Task macht das Queue-Alter
         # messbar. Er ist kein Produktionsnachweis und wird nicht abgearbeitet.
@@ -223,6 +375,7 @@ def _simulation(config_pfad: Path) -> dict[str, Any]:
         max_fehler = max((int(j.get("fehlschluesse") or 0) for j in jobs_am_ende), default=0)
         max_backoff = max((int(j.get("backoff_sekunden") or 0) for j in jobs_am_ende), default=0)
         audit_ok = store.audit_chain_ok()
+        spider_zeiten = aufrufe_zeiten.get("spider", [])
         spider_stunden = sorted({
             int((zeit - start).total_seconds() // 3600) for zeit in spider_zeiten
         })
@@ -242,7 +395,9 @@ def _simulation(config_pfad: Path) -> dict[str, Any]:
         db_ende = db_werte[-1] if db_werte else None
         db_wachstum = (round(db_ende - db_start, 3)
                        if db_start is not None and db_ende is not None else None)
-        nicht_spider = {name: n for name, n in aufrufe.items() if name != "spider"}
+        zeitplan_kriterien = _zeitplan_kriterien(
+            start, soll_intervalle, ist_intervalle, aufrufe, aufrufe_zeiten
+        )
 
         kriterien = [
             _kriterium("Dauer", "24 h virtuelle Zeit", f"{dauer_stunden:.2f} h",
@@ -262,11 +417,7 @@ def _simulation(config_pfad: Path) -> dict[str, Any]:
                        max_rss is not None and max_rss < MAX_RSS_MB),
             _kriterium("Freier Speicher", f"> {MIN_FREIER_SPEICHER_MB:g} MB", min_frei,
                        min_frei is not None and min_frei > MIN_FREIER_SPEICHER_MB),
-            _kriterium("Spider-Zeitplan", "0, 6, 12, 18 Uhr", spider_stunden,
-                       spider_stunden == SPIDER_STUNDEN),
-            _kriterium("Fünf-Minuten-Jobs", "je 288 Läufe",
-                       dict(sorted(nicht_spider.items())),
-                       bool(nicht_spider) and all(n == SIM_TAKTE for n in nicht_spider.values())),
+            *zeitplan_kriterien,
             _kriterium("Health-Simulation", "1440 Samples, Lücke <= 60 s",
                        f"{len(health_status)} / {max_health_gap}s",
                        len(health_status) == SIM_TAKTE * 5
