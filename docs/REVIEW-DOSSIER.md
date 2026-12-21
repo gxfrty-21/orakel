@@ -1,6 +1,6 @@
 # Review-Dossier Orakel
 
-**Stand:** 20. Dezember 2026, Windows-Messstand lokal; der Linux-Wert kommt aus einem Linux-Lauf.
+**Stand:** 21. Dezember 2026, Windows-Messstand lokal; der Linux-Wert kommt aus einem Linux-Lauf.
 **Zweck:** Eine externe KI soll das Repository realistisch einschätzen und die
 schwächsten Bereiche identifizieren. Dieses Dossier liefert dafür Architektur,
 Randbedingungen, gemessene Zahlen, Dateipfade und konkrete Prüfaufträge.
@@ -521,22 +521,21 @@ Details: [ARCHITEKTUR-KERN.md](ARCHITEKTUR-KERN.md).
 | Betriebssystem | Windows 11 (Build 10.0.26300), AMD64; Linux: Ubuntu 24.04 (CI-Coverage-Job) |
 | Python | 3.12.10 im lokalen Windows-`.venv`; 3.12.16 im CI-Coverage-Job |
 | CPUs | 14 (Windows); CI-Runner (Linux) |
-| Messzeitpunkt | 20.12.2026, Windows lokal; Linux aus einem Linux-Lauf |
-| Suite | 1.713 Tests, 704,14 s Wanduhrzeit (Lauf mit Coverage) |
+| Messzeitpunkt | 21.12.2026, Windows lokal; Linux aus einem Linux-Lauf |
+| Suite | 1.714 Tests, 565,88 s Wanduhrzeit (Lauf mit Coverage) |
 | Datenbank | SQLite, WAL, ein schreibender Prozess |
 
 Die Laufzeit ist maschinen- und cacheabhängig. Sie ist keine Zusage für CI
-oder Produktion. Die Suite-Zeit 704,14 s gilt für den lokalen Windows-Lauf mit
-Coverage; der Linux-Coverage-Lauf der CI benötigt deutlich weniger Zeit.
+oder Produktion. Die Suite-Zeit 565,88 s gilt für die Windows-Messung der CI
+mit Coverage; der Linux-Coverage-Lauf der CI brauchte 167,23 s (JUnit-Testzeit).
 
 Der Linux-Wert **77,17 %** in Abschnitt 4.1 stammt aus dem CI-Coverage-Lauf am
-20.12.2026 (Ubuntu 24.04, Python 3.12.16) mit denselben Coverage-Optionen für
-`orakel/` und `scripts/` wie im Coverage-Job der CI. Dort werden 1.719 Tests
-gesammelt, 6 wegen fehlender lokaler Bestände übersprungen und 1.713 bestanden.
-Der Windows-Wert und die übrigen Messwerte stammen aus einem sauberen lokalen
-Windows-Checkout am 20.12.2026 (Arbeitsstand auf `3a9d22e` mit Windows-
-RSS-Messung, Zeitplan-Kriterien und Generator-Toleranz, ohne `daten/` und
-`artifacts/`); dort werden ebenfalls 1.719 Tests gesammelt und 6 übersprungen.
+21.12.2026 (Ubuntu 24.04, Python 3.12.16) mit denselben Coverage-Optionen für
+`orakel/` und `scripts/` wie im Coverage-Job der CI. Dort werden 1.720 Tests
+gesammelt, 6 wegen fehlender lokaler Bestände übersprungen und 1.714 bestanden.
+Der Windows-Wert und die übrigen Messwerte stammen aus der Windows-Messung der
+CI am 21.12.2026 (Arbeitsstand `a88145b`, ohne `daten/` und `artifacts/`); dort
+werden ebenfalls 1.720 Tests gesammelt und 6 übersprungen.
 Alle versionierten Dateien
 einschliesslich `scripts/mt5_stufe1.py` wurden gemessen; eine `omit`-Option war
 nicht nötig.
@@ -552,25 +551,25 @@ Coverage zählt Statements, nicht Verhalten.
 
 | Kennzahl | Wert |
 |---|---|
-| Tests | **1.713 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
+| Tests | **1.714 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
 | Testdateien | 120 |
-| Statements gesamt (`orakel/` + `scripts/`) | 28.467 |
+| Statements gesamt (`orakel/` + `scripts/`) | 28.468 |
 | Coverage gesamt (Linux) | **77,17 %** |
-| Coverage gesamt (Windows/lokal) | **77,25 %** |
+| Coverage gesamt (Windows/lokal) | **77,23 %** |
 | Coverage der vier Kernmodule zusammen | **93,97 %** |
 | CI-Untergrenze Kern | 85 % |
 | Übersprungene Tests im CI (lokale Daten/Artefakte fehlen) | 6 |
 
-Der Windows-Wert (77,25 %) stammt aus dem lokalen Lauf mit JUnit- und
+Der Windows-Wert (77,23 %) stammt aus dem lokalen Lauf mit JUnit- und
 Coverage-Bericht, der Linux-Wert aus einem Linux-Lauf. Die
-Windows-Werte und die übrigen Zahlen wurden am 20.12.2026 in einem sauberen
-lokalen Checkout auf `3a9d22e` mit Windows-RSS-Messung, Zeitplan-Kriterien und
-Generator-Toleranz gemessen (ohne `daten/` und `artifacts/`). Dort werden sechs
-Integrationstests wegen fehlender lokaler Bestände übersprungen; von 1.719
-gesammelten Tests zählt die Tabelle deshalb 1.713 bestandene. Der Linux-Wert
-**77,17 %** stammt aus dem CI-Coverage-Lauf am 20.12.2026 (Ubuntu 24.04,
-Python 3.12.16) mit denselben Coverage-Optionen für `orakel/` und `scripts/`;
-auch dort werden von 1.719 gesammelten Tests 6 übersprungen und 1.713 bestehen.
+Windows-Werte und die übrigen Zahlen wurden am 21.12.2026 in der
+Windows-Messung der CI auf `a88145b` (ohne `daten/` und `artifacts/`) gemessen.
+Dort werden sechs Integrationstests wegen fehlender lokaler Bestände
+übersprungen; von 1.720 gesammelten Tests zählt die Tabelle deshalb 1.714
+bestandene. Der Linux-Wert **77,17 %** stammt aus dem CI-Coverage-Lauf am
+21.12.2026 (Ubuntu 24.04, Python 3.12.16) mit denselben Coverage-Optionen für
+`orakel/` und `scripts/`; auch dort werden von 1.720 gesammelten Tests 6
+übersprungen und 1.714 bestehen.
 Geprüft wird der zur
 Laufzeit passende Wert. Den Windows-Wert misst der Workflow `Windows-Messung`
 nach (wöchentlich und bei Änderungen an den Messdateien); dabei sind 0,1
@@ -605,8 +604,8 @@ Niedrige Coverage außerhalb des Kerns (nur Dateien ab 40 Statements):
 | `scripts/soak_abnahme.py` | 58,4 % | 315 | 131 |
 | `orakel/nexus/__main__.py` | 58,9 % | 180 | 74 |
 | `scripts/gewinner_belastbarkeit.py` | 59,8 % | 276 | 111 |
+| `scripts/baue_review_paket.py` | 60,5 % | 777 | 307 |
 | `orakel/sekretariat.py` | 60,8 % | 457 | 179 |
-| `scripts/baue_review_paket.py` | 60,9 % | 777 | 304 |
 | `scripts/level_reentry_versiegelt.py` | 63,1 % | 306 | 113 |
 | `scripts/generiere_messzahlen.py` | 63,8 % | 480 | 174 |
 | `orakel/web.py` | 71,3 % | 777 | 223 |
@@ -633,7 +632,7 @@ Windows und Linux gab es am 13.12.2026 in keiner Datei (grösster Fall:
 |---|---|
 | `ruff check .` | **All checks passed** (Exit 0) |
 | `mypy` | **Success: no issues found in 8 source files** (Exit 0) |
-| Doku-Prüfung | **OK**: 59 Dateien inkl. diesem Dossier, 160 relative Links, 10 Ankerlinks, 474 Backtick-Pfade (Windows) bzw. 447 (Linux-VM), 12 datierte Dokumente ohne Pfadprüfung, 0 Befunde |
+| Doku-Prüfung | **OK**: 59 Dateien inkl. diesem Dossier, 160 relative Links, 10 Ankerlinks, 475 Backtick-Pfade (Windows) bzw. 447 (Linux-VM), 12 datierte Dokumente ohne Pfadprüfung, 0 Befunde |
 | Doku-Drift | **OK**: CLI, API-Routen, Umgebungsvariablen und Kopfzahlen stimmen überein |
 | `pip-audit` | **No known vulnerabilities found** (Exit 0) |
 | `git diff --check` | Exit 0 |
@@ -659,7 +658,7 @@ Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
 |---|---|
 | Versionierte Dateien (Mess-Commit) | 475 |
 | Python-Dateien | 250 |
-| Python-Zeilen | 90.258 |
+| Python-Zeilen | 90.287 |
 | Testdateien | 120 |
 | JavaScript-Dateien (`.js`) / ES-Module (`.mjs`) | 26 / 16 |
 | CSS / HTML | 10 / 11 (von den 11 HTML-Dateien sind 10 Test-Fixtures unter `tests/fixtures/crawler_site/`; Anwendungscode ist nur `orakel/web/static/index.html`) |
@@ -726,11 +725,11 @@ Längste Funktionen (nur `orakel/`):
   `main` steht auf `92022cc`. Der Branch `werkzeug/stufe1-utc-level-reentry`
   (PR #434) führt die UTC-Datenversion und den versiegelten Level-Reentry-Lauf
   und ist gegen `main` offen.
-- Die Tabellen in Abschnitt 4 messen den Stand dieses Branches (PR #436):
-  Der Windows-Wert stammt aus einem sauberen lokalen Windows-Checkout auf
-  `6715f82` vom 20.12.2026, der Linux-Wert aus dem CI-Coverage-Lauf am selben
-  Tag. Die Testzahl zählt die bestandenen Tests; sechs Integrationstests werden
-  ohne lokale Daten und Artefakte übersprungen.
+- Die Tabellen in Abschnitt 4 messen den Stand dieses Branches
+  (`werkzeug/phase4-transport-rest`, Commit `a88145b`): Der Windows-Wert
+  stammt aus der Windows-Messung der CI am 21.12.2026, der Linux-Wert aus dem
+  CI-Coverage-Lauf am selben Tag. Die Testzahl zählt die bestandenen Tests;
+  sechs Integrationstests werden ohne lokale Daten und Artefakte übersprungen.
 
 ### 4.5 Stufe-1-Stand (20.12.2026)
 
@@ -1036,7 +1035,7 @@ prüft ohne den Schalter alle Tabellen; die CI führt die Prüfung im
 Coverage-Job aus. Die Dossier-Prüfung (`pruefe_dossier_zahlen.py`) meldet
 `Dossier-Zahlen OK` für die Kopfzahlen.
 
-Die Messung vom 20.12.2026 umfasste alle versionierten Dateien;
+Die Messung vom 21.12.2026 umfasste alle versionierten Dateien;
 `scripts/mt5_stufe1.py` ist versioniert und wurde mitgemessen.
 
 ## 9. Offene Datenlücken
