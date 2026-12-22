@@ -118,3 +118,17 @@ Die Rohnachweise liegen lokal unter `%LOCALAPPDATA%\Orakel\Abnahme\evidenz` (je 
 1. Eine ausdrücklich freigegebene Abnahme-Serverinstanz mit Abnahme-Token/Key-ID, aktiviertem Transport und gesetztem Bootstrap-Marker für die reale Strecke A1/A2/A3 sowie die Server-Ledger-Prüfung zu I1/I2/I3.
 2. Ein Zeitfenster nach Servermitternacht innerhalb der 4-h-Frischegrenze für die Tagesblock-Varianten von N1–N14 und 6.4, F2 und den Tagesblock-Teil von S4; das Harness unter `%LOCALAPPDATA%\Orakel\Abnahme\abnahme_tagesblock.py` ist dafür vorbereitet. I5 gilt nach Servermitternacht laut Ablaufplan als „nicht eingetreten“, weil der S4-Tagesblock den Vortag bucht; eine same-day-Variante ist nicht vorgesehen.
 3. Ein sitzungsfreies Zeitfenster für I4 und W6 sowie ein Wartungsfenster mit Administratorrechten und Weck-Hardware für S7.
+
+## Abnahme-Fahrplan für die offenen Fälle
+
+Voraussetzung für die Serverfälle: eine ausdrücklich freigegebene Abnahme-Serverinstanz mit Abnahme-Token/Key-ID, aktiviertem Transport und gesetztem Bootstrap-Marker.
+
+| Zeitfenster | Fälle | Ablauf und Nachweise |
+|---|---|---|
+| **Nach Servermitternacht:** 00:00–03:45 Serverzeit (23:00–02:45 lokale CET; Server Europe/Athens UTC+2) | Tagesblock-Varianten N1–N14 und 6.4, F2 und Tagesblock-Teil S4; I5 dokumentieren; A1/A2 auf dem Abnahme-Server | Zuerst `.venv\Scripts\python.exe %LOCALAPPDATA%\Orakel\Abnahme\abnahme_tagesblock.py --vorpruefung` aufrufen; nur bei Exit 0 weiter. Das Fenster endet früher, wenn die letzte M15-Kerze älter ist. Danach der volle Harness-Lauf. I5 ist kein eigener Lauf: „nicht eingetreten“ mit Handelstag aus `S4/ergebnis.json` und Intraday-Handelstag aus der I5-Vorprüfung belegen. Nachweise: `evidenz\Tagesblock-<Zeitstempel>`, Status- und State-Dateien, S4-Ergebnis, Vorprüfungsausgabe. |
+| **Laufende Handelssitzung** mit frischen M15-Kerzen für EURUSD und US500 (z. B. Vormittag bis Abend lokal) | A3 und I1–I3 auf dem Abnahme-Server; Server-Ledger-Nachweise | Vorher frische Kerzen und Ticks prüfen. A3 nur, wenn der Server den kontrollierten Fehlerzustand anbietet. Nachweise: `status.json`/`status_intraday.json`, State-Records, CSV-SHA-256, Server-Ledger-Abfrage mit genau einer Buchung bzw. unverändertem Ledger bei Wiederholung, Token-Scan ohne Treffer. |
+| **Sitzungsfreies Fenster:** Wochenende oder nach Handelsschluss; letzte M15 älter als 4 h und kein Tick jünger als 5 min | I4 und W6 ausserhalb der Sitzung | Mit den isolierten Zuständen `state-intraday` und `state-watchdog` laufen lassen. Nachweise: Log `intraday_uebersprungen` mit Grund, unveränderter Status, keine HTTP-Anfrage, W6 ohne neuen Alarm, Zeitstempel und Sitzungszustand dokumentieren. |
+| **Wartungsfenster mit Administratorrechten:** ausserhalb der Handelssitzung, z. B. Wochenende | S7 Schlaf/Aufwachen | S3-Standby und eine Weckquelle (z. B. Wi-Fi oder USB4) aktivieren; `powercfg /waketimers` und `powercfg /devicequery wake_armed` prüfen; Test-Task schlafen legen und aufwachen lassen. Nachweise: `powercfg`-Ausgaben, `LastRunTime`/`LastTaskResult` des Tasks, Ereignisprotokoll; Einstellungen danach zurückstellen. |
+| **Abschluss** | Merge-Freigabe | Ergebnisse in diesem Bericht mit Datum, Exit-Codes und Evidenzpfaden nachtragen und auf dem PR-Branch committen. Danach CI vollständig grün abwarten, besonders `Windows-Messung`, und Review einholen. |
+
+Die Roh-Evidenz bleibt lokal unter `%LOCALAPPDATA%\Orakel\Abnahme\evidenz`; in den versionierten Bericht kommen nur die geprüften Ergebnisse und Pfade, keine Tokens.
