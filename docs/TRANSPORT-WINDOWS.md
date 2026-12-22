@@ -139,7 +139,9 @@ dieselben Header und denselben Zustandsordner wie der Tagesblock. Er ändert
 keine Serverregel und keine Frischegrenze:
 
 - Er liest den heutigen Server-Kalendertag aus den MT5-Daten und exportiert den
-  M15-Block von Tagesbeginn bis zur jüngsten vorhandenen Kerze. Der Block darf
+  M15-Block von Tagesbeginn bis zur jüngsten abgeschlossenen Kerze. Die noch
+  laufende M15-Kerze wird nicht exportiert, damit derselbe Block innerhalb des
+  Intervalls einen stabilen Hash behält. Der Block darf
   kürzer als `min_kerzen_pro_tag` sein; Tageszugehörigkeit, OHLC-Werte,
   Dateigrösse und mindestens eine Kerze werden geprüft.
 - Die jüngste Kerze muss innerhalb von `max_alter_stunden.M15` liegen

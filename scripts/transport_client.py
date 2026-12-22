@@ -4,8 +4,8 @@
 Der Client läuft neben dem Server und spricht ausschliesslich den bereits
 gemergten Endpunkt ``POST /api/daten/import`` an. Im Standardmodus exportiert
 er genau einen abgeschlossenen Server-Kalendertag; mit ``--intraday`` exportiert
-er den heutigen M15-Block bis jetzt, sofern er innerhalb der unveränderten
-Frischegrenze liegt. Die Datei wird zuerst in einen Staging-Bereich geschrieben
+er den heutigen M15-Block abgeschlossener Kerzen bis jetzt, sofern er innerhalb
+der unveränderten Frischegrenze liegt. Die Datei wird zuerst in einen Staging-Bereich geschrieben
 und der lokale Fortschritt in einer atomar ersetzten ``state.json`` gehalten.
 Der Server-Ledger bleibt die Wahrheit.
 
@@ -1462,10 +1462,18 @@ def _schliesse_alte_intraday_records(cfg: ClientKonfiguration, zustand: dict[str
     return geaendert
 
 
+def _abgeschlossene_m15_kerzen(kerzen: Sequence[Kerze], jetzt: datetime,
+                               cfg: ClientKonfiguration) -> list[Kerze]:
+    """Lässt nur M15-Kerzen zu, deren Schlusszeit bereits erreicht ist."""
+    server_jetzt = jetzt.astimezone(_zone(cfg)).replace(tzinfo=None)
+    return [kerze for kerze in kerzen
+            if kerze.zeit + timedelta(minutes=15) <= server_jetzt]
+
+
 def _verarbeite_intraday_serie(cfg: ClientKonfiguration, zustand: dict[str, Any],
                                mt5: Any, sender: Any, symbol: str, token: str,
                                jetzt: datetime, schlaf: Callable[[float], None]) -> int:
-    """Sendet den heutigen M15-Block bis jetzt, solange er frisch ist."""
+    """Sendet den heutigen M15-Block abgeschlossener Kerzen, solange er frisch ist."""
     zeitrahmen = "M15"
     tag = _server_jetzt(mt5, symbol, zeitrahmen, cfg, jetzt)
     tagesrec = _upload_fuer(zustand, symbol, zeitrahmen, tag)
@@ -1474,7 +1482,9 @@ def _verarbeite_intraday_serie(cfg: ClientKonfiguration, zustand: dict[str, Any]
         _log(cfg, "intraday_uebersprungen", symbol=symbol, zeitrahmen=zeitrahmen,
              tag=str(tag), grund="tagesblock_bereits_erfolgreich")
         return 0
-    kerzen = _hole_tageskerzen(mt5, symbol, zeitrahmen, tag)
+    kerzen = _abgeschlossene_m15_kerzen(
+        _hole_tageskerzen(mt5, symbol, zeitrahmen, tag), jetzt, cfg
+    )
     if not kerzen:
         _beende_offenen_intraday(cfg, zustand, symbol, tag, "keine_kerzen")
         _log(cfg, "intraday_uebersprungen", symbol=symbol, zeitrahmen=zeitrahmen,
@@ -1737,7 +1747,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--config", required=True, help="Pfad zur TOML-Konfiguration")
     parser.add_argument("--once", action="store_true", help="genau einen Lauf ausführen (Standard)")
     parser.add_argument("--intraday", action="store_true",
-                        help="nur den heutigen M15-Block bis jetzt senden, wenn er frisch ist")
+                        help="nur den heutigen M15-Block abgeschlossener Kerzen senden, wenn er frisch ist")
     parser.add_argument("--init-state", action="store_true",
                         help="leeren Zustand nur bei leeren staging-/sent-/intraday-Ordnern anlegen")
     parser.add_argument("--check-config", action="store_true",

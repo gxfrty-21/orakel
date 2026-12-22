@@ -389,6 +389,32 @@ def test_intraday_unveraenderter_snapshot_wird_nicht_doppelt_gesendet(tmp_path):
     assert datei.read_bytes() == sender.aufrufe[1][1]
 
 
+def test_intraday_laufende_kerze_wird_nicht_exportiert(tmp_path):
+    modul = _modul()
+    cfg = _cfg(tmp_path)
+    bars = _bars("2025-01-02", 20, start_stunde=10)
+    fake = FakeMT5({"2025-01-02": bars}, tick="2025-01-02T14:45:00")
+    sender = FakeSender()
+    jetzt = datetime(2025, 1, 2, 14, 50, tzinfo=timezone.utc)
+
+    assert _lauf_intraday(modul, cfg, fake, sender, jetzt=jetzt)[0] == 0
+    assert len(sender.aufrufe) == 1
+    zeilen = sender.aufrufe[0][1].decode("utf-8").splitlines()
+    assert len(zeilen) == 20  # Kopf plus 19 abgeschlossene Kerzen
+    assert zeilen[-1].startswith("2025.01.02\t14:30:00")
+    eintrag = _state(cfg)["intraday"]["EURUSD|M15|2025-01-02"]
+    assert eintrag["letzte_kerze"] == "2025-01-02T14:30:00"
+
+    laufend = [dict(bar) for bar in bars]
+    laufend[-1]["close"] += 0.01
+    laufend[-1]["high"] += 0.01
+    laufend[-1]["tick_volume"] += 1
+    fake_update = FakeMT5({"2025-01-02": laufend}, tick="2025-01-02T14:50:00")
+    assert _lauf_intraday(modul, cfg, fake_update, sender, jetzt=jetzt)[0] == 0
+    assert len(sender.aufrufe) == 1
+    assert _state(cfg)["intraday"]["EURUSD|M15|2025-01-02"]["sha256"] == eintrag["sha256"]
+
+
 def test_intraday_veralteter_snapshot_wird_nicht_gesendet(tmp_path):
     modul = _modul()
     cfg = _cfg(tmp_path)
@@ -451,7 +477,7 @@ def test_intraday_nutzt_serverzeitzone_und_sommerzeit(tmp_path):
     assert len(sender.aufrufe) == 1
     assert sender.aufrufe[0][2]["X-Orakel-Dateiname"] == "EURUSD_M15_20250702.csv"
     eintrag = _state(cfg)["intraday"]["EURUSD|M15|2025-07-02"]
-    assert eintrag["letzte_kerze"] == "2025-07-02T14:45:00"
+    assert eintrag["letzte_kerze"] == "2025-07-02T14:30:00"
 
     ordner_alt = tmp_path / "alt"
     ordner_alt.mkdir()
