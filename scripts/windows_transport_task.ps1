@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
 Registriert die Orakel-Transporttasks für ein angemeldetes Windows-Konto.
 

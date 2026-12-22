@@ -240,7 +240,7 @@ Die Intraday-Fälle brauchen eine aktive Handelssitzung mit frischen MT5-M15-Ker
 $IntradayConfig = Join-Path $Basis "transport-intraday.toml"
 $IntradayState  = Join-Path $Basis "state-intraday"
 $IntradayText   = Get-Content $Config -Raw
-$IntradayText   = $IntradayText -replace '(?m)^pfad = ".*"$', ('pfad = "' + ($IntradayState -replace '\\', '/') + '"')
+$IntradayText   = $IntradayText -replace '(?m)^pfad = ".*"\r?$', ('pfad = "' + ($IntradayState -replace '\\', '/') + '"')
 Write-Utf8NoBom $IntradayConfig $IntradayText
 Remove-Item -Recurse -Force $IntradayState -ErrorAction SilentlyContinue
 & $Python (Join-Path $Repo "scripts\transport_client.py") --config $IntradayConfig --init-state
@@ -337,7 +337,7 @@ Die Wächterprüfung braucht eine aktive Handelssitzung mit frischem MT5-Tick (h
 $WatchdogConfig = Join-Path $Basis "transport-watchdog.toml"
 $WatchdogState  = Join-Path $Basis "state-watchdog"
 $WatchdogText   = Get-Content $Config -Raw
-$WatchdogText   = $WatchdogText -replace '(?m)^pfad = ".*"$', ('pfad = "' + ($WatchdogState -replace '\\', '/') + '"')
+$WatchdogText   = $WatchdogText -replace '(?m)^pfad = ".*"\r?$', ('pfad = "' + ($WatchdogState -replace '\\', '/') + '"')
 Write-Utf8NoBom $WatchdogConfig $WatchdogText
 Remove-Item -Recurse -Force $WatchdogState -ErrorAction SilentlyContinue
 & $Python (Join-Path $Repo "scripts\transport_client.py") --config $WatchdogConfig --init-state
@@ -774,12 +774,12 @@ Die folgenden Fälle ersetzen nur den HTTP-Endpunkt. Der Export kommt weiterhin 
 $NetzConfig = Join-Path $Basis "transport-netz.toml"
 $NetzState  = Join-Path $Basis "state-netz"
 $NetzText   = Get-Content $Config -Raw
-$NetzText   = $NetzText -replace '(?m)^url = ".*"$', 'url = "http://127.0.0.1:18080/api/daten/import"'
-$NetzText   = $NetzText -replace '(?m)^pfad = ".*"$', ('pfad = "' + ($NetzState.Replace('\','/')) + '"')
-$NetzText   = $NetzText -replace '(?m)^timeout_sekunden = .*$', 'timeout_sekunden = 1'
-$NetzText   = $NetzText -replace '(?m)^basis_sekunden = .*$', 'basis_sekunden = 0'
-$NetzText   = $NetzText -replace '(?m)^jitter_sekunden = .*$', 'jitter_sekunden = 0'
-$NetzText   = $NetzText -replace '(?m)^retry_after_max_sekunden = .*$', 'retry_after_max_sekunden = 1'
+$NetzText   = $NetzText -replace '(?m)^url = ".*"\r?$', 'url = "http://127.0.0.1:18080/api/daten/import"'
+$NetzText   = $NetzText -replace '(?m)^pfad = ".*"\r?$', ('pfad = "' + ($NetzState.Replace('\','/')) + '"')
+$NetzText   = $NetzText -replace '(?m)^timeout_sekunden = .*\r?$', 'timeout_sekunden = 1'
+$NetzText   = $NetzText -replace '(?m)^basis_sekunden = .*\r?$', 'basis_sekunden = 0'
+$NetzText   = $NetzText -replace '(?m)^jitter_sekunden = .*\r?$', 'jitter_sekunden = 0'
+$NetzText   = $NetzText -replace '(?m)^retry_after_max_sekunden = .*\r?$', 'retry_after_max_sekunden = 1'
 Write-Utf8NoBom $NetzConfig $NetzText
 
 function Reset-NetzState {
@@ -938,7 +938,7 @@ Für jeden Fall den Stub im angegebenen Modus starten, den Client mit `--once` a
 ```powershell
 function Set-NetzUrl([string]$Url) {
     $t = Get-Content $NetzConfig -Raw
-    $t = $t -replace '(?m)^url = ".*"$', ('url = "' + $Url + '"')
+    $t = $t -replace '(?m)^url = ".*"\r?$', ('url = "' + $Url + '"')
     Write-Utf8NoBom $NetzConfig $t
 }
 ```
@@ -1017,7 +1017,7 @@ Diese Fälle prüfen, dass der Client bei beschädigtem Zustand, fehlender Konfi
 $FixConfig = Join-Path $Basis "transport-fix.toml"
 $FixState  = Join-Path $Basis "state-fix"
 $FixText   = Get-Content $NetzConfig -Raw
-$FixText   = $FixText -replace '(?m)^pfad = ".*"$', ('pfad = "' + ($FixState.Replace('\','/')) + '"')
+$FixText   = $FixText -replace '(?m)^pfad = ".*"\r?$', ('pfad = "' + ($FixState.Replace('\','/')) + '"')
 Write-Utf8NoBom $FixConfig $FixText
 
 function Reset-FixState {
@@ -1391,6 +1391,8 @@ Das Gesamtergebnis ergibt sich aus Abschnitt 10.3.
 
 **Bereits automatisiert geprüft (PR #302, gemergt als `6917377`):** 797 Tests gesamt, 29 fokussierte Transport-/State-Tests, Ruff auf den geänderten Python-Dateien, Doku-Prüfung und `git diff --check`; CI auf dem finalen PR-Head `8991480` mit **25/25 erfolgreichen Check-Runs** (0 übersprungen, 0 Fehler).
 
-**Ergänzung Intraday-Strecke, Intraday-Wächter und Scheduler (PR #441):** 106 fokussierte Transport-Tests (Client, Zustand, Betrieb, Scheduler, Alarm/Wächter) wurden lokal bestanden; dazu Ruff auf den Transportdateien, `scripts/pruefe_doku.py`, `git diff --check` und PowerShell-Parser für beide Scheduler-/Runner-Skripte. Die automatisierten Tests decken u. a. die Intraday-Fälle mit Fixtures, die Wächterlogik mit Lock/Sitzung/Nachholfrist, die Scheduler-Definition und die Task-Konfiguration ab. Die CI-Prüfungen des PR #441 sind im Pull Request zu prüfen; sie ersetzen keine Hardwareabnahme.
+**Ergänzung Intraday-Strecke, Intraday-Wächter und Scheduler (PR #441):** 108 fokussierte Transport-Tests (Client, Zustand, Betrieb, Scheduler, Alarm/Wächter) wurden lokal bestanden; dazu Ruff auf den Transportdateien, `scripts/pruefe_doku.py` und `git diff --check`. Die automatisierten Tests decken u. a. die Intraday-Fälle mit Fixtures, die Wächterlogik mit Lock/Sitzung/Nachholfrist, die Scheduler-Definition und die Task-Konfiguration ab. Die CI-Prüfungen des PR #441 sind im Pull Request zu prüfen; sie ersetzen keine Hardwareabnahme.
+
+Die Windows-Hardwareabnahme auf HPGIANLUCA am 22.12.2026 ist im [Ergebnisbericht](ABNAHME-PR-302-ERGEBNIS.md) mit bestandenen und offenen Fällen dokumentiert; die Abnahme ist wegen fehlender Abnahme-Serverinstanz und zeit-/hardwarebedingt offener Fälle noch nicht vollständig bestanden.
 
 **Diese Checkliste muss noch manuell auf echter Windows-/MT5-Hardware durchgeführt werden.** Der reale Broker-Export, die lokale MT5-Installation, der echte Abnahme-Server, die reale Task-Scheduler-Registrierung und der Schlaf-/Aufwachtest sind nicht durch die CI abgedeckt. Ein produktiver Scheduled Task wird weder angelegt noch verändert; die vier Abnahmetasks werden in Abschnitt 5 real registriert, geprüft und am Ende wieder entfernt. Ein nicht durchgeführter oder als Hardwareeinschränkung offener Test (insbesondere S7) gilt als offen, nicht als bestanden.

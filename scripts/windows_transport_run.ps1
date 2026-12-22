@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
 Startet den Windows-Transportclient einmal und meldet Fehler über den Alarmkanal.
 

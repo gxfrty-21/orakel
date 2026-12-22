@@ -44,6 +44,14 @@ def test_task_hat_haupt_und_fruehschluss_trigger_und_zwei_begrenzte_restarts():
     assert "[switch]$NoIntraday" in text
 
 
+def test_task_skripte_sind_fuer_windows_powershell_utf8_mit_bom():
+    for name in ("windows_transport_task.ps1", "windows_transport_run.ps1"):
+        roh = (ROOT / "scripts" / name).read_bytes()
+        assert roh.startswith(b"\xef\xbb\xbf"), name
+    text = (ROOT / "scripts" / "windows_transport_task.ps1").read_bytes().decode("utf-8-sig")
+    assert '$WatchdogTaskName = "$TaskName Wächter"' in text
+
+
 def test_task_nutzt_runner_und_registriert_waechter_und_intraday():
     text = (ROOT / "scripts" / "windows_transport_task.ps1").read_text(encoding="utf-8")
 
