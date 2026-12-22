@@ -1053,9 +1053,17 @@ Die Messung vom 22.12.2026 umfasste alle versionierten Dateien;
 
 Diese Punkte konnte oder sollte dieses Dossier nicht belegen:
 
-- **Keine reale Windows-/MT5-Abnahme:** Hardware, Brokerdaten,
-  Abnahme-Server und Token fehlen; der Scheduled Task wurde nur mit `-WhatIf`
-  geprüft. Siehe [ABNAHME-PR-302.md](ABNAHME-PR-302.md).
+- **Reale Abnahme-Serverstrecke und zeitgebundene Fälle offen:** Die lokale
+  Windows-/MT5-Abnahme am 22.12.2026 bestand Setup, S1–S3, S5/S6, I1–I3,
+  W1–W5, W7, W6 ohne MT5, N15/N16 sowie F1 und F3–F9; S4 bestand den
+  Intraday-Teil, der Tagesblock-Teil scheiterte an `daten_veraltet`. Offen
+  bleiben A1–A3 mit Server-Ledger-Nachweisen zu I1–I3, die Tagesblock-Varianten
+  von N1–N14 und 6.4, F2 und der Tagesblock-Teil von S4, I4, W6 ausserhalb der
+  Sitzung und S7. Die lokalen Netzwerkfälle liefen gegen den Loopback-Stub;
+  Abnahme-Serverinstanz, Token und Bootstrap-Marker fehlen. I5 gilt nach
+  Servermitternacht verbindlich als „nicht eingetreten“. Siehe
+  [ABNAHME-PR-302-ERGEBNIS.md](ABNAHME-PR-302-ERGEBNIS.md) und
+  [ABNAHME-PR-302.md](ABNAHME-PR-302.md).
 - **Keine Safari-/iPad-Hardware:** Chromium- und WebKit-Emulation sind kein
   Ersatz; die Checkliste bleibt offen.
 - **Keine Produktionslast:** Alle Performancewerte sind synthetisch.
