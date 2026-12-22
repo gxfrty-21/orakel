@@ -522,20 +522,22 @@ Details: [ARCHITEKTUR-KERN.md](ARCHITEKTUR-KERN.md).
 | Python | 3.12.10 im Windows-CI-Job; 3.12.16 im Linux-CI-Coverage-Job |
 | CPUs | GitHub-gehostete Runner (Windows und Linux); CPU-Zahl nicht erhoben |
 | Messzeitpunkt | 22.12.2026, Windows-Messung der CI; Linux aus einem Linux-Lauf |
-| Suite | 1.741 Tests, 693,09 s JUnit-Testzeit (Lauf mit Coverage) |
+| Suite | 1.741 Tests, 584,69 s JUnit-Testzeit (Lauf mit Coverage) |
 | Datenbank | SQLite, WAL, ein schreibender Prozess |
 
 Die Laufzeit ist maschinen- und cacheabhängig. Sie ist keine Zusage für CI
-oder Produktion. Die Suite-Zeit 693,09 s gilt für die Windows-Messung der CI
-mit Coverage; der Linux-Coverage-Lauf der CI brauchte 203,92 s (JUnit-Testzeit).
+oder Produktion. Die Suite-Zeit 584,69 s gilt für die Windows-Messung der CI
+mit Coverage; der Linux-Coverage-Lauf der CI brauchte 165,99 s (JUnit-Testzeit).
 
 Der Linux-Wert **77,31 %** in Abschnitt 4.1 stammt aus dem CI-Coverage-Lauf am
-22.12.2026 (Ubuntu 24.04, Python 3.12.16) mit denselben Coverage-Optionen für
-`orakel/` und `scripts/` wie im Coverage-Job der CI. Dort werden 1.747 Tests
-gesammelt, 6 wegen fehlender lokaler Bestände übersprungen und 1.741 bestanden.
-Der Windows-Wert und die übrigen Messwerte stammen aus der Windows-Messung der
-CI am 22.12.2026 (Arbeitsstand `8b9b8b1`, ohne `daten/` und `artifacts/`); dort
-werden ebenfalls 1.747 Tests gesammelt und 6 übersprungen.
+22.12.2026 (Ubuntu 24.04, Python 3.12.16) auf `4215c55` (Code und Tests identisch
+mit `111b51b`) mit denselben Coverage-Optionen für `orakel/` und `scripts/` wie
+im Coverage-Job der CI. Dort werden 1.747 Tests gesammelt, 6 wegen fehlender
+lokaler Bestände übersprungen und 1.741 bestanden. Der Windows-Wert und die
+übrigen Messwerte stammen aus der Windows-Messung der CI am 22.12.2026
+(Arbeitsstand `4215c55`, Code und Tests identisch mit `111b51b`, ohne `daten/`
+und `artifacts/`); dort werden ebenfalls 1.747 Tests gesammelt und 6
+übersprungen.
 Alle versionierten Dateien
 einschliesslich `scripts/mt5_stufe1.py` wurden gemessen; eine `omit`-Option war
 nicht nötig.
@@ -555,15 +557,16 @@ Coverage zählt Statements, nicht Verhalten.
 | Testdateien | 120 |
 | Statements gesamt (`orakel/` + `scripts/`) | 28.694 |
 | Coverage gesamt (Linux) | **77,31 %** |
-| Coverage gesamt (Windows/lokal) | **77,37 %** |
+| Coverage gesamt (Windows/lokal) | **77,38 %** |
 | Coverage der vier Kernmodule zusammen | **93,97 %** |
 | CI-Untergrenze Kern | 85 % |
 | Übersprungene Tests im CI (lokale Daten/Artefakte fehlen) | 6 |
 
-Der Windows-Wert (77,37 %) stammt aus der Windows-Messung der CI mit JUnit- und
+Der Windows-Wert (77,38 %) stammt aus der Windows-Messung der CI mit JUnit- und
 Coverage-Bericht, der Linux-Wert aus dem CI-Coverage-Lauf. Die
 Windows-Werte und die übrigen Zahlen wurden am 22.12.2026 in der
-Windows-Messung der CI auf `8b9b8b1` (ohne `daten/` und `artifacts/`) gemessen.
+Windows-Messung der CI auf `4215c55` (Code und Tests identisch mit `111b51b`,
+ohne `daten/` und `artifacts/`) gemessen.
 Dort werden sechs Integrationstests wegen fehlender lokaler Bestände
 übersprungen; von 1.747 gesammelten Tests zählt die Tabelle deshalb 1.741
 bestandene. Der Linux-Wert **77,31 %** stammt aus dem CI-Coverage-Lauf am
@@ -615,7 +618,7 @@ Niedrige Coverage außerhalb des Kerns (nur Dateien ab 40 Statements):
 | `scripts/stufe1_datenversion.py` | 76,4 % | 611 | 144 |
 | `scripts/stufe1_a_lauf.py` | 78,3 % | 706 | 153 |
 | `orakel/spider.py` | 80,7 % | 384 | 74 |
-| `scripts/transport_client.py` | 82,1 % | 1195 | 214 |
+| `scripts/transport_client.py` | 82,2 % | 1195 | 213 |
 
 Die Tabelle nennt alle Dateien ab 40 Statements unter 61 % Coverage sowie
 die zehn Dateien unter 86 % mit den meisten fehlenden Zeilen. Alle vier
