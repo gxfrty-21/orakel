@@ -822,11 +822,13 @@ Reihenfolge nach Schaden bei Fehlverhalten, Größe der unbelegten Fläche und
 
 ### 6.1 Reale Datenstrecke Windows/MT5 — höchstes Risiko
 
-**Befund:** Der Transportclient ist mit 1.765 Zeilen und 1.192 Statements der
-zweitgrößte Python-Baustein, hat 82,0 % Coverage und ist nur mit Fake-MT5,
-injiziertem HTTP und einem Loopback-Stub getestet. Die reale Abnahme auf
-Windows mit MT5, Broker-Symbolen, Zeitzonen und Abnahme-Server ist **nicht
-ausgeführt**. Das steht offen in [ABNAHME-PR-302.md](ABNAHME-PR-302.md).
+**Befund:** Der Transportclient ist mit 1.775 Zeilen und 1.195 Statements der
+zweitgrößte Python-Baustein (nach Statements), hat 82,2 % Coverage und ist nur
+mit Fake-MT5, injiziertem HTTP und einem Loopback-Stub automatisiert getestet.
+Die lokale Windows-/MT5-Abnahme lief gegen den Loopback-Stub; die reale Strecke
+zum Abnahme-Server ist **nicht ausgeführt** und steht offen in
+[ABNAHME-PR-302.md](ABNAHME-PR-302.md) und
+[ABNAHME-PR-302-ERGEBNIS.md](ABNAHME-PR-302-ERGEBNIS.md).
 
 **Warum kritisch:** Ohne verlässlichen Tagesimport hat der Rest des Systems
 keine echten Daten. Fehler in Retry, Zustand, Quarantäne, Zeitzone oder
