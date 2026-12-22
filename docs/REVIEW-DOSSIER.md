@@ -522,20 +522,20 @@ Details: [ARCHITEKTUR-KERN.md](ARCHITEKTUR-KERN.md).
 | Python | 3.12.10 im Windows-CI-Job; 3.12.16 im Linux-CI-Coverage-Job |
 | CPUs | GitHub-gehostete Runner (Windows und Linux); CPU-Zahl nicht erhoben |
 | Messzeitpunkt | 21.12.2026, Windows-Messung der CI; Linux aus einem Linux-Lauf |
-| Suite | 1.714 Tests, 565,88 s JUnit-Testzeit (Lauf mit Coverage) |
+| Suite | 1.737 Tests, 568,98 s JUnit-Testzeit (Lauf mit Coverage) |
 | Datenbank | SQLite, WAL, ein schreibender Prozess |
 
 Die Laufzeit ist maschinen- und cacheabhängig. Sie ist keine Zusage für CI
-oder Produktion. Die Suite-Zeit 565,88 s gilt für die Windows-Messung der CI
-mit Coverage; der Linux-Coverage-Lauf der CI brauchte 167,23 s (JUnit-Testzeit).
+oder Produktion. Die Suite-Zeit 568,98 s gilt für die Windows-Messung der CI
+mit Coverage; der Linux-Coverage-Lauf der CI brauchte 194,78 s (JUnit-Testzeit).
 
-Der Linux-Wert **77,17 %** in Abschnitt 4.1 stammt aus dem CI-Coverage-Lauf am
+Der Linux-Wert **77,31 %** in Abschnitt 4.1 stammt aus dem CI-Coverage-Lauf am
 21.12.2026 (Ubuntu 24.04, Python 3.12.16) mit denselben Coverage-Optionen für
-`orakel/` und `scripts/` wie im Coverage-Job der CI. Dort werden 1.720 Tests
-gesammelt, 6 wegen fehlender lokaler Bestände übersprungen und 1.714 bestanden.
+`orakel/` und `scripts/` wie im Coverage-Job der CI. Dort werden 1.743 Tests
+gesammelt, 6 wegen fehlender lokaler Bestände übersprungen und 1.737 bestanden.
 Der Windows-Wert und die übrigen Messwerte stammen aus der Windows-Messung der
-CI am 21.12.2026 (Arbeitsstand `a88145b`, ohne `daten/` und `artifacts/`); dort
-werden ebenfalls 1.720 Tests gesammelt und 6 übersprungen.
+CI am 21.12.2026 (Arbeitsstand `eba5512`, ohne `daten/` und `artifacts/`); dort
+werden ebenfalls 1.743 Tests gesammelt und 6 übersprungen.
 Alle versionierten Dateien
 einschliesslich `scripts/mt5_stufe1.py` wurden gemessen; eine `omit`-Option war
 nicht nötig.
@@ -551,25 +551,25 @@ Coverage zählt Statements, nicht Verhalten.
 
 | Kennzahl | Wert |
 |---|---|
-| Tests | **1.714 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
+| Tests | **1.737 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
 | Testdateien | 120 |
-| Statements gesamt (`orakel/` + `scripts/`) | 28.468 |
-| Coverage gesamt (Linux) | **77,17 %** |
-| Coverage gesamt (Windows/lokal) | **77,23 %** |
+| Statements gesamt (`orakel/` + `scripts/`) | 28.691 |
+| Coverage gesamt (Linux) | **77,31 %** |
+| Coverage gesamt (Windows/lokal) | **77,37 %** |
 | Coverage der vier Kernmodule zusammen | **93,97 %** |
 | CI-Untergrenze Kern | 85 % |
 | Übersprungene Tests im CI (lokale Daten/Artefakte fehlen) | 6 |
 
-Der Windows-Wert (77,23 %) stammt aus der Windows-Messung der CI mit JUnit- und
+Der Windows-Wert (77,37 %) stammt aus der Windows-Messung der CI mit JUnit- und
 Coverage-Bericht, der Linux-Wert aus dem CI-Coverage-Lauf. Die
 Windows-Werte und die übrigen Zahlen wurden am 21.12.2026 in der
-Windows-Messung der CI auf `a88145b` (ohne `daten/` und `artifacts/`) gemessen.
+Windows-Messung der CI auf `eba5512` (ohne `daten/` und `artifacts/`) gemessen.
 Dort werden sechs Integrationstests wegen fehlender lokaler Bestände
-übersprungen; von 1.720 gesammelten Tests zählt die Tabelle deshalb 1.714
-bestandene. Der Linux-Wert **77,17 %** stammt aus dem CI-Coverage-Lauf am
+übersprungen; von 1.743 gesammelten Tests zählt die Tabelle deshalb 1.737
+bestandene. Der Linux-Wert **77,31 %** stammt aus dem CI-Coverage-Lauf am
 21.12.2026 (Ubuntu 24.04, Python 3.12.16) mit denselben Coverage-Optionen für
-`orakel/` und `scripts/`; auch dort werden von 1.720 gesammelten Tests 6
-übersprungen und 1.714 bestehen.
+`orakel/` und `scripts/`; auch dort werden von 1.743 gesammelten Tests 6
+übersprungen und 1.737 bestehen.
 Geprüft wird der zur
 Laufzeit passende Wert. Den Windows-Wert misst der Workflow `Windows-Messung`
 nach (wöchentlich und bei Änderungen an den Messdateien); dabei sind 0,1
@@ -614,8 +614,8 @@ Niedrige Coverage außerhalb des Kerns (nur Dateien ab 40 Statements):
 | `scripts/soak_monitor.py` | 74,6 % | 276 | 70 |
 | `scripts/stufe1_datenversion.py` | 76,4 % | 611 | 144 |
 | `scripts/stufe1_a_lauf.py` | 78,3 % | 706 | 153 |
-| `scripts/transport_client.py` | 80,3 % | 1075 | 212 |
 | `orakel/spider.py` | 80,7 % | 384 | 74 |
+| `scripts/transport_client.py` | 82,0 % | 1192 | 214 |
 
 Die Tabelle nennt alle Dateien ab 40 Statements unter 61 % Coverage sowie
 die zehn Dateien unter 86 % mit den meisten fehlenden Zeilen. Alle vier
@@ -658,7 +658,7 @@ Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
 |---|---|
 | Versionierte Dateien (Mess-Commit) | 476 |
 | Python-Dateien | 250 |
-| Python-Zeilen | 90.287 |
+| Python-Zeilen | 91.442 |
 | Testdateien | 120 |
 | JavaScript-Dateien (`.js`) / ES-Module (`.mjs`) | 26 / 17 |
 | CSS / HTML | 10 / 11 (von den 11 HTML-Dateien sind 10 Test-Fixtures unter `tests/fixtures/crawler_site/`; Anwendungscode ist nur `orakel/web/static/index.html`) |
@@ -677,7 +677,7 @@ Größte Python-Dateien:
 | `orakel/kern/db.py` | 2.204 |
 | `scripts/stufe1_umrechnung.py` | 1.943 |
 | `orakel/__main__.py` | 1.907 |
-| `scripts/transport_client.py` | 1.516 |
+| `scripts/transport_client.py` | 1.765 |
 | `orakel/web.py` | 1.370 |
 | `scripts/stufe1_a_lauf.py` | 1.370 |
 | `scripts/baue_review_paket.py` | 1.323 |
@@ -686,7 +686,7 @@ Größte Python-Dateien:
 | `scripts/strategiensatz_pruefung.py` | 1.038 |
 | `tests/test_stufe1_utc_loader.py` | 1.013 |
 | `tests/test_schattenbuch.py` | 959 |
-| `orakel/betrieb.py` | 948 |
+| `tests/test_transport_client.py` | 954 |
 
 Die beiden Paketskripte haben 1.323 (`scripts/baue_review_paket.py`) und
 281 (`scripts/erzeuge_review_dokumente.py`) Zeilen, zusammen 1.604.
@@ -819,8 +819,8 @@ Reihenfolge nach Schaden bei Fehlverhalten, Größe der unbelegten Fläche und
 
 ### 6.1 Reale Datenstrecke Windows/MT5 — höchstes Risiko
 
-**Befund:** Der Transportclient ist mit 1.516 Zeilen und 1.075 Statements der
-zweitgrößte Python-Baustein, hat 80,3 % Coverage und ist nur mit Fake-MT5,
+**Befund:** Der Transportclient ist mit 1.765 Zeilen und 1.192 Statements der
+zweitgrößte Python-Baustein, hat 82,0 % Coverage und ist nur mit Fake-MT5,
 injiziertem HTTP und einem Loopback-Stub getestet. Die reale Abnahme auf
 Windows mit MT5, Broker-Symbolen, Zeitzonen und Abnahme-Server ist **nicht
 ausgeführt**. Das steht offen in [ABNAHME-PR-302.md](ABNAHME-PR-302.md).

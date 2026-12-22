@@ -836,24 +836,24 @@ Drift und wird mit Datei und Zeile gemeldet.
 
 | Kennzahl | Wert |
 |---|---|
-| Tests | **1.714 bestanden** |
-| Python-Zeilen | 90.287 |
-| Statements gesamt (`orakel/` + `scripts/`) | 28.468 |
-| Coverage gesamt (Linux) | **77,17 %** |
-| Coverage gesamt (Windows/lokal) | **77,23 %** |
+| Tests | **1.737 bestanden** |
+| Python-Zeilen | 91.442 |
+| Statements gesamt (`orakel/` + `scripts/`) | 28.691 |
+| Coverage gesamt (Linux) | **77,31 %** |
+| Coverage gesamt (Windows/lokal) | **77,37 %** |
 | Coverage der vier Kernmodule zusammen | **93,97 %** |
 | Versionierte Dateien (Mess-Commit) | 476 |
 | Python-Dateien | 250 |
 | Testdateien | 120 |
 | JavaScript-Dateien (`.js`) / ES-Module (`.mjs`) | 26 / 17 |
 
-Der Linux-Wert **77,17 %** stammt aus dem CI-Coverage-Lauf am 21.12.2026
+Der Linux-Wert **77,31 %** stammt aus dem CI-Coverage-Lauf am 21.12.2026
 (Ubuntu 24.04, Python 3.12.16) mit denselben Coverage-Optionen für `orakel/`
-und `scripts/` wie im Coverage-Job. Der Windows-Wert **77,23 %** und die
+und `scripts/` wie im Coverage-Job. Der Windows-Wert **77,37 %** und die
 übrigen Zahlen stammen aus der Windows-Messung der CI am 21.12.2026
-(Arbeitsstand `a88145b`, ohne `daten/` und `artifacts/`). Die Testzahl zählt
+(Arbeitsstand `eba5512`, ohne `daten/` und `artifacts/`). Die Testzahl zählt
 die dort bestandenen Tests; sechs Integrationstests werden ohne `daten/` und
-`artifacts/` übersprungen (1.720 gesammelt, 1.714 bestanden).
+`artifacts/` übersprungen (1.743 gesammelt, 1.737 bestanden).
 
 ## Qualitätstor
 
