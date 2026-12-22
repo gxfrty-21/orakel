@@ -316,7 +316,7 @@ Get-Content (Join-Path $IntradayState "logs\transport.jsonl") | Select-String 'i
 
 ### I5 — Erfolgreicher Tagesblock für denselben Handelstag überspringt Intraday
 
-Dieser Fall ist nur ausführbar, wenn in `$State\state.json` unter `uploads` bereits ein erfolgreicher Tagesblock mit `handelstag` gleich dem heutigen Server-Handelstag steht (z. B. nach einem Frühschluss-Lauf um 23:15 Serverzeit); sonst als „nicht eingetreten“ dokumentieren. Dann im normalen Abnahmezustand:
+**Vorbedingung und Festlegung:** I5 ist nur ausführbar, wenn in `$State\state.json` unter `uploads` bereits ein erfolgreicher Tagesblock mit `handelstag` gleich dem heutigen Server-Handelstag steht (z. B. nach einem Frühschluss-Lauf am selben Tag). Der S4-Tagesblock nach Servermitternacht erfüllt diese Vorbedingung **nicht**: Er lädt den abgeschlossenen Vortag hoch (S4 am 23.12. bucht `handelstag=22.12.`), während der Intraday-Lauf den neuen Server-Handelstag (23.12.) verwendet. Für das Abnahmefenster nach Servermitternacht gilt I5 daher verbindlich als **„nicht eingetreten“**; das ist kein Fehler und keine offene Lücke. Eine separate same-day-Variante ist nicht Teil dieses Ablaufplans. Wer den Fall ausserhalb dieses Fensters mit einem echten Tagesblock für den laufenden Handelstag prüfen kann, führt ihn wie folgt aus; sonst wird der Vergleich der Handelstage als Evidenz notiert:
 
 ```powershell
 & $Python (Join-Path $Repo "scripts\transport_client.py") --config $Config --once --intraday
@@ -325,7 +325,7 @@ $StatusI = Get-Content (Join-Path $State "status_intraday.json") -Raw | ConvertF
 Get-Content (Join-Path $State "logs\transport.jsonl") | Select-String 'tagesblock_bereits_erfolgreich'
 ```
 
-**Erwartung:** `$code -eq 0`; im Log steht `intraday_uebersprungen` mit `grund=tagesblock_bereits_erfolgreich`; `status_intraday.json` zeigt `status=erfolg`, `grund=null`, `details.modus=intraday`, `details.codes=[0]`; **kein** neuer Intraday-Upload, keine neue Datei unter `intraday/` und keine neue Server-Ledger-Zeile.
+**Erwartung:** `$code -eq 0`; im Log steht `intraday_uebersprungen` mit `grund=tagesblock_bereits_erfolgreich`; `status_intraday.json` zeigt `status=erfolg`, `grund=null`, `details.modus=intraday`, `details.codes=[0]`; **kein** neuer Intraday-Upload, keine neue Datei unter `intraday/` und keine neue Server-Ledger-Zeile. Bei „nicht eingetreten“ keinen Intraday-Lauf für I5 erzwingen; im Abnahmebericht den Handelstag des Tagesblocks (im Post-Mitternachtsfenster: Vortag; Herkunft S4-Evidenz `S4/ergebnis.json` → `state_uploads`) und den Intraday-Server-Handelstag (Folgetag; aus der I5-Vorprüfung) nennen.
 
 Die Servergrenzen `409 bootstrap_erforderlich` und `409 daten_veraltet` für Intraday werden mit dem Loopback-Stub als **N15** und **N16** in Abschnitt 6.5 geprüft.
 
@@ -635,7 +635,7 @@ $infoTag = Wait-TaskFertig -Name $TaskName -Vorher $vorherTag
 $infoTag | Format-List LastRunTime, LastTaskResult, NextRunTime
 ```
 
-**Erwartung:** `LastTaskResult -eq 0`; `LastRunTime` ist neuer als vor dem Start; `status.json` und Log wurden aktualisiert. War der heutige Tagesblock bereits erfolgreich, steht im Log `tag_bereits_erfolgreich` und der Ledger bleibt unverändert; sonst ist eine reguläre Tagesblock-Buchung erwartet. Endet der Task mit Exit `3` und Alarm `task_fehler`, insbesondere mit Status `blockiert`/Grund `auth`, ist die Benutzerumgebungsvariable nicht sichtbar oder falsch: **abbrechen** und die Umgebung prüfen; den Token niemals in die Task-XML eintragen.
+**Erwartung:** `LastTaskResult -eq 0`; `LastRunTime` ist neuer als vor dem Start; `status.json` und Log wurden aktualisiert. War der heutige Tagesblock bereits erfolgreich, steht im Log `tag_bereits_erfolgreich` und der Ledger bleibt unverändert; sonst ist eine reguläre Tagesblock-Buchung erwartet. Der Tagesblock nach Servermitternacht bucht den Vortag und erfüllt nicht die I5-Vorbedingung; der darauf folgende Intraday-Task ist deshalb kein I5-Lauf (siehe Abschnitt 3, I5). Endet der Task mit Exit `3` und Alarm `task_fehler`, insbesondere mit Status `blockiert`/Grund `auth`, ist die Benutzerumgebungsvariable nicht sichtbar oder falsch: **abbrechen** und die Umgebung prüfen; den Token niemals in die Task-XML eintragen.
 
 ```powershell
 $vorherIntraday = (Get-ScheduledTaskInfo -TaskName $IntradayTaskName).LastRunTime
@@ -644,7 +644,7 @@ $infoIntraday = Wait-TaskFertig -Name $IntradayTaskName -Vorher $vorherIntraday
 $infoIntraday | Format-List LastRunTime, LastTaskResult, NextRunTime
 ```
 
-**Erwartung:** `LastTaskResult -eq 0`; `status_intraday.json` wurde aktualisiert. In der Sitzung steht im Log `intraday_upload_erfolg` oder `intraday_unveraendert`; war der heutige Tagesblock bereits erfolgreich, `intraday_uebersprungen` mit `grund=tagesblock_bereits_erfolgreich`; ausserhalb der Sitzung `intraday_uebersprungen`. Bei Exit ungleich `0` Alarm `task_fehler` mit der Kennung `Orakel Transport Intraday` prüfen und abbrechen.
+**Erwartung:** `LastTaskResult -eq 0`; `status_intraday.json` wurde aktualisiert. In der Sitzung steht im Log `intraday_upload_erfolg` oder `intraday_unveraendert`; war der heutige Tagesblock bereits erfolgreich, `intraday_uebersprungen` mit `grund=tagesblock_bereits_erfolgreich` (nach Servermitternacht löst der S4-Tagesblock für den Vortag diesen Skip nicht aus; siehe I5); ausserhalb der Sitzung `intraday_uebersprungen`. Bei Exit ungleich `0` Alarm `task_fehler` mit der Kennung `Orakel Transport Intraday` prüfen und abbrechen.
 
 Den Intraday-Wächter **erst nach** diesem erfolgreichen manuellen Intraday-Task starten. Hinweis: Die Sitzungsvariable `ORAKEL_ALARM_HINWEIS=0` gilt nicht für vom Task Scheduler gestartete Prozesse; dort kann ein Balloon-Hinweis erscheinen. Entscheidend sind die Alarmdateien.
 
@@ -1202,7 +1202,7 @@ $s | Format-List
 
 | Exit | Bedeutung | Typische Fälle |
 |---:|---|---|
-| `0` | Lauf erfolgreich, Tag bereits erfolgreich gebucht, Intraday übersprungen, Wächterlauf beendet oder ein anderer Lauf hält den Lock | Setup, A1, A2, I1–I5, N12–N14, W1–W7, S1–S6, S7 (Task-Ergebnis), aktiver Lock |
+| `0` | Lauf erfolgreich, Tag bereits erfolgreich gebucht, Intraday übersprungen, Wächterlauf beendet oder ein anderer Lauf hält den Lock | Setup, A1, A2, I1–I4, I5 (falls ausgeführt), N12–N14, W1–W7, S1–S6, S7 (Task-Ergebnis), aktiver Lock |
 | `2` | Transienter Fehler; Zustand bleibt für einen späteren Lauf offen | N1–N8 |
 | `3` | Blockiert, Bedienerentscheidung, Auth-/Konfigurationsfehler | N9–N11, N15, N16, F5, F6 |
 | `4` | MT5 nicht verfügbar oder Symbol nicht auswählbar | F8 |
@@ -1221,7 +1221,7 @@ $s | Format-List
 
 `details.codes` ist die Liste der Serien-Ergebnisse. Ein einzelner blockierter Fall kann daher `status=blockiert` mit `codes=[3]` erzeugen, während ein transienter Lauf `status=transient` mit `codes=[2]` und `grund=null` hat.
 
-`status_intraday.json` hat dieselbe Struktur und dieselben Statuswerte; bei `erfolg`, `transient` und `blockiert` steht in `details.modus` der Wert `intraday`. Bei Serienfehlern, z. B. N15/N16, ist `grund=null` und `details.codes=[3]`; der konkrete Grund (`bootstrap`, `daten_veraltet`) steht im Upload-Record und im Log. Typische Intraday-Fälle: I1–I5 (`status=erfolg`), N15/N16 (`status=blockiert`, `grund=null`), F9 (`state_reparatur_erforderlich`/`state_fehlt`). Bei `intraday_uebersprungen` bleibt `status=erfolg`; der Skip-Grund `keine_kerzen`, `daten_veraltet` oder `tagesblock_bereits_erfolgreich` steht im Log.
+`status_intraday.json` hat dieselbe Struktur und dieselben Statuswerte; bei `erfolg`, `transient` und `blockiert` steht in `details.modus` der Wert `intraday`. Bei Serienfehlern, z. B. N15/N16, ist `grund=null` und `details.codes=[3]`; der konkrete Grund (`bootstrap`, `daten_veraltet`) steht im Upload-Record und im Log. Typische Intraday-Fälle: I1–I4 (sowie I5, falls ausgeführt; `status=erfolg`), N15/N16 (`status=blockiert`, `grund=null`), F9 (`state_reparatur_erforderlich`/`state_fehlt`). Bei `intraday_uebersprungen` bleibt `status=erfolg`; der Skip-Grund `keine_kerzen`, `daten_veraltet` oder `tagesblock_bereits_erfolgreich` steht im Log.
 
 ### 8.3 Upload-Record in `state.json`
 
@@ -1307,7 +1307,7 @@ Pro Fall zusätzlich kopieren:
 | I2 | | 0 | `erfolg` (intraday) | unverändert (`intraday_unveraendert`) | 0 | — | |
 | I3 | | 0 | `erfolg` (intraday) | neuer SHA-256, HTTP 200 | 1 | | |
 | I4 | | 0 | `erfolg` (intraday) | — (`intraday_uebersprungen`) | 0 | — | ausserhalb Sitzung, `keine_kerzen`/`daten_veraltet` |
-| I5 | | 0 | `erfolg` (intraday) | — (`tagesblock_bereits_erfolgreich`) | 0 | — | falls Tagesblock für denselben Handelstag erfolgreich; sonst „nicht eingetreten“ |
+| I5 | | 0 | `erfolg` (intraday) | — (`tagesblock_bereits_erfolgreich`) | 0 | — | nach Servermitternacht „nicht eingetreten“ (S4-Tagesblock = Vortag); sonst nur bei Tagesblock für denselben Handelstag ausführen |
 | W1 | | 0 | `erfolg` (Fixture) | — | 0 | — | kein neuer Alarm |
 | W2 | | 0 | — (Datei fehlt) | — | 0 | — | 1 neuer Alarm `intraday_lauf_ausgeblieben`, ca. 20 s |
 | W3 | | 0 | `erfolg` (30 min alt) | — | 0 | — | 1 neuer Alarm `intraday_lauf_ausgeblieben`, ca. 20 s |
@@ -1360,7 +1360,7 @@ Die Abnahme gilt nur als bestanden, wenn:
 - kein Abbruchkriterium aus Abschnitt 9 ausgelöst wurde,
 - alle vier Abnahmetasks nachweislich **nicht mehr** existieren und keine produktiven/fremden Tasks verändert wurden; eine während der Abnahme gesetzte Benutzerumgebungsvariable wurde entfernt,
 - der Server-Ledger den erwarteten A1-Eintrag enthält (neu oder `bereits_vorhanden`), A2 keine zweite Buchung erzeugt hat, I1 die erwartete Intraday-Zeile neu anlegt oder als `bereits_vorhanden` bestätigt, I2 keine neue Zeile erzeugt und I3 den neuen SHA-256 als weitere Zeile bucht oder als `bereits_vorhanden` bestätigt,
-- die reale Strecke A1/A2 sowie die Intraday-Fälle I1 und I3 auf der freigegebenen Abnahme-Serverinstanz erfolgreich waren, N15/N16 bestanden sind und I5 entweder bestanden oder als „nicht eingetreten“ dokumentiert ist,
+- die reale Strecke A1/A2 sowie die Intraday-Fälle I1 und I3 auf der freigegebenen Abnahme-Serverinstanz erfolgreich waren, N15/N16 bestanden sind und I5 entweder bestanden (nur mit echtem Tagesblock für denselben Handelstag) oder als „nicht eingetreten“ dokumentiert ist; im Abnahmefenster nach Servermitternacht ist I5 ausschliesslich als „nicht eingetreten“ zu dokumentieren, weil der S4-Tagesblock den Vortag bucht,
 - die reale Scheduler-Abnahme S2–S6 einschließlich Registrierung, Prüfung, manuellen Starts, `-NoIntraday` und vollständiger Entfernung bestanden ist,
 - der Schlaf-/Aufwachtest S7 durchgeführt und bestanden wurde; kann die Hardware nicht aufwecken, bleibt die Abnahme mit dokumentierter Hardwareeinschränkung offen und gilt nicht als bestanden,
 - die Wächterfälle W1–W7 bestanden sind.
@@ -1377,7 +1377,7 @@ Nach dem Lauf ausfüllen und zusammen mit Transcript und Evidenzdateien ablegen.
 | A1 — Erstlauf | Datum/Zeit, Exit, `status`, `http_status`, `server_code`, Ledger-Buchung (neu oder `bereits_vorhanden`), Datei-SHA-256 |
 | A2 — Wiederholung | Datum/Zeit, Exit, Upload-Anzahl vor/nach, Server-Ledger unverändert (ja/nein) |
 | A3 — Kontrollierter Serverfehler | Falls getestet: Serverbedingung, Exit, `status`, `grund`, Upload-Record, Ledger unverändert (ja/nein); sonst „nicht angeboten“ |
-| I — Intraday | Bestandene IDs aus I1–I5 sowie N15/N16; je Fall Datum/Zeit, Exit, Intraday-Record, Datei-SHA-256, Ledger-Zeilen vor/nach; Skip-Grund bei I4/I5; I5 ggf. als „nicht eingetreten“ |
+| I — Intraday | Bestandene IDs aus I1–I4 sowie N15/N16; je Fall Datum/Zeit, Exit, Intraday-Record, Datei-SHA-256, Ledger-Zeilen vor/nach; Skip-Grund bei I4 sowie bei ausgeführtem I5; bei I5 bestanden oder „nicht eingetreten“ mit Tagesblock-Handelstag aus S4-Evidenz (`S4/ergebnis.json` → `state_uploads`) und Intraday-Server-Handelstag aus der I5-Vorprüfung |
 | W — Intraday-Wächter | Bestandene IDs aus W1–W7; je Fall Datum/Zeit, Sitzungszustand, Alarmanzahl vor/nach, `grund` und `text` des Alarms; Nachweis der ca. 20-Sekunden-Nachholfrist bei W2/W3; W6-Zeitpunkt ausserhalb der Sitzung |
 | S — Task Scheduler | S1–S6: bestanden ja/nein; registrierte Namen, Trigger/Settings-Prüfung, Task-XML ohne Token, manuelle Starts mit `LastTaskResult`, `-NoIntraday`-Ergebnis, vollständige Entfernung; Benutzerumgebungsvariable gesetzt/entfernt (ja/nein) |
 | S7 — Schlaf/Aufwachen | Voraussetzungen (`powercfg`), Wecktest A (Wecken ja/nein, Task gelaufen ja/nein), Test B (kein Wake durch Intraday/Wächter, kein Nachholen des Wächters), Evidenzpfade und offene Hardwareeinschränkung |
