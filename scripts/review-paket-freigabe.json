@@ -91,6 +91,10 @@
       "ziel": "dateien/docs/ABNAHME-PR-302.md"
     },
     {
+      "quelle": "docs/ABNAHME-PR-302-ERGEBNIS.md",
+      "ziel": "dateien/docs/ABNAHME-PR-302-ERGEBNIS.md"
+    },
+    {
       "quelle": "docs/ARCHITEKTUR-KERN.md",
       "ziel": "dateien/docs/ARCHITEKTUR-KERN.md"
     },
