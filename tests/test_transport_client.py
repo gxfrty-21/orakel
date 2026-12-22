@@ -845,6 +845,40 @@ def test_authfehler_stoppt_sofort(tmp_path):
     assert code == 3
     assert len(sender.aufrufe) == 1
     assert next(iter(_state(cfg)["uploads"].values()))["grund"] == "auth"
+    status = json.loads((cfg.state.pfad / "status.json").read_text(encoding="utf-8"))
+    assert status["status"] == "blockiert"
+    assert status["grund"] == "auth"
+    assert status["details"] == {}
+
+
+@pytest.mark.parametrize(("http_status", "server_code", "grund"), [
+    (401, "token_ungueltig", "auth"),
+    (503, "transport_deaktiviert", "transport_deaktiviert"),
+])
+def test_intraday_globaler_stopp_schreibt_modus_ohne_codes(
+    tmp_path, http_status, server_code, grund
+):
+    modul = _modul()
+    cfg = _cfg(tmp_path)
+    fake = FakeMT5({"2025-01-02": _bars("2025-01-02", 20, start_stunde=10)},
+                   tick="2025-01-02T14:45:00")
+    sender = FakeSender([_antwort(http_status, server_code)])
+
+    lauf, schlaf = _lauf_intraday(modul, cfg, fake, sender)
+
+    assert lauf == 3
+    assert schlaf == []
+    assert len(sender.aufrufe) == 1
+    status = json.loads(
+        (cfg.state.pfad / "status_intraday.json").read_text(encoding="utf-8")
+    )
+    assert status["status"] == "blockiert"
+    assert status["grund"] == grund
+    assert status["details"] == {"modus": "intraday"}
+    assert "codes" not in status["details"]
+    eintrag = next(iter(_state(cfg)["intraday"].values()))
+    assert eintrag["status"] == "blockiert"
+    assert eintrag["grund"] == grund
 
 
 def test_bereits_vorhanden_ist_erfolg(tmp_path):

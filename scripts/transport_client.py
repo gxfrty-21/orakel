@@ -1613,8 +1613,8 @@ def _fuehre_lauf_aus(cfg: ClientKonfiguration, *, intraday: bool, mt5: Any = Non
     status_name = "status_intraday.json" if intraday else "status.json"
     modus_feld = {"modus": "intraday"} if intraday else {}
 
-    def fehler(status: str, ereignis: str, code: int, exc: ClientFehler) -> int:
-        _status_schreiben(cfg, status, exc.grund, dateiname=status_name)
+    def fehler(status: str, ereignis: str, code: int, exc: ClientFehler, details: Mapping[str, Any] | None = None) -> int:
+        _status_schreiben(cfg, status, exc.grund, details=details, dateiname=status_name)
         _log(cfg, ereignis, grund=exc.grund, text=exc.text, **modus_feld)
         print(f"FEHLER {exc.text}", file=sys.stderr)
         return code
@@ -1678,7 +1678,7 @@ def _fuehre_lauf_aus(cfg: ClientKonfiguration, *, intraday: bool, mt5: Any = Non
     except Mt5Fehler as exc:
         return fehler("mt5_nicht_verfuegbar", "mt5_fehler", 4, exc)
     except GlobalFehler as exc:
-        return fehler("blockiert", "globaler_stopp", exc.code, exc)
+        return fehler("blockiert", "globaler_stopp", exc.code, exc, details=modus_feld)
     finally:
         if gestartet and mt5_obj is not None:
             try:
