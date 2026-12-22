@@ -2,7 +2,7 @@
 
 **Gegenstand:** Windows-Transportclient, Intraday-Wächter und Task-Scheduler aus PR #441 auf dem Abnahmerechner HPGIANLUCA. Grundlage ist der [Ablaufplan](ABNAHME-PR-302.md).
 
-**Gesamtergebnis:** **nicht vollständig bestanden, Abnahme offen.** Die lokal ausführbaren Fälle sind bestanden; die reale Abnahme-Serverstrecke, die zeitgebundenen Fälle und der Schlaf-/Aufwachtest S7 fehlen. PR #441 wurde nicht gemergt.
+**Gesamtergebnis:** **nicht vollständig bestanden, Abnahme offen.** Die lokal ausführbaren Fälle sind bestanden, einschliesslich der ergänzenden Netzwerk-/Retry-Fälle N1–N14 und 6.4 im Intraday-Modus; die reale Abnahme-Serverstrecke, die Tagesblock-Varianten der Netzwerkfälle, die zeitgebundenen Fälle und der Schlaf-/Aufwachtest S7 fehlen. PR #441 wurde nicht gemergt.
 
 ## Umgebung und Sicherheitsgrenzen
 
@@ -62,18 +62,56 @@ Zeiten sind lokale Zeit (CET), sofern nicht anders angegeben. Serverzeit ist ein
 
 **Hinweis zu den Request-Zahlen:** Die Intraday-Konfiguration enthält zwei Symbole (EURUSD, US500); deshalb erzeugt ein neuer Intraday-Schnappschuss je Lauf zwei Requests (I1, I3, S4-Intraday). Die Netzwerk-Testkonfiguration für N15/N16 wurde auf EURUSD reduziert, damit die erwartete Zahl von genau einem Request je Fall gilt.
 
+## Ergänzende Netzwerk-/Retry-Fälle im Intraday-Modus (N1–N14, 6.4)
+
+**Abgrenzung:** Diese Läufe prüfen die gemeinsame HTTP-/Retry-Logik ergänzend im Intraday-Modus (`--once --intraday`) gegen den lokalen Loopback-Stub auf `127.0.0.1:18080`. Sie sind **keine** Tagesblock-Abnahme: Die Tagesblock-Varianten von N1–N14 und 6.4 bleiben wegen der 4-h-Frischegrenze offen (siehe unten). Zeitpunkt des Ergänzungslaufs: 22.12.2026, 09:57 lokal. Verwendet wurde `transport-netz.toml` mit `symbole=["EURUSD"]`, `timeout_sekunden=1`, `basis_sekunden=0`, `jitter_sekunden=0`, `retry_after_max_sekunden=1`, Zustand `state-netz`, Status `status_intraday.json` und Records unter `state.json` → `intraday`; vor jedem Fall wurde der Zustand zurückgesetzt. Kein Produktionsserver wurde kontaktiert.
+
+Für N1/N2 wurde die URL vor dem Zustands-Reset auf `http://127.0.0.1:18081/api/daten/import` bzw. `https://nicht-vorhanden.invalid/api/daten/import` geändert und danach wieder auf den Stub-Endpunkt zurückgesetzt. „Requests“ zählt Stub-Anfragen; bei N1/N2 protokolliert der Stub 0 Anfragen, der Record zeigt 2 Client-Verbindungsversuche.
+
+| ID | Exit | Requests | `status_intraday.json` | Intraday-Record | Ergebnis |
+|---|---:|---:|---|---|---|
+| N1 | 2 | 0 (2 Client-Versuche) | `transient`, `grund=null`, `details.modus=intraday`, `codes=[2]` | `wartend`, `grund=netzwerk`, `server_code=netzwerk`, `versuche=2`, `http_status=null` | bestanden; Verbindung zu Port 18081 abgelehnt |
+| N2 | 2 | 0 (2 Client-Versuche) | wie N1 | wie N1 | bestanden; DNS-Auflösung für `.invalid` schlägt fehl |
+| N3 | 2 | 2 | wie N1 | `wartend`, `grund=netzwerk`, `server_code=netzwerk`, `versuche=2`, `http_status=null`; Laufzeit 2,39 s | bestanden; 2 × Timeout (1 s) |
+| N4 | 2 | 2 | wie N1 | `wartend`, `grund=netzwerk`, `server_code=netzwerk`, `versuche=2`, `http_status=null` | bestanden; 2 × Verbindungsreset |
+| N5 | 2 | 2 | `transient`, `grund=null`, `details.modus=intraday`, `codes=[2]` | `wartend`, `grund=server_500`, `server_code=server_500`, `http_status=500`, `versuche=2` | bestanden |
+| N6 | 2 | 2 | wie N5 | `wartend`, `grund=server_507`, `server_code=server_507`, `http_status=507`, `versuche=2` | bestanden |
+| N7 | 2 | 2 | wie N5 | `wartend`, `grund=server_429`, `server_code=server_429`, `http_status=429`, `versuche=2` | bestanden; Abstand der beiden Stub-Anfragen 1 s (`Retry-After: 1`) |
+| N8 | 2 | 2 | wie N5 | `wartend`, `grund=import_belegt`, `server_code=import_belegt`, `http_status=409`, `versuche=2` | bestanden; Abstand der beiden Stub-Anfragen 1 s (`Retry-After: 1`) |
+| N9 | 3 | 1 | `blockiert`, `grund=auth`, `details={}` (ohne `codes`) | `blockiert`, `grund=auth`, `server_code=token_ungueltig`, `http_status=401`, `versuche=1` | bestanden; globaler Stopp, kein Retry |
+| N10 | 3 | 1 | `blockiert`, `grund=transport_deaktiviert`, `details={}` (ohne `codes`) | `blockiert`, `grund=transport_deaktiviert`, `server_code=transport_deaktiviert`, `http_status=503`, `versuche=1` | bestanden; globaler Stopp, kein Retry |
+| N11 | 3 | 1 | `blockiert`, `grund=null`, `details.modus=intraday`, `codes=[3]` | `quarantaene`, `grund=hash_mismatch`, `server_code=hash_mismatch`, `http_status=400`, `versuche=1`, `staged_path=quarantine/EURUSD_M15_20261222.csv`; `.error.json` vorhanden | bestanden |
+| N12 | 0 | 1 | `erfolg`, `grund=null`, `details.modus=intraday`, `codes=[0]` | `erfolgreich`, `grund=null`, `server_code=importiert`, `http_status=200`, `versuche=1`; Datei unter `intraday/` | bestanden |
+| N13 | 0 | 1 | wie N12 | `erfolgreich_degraded`, `grund=null`, `server_code=importiert`, `http_status=200`, `versuche=1`; Warnung `Teilwiederherstellung: Stub-Test` | bestanden |
+| N14 | 0 | 1 | wie N12 | `erfolgreich`, `grund=null`, `server_code=bereits_vorhanden`, `http_status=200`, `versuche=1` | bestanden |
+
+**Hinweise zu den Intraday-Abweichungen:** Im Intraday-Modus bleibt die erfolgreiche Datei unter `intraday/` (nicht `sent/`; die `sent/`-Ablage gehört zum Tagesblock und ist auch bei I1–I3 leer). Bei den globalen Stopps N9/N10 schreibt der Client `status_intraday.json` mit leerem `details={}`, also ohne `codes` und ohne `modus`; die Tagesblock-Tabelle fordert für N9 ausdrücklich nur `details` ohne `codes`. Bei allen Fällen mit Stub-Anfragen war die Request-ID je Record und Anfrage identisch; `uploads` blieb leer. Die Abstände in N7/N8 wurden aus dem sekundengenauen Stub-Log gelesen.
+
+### 6.4 Retry-Budget, Request-ID und Retry-After (Intraday)
+
+Ausgangszustand mit `Reset-NetzState`, Stub `--modus 500`; vier Läufe `--once --intraday` ohne Zustands-Reset. Alle vier Läufe lagen im selben M15-Schnappschuss (SHA-256 `d7bcf0a17eb212ac57f1a94461bfab79ad3fb59ed8a8d9719382bffaeffce221`, letzte Kerze `2026-12-22T10:30:00`).
+
+| Lauf | Exit | `versuche` | Stub-Requests gesamt | `status_intraday.json` | Intraday-Record |
+|---|---:|---:|---:|---|---|
+| 1 | 2 | 2 | 2 | `transient`, `grund=null`, `details.modus=intraday`, `codes=[2]` | `wartend`, `grund=server_500` |
+| 2 | 2 | 4 | 4 | wie Lauf 1 | `wartend`, `grund=server_500` |
+| 3 | 2 | 6 | 6 | wie Lauf 1 | `wartend`, `grund=server_500` |
+| 4 | 3 | 6 | 6 | `blockiert`, `grund=null`, `details.modus=intraday`, `codes=[3]` | `blockiert`, `grund=budget`; kein weiterer Request |
+
+Die Request-ID `a5f4739ea748418bb375460ca14f7463` ist in allen sechs Stub-Anfragen und im Upload-Record identisch. Insgesamt sah der Stub genau 6 Requests. Der Retry-After-Abstand wurde in N7/N8 mit 1 s je Anfragepaar geprüft. Ergebnis: **6.4 im Intraday-Modus bestanden.**
+
 **Offene Fälle wegen fehlender Abnahme-Serverinstanz:** A1, A2, A3 sowie die Server-Ledger-Nachweise zu I1/I2/I3. Der lokale Stub belegt nur das Clientverhalten, nicht die Buchung auf der Abnahme-Serverinstanz.
 
-**Offene Fälle wegen der 4-h-Frischegrenze:** Der letzte abgeschlossene Handelstag ist der 21.12.2026 mit letzter Kerze 23:45 Serverzeit; am 22.12.2026 gegen 10:xx Serverzeit ist ein Tagesblock älter als 4 Stunden. Deshalb wurden N1–N14, der Retry-Budgetfall 6.4, F2, der Tagesblock-Teil von S4 und ein I5-Tagesblock nicht ausgeführt. Ein Lauf würde vor dem HTTP-Pfad mit `daten_veraltet` stoppen. Diese Fälle brauchen ein Zeitfenster nach Servermitternacht, solange der letzte abgeschlossene Handelstag frisch ist.
+**Offene Fälle wegen der 4-h-Frischegrenze:** Der letzte abgeschlossene Handelstag ist der 21.12.2026 mit letzter Kerze 23:45 Serverzeit; am 22.12.2026 gegen 10:xx Serverzeit ist ein Tagesblock älter als 4 Stunden. Deshalb wurden die Tagesblock-Varianten von N1–N14 und 6.4, F2, der Tagesblock-Teil von S4 und ein I5-Tagesblock nicht ausgeführt. Die ergänzenden Intraday-Läufe zu N1–N14 und 6.4 (eigener Abschnitt) belegen die gemeinsame Netzwerk-/Retry-Logik, ersetzen aber die Tagesblock-Abnahme nicht. Ein Lauf würde vor dem HTTP-Pfad mit `daten_veraltet` stoppen. Diese Fälle brauchen ein Zeitfenster nach Servermitternacht, solange der letzte abgeschlossene Handelstag frisch ist.
 
 **Weitere offene Fälle:** I4 und die W6-Variante ausserhalb der Sitzung brauchen ein sitzungsfreies Zeitfenster ohne frische Ticks. S7 (Schlaf/Aufwachen) braucht ein Wartungsfenster, Administratorrechte für die vollständige `powercfg`-Prüfung und eine funktionierende Hardware-Weckquelle; der Test wurde nicht durchgeführt und ist nicht bestanden.
 
 ## Nachweise
 
-Die Rohnachweise liegen lokal unter `%LOCALAPPDATA%\Orakel\Abnahme\evidenz` (je Fall Status-, Zustands- und Logdateien, Stub-Logs, CSV-Dateien mit SHA-256, Task-XMLs, Scheduler-Ausgaben, powercfg-Ausgaben) sowie in den Transcripts `%LOCALAPPDATA%\Orakel\Abnahme\abnahme-transcript.txt` und `%LOCALAPPDATA%\Orakel\Abnahme\abnahme-scheduler-transcript.txt`. Eine Prüfung auf den Tokenwert in allen Evidenzdateien und Transcripts ergab keine Treffer. Die Rohdateien wurden nicht versioniert; dieser Bericht fasst die geprüften Ergebnisse zusammen.
+Die Rohnachweise liegen lokal unter `%LOCALAPPDATA%\Orakel\Abnahme\evidenz` (je Fall Status-, Zustands- und Logdateien, Stub-Logs, CSV-Dateien mit SHA-256, Task-XMLs, Scheduler-Ausgaben, powercfg-Ausgaben) sowie in den Transcripts `%LOCALAPPDATA%\Orakel\Abnahme\abnahme-transcript.txt` und `%LOCALAPPDATA%\Orakel\Abnahme\abnahme-scheduler-transcript.txt`. Die ergänzenden Intraday-Netzwerkfälle liegen unter `%LOCALAPPDATA%\Orakel\Abnahme\evidenz\N1-N14-intraday` und `%LOCALAPPDATA%\Orakel\Abnahme\evidenz\6.4-intraday` (je Fall Status-, Zustands- und Logdateien, Stub-Log, CSV-Kopien und `ergebnis.json`, für 6.4 zusätzlich `lauf1` bis `lauf4`). Eine Prüfung auf den Tokenwert in allen Evidenzdateien und Transcripts ergab keine Treffer (einschliesslich der 229 Dateien der neuen Netzwerk-Evidenz). Die Rohdateien wurden nicht versioniert; dieser Bericht fasst die geprüften Ergebnisse zusammen.
 
 ## Was für den Abschluss benötigt wird
 
 1. Eine ausdrücklich freigegebene Abnahme-Serverinstanz mit Abnahme-Token/Key-ID, aktiviertem Transport und gesetztem Bootstrap-Marker für die reale Strecke A1/A2/A3 sowie die Server-Ledger-Prüfung zu I1/I2/I3.
-2. Ein Zeitfenster nach Servermitternacht innerhalb der 4-h-Frischegrenze für N1–N14, 6.4, F2, den Tagesblock-Teil von S4 und I5.
+2. Ein Zeitfenster nach Servermitternacht innerhalb der 4-h-Frischegrenze für die Tagesblock-Varianten von N1–N14 und 6.4, F2, den Tagesblock-Teil von S4 und I5.
 3. Ein sitzungsfreies Zeitfenster für I4 und W6 sowie ein Wartungsfenster mit Administratorrechten und Weck-Hardware für S7.
