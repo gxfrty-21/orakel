@@ -82,10 +82,11 @@ def agenda_nachholen(cfg: Config, db: Facts,
     return eintrag
 
 
-def konferenz_nachholen(cfg: Config, db: Facts) -> dict[str, Any] | None:
+def konferenz_nachholen(cfg: Config, db: Facts,
+                        jetzt_wert: datetime | None = None) -> dict[str, Any] | None:
     """Ist die Konferenz des heutigen Tages ausgeblieben, wird sie nachgeholt."""
     tz = ZoneInfo(cfg["basis"].get("zeitzone", "Europe/Zurich"))
-    heute = datetime.now(tz).date().isoformat()
+    heute = (jetzt_wert or datetime.now(tz)).astimezone(tz).date().isoformat()
     letzte = db.zustand("letzte_konferenz")
     if letzte and str(letzte)[:10] >= heute:
         return None
