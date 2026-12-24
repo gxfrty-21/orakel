@@ -219,3 +219,109 @@ Vor dem Wartungsfenster in der Admin-Sitzung prüfen: `powercfg /a`, `powercfg /
 Quellen (Microsoft Learn): [System power states](https://learn.microsoft.com/en-us/windows/win32/power/system-power-states), [Modern Standby](https://learn.microsoft.com/en-us/windows-hardware/design/device-experiences/modern-standby), [Modern Standby vs. S3](https://learn.microsoft.com/en-us/windows-hardware/design/device-experiences/modern-standby-vs-s3), [System sleeping states](https://learn.microsoft.com/en-us/windows-hardware/drivers/kernel/system-sleeping-states), [WakeToRun](https://learn.microsoft.com/en-us/windows/win32/taskschd/taskschedulerschema-waketorun-settingstype-element), [Allow wake timers (RTCWAKE)](https://learn.microsoft.com/en-us/windows-hardware/customize/power-settings/sleep-settings-automatically-wake-for-tasks), [Platform design for Modern Standby](https://learn.microsoft.com/en-us/windows-hardware/design/device-experiences/platform-design-for-modern-standby), [Modern Standby Wake Sources](https://learn.microsoft.com/en-us/windows-hardware/design/device-experiences/modern-standby-wake-sources) und [Automatic maintenance (Task Scheduler)](https://learn.microsoft.com/en-us/windows/win32/taskschd/task-maintenence).
 
 Weitere vorbereitete Dateien unter `%LOCALAPPDATA%\Orakel\Abnahme`: `VORBEREITUNG-OFFEN.md`, `FENSTER-20261225.md`, `S7-KLAERUNG.md`, `transport-watchdog-w6.toml` und `abnahme_fenster_20261225.py`. Die Server-Vorlagen und das Fenster-Skript wurden auf Abwesenheit des Tokenwerts geprüft (Token-Scan 0 Treffer). A1/A2/A3, die Server-Ledger-Nachweise zu I1–I3, I4, W6 und S7 bleiben offen; PR #441 bleibt ungemergt.
+
+## Vorbereitungsstand S7 Phase B und I4/W6 (Stand 24.12.2026)
+
+Dieser Abschnitt ergänzt den Vorbereitungsstand vom 23.12.2026. Am 24.12.2026
+lokal geprüft; die Abnahme bleibt offen. Es wurden keine Tasks geändert und
+kein Schlaf-/Aufwachtest gestartet. Die Vorbereitung liegt unter
+`%LOCALAPPDATA%\Orakel\Abnahme`.
+
+### S7 Phase B
+
+Der Ablaufplan in [ABNAHME-PR-302.md](ABNAHME-PR-302.md) Abschnitt 5.7 ist
+nachgezogen. Phase A und Phase B von S7 sind weiterhin **nicht durchgeführt
+und nicht bestanden**; Phase B ist vorbereitet (`S7-PHASE-B-BEREITSTELLUNG.md`,
+`S7-KLAERUNG.md`, `s7_phase_b_bereitstellung.ps1`).
+
+**Empfohlenes Wartungsfenster:** Donnerstag **24.12.2026, 18:20–19:00 lokal**
+(CET, UTC+1) = 19:20–20:00 Serverzeit (Europe/Athens, UTC+2). Es liegt zwischen
+den produktiven WakeToRun-Läufen um 17:15 und 22:15 lokal: 65 Minuten nach
+17:15, bei Aufwachen um 19:00 noch 3 Stunden 15 Minuten bis 22:15; `-Apply` um
+18:20 liegt 3 Stunden 55 Minuten vor dem nächsten produktiven Lauf.
+**Ausweichfenster:** 24.12.2026 14:20–15:00 lokal und Montag 28.12.2026
+10:20–11:00 lokal; aktive Sitzung vorher per Sitzungsprobe bestätigen.
+
+Die Handelssitzung muss zum Testzeitpunkt aktiv sein: frische MT5-Ticks
+(≤ 5 Minuten) für EURUSD und US500. Die read-only Sitzungsprobe am 24.12.2026
+zeigte eine aktive Sitzung (`sitzung_frei=false`); direkt vor dem Test erneut
+prüfen. Der US500-Frühschluss liegt am 24.12.2026 laut `transport.toml` um
+21:00 Serverzeit = 20:00 lokal; das Testende um 19:00 lokal liegt eine Stunde
+davor.
+
+**Admin-Prüfung vom 24.12.2026 (read-only, erhöhte Sitzung):** Abfrage im
+Anschluss an die Taskbestandsprüfung um 11:37:44 lokal; die exakte Uhrzeit der
+erhöhten Abfrage wurde nicht separat protokolliert. Rohausgaben:
+`evidenz\S7-Adminpruefung-20261224\PRUEFUNG.md`.
+
+- `powercfg /waketimers`: genau ein aktiver Weckzeitgeber zum
+  Abfragezeitpunkt, Ablauf **12:14:30** am 24.12.2026 lokal, gesetzt von
+  `svchost.exe` (`SystemEventsBroker`) für die geplante Aufgabe
+  `NT TASK\Orakel Transport` (nächster produktiver Lauf um 12:15 lokal).
+  Keine fremden Weckzeitgeber; der Zeitgeber liegt ausserhalb des S7-Fensters
+  18:20–19:00 lokal.
+- `powercfg /requests`: keine Anforderungen in `DISPLAY`, `SYSTEM`,
+  `AWAYMODE`, `PERFBOOST` oder `ACTIVELOCKSCREEN`; eine
+  `AUSFÜHRUNG`/`EXECUTION`-Anforderung von Freebuff Desktop (`Freebuff.exe`,
+  Electron). Keine fremde Anwendung und kein fremder Dienst mit
+  Energieanforderung. Die Anforderung verhindert automatisches Einschlafen
+  durch Leerlauf; ein ausdrücklich gestarteter Ruhezustand S4 wird davon
+  normalerweise nicht blockiert (nicht durch einen Schlafversuch bestätigt).
+  Bei S0-Leerlauf im Netzbetrieb kann sie den Niedrigenergieübergang verzögern
+  oder blockieren; für einen S0-Test Freebuff vorher beenden. Für S4 ist
+  Freebuff der erste Verdächtige, falls der Rechner nicht in den Ruhezustand
+  geht.
+
+**Offene Punkte:**
+
+- Admin-Sitzung für `-Apply` und `s7_evidenz_vorpruefung.ps1`; aktuell genau
+  zwei produktive Tasks `Orakel Transport` und `Orakel Transport Wächter`
+  (beide `Ready`, `WakeToRun=true`), keine Abnahmetasks; `-Apply` nicht
+  ausgeführt.
+- Entscheidung S4/S0 (bei Gianluca): primär Ruhezustand S4 im Netzbetrieb.
+  S0-Leerlauf im Netzbetrieb nur als Ausweichvariante, falls S4 nicht aufwacht
+  und Modern-Standby-/AOAC- sowie Wake-Timer-Voraussetzungen (`RTCWAKE`)
+  belegt sind; für S0 zusätzlich Task-Verlauf und `status_intraday.json`
+  auswerten. Hardware-Wake aus S4 (BIOS/Firmware RTC/TAD) ist nicht
+  nachgewiesen; S3 ist nicht verfügbar. Netzbetrieb ist aktiv, `RTCWAKE`
+  AC=1, DC=0.
+- Aktive Handelssitzung mit frischen Ticks für EURUSD und US500 direkt vor dem
+  Test; S7 bleibt offen und nicht bestanden.
+
+**Ablauf vor dem Schlafversuch (Admin-Sitzung):**
+
+- Ca. 18:20–18:26 lokal nach `-Apply`: `powercfg /waketimers` und
+  `powercfg /requests` wiederholen, Freebuff-Entscheidung dokumentieren,
+  Taskbestand prüfen (vier Abnahmetasks; Intraday-Tasks `WakeToRun=false`;
+  Begleittasks `WakeToRun=true` mit Trigger ca. 21:20 bzw. 21:22) und die
+  Sitzungsprobe erneut ausführen (aktive Sitzung: `sitzung_frei=false`,
+  Exit `2` erwartet; Tick-Zeiten auswerten).
+- Schlafphase ca. 18:26–18:56 lokal (mindestens 30 Minuten, vor dem ersten
+  Intraday-Trigger ca. 18:32); Aufwachen bis 19:00 lokal. Danach kurze
+  Nachkontrolle und alle vier Abnahmetasks vor **21:15 lokal** entfernen; der
+  Abnahme-Tagesblock mit `WakeToRun=true` würde sonst ca. 21:20 lokal fällig
+  und läge nur 55 Minuten vor dem produktiven Lauf um 22:15.
+
+### I4 und W6 ausserhalb der Sitzung
+
+I4 und die W6-Variante ausserhalb der Sitzung sind weiterhin **nicht
+durchgeführt und offen**. Für das sitzungsfreie Fenster **25.–27.12.2026**
+sind unter `%LOCALAPPDATA%\Orakel\Abnahme` vorbereitet:
+`FENSTER-20261225.md`, `abnahme_fenster_20261225.py` und
+`transport-watchdog-w6.toml`. Vorschlag: **Freitag 25.12.2026, 10:00 lokal**
+(11:00 Serverzeit). `--vorpruefung` endet nur im Datumsfenster und bei
+`sitzung_frei=true` mit Exit `0`: kein frischer Tick (≤ 5 Minuten) und letzte
+abgeschlossene M15-Kerze fehlt oder ist älter als 4 Stunden; MT5 muss laufen.
+`--lauf` wiederholt die Vorprüfung und startet nur nach bestandener
+Vorprüfung. Scheitert die Vorprüfung, ist am 26. oder 27.12.2026 auszuweichen.
+
+I4 nutzt `transport-intraday.toml` und den unveränderten Zustand
+`state-intraday`; W6 nutzt `transport-watchdog-w6.toml` und den leeren Zustand
+`state-watchdog-w6` ohne `status_intraday.json`; die alte W1–W7-Evidenz in
+`state-watchdog` bleibt unangetastet. Kein Serverkontakt nötig; die
+Tokenvariable wird nur auf Präsenz geprüft (Wert nicht ausgeben). Der Lauf
+wurde am 24.12.2026 nicht gestartet; die Sitzungsprobe zeigte eine aktive
+Sitzung (`sitzung_frei=false`). `--vorpruefung` und `--sitzungsprobe` schreiben
+keine Evidenz; Evidenz erzeugt nur `--lauf` (`vorpruefung.json`,
+`ergebnis.json` und Zustands-/Logkopien). Nach erfolgreichem Lauf diese
+Evidenz sichern und den Abschluss in diesem Bericht nachtragen.
