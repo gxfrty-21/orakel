@@ -740,27 +740,57 @@ $SchlafUpload = "<Serverzeit in 10 bis 15 Minuten lokaler Zeit>"
 
 **Phase B — Intraday-Task und Intraday-Wächter wecken nicht:**
 
-Voraussetzung: aktive Handelssitzung mit frischem MT5-Tick, damit ein Ausbleiben des Intraday-Laufs überhaupt alarmfähig wäre; der Abnahmebenutzer ist angemeldet.
+Voraussetzung: aktive Handelssitzung mit frischem MT5-Tick, damit ein Ausbleiben des Intraday-Laufs überhaupt alarmfähig wäre; der Abnahmebenutzer ist angemeldet. Die vier Abnahmetasks tragen die Namen `Orakel Transport Abnahme`, `Orakel Transport Abnahme Wächter`, `Orakel Transport Abnahme Intraday` und `Orakel Transport Abnahme Intraday Wächter` (Abschnitt 1). Davon haben nur `Orakel Transport Abnahme Intraday` und `Orakel Transport Abnahme Intraday Wächter` `WakeToRun=false`; die beiden Tagesblock-Tasks haben `WakeToRun=true`, liegen aber weit in der Zukunft. Die produktiven Tasks `Orakel Transport` und `Orakel Transport Wächter` werden weder geändert noch deaktiviert. Vor der Registrierung prüfen, dass keiner der vier Abnahmetasknamen existiert und weder ein produktiver Task läuft noch der nächste Lauf eines produktiven Tasks mit `WakeToRun=true` weniger als 60 Minuten entfernt ist; sonst kann ein produktiver Tagesblock-/Wächter-Task den Rechner während der Schlafphase wecken. Kein produktiver Task darf dafür geändert oder deaktiviert werden; gegebenenfalls ein anderes Wartungsfenster wählen.
 
-1. Vier Tasks registrieren, aber mit `-UploadStart` weit in der Zukunft (z. B. nächster Server-Handelstag) und `-IntradayStart` so, dass der nächste Intraday-Trigger in 10 bis 15 Minuten lokaler Zeit liegt. Vorher mit `-WhatIf` prüfen:
+1. Vier Abnahmetasks registrieren, aber mit `-UploadStart` weit in der Zukunft (z. B. nächster Server-Handelstag), `-EarlyUploadStarts @()` und `-IntradayStart` so, dass der nächste Intraday-Trigger in 10 bis 15 Minuten lokaler Zeit liegt. `-EarlyUploadStarts @()` deaktiviert die festen Frühschluss-Trigger (`13:15`, `17:15`, `23:15` Serverzeit); ohne diesen Parameter würden Tagesblock- und Wächter-Trigger mit `WakeToRun=true` während der Schlafphase aktiv bleiben. Vorher mit `-WhatIf` prüfen:
 
 ```powershell
 $SchlafUploadB = "<Serverzeit weit in der Zukunft, z. B. nächster Server-Handelstag>"
 $SchlafIntraday = "<Serverzeit, die in 10 bis 15 Minuten lokaler Zeit liegt>"
+$AbnahmeNamen = @(
+    'Orakel Transport Abnahme',
+    'Orakel Transport Abnahme Wächter',
+    'Orakel Transport Abnahme Intraday',
+    'Orakel Transport Abnahme Intraday Wächter'
+)
+foreach ($name in $AbnahmeNamen) {
+    if (Get-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue) {
+        throw "Abnahmetask '$name' existiert bereits; zuerst manuell prüfen. Kein Überschreiben."
+    }
+}
+$Produktive = @(Get-ScheduledTask | Where-Object {
+    $_.TaskPath -eq '\' -and $_.TaskName -like 'Orakel Transport*' -and
+    $_.TaskName -notlike 'Orakel Transport Abnahme*'
+})
+foreach ($task in $Produktive) {
+    $info = Get-ScheduledTaskInfo -TaskName $task.TaskName -TaskPath $task.TaskPath
+    if ($task.State.ToString() -eq 'Running') {
+        throw "Produktiver Task '$($task.TaskName)' läuft; anderes Wartungsfenster wählen."
+    }
+    if ($task.Settings.WakeToRun -and $info.NextRunTime -lt (Get-Date).AddMinutes(60)) {
+        throw "Nächster produktiver WakeToRun-Lauf '$($task.TaskName)' in weniger als 60 Minuten; anderes Wartungsfenster wählen."
+    }
+}
 & (Join-Path $Repo "scripts\windows_transport_task.ps1") `
     -Config $Config -Python $Python -TaskName $TaskName `
     -ServerZeitzone $ServerZone -UploadStart $SchlafUploadB `
-    -WatchdogDelayMinutes 2 -IntradayStart $SchlafIntraday `
-    -IntradayIntervalMinutes 15 -WhatIf
+    -EarlyUploadStarts @() -WatchdogDelayMinutes 2 `
+    -IntradayStart $SchlafIntraday -IntradayIntervalMinutes 15 -WhatIf
 & (Join-Path $Repo "scripts\windows_transport_task.ps1") `
     -Config $Config -Python $Python -TaskName $TaskName `
     -ServerZeitzone $ServerZone -UploadStart $SchlafUploadB `
-    -WatchdogDelayMinutes 2 -IntradayStart $SchlafIntraday `
-    -IntradayIntervalMinutes 15
+    -EarlyUploadStarts @() -WatchdogDelayMinutes 2 `
+    -IntradayStart $SchlafIntraday -IntradayIntervalMinutes 15
 ```
 
-2. Rechner vor dem Intraday-Trigger in den Schlaf versetzen und mindestens zwei Intraday-Intervalle (30 Minuten) schlafen lassen. **Erwartung:** Kein Aufwachen durch Intraday-Task oder Intraday-Wächter (`WakeToRun=false`); im Task-Scheduler-Verlauf keine Läufe dieser beiden Tasks während des Schlafs; `powercfg /waketimers` darf die Tagesblock-/Wächter-Timer nennen (diese haben `WakeToRun=true`, liegen aber weit in der Zukunft), aber **keine** Wecktimer von Intraday-Task oder Intraday-Wächter; `status_intraday.json` wird während des Schlafs nicht aktualisiert.
-3. Nach manuellem Aufwachen prüfen: Der Intraday-Task darf wegen `StartWhenAvailable=true` **einmal** nachholen; der Intraday-Wächter hat `StartWhenAvailable=false` und darf die verpassten Prüfungen **nicht** nachholen noch dafür Ausbleiben-Alarme erzeugen. Danach alle Tasks mit `-Remove` entfernen und den Abschluss aus Abschnitt 10.3 ausführen.
+2. Rechner vor dem Intraday-Trigger in den Schlaf versetzen und mindestens zwei Intraday-Intervalle (30 Minuten) schlafen lassen. **Erwartung:** Kein Aufwachen durch `Orakel Transport Abnahme Intraday` oder `Orakel Transport Abnahme Intraday Wächter` (`WakeToRun=false`); im Task-Scheduler-Verlauf keine Läufe dieser beiden Tasks während des Schlafs; `powercfg /waketimers` darf die Timer der Abnahme-Tagesblock-Tasks nennen (diese haben `WakeToRun=true`, liegen aber weit in der Zukunft), aber **keine** Wecktimer der Intraday-Tasks; `status_intraday.json` wird während des Schlafs nicht aktualisiert. Die nächsten produktiven WakeToRun-Läufe müssen mindestens 60 Minuten entfernt sein (Schritt 1).
+3. Nach manuellem Aufwachen prüfen: Der Intraday-Task darf wegen `StartWhenAvailable=true` **einmal** nachholen; der Intraday-Wächter hat `StartWhenAvailable=false` und darf die verpassten Prüfungen **nicht** nachholen noch dafür Ausbleiben-Alarme erzeugen. Danach alle vier Abnahmetasks entfernen (PowerShell mit `-ExecutionPolicy Bypass` wegen der auf dem Rechner geltenden Richtlinie):
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$Repo\scripts\windows_transport_task.ps1" -TaskName "Orakel Transport Abnahme" -Remove
+```
+
+Danach den Abschluss aus Abschnitt 10.3 ausführen; die produktiven Tasks bleiben unverändert.
 
 Kann die vorhandene Hardware nicht aufwecken, ist S7 **nicht bestanden**; die Abnahme bleibt mit dokumentierter Hardwareeinschränkung offen und darf nicht als bestanden gemeldet werden. Die `powercfg`- und Verlaufsausgaben sind als Evidenz zu sichern.
 
