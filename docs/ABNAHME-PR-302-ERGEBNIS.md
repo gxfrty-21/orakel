@@ -223,9 +223,9 @@ Weitere vorbereitete Dateien unter `%LOCALAPPDATA%\Orakel\Abnahme`: `VORBEREITUN
 ## Vorbereitungsstand S7 Phase B und I4/W6 (Stand 24.12.2026)
 
 Dieser Abschnitt ergänzt den Vorbereitungsstand vom 23.12.2026. Am 24.12.2026
-lokal geprüft; die Abnahme bleibt offen. Es wurden keine Tasks geändert und
-kein Schlaf-/Aufwachtest gestartet. Die Vorbereitung liegt unter
-`%LOCALAPPDATA%\Orakel\Abnahme`.
+lokal geprüft (S7-Prüfstand: 13:34–13:35 lokal); die Abnahme bleibt offen. Es
+wurden keine Tasks geändert und kein Schlaf-/Aufwachtest gestartet. Die
+Vorbereitung liegt unter `%LOCALAPPDATA%\Orakel\Abnahme`.
 
 ### S7 Phase B
 
@@ -244,22 +244,39 @@ den produktiven WakeToRun-Läufen um 17:15 und 22:15 lokal: 65 Minuten nach
 
 Die Handelssitzung muss zum Testzeitpunkt aktiv sein: frische MT5-Ticks
 (≤ 5 Minuten) für EURUSD und US500. Die read-only Sitzungsprobe am 24.12.2026
-zeigte eine aktive Sitzung (`sitzung_frei=false`); direkt vor dem Test erneut
-prüfen. Der US500-Frühschluss liegt am 24.12.2026 laut `transport.toml` um
-21:00 Serverzeit = 20:00 lokal; das Testende um 19:00 lokal liegt eine Stunde
-davor.
+um 13:35:06 lokal (14:35:07 Serverzeit) zeigte für EURUSD und US500 frische
+Ticks mit einem Alter von jeweils 0,117 Minuten; die letzten abgeschlossenen
+M15-Kerzen lagen bei 14:15 Serverzeit (EURUSD, 0,335 h alt) und 14:00
+Serverzeit (US500, 0,585 h alt). Damit war die Sitzung aktiv
+(`sitzung_frei=false`, Exit `2`); direkt vor dem Test erneut prüfen. Der
+US500-Frühschluss liegt am 24.12.2026 laut `transport.toml` um 21:00
+Serverzeit = 20:00 lokal; das Testende um 19:00 lokal liegt eine Stunde davor.
 
-**Admin-Prüfung vom 24.12.2026 (read-only, erhöhte Sitzung):** Abfrage im
-Anschluss an die Taskbestandsprüfung um 11:37:44 lokal; die exakte Uhrzeit der
-erhöhten Abfrage wurde nicht separat protokolliert. Rohausgaben:
+**Read-only-Prüfung vom 24.12.2026 (Prüfstand 13:34–13:35 lokal):** Die
+Prüfung erfolgte gegen 13:34–13:35 lokal: Taskbestand und Netzbetrieb um
+13:35:03, die MT5-Sitzungsprobe um 13:35:06 und die freigegebene Admin-Abfrage
+von `powercfg /waketimers` und `powercfg /requests` um 13:35:45. Die
+Energiezustände (`powercfg /a`, `RTCWAKE`) wurden gegen 13:34 lokal abgefragt.
+Keine Task- oder Einstellungsänderung, kein Schlaf-/Aufwachtest; für die
+13:35-Prüfung wurden keine Evidenzdateien angelegt. Die frühere
+Admin-Prüfung vom 24.12.2026 (Taskbestand um 11:37:44 lokal, Weckzeitgeber
+12:14:30) ist überholt; ihre Rohausgaben liegen in
 `evidenz\S7-Adminpruefung-20261224\PRUEFUNG.md`.
 
-- `powercfg /waketimers`: genau ein aktiver Weckzeitgeber zum
-  Abfragezeitpunkt, Ablauf **12:14:30** am 24.12.2026 lokal, gesetzt von
-  `svchost.exe` (`SystemEventsBroker`) für die geplante Aufgabe
-  `NT TASK\Orakel Transport` (nächster produktiver Lauf um 12:15 lokal).
-  Keine fremden Weckzeitgeber; der Zeitgeber liegt ausserhalb des S7-Fensters
-  18:20–19:00 lokal.
+- **Tasks:** genau zwei Orakel-Tasks, beide `Ready`, aktiviert,
+  `WakeToRun=true`, `StartWhenAvailable=true` und nicht laufend; keine
+  `Orakel Transport Abnahme*`-Tasks. `Orakel Transport`: letzter Lauf
+  12:15:01 lokal mit Ergebnis `0`, nächster Lauf 16:15; Trigger 12:15, 16:15,
+  22:15, 23:15. `Orakel Transport Wächter`: letzter Lauf 13:15:00 lokal mit
+  Ergebnis `0`, nächster Lauf 17:15; Trigger 00:15, 13:15, 17:15, 23:15.
+  Beide mit 0 verpassten Läufen, Konto `Gianluca` (`Interactive`/`Limited`).
+- `powercfg /waketimers`: genau ein sichtbarer Weckzeitgeber, Ablauf
+  **16:14:31** am 24.12.2026 lokal, gesetzt von `svchost.exe`
+  (`SystemEventsBroker`) für die geplante Aufgabe `NT TASK\Orakel Transport`
+  (produktiver Lauf um 16:15 lokal). Er liegt ausserhalb des S7-Fensters
+  18:20–19:00 lokal. Weitere Weckzeitgeber waren nicht sichtbar; Windows zeigt
+  gegebenenfalls nur den nächsten. Die Abfrage ist unmittelbar vor dem
+  Schlafversuch zu wiederholen.
 - `powercfg /requests`: keine Anforderungen in `DISPLAY`, `SYSTEM`,
   `AWAYMODE`, `PERFBOOST` oder `ACTIVELOCKSCREEN`; eine
   `AUSFÜHRUNG`/`EXECUTION`-Anforderung von Freebuff Desktop (`Freebuff.exe`,
@@ -271,29 +288,37 @@ erhöhten Abfrage wurde nicht separat protokolliert. Rohausgaben:
   oder blockieren; für einen S0-Test Freebuff vorher beenden. Für S4 ist
   Freebuff der erste Verdächtige, falls der Rechner nicht in den Ruhezustand
   geht.
+- **Energiezustand:** Netzbetrieb aktiv; `powercfg /a` meldet S0-Leerlauf
+  (Netzwerk verbunden) und Ruhezustand S4 als verfügbar; S3 und hybrider
+  Standbymodus sind nicht verfügbar. Schnellstart ist per Systemrichtlinie
+  deaktiviert. `RTCWAKE` ist im Netzbetrieb aktiviert (`AC=1`) und im
+  Akkubetrieb deaktiviert (`DC=0`).
 
 **Offene Punkte:**
 
-- Admin-Sitzung für `-Apply` und `s7_evidenz_vorpruefung.ps1`; aktuell genau
-  zwei produktive Tasks `Orakel Transport` und `Orakel Transport Wächter`
-  (beide `Ready`, `WakeToRun=true`), keine Abnahmetasks; `-Apply` nicht
-  ausgeführt.
+- Admin-Sitzung für `-Apply` und `s7_evidenz_vorpruefung.ps1`; Stand 13:35
+  lokal genau zwei produktive Tasks `Orakel Transport` und
+  `Orakel Transport Wächter` (beide `Ready`, `WakeToRun=true`), keine
+  Abnahmetasks; nächste Läufe 16:15 und 17:15, letzte Ergebnisse `0`;
+  `-Apply` nicht ausgeführt.
 - Entscheidung S4/S0 (bei Gianluca): primär Ruhezustand S4 im Netzbetrieb.
   S0-Leerlauf im Netzbetrieb nur als Ausweichvariante, falls S4 nicht aufwacht
   und Modern-Standby-/AOAC- sowie Wake-Timer-Voraussetzungen (`RTCWAKE`)
   belegt sind; für S0 zusätzlich Task-Verlauf und `status_intraday.json`
   auswerten. Hardware-Wake aus S4 (BIOS/Firmware RTC/TAD) ist nicht
-  nachgewiesen; S3 ist nicht verfügbar. Netzbetrieb ist aktiv, `RTCWAKE`
-  AC=1, DC=0.
+  nachgewiesen; S3 ist nicht verfügbar, S0-Leerlauf und Ruhezustand S4 sind
+  verfügbar. Netzbetrieb ist aktiv, `RTCWAKE` AC=1, DC=0.
 - Aktive Handelssitzung mit frischen Ticks für EURUSD und US500 direkt vor dem
-  Test; S7 bleibt offen und nicht bestanden.
+  Test; Stand 13:35 lokal aktiv, direkt vor `-Apply` erneut per
+  `--sitzungsprobe` prüfen. S7 bleibt offen und nicht bestanden.
 
 **Ablauf vor dem Schlafversuch (Admin-Sitzung):**
 
 - Ca. 18:20–18:26 lokal nach `-Apply`: `powercfg /waketimers` und
   `powercfg /requests` wiederholen, Freebuff-Entscheidung dokumentieren,
   Taskbestand prüfen (vier Abnahmetasks; Intraday-Tasks `WakeToRun=false`;
-  Begleittasks `WakeToRun=true` mit Trigger ca. 21:20 bzw. 21:22) und die
+  Begleittasks `WakeToRun=true` mit Trigger ca. 21:20 bzw. 21:22;
+  Weckzeitgeber nur von Orakel-Tasks und keiner in der Schlafphase) und die
   Sitzungsprobe erneut ausführen (aktive Sitzung: `sitzung_frei=false`,
   Exit `2` erwartet; Tick-Zeiten auswerten).
 - Schlafphase ca. 18:26–18:56 lokal (mindestens 30 Minuten, vor dem ersten
