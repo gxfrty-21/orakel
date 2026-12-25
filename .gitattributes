@@ -1,0 +1,6 @@
+# Generierte Evidenzberichte bytegenau versionieren; ihre SHA-256-Bindungen
+# beziehen sich auf die unveränderten Dateibytes.
+artifacts/level-reentry-utc/level-reentry-pruefung.json -text -whitespace
+artifacts/level-reentry-utc/level-reentry-pruefung.md -text -whitespace
+artifacts/stufe1-pruefung/run-manifest-A-utc.json -text -whitespace
+artifacts/stufe1-pruefung/run-manifest-A-utc.sha256 -text -whitespace

@@ -735,7 +735,7 @@ Längste Funktionen (nur `orakel/`):
   bestandenen Tests; sechs Integrationstests werden ohne lokale Daten und
   Artefakte übersprungen.
 
-### 4.5 Stufe-1-Stand (21.12.2026)
+### 4.5 Stufe-1-Stand (25.12.2026)
 
 Der Stufe-1-Plan (`041163a`, PR #431), der erste A-Lauf (PR #433) und die
 getrennte UTC-Datenversion `h1-utc` samt versiegeltem Level-Reentry-Lauf
@@ -754,7 +754,7 @@ Sicherungen bleiben lokal und nicht im Review-Paket.
   `fd94383c6fddabc74034917e9544da55e0e1dc612e8bb12f12918e1dbec353cc`). Das
   Manifest `run-manifest-A-utc.json` (ursprüngliche Versiegelung
   `704a3551495459944882df467dabbe5ac71a6ac5f85ebcdd35bc60645a147037`; aktuelle
-  Neubindung siehe Level-Reentry) und
+  Neubindung vom 25.12.2026 siehe Level-Reentry) und
   der Qualitätsbericht `qualitaet-A-utc.json`
   (`0ce4d3e00d35d09a11e9f86391b4c11be40926cd60af34c3cd03af5f750348a8`) sind
   versiegelt: `holdout_geoeffnet=false`, `seite_b_geoeffnet=false` und
@@ -770,9 +770,9 @@ Sicherungen bleiben lokal und nicht im Review-Paket.
   Werte nur aus Entwicklung bis `2023-12-31`.
 - **Level-Reentry:** `scripts/level_reentry_versiegelt.py` erzeugt den
   Bericht `artifacts/level-reentry-utc/level-reentry-pruefung.json`
-  (SHA-256 `d56ea268356f3a9333f5d4e441d9fe5169fbf28dc2d32cbf819019ae2472a869`)
+  (SHA-256 `ee1587e6826e81b3cc6fa8c0dfe36770dd89a2c8f87d820cccc073329d948823`)
   und `.md`
-  (SHA-256 `ec3142109ddea71ee29c17492d1507a498ae077150c01287d2c93468af0be95d`)
+  (SHA-256 `182ffc185ce0943df94cb4c5664fb2cfad7f4b834f15131f0fabb1da8d535e7c`)
   für 1.206 Symbole: 162 bestanden, 1.044 abgelehnt, 417 ohne Parameter und
   82.398 Walk-Forward-Trades; 0 Abweichungen zu `lauf-A-utc.json`. Der Holdout
   bleibt versiegelt, Seite B wurde nicht gelesen. Werkzeugbindung
@@ -783,11 +783,28 @@ Sicherungen bleiben lokal und nicht im Review-Paket.
   Nach der Umstellung von `config.toml` auf `[daten] server_zeitzone =
   "Europe/Athens"` wurde das lokale Manifest auf Basis `bef5505` neu erzeugt
   (SHA-256 `711e0003…`, 184 Dateien) und der Bericht ohne Holdout-Öffnung neu
-  gebunden (JSON `d56ea268356f3a9333f5d4e441d9fe5169fbf28dc2d32cbf819019ae2472a869`, MD `ec3142109ddea71ee29c17492d1507a498ae077150c01287d2c93468af0be95d`, Stand `2026-12-21T11:24:42+01:00`). Die
-  genannten Hashes `704a…`, `55c3879…`, `3c597b9…`, `190cbe65…` und
-  `97254193…`/`1db43753…` dokumentieren die früheren Läufe; die historischen
-  A-Artefakte `lauf-A-utc.json` und `paare-A-utc.json` bleiben an `704a…`
-  gebunden. Holdout und Seite B blieben versiegelt.
+  gebunden (JSON `d56ea268356f3a9333f5d4e441d9fe5169fbf28dc2d32cbf819019ae2472a869`, MD `ec3142109ddea71ee29c17492d1507a498ae077150c01287d2c93468af0be95d`, Stand `2026-12-21T11:24:42+01:00`).
+  Nach der OF-Erweiterung in `orakel/kern/strategies.py` wurde das Manifest am
+  25.12.2026 erneut bewusst gebunden (SHA-256 `802976bd…`, 190 Dateien,
+  Basis-Commit `53a435f`, `arbeitsbaum_uncommittet=true`) und der Bericht ohne
+  Holdout-Öffnung neu erzeugt (JSON `9270f9457c15551c0701f54bf3ed8dca433561b347c5b6afe7f454318acaece7`,
+  MD `6f6a5e79c5aae902d194935db6a3d7588f86bda8316ada173fb881c1cdd65050`, Stand
+  `2026-12-25T15:23:41+01:00`); Kandidaten und Zahlen blieben identisch. Die
+  genannten Hashes `704a…`, `55c3879…`, `3c597b9…`, `190cbe65…`,
+  `97254193…`/`1db43753…`, `711e0003…` und `d56ea268…`/`ec314210…`
+  dokumentieren die früheren Läufe; die historischen A-Artefakte
+  `lauf-A-utc.json` und `paare-A-utc.json` bleiben an `704a…` gebunden. Holdout
+  und Seite B blieben versiegelt.
+  Nach der RSI-Korrektur in `orakel/kern/strategies.py` wurde das Manifest am
+  25.12.2026 gegen den Commit-Codebaum neu gebunden (SHA-256 `9802939e…`, 190
+  Dateien) und der Bericht ohne Holdout-Öffnung an das neue Manifest neu
+  gebunden (JSON
+  `ee1587e6826e81b3cc6fa8c0dfe36770dd89a2c8f87d820cccc073329d948823`, MD
+  `182ffc185ce0943df94cb4c5664fb2cfad7f4b834f15131f0fabb1da8d535e7c`, Stand
+  `2026-12-25T18:49:34+01:00`); Kandidaten und Zahlen blieben identisch. Die
+  OF-Holdout-Artefakte blieben unangetastet und historisch. Die zuvor genannten
+  Hashes `802976bd…` und `9270f945…`/`6f6a5e79…` dokumentieren den Stand vor
+  der RSI-Korrektur.
 - **Offene Punkte:** Der Level-Reentry-Bericht und die UTC-Artefakte sind
   lokal und nicht versioniert; die CI prüft Bindung und Zahlen über die
   Tests. Holdout und Seite B bleiben ohne dokumentierte Freigabe versiegelt.

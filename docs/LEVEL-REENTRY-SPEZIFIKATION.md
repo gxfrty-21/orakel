@@ -141,7 +141,7 @@ Das Raster steht in `[research]` in `config.toml` und wurde nach dem Lauf
 Der gebundene Lauf auf `daten/stufe1/prepared/h1-utc` umfasst alle 1.206
 Seite-A-Symbole; die alten 8 Symbole bleiben ausgeschlossen. Der Bericht wurde
 am 20.12.2026 mit **versiegeltem Holdout** und der **festen Stufe-1-Grenze
-`2023-12-31`** neu erzeugt (Neubindung vom 21.12.2026 siehe Hinweis unten). Ergebnis im Entwicklungsteil: **162 bestanden,
+`2023-12-31`** neu erzeugt (Neubindungen vom 21.12.2026 und 25.12.2026 siehe Hinweise unten). Ergebnis im Entwicklungsteil: **162 bestanden,
 1.044 abgelehnt, 417 ohne Parameter**; 82.398 Walk-Forward-Trades. Das sind
 dieselben Entwicklungsurteile und Kennzahlen wie im A-Lauf (`lauf-A-utc.json`,
 Strategie `level_reentry`); ein Holdout-Urteil gibt es nicht, weil der Holdout
@@ -188,7 +188,7 @@ nicht geöffnet wurde.
   wurde das lokale, nicht versionierte Manifest auf Basis-Commit `bef5505` neu
   erzeugt (SHA-256
   `711e000361b169b4efbafd10208b01c2041702302763df1ed6c2489cc5957ce0`, 184
-  Dateien) und der Bericht ohne Holdout-Öffnung neu erzeugt. Aktuell bindet der
+  Dateien) und der Bericht ohne Holdout-Öffnung neu erzeugt. Damals band der
   Bericht Manifest `711e0003…` und `config.toml` (`config_text_sha256_lf`
   `fd94383c6fddabc74034917e9544da55e0e1dc612e8bb12f12918e1dbec353cc`);
   JSON-SHA-256 `d56ea268356f3a9333f5d4e441d9fe5169fbf28dc2d32cbf819019ae2472a869`, Markdown-SHA-256 `ec3142109ddea71ee29c17492d1507a498ae077150c01287d2c93468af0be95d`, Stand
@@ -198,6 +198,45 @@ nicht geöffnet wurde.
   `3c597b9…`, `190cbe65…`, `97254193…` und `1db43753…` dokumentieren die
   früheren Läufe; `lauf-A-utc.json` und `paare-A-utc.json` bleiben an `704a…`
   gebunden. Holdout und Seite B blieben versiegelt.
+- **Hinweis zur Neubindung (OF-Erweiterung, 25.12.2026):** Die uncommittete
+  OF-Erweiterung in `orakel/kern/strategies.py` ändert den Modul-Quelltext und
+  damit die `strategie_version` aller acht bisherigen Strategien, ohne die
+  `donchian`-Logik oder das Stufe-1-Raster zu ändern. Das lokale Manifest wurde
+  mit `scripts/stufe1_laufmanifest_utc.py` neu erzeugt (SHA-256
+  `802976bd6c442ef86c0c5af606da26b234446cd8c916fe8cb80200d92d88afd3`, 190
+  Dateien, Basis-Commit `53a435f`, `arbeitsbaum_uncommittet=true`); der Bericht
+  wurde ohne Holdout-Öffnung neu erzeugt und bindet Manifest `802976bd…` sowie
+  `config.toml` (`fd94383c…`). JSON-SHA-256
+  `9270f9457c15551c0701f54bf3ed8dca433561b347c5b6afe7f454318acaece7`,
+  Markdown-SHA-256
+  `6f6a5e79c5aae902d194935db6a3d7588f86bda8316ada173fb881c1cdd65050`, Stand
+  `2026-12-25T15:23:41+01:00`. Kandidaten, Zusammenfassung und Holdout-Block
+  sind mit dem 21.12.-Bericht identisch: 162 bestanden, 1.044 abgelehnt, 417
+  ohne Parameter, 82.398 Walk-Forward-Trades und 0 Abweichungen zu
+  `lauf-A-utc.json`. Holdout und Seite B blieben versiegelt; `order_freigabe=false`,
+  Paper-Sperre, Gates und Richter blieben unverändert. Die früheren Hashes
+  `704a…`, `55c3879…`, `3c597b9…`, `190cbe65…`, `97254193…`, `1db43753…`,
+  `711e0003…`, `d56ea268…` und `ec314210…` dokumentieren die früheren Läufe.
+- **Hinweis zur Neubindung (RSI-Korrektur, 25.12.2026):** Die Korrektur des
+  RSI-Randfalls in `orakel/kern/strategies.py` ändert das gesamte
+  Strategiemodul und damit die `strategie_version` aller zehn Strategien,
+  obwohl nur `rsi_reversion` die Logik ändert. Das Manifest wurde mit
+  `scripts/stufe1_laufmanifest_utc.py` gegen den Commit-Codebaum neu erzeugt
+  (SHA-256
+  `9802939ed5efb8539ee44467e5f7d81af292fb79ef2ce97c66e96bb3da430161`, 190
+  Dateien, Basis-Commit `53a435f`, `arbeitsbaum_uncommittet=true`); der Bericht
+  wurde ohne Holdout-Öffnung an das neue Manifest neu gebunden und bindet
+  Manifest `9802939e…` sowie `config.toml` (`fd94383c…`). JSON-SHA-256
+  `ee1587e6826e81b3cc6fa8c0dfe36770dd89a2c8f87d820cccc073329d948823`,
+  Markdown-SHA-256
+  `182ffc185ce0943df94cb4c5664fb2cfad7f4b834f15131f0fabb1da8d535e7c`, Stand
+  `2026-12-25T18:49:34+01:00`. Kandidaten, Zusammenfassung, Regeln und
+  Holdout-Block sind mit dem vorherigen Bericht identisch: 162 bestanden,
+  1.044 abgelehnt, 417 ohne Parameter, 82.398 Walk-Forward-Trades. OF-Holdout,
+  OF-Artefakte, `orakel.db`, `config.toml`, Sperren, Risikogrenzen und Seite B
+  blieben unverändert; Holdout und Seite B blieben versiegelt. Die früheren
+  Hashes `802976bd…`, `9270f945…` und `6f6a5e79…` dokumentieren den Stand vor
+  der RSI-Korrektur.
 - Der Top-Level-Block `holdout` setzt `holdout_grenze="2023-12-31"`,
   `entwicklung_bis_exklusiv_utc="2024-01-01T00:00:00Z"`,
   `holdout_beginn_utc="2024-01-01T00:00:00Z"`, `holdout_geoeffnet=false`,
