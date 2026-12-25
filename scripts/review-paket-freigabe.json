@@ -1885,6 +1885,50 @@
     {
       "quelle": "tests/test_stufe1_utc_loader.py",
       "ziel": "dateien/tests/test_stufe1_utc_loader.py"
+    },
+    {
+      "quelle": "docs/AUSSTIEG-NACHPRUEFUNG.md",
+      "ziel": "dateien/docs/AUSSTIEG-NACHPRUEFUNG.md"
+    },
+    {
+      "quelle": "orakel/demo_order.py",
+      "ziel": "dateien/orakel/demo_order.py"
+    },
+    {
+      "quelle": "orakel/familienbestaetigung.py",
+      "ziel": "dateien/orakel/familienbestaetigung.py"
+    },
+    {
+      "quelle": "orakel/holdout_ergebnisse.py",
+      "ziel": "dateien/orakel/holdout_ergebnisse.py"
+    },
+    {
+      "quelle": "orakel/mt5_konto.py",
+      "ziel": "dateien/orakel/mt5_konto.py"
+    },
+    {
+      "quelle": "orakel/of_berichte.py",
+      "ziel": "dateien/orakel/of_berichte.py"
+    },
+    {
+      "quelle": "orakel/stufe2_trockenlauf.py",
+      "ziel": "dateien/orakel/stufe2_trockenlauf.py"
+    },
+    {
+      "quelle": "scripts/ausstieg_nachpruefung.py",
+      "ziel": "dateien/scripts/ausstieg_nachpruefung.py"
+    },
+    {
+      "quelle": "scripts/of_setup_haeufigkeit.py",
+      "ziel": "dateien/scripts/of_setup_haeufigkeit.py"
+    },
+    {
+      "quelle": "tests/test_ausstieg_nachpruefung.py",
+      "ziel": "dateien/tests/test_ausstieg_nachpruefung.py"
+    },
+    {
+      "quelle": "tests/test_rsi.py",
+      "ziel": "dateien/tests/test_rsi.py"
     }
   ],
   "dokumente": [
@@ -1956,6 +2000,10 @@
     {
       "quelle": "railway.json",
       "grund": "Plattform-Deskriptor; Deployment beschreiben DEPLOY.md und das Dockerfile."
+    },
+    {
+      "quelle": ".gitattributes",
+      "grund": "Git-Attribut fuer bytegenaue Evidenzberichte; kein Laufzeitcode und keine Nachweise."
     }
   ]
 }
