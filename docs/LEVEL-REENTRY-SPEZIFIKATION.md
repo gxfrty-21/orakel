@@ -78,7 +78,9 @@ Das Raster steht in `[research]` in `config.toml` und wurde nach dem Lauf
 - **Befehl:**
   `PYTHONUTF8=1 .venv/Scripts/python.exe scripts/level_reentry_pruefung.py`
 - **Ergebnisdateien:** `artifacts/level-reentry/level-reentry-pruefung.json`
-  und `.md` (nicht versioniert).
+  und `.md` (alter 8-Symbol-Bericht, nicht versioniert); der aktuelle
+  UTC-Bericht liegt unter `artifacts/level-reentry-utc/` und ist seit dem
+  Commit `60ae723` versioniert.
 
 ## Ergebnis
 
@@ -172,7 +174,7 @@ nicht geöffnet wurde.
   Die Pfade im Bindung-Block sind relativ; die `datenquelle` ist relativ
   (`daten/stufe1/prepared/h1-utc`, nur Entwicklung bis `2023-12-31`).
 - **Hinweis zur Neubindung (PR #436, 20.12.2026, historisch):** Nach einer Codeänderung
-  wurden das lokale, nicht versionierte Manifest und der Bericht ohne
+  wurden das damals lokale, nicht versionierte Manifest und der Bericht ohne
   Holdout-Öffnung neu erzeugt. Damals band der Bericht Manifest
   `190cbe6578636af2a2f6638f429326aa94855c1e4117e8574af83926b23061b9`;
   JSON-SHA-256
@@ -185,7 +187,7 @@ nicht geöffnet wurde.
   versiegelt.
 - **Hinweis zur Neubindung (Zeitzone `Europe/Athens`, 21.12.2026):** Nach der
   Umstellung von `config.toml` auf `[daten] server_zeitzone = "Europe/Athens"`
-  wurde das lokale, nicht versionierte Manifest auf Basis-Commit `bef5505` neu
+  wurde das damals lokale, nicht versionierte Manifest auf Basis-Commit `bef5505` neu
   erzeugt (SHA-256
   `711e000361b169b4efbafd10208b01c2041702302763df1ed6c2489cc5957ce0`, 184
   Dateien) und der Bericht ohne Holdout-Öffnung neu erzeugt. Damals band der
@@ -198,10 +200,11 @@ nicht geöffnet wurde.
   `3c597b9…`, `190cbe65…`, `97254193…` und `1db43753…` dokumentieren die
   früheren Läufe; `lauf-A-utc.json` und `paare-A-utc.json` bleiben an `704a…`
   gebunden. Holdout und Seite B blieben versiegelt.
-- **Hinweis zur Neubindung (OF-Erweiterung, 25.12.2026):** Die uncommittete
-  OF-Erweiterung in `orakel/kern/strategies.py` ändert den Modul-Quelltext und
-  damit die `strategie_version` aller acht bisherigen Strategien, ohne die
-  `donchian`-Logik oder das Stufe-1-Raster zu ändern. Das lokale Manifest wurde
+- **Hinweis zur Neubindung (OF-Erweiterung, 25.12.2026):** Die damals
+  uncommittete OF-Erweiterung in `orakel/kern/strategies.py` änderte den
+  Modul-Quelltext und damit die `strategie_version` aller acht bisherigen
+  Strategien, ohne die `donchian`-Logik oder das Stufe-1-Raster zu ändern. Das
+  damals lokale Manifest wurde
   mit `scripts/stufe1_laufmanifest_utc.py` neu erzeugt (SHA-256
   `802976bd6c442ef86c0c5af606da26b234446cd8c916fe8cb80200d92d88afd3`, 190
   Dateien, Basis-Commit `53a435f`, `arbeitsbaum_uncommittet=true`); der Bericht
@@ -237,6 +240,15 @@ nicht geöffnet wurde.
   blieben unverändert; Holdout und Seite B blieben versiegelt. Die früheren
   Hashes `802976bd…`, `9270f945…` und `6f6a5e79…` dokumentieren den Stand vor
   der RSI-Korrektur.
+- **Versionierung (25.12.2026):** Das Laufmanifest
+  `artifacts/stufe1-pruefung/run-manifest-A-utc.json`, der Sidecar
+  `run-manifest-A-utc.sha256` und der Level-Reentry-Bericht
+  (`artifacts/level-reentry-utc/level-reentry-pruefung.json` und `.md`) sind seit
+  dem Commit `60ae723` versioniert. Die übrigen UTC-Artefakte (u. a.
+  `qualitaet-A-utc.json`, `universum-A-utc.json`, `kandidaten-A-utc.json`,
+  `lauf-A-utc.json` und `paare-A-utc.json`) sowie Log und Sicherungen
+  bleiben lokal und nicht versioniert. Der Wert `arbeitsbaum_uncommittet=true`
+  beschreibt den Erzeugungszeitpunkt.
 - Der Top-Level-Block `holdout` setzt `holdout_grenze="2023-12-31"`,
   `entwicklung_bis_exklusiv_utc="2024-01-01T00:00:00Z"`,
   `holdout_beginn_utc="2024-01-01T00:00:00Z"`, `holdout_geoeffnet=false`,

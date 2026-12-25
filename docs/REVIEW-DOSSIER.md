@@ -742,8 +742,9 @@ getrennte UTC-Datenversion `h1-utc` samt versiegeltem Level-Reentry-Lauf
 (PR #434/#435) sind in `main` gemergt. Auf dem Branch
 `werkzeug/stufe1-europe-athens` wird `config.toml` für die MetaQuotes-Demo auf
 `Europe/Athens` umgestellt und die Stufe-1-A-UTC-Bindung samt Laufmanifest,
-Bericht, Tests und Dokumentation neu ausgestellt. Manifest, Journal, Log und
-Sicherungen bleiben lokal und nicht im Review-Paket.
+Bericht, Tests und Dokumentation neu ausgestellt. Das Laufmanifest samt Sidecar
+und der Level-Reentry-Bericht sind versioniert; Log und Sicherungen bleiben lokal
+und nicht im Review-Paket.
 
 - **UTC-Datenversion:** Profil `config/stufe1-utc.toml` und
   Umrechnungsmanifest `daten/stufe1/prepared/h1-utc/umrechnungsmanifest-A.json`
@@ -781,7 +782,7 @@ Sicherungen bleiben lokal und nicht im Review-Paket.
   Werkzeug schreibt JSON und Markdown atomar als Paar, lehnt Manifestpfade
   ausserhalb des Repos ab und prüft die Markdown-Anpassungen vor dem Schreiben.
   Nach der Umstellung von `config.toml` auf `[daten] server_zeitzone =
-  "Europe/Athens"` wurde das lokale Manifest auf Basis `bef5505` neu erzeugt
+  "Europe/Athens"` wurde das damals lokale Manifest auf Basis `bef5505` neu erzeugt
   (SHA-256 `711e0003…`, 184 Dateien) und der Bericht ohne Holdout-Öffnung neu
   gebunden (JSON `d56ea268356f3a9333f5d4e441d9fe5169fbf28dc2d32cbf819019ae2472a869`, MD `ec3142109ddea71ee29c17492d1507a498ae077150c01287d2c93468af0be95d`, Stand `2026-12-21T11:24:42+01:00`).
   Nach der OF-Erweiterung in `orakel/kern/strategies.py` wurde das Manifest am
@@ -805,9 +806,15 @@ Sicherungen bleiben lokal und nicht im Review-Paket.
   OF-Holdout-Artefakte blieben unangetastet und historisch. Die zuvor genannten
   Hashes `802976bd…` und `9270f945…`/`6f6a5e79…` dokumentieren den Stand vor
   der RSI-Korrektur.
-- **Offene Punkte:** Der Level-Reentry-Bericht und die UTC-Artefakte sind
-  lokal und nicht versioniert; die CI prüft Bindung und Zahlen über die
-  Tests. Holdout und Seite B bleiben ohne dokumentierte Freigabe versiegelt.
+- **Offene Punkte:** Das Laufmanifest `artifacts/stufe1-pruefung/run-manifest-A-utc.json`
+  samt Sidecar `run-manifest-A-utc.sha256` und der Level-Reentry-Bericht
+  (`artifacts/level-reentry-utc/level-reentry-pruefung.json` und `.md`) sind seit
+  dem Commit `60ae723` versioniert. Die Tests prüfen Bindung und Zahlen, sofern
+  die benötigten lokalen Daten und Artefakte vorhanden sind; in der CI werden
+  die datenabhängigen Tests übersprungen. Die übrigen UTC-Artefakte (u. a.
+  `qualitaet-A-utc.json`, `universum-A-utc.json`, `kandidaten-A-utc.json`,
+  `lauf-A-utc.json` und `paare-A-utc.json`) bleiben lokal und nicht versioniert.
+  Holdout und Seite B bleiben ohne dokumentierte Freigabe versiegelt.
   Einzelheiten stehen in [STUFE1-A-UTC-LOADER.md](STUFE1-A-UTC-LOADER.md) und
   [LEVEL-REENTRY-SPEZIFIKATION.md](LEVEL-REENTRY-SPEZIFIKATION.md).
 
