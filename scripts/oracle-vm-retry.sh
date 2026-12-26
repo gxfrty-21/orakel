@@ -3,17 +3,11 @@
 # mit der OCI-Kommandozeile auf dem eigenen PC an und versucht es bei fehlender
 # Kapazität alle 2-5 Minuten erneut.
 #
-# Aufruf in der Oracle Cloud Shell (Browser-Konsole von Oracle), am besten in
-# tmux, damit das Skript bei einem Verbindungsabbruch weiterläuft:
-#   tmux new -s orakel
-#   SSH_PUB_DATEI=~/orakel-ssh.pub bash ~/oracle-vm-retry.sh
-# Nach dem Wiederverbinden: tmux attach
-#
-# Alternativ lokal auf dem Windows-PC in Git Bash mit der OCI-Kommandozeile
-# (oci) und eingerichtetem API-Schlüssel (~/.oci/config), ohne
-# Cloud-Shell-Zeitlimit; Schritte in docs/spider/ORACLE-MIGRATION.md,
-# Abschnitt 1.1:
-#   SSH_PUB_DATEI=~/ssh-key-2026-12-26.pub bash scripts/oracle-vm-retry.sh
+# Aufruf in der Oracle Cloud Shell, am besten in tmux (damit das Skript bei
+# einem Verbindungsabbruch weiterläuft; Wiederverbinden mit `tmux attach`):
+#   SSH_PUB_DATEI=~/orakel-ssh.pub bash oracle-vm-retry.sh
+# Variante ohne Cloud Shell auf dem Windows-PC (OCI-Kommandozeile, API-Schlüssel,
+# Git Bash): siehe docs/spider/ORACLE-MIGRATION.md, Abschnitt 1.1.
 #
 # Einstellungen (Umgebungsvariablen, alle optional):
 #   SSH_PUB_DATEI       Pfad zur öffentlichen Schlüsseldatei (.pub).

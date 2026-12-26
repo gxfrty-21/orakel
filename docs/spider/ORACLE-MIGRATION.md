@@ -49,11 +49,12 @@ Railway (läuft) ──Export──▶ Archiv ──scp──▶ Oracle ──Im
 5. Bei „out of host capacity": andere Availability Domain versuchen oder
    später erneut; das ist ein bekanntes Oracle-Problem, kein Fehler bei dir.
 
-### 1.1 Bei „out of host capacity“: automatisch anlegen in der Cloud Shell
+### 1.1 Bei „out of host capacity“: automatisch anlegen (Cloud Shell oder Windows-PC)
 
 Wenn Oracle meldet „Out of capacity for shape VM.Standard.A1.Flex in
 availability domain AD-1“, kann `scripts/oracle-vm-retry.sh` die Instanz in der
-Oracle Cloud Shell (Browser-Konsole von Oracle) anlegen. Das Skript versucht es
+Oracle Cloud Shell (Browser-Konsole von Oracle) oder auf dem Windows-PC (siehe
+unten) anlegen. Das Skript versucht es
 alle 2–5 Minuten mit Zufalls-Jitter erneut, bis Kapazität frei ist. Bei
 anderen Fehlern gibt es die Meldung vollständig aus und stoppt.
 
@@ -223,6 +224,83 @@ Der private API-Schlüssel (`~/.oci/oci_api_key.pem`) und die Konfiguration
 bleiben auf dem PC und gehören nicht ins Repository. Auch dieser Aufruf gegen
 das eigene Konto ist nicht getestet; geprüft sind Syntax und Ablauf mit
 Attrappen.
+
+#### Cloud Shell: mit tmux weiterlaufen lassen
+
+Damit das Skript bei einem Abbruch der Browser-Verbindung weiterläuft, in der
+Cloud Shell in tmux starten:
+
+```bash
+tmux new -s orakel
+SSH_PUB_DATEI=~/orakel-ssh.pub bash ~/oracle-vm-retry.sh
+```
+
+Nach dem Wiederverbinden im Browser die Sitzung wieder übernehmen:
+
+```bash
+tmux attach
+```
+
+Meldet tmux, dass keine Sitzung da ist, ist die Cloud-Shell-Sitzung beendet
+(sie endet nach 60 Minuten ohne Eingabe und spätestens nach 24 Stunden). Dann
+das Skript neu starten; vorhandene Netzteile werden wiederverwendet. Die
+Sitzung verlassen, ohne das Skript zu stoppen: `Strg+B`, dann `D`.
+
+#### Variante ohne Cloud Shell: Windows-PC
+
+Ohne Cloud-Shell-Zeitlimit läuft das Skript auf dem Windows-PC in Git Bash. Der
+PC bleibt dabei an (kein Ruhezustand, nicht abmelden).
+
+**1. OCI-Kommandozeile installieren**
+
+Die Installationsdatei `oci-cli-…-Windows-Server-Installer.msi` von
+<https://github.com/oracle/oci-cli/releases> herunterladen und ausführen.
+Danach PowerShell neu öffnen und `oci --version` prüfen.
+
+**2. API-Schlüssel einrichten**
+
+In PowerShell starten (nicht in Git Bash):
+
+```powershell
+oci setup config
+```
+
+Der Reihe nach eingeben:
+
+- Konfigurationsort: Enter (Standard `C:\Users\Gianluca\.oci\config`)
+- User-OCID: OCI-Konsole → Profil-Symbol → dein Benutzername → OCID kopieren
+- Tenancy-OCID: Profil-Symbol → Tenancy → OCID kopieren
+- Region: `eu-zurich-1`
+- Neues RSA-Schlüsselpaar: `Y`; Verzeichnis und Namen mit Enter bestätigen;
+  Passphrase leer lassen (Enter), sonst fragt `oci` bei jedem Aufruf danach
+
+Öffentlichen Schlüssel anzeigen:
+
+```powershell
+Get-Content $HOME\.oci\oci_api_key_public.pem
+```
+
+In der Konsole hinterlegen: Profil-Symbol → dein Benutzername → API keys →
+Add API key → Paste public key → Inhalt einfügen → Add. Danach mit
+`oci iam region list` die Verbindung prüfen. Konfiguration und Schlüssel gelten
+auch in Git Bash.
+
+**3. Skript starten (in Git Bash)**
+
+In den Projektordner wechseln und das Skript mit der `.pub`-Datei von deinem
+SSH-Schlüssel starten:
+
+```bash
+cd /c/Users/Gianluca/orakel
+SSH_PUB_DATEI=/c/Users/Gianluca/ssh-key-2026-12-26.pub bash scripts/oracle-vm-retry.sh
+```
+
+Den Pfad hinter `SSH_PUB_DATEI=` bei Bedarf anpassen. Das Skript endet, wenn
+Windows in den Ruhezustand geht, du dich abmeldest oder das Fenster schliesst;
+danach neu starten; vorhandene Netzteile werden wiederverwendet. Der private
+Schlüssel bleibt in `~/.oci` und gehört nicht ins Repository. Auch dieser
+Aufruf ist nicht gegen das eigene Konto getestet; geprüft sind Syntax und
+Ablauf mit Attrappen.
 
 ### Security List
 
