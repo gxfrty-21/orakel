@@ -1,9 +1,19 @@
 #!/usr/bin/env bash
-# Legt eine Always-Free-VM (A1, 2 OCPU / 12 GB) in der Oracle Cloud Shell an
-# und versucht es bei fehlender Kapazität alle 2-5 Minuten erneut.
+# Legt eine Always-Free-VM (A1, 2 OCPU / 12 GB) in der Oracle Cloud Shell oder
+# mit der OCI-Kommandozeile auf dem eigenen PC an und versucht es bei fehlender
+# Kapazität alle 2-5 Minuten erneut.
 #
-# Aufruf in der Oracle Cloud Shell (Browser-Konsole von Oracle):
-#   SSH_PUB_DATEI=~/orakel-ssh.pub bash oracle-vm-retry.sh
+# Aufruf in der Oracle Cloud Shell (Browser-Konsole von Oracle), am besten in
+# tmux, damit das Skript bei einem Verbindungsabbruch weiterläuft:
+#   tmux new -s orakel
+#   SSH_PUB_DATEI=~/orakel-ssh.pub bash ~/oracle-vm-retry.sh
+# Nach dem Wiederverbinden: tmux attach
+#
+# Alternativ lokal auf dem Windows-PC in Git Bash mit der OCI-Kommandozeile
+# (oci) und eingerichtetem API-Schlüssel (~/.oci/config), ohne
+# Cloud-Shell-Zeitlimit; Schritte in docs/spider/ORACLE-MIGRATION.md,
+# Abschnitt 1.1:
+#   SSH_PUB_DATEI=~/ssh-key-2026-12-26.pub bash scripts/oracle-vm-retry.sh
 #
 # Einstellungen (Umgebungsvariablen, alle optional):
 #   SSH_PUB_DATEI       Pfad zur öffentlichen Schlüsseldatei (.pub).
@@ -53,6 +63,7 @@ NETZ_IGW_NAME="orakel-igw"
 NETZ_RT_NAME="orakel-rt"
 NETZ_SUBNET_NAME="orakel-subnet"
 TMP=""
+TMP_OCI=""
 
 aufraeumen() {
   if [ -n "${TMP:-}" ]; then
@@ -146,7 +157,7 @@ warten_bis_available() {
 # --- Eingaben prüfen, bevor OCI-Ressourcen angelegt werden ---
 
 command -v oci >/dev/null 2>&1 \
-  || fehler "Der Befehl oci fehlt. Starte das Skript in der Oracle Cloud Shell (Browser-Konsole); dort ist oci schon eingerichtet."
+  || fehler "Der Befehl oci fehlt. Starte das Skript in der Oracle Cloud Shell (Browser-Konsole); dort ist oci schon eingerichtet. Oder installiere die OCI-Kommandozeile auf deinem PC (siehe docs/spider/ORACLE-MIGRATION.md, Abschnitt 1.1)."
 
 [[ "$WARTE_MIN" =~ ^(0|[1-9][0-9]{0,3})$ ]] \
   || fehler "WARTE_MIN_SEKUNDEN muss eine ganze Zahl von 0 bis 9999 sein."
@@ -168,6 +179,14 @@ fi
 
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/orakel-vm.XXXXXX")" \
   || fehler "Temporäres Verzeichnis konnte nicht angelegt werden."
+
+# Die OCI-Kommandozeile ist unter Windows ein eigenes Programm und kann mit
+# /tmp/... nichts anfangen. Für file://-Argumente und die Schlüsseldatei den
+# Pfad deshalb dort in Windows-Form umwandeln (Git Bash: cygpath).
+TMP_OCI="$TMP"
+if command -v cygpath >/dev/null 2>&1; then
+  TMP_OCI="$(cygpath -m "$TMP")" || fehler "Temporärer Pfad konnte nicht umgewandelt werden."
+fi
 
 if [ ! -f "$SSH_PUB_DATEI" ]; then
   cat >&2 <<EOF
@@ -379,14 +398,14 @@ else
     else
       info "Vorhandene Routentabelle bekommt die Route 0.0.0.0/0 zum Internet-Gateway: $RT_ID"
       oci_ network route-table update --rt-id "$RT_ID" \
-        --route-rules "file://$TMP/route-rules.json" --force \
+        --route-rules "file://$TMP_OCI/route-rules.json" --force \
         --wait-for-state AVAILABLE >/dev/null \
         || fehler "Routentabelle konnte nicht aktualisiert werden (siehe Meldung oben). Das VCN bleibt liegen und wird beim nächsten Start wiederverwendet."
     fi
   else
     RT_ID="$(oci_ network route-table create --compartment-id "$COMPARTMENT_ID" \
       --vcn-id "$VCN_ID" --display-name "$NETZ_RT_NAME" \
-      --route-rules "file://$TMP/route-rules.json" \
+      --route-rules "file://$TMP_OCI/route-rules.json" \
       --wait-for-state AVAILABLE --query 'data.id' --raw-output)" \
       || fehler "Routentabelle konnte nicht angelegt werden (siehe Meldung oben). Das VCN bleibt liegen und wird beim nächsten Start wiederverwendet."
     ocid_pruefen routetable "$RT_ID" "Routentabelle"
@@ -445,8 +464,8 @@ while :; do
       --shape-config '{"ocpus": 2, "memoryInGBs": 12}' \
       --subnet-id "$SUBNET_ID" \
       --assign-public-ip true \
-      --source-details "file://$TMP/source-details.json" \
-      --ssh-authorized-keys-file "$TMP/ssh.pub" \
+      --source-details "file://$TMP_OCI/source-details.json" \
+      --ssh-authorized-keys-file "$TMP_OCI/ssh.pub" \
       --is-pv-encryption-in-transit-enabled true \
       --query 'data.id' \
       --raw-output \

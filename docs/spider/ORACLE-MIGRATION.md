@@ -126,6 +126,104 @@ angelegt wurde. Der Aufruf in der Cloud Shell
 gegen das eigene Konto ist nicht getestet; lokal geprüft sind Syntax und
 Ablauf mit Attrappen.
 
+#### Cloud Shell: mit tmux weiterlaufen lassen
+
+Die Cloud Shell enthält `tmux`. Das Skript läuft in tmux weiter, wenn nur die
+Browser-Verbindung abbricht. Die Grenzen der Cloud Shell bleiben: Eine Sitzung
+endet nach 60 Minuten ohne Eingabe und spätestens nach 24 Stunden.
+
+1. In der Cloud Shell tmux starten und das Skript darin aufrufen:
+
+   ```bash
+   tmux new -s orakel
+   SSH_PUB_DATEI=~/orakel-ssh.pub bash ~/oracle-vm-retry.sh
+   ```
+
+2. Cloud Shell im Browser neu öffnen und die tmux-Sitzung wieder verbinden:
+
+   ```bash
+   tmux attach
+   ```
+
+   Meldet tmux „no sessions“, ist die Cloud-Shell-Sitzung beendet und damit
+   auch tmux. Dann das Skript wie oben erneut starten; vorhandene Netzteile
+   werden wiederverwendet.
+
+3. Die Sitzung verlassen, ohne das Skript zu stoppen: `Strg+B` drücken, dann
+   `D`. Zurück geht es mit `tmux attach`.
+
+Weiterhin zwischendurch Enter drücken, damit die Cloud Shell nicht nach 60
+Minuten ohne Eingabe schliesst.
+
+#### Variante ohne Cloud Shell: vom Windows-PC starten
+
+Die Cloud Shell endet spätestens nach 24 Stunden. Ohne dieses Limit läuft das
+Skript auf dem eigenen Windows-PC in Git Bash. Der PC muss dabei an bleiben,
+ohne Ruhezustand und ohne Abmelden.
+
+**1. OCI-Kommandozeile installieren**
+
+Die Installationsdatei `oci-cli-…-Windows-Server-Installer.msi` von
+<https://github.com/oracle/oci-cli/releases> herunterladen und ausführen.
+Danach Git Bash neu öffnen und prüfen:
+
+```bash
+oci --version
+```
+
+**2. API-Schlüssel und Konfiguration einrichten**
+
+In Git Bash starten:
+
+```bash
+oci setup config
+```
+
+Der Reihe nach eingeben:
+
+- Ort der Konfigurationsdatei: Enter (Standard `C:\Users\Gianluca\.oci\config`)
+- User-OCID: in der OCI-Konsole oben rechts auf das Profil-Symbol → deinen
+  Benutzernamen → OCID kopieren
+- Tenancy-OCID: Profil-Symbol → Tenancy → OCID kopieren
+- Region: `eu-zurich-1`
+- Neues RSA-Schlüsselpaar erzeugen: `Y`; Verzeichnis und Namen mit Enter
+  bestätigen; Passphrase leer lassen (Enter), damit das Skript nicht nachfragt
+
+Danach den öffentlichen Schlüssel in der Konsole hinterlegen: Profil-Symbol →
+deinen Benutzernamen → API keys → Add API key → Paste public key. Vorher den
+Inhalt anzeigen und einfügen:
+
+```bash
+cat ~/.oci/oci_api_key_public.pem
+```
+
+Verbindung prüfen:
+
+```bash
+oci iam region list
+```
+
+**3. Skript lokal starten**
+
+In Git Bash in den Projektordner wechseln und das Skript mit der `.pub`-Datei
+von deinem SSH-Schlüssel starten:
+
+```bash
+cd /c/Users/Gianluca/orakel
+SSH_PUB_DATEI=/c/Users/Gianluca/ssh-key-2026-12-26.pub bash scripts/oracle-vm-retry.sh
+```
+
+Den Pfad hinter `SSH_PUB_DATEI=` anpassen, falls die `.pub`-Datei woanders
+liegt. Das Skript läuft im Git-Bash-Fenster, auch wenn der Browser zu ist. Es
+endet, wenn Windows in den Ruhezustand geht, du dich abmeldest oder das
+Fenster schliesst. Danach einfach erneut starten; vorhandene Netzteile werden
+wiederverwendet.
+
+Der private API-Schlüssel (`~/.oci/oci_api_key.pem`) und die Konfiguration
+bleiben auf dem PC und gehören nicht ins Repository. Auch dieser Aufruf gegen
+das eigene Konto ist nicht getestet; geprüft sind Syntax und Ablauf mit
+Attrappen.
+
 ### Security List
 
 Networking → VCN → Security List → Ingress:
