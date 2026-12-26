@@ -3,6 +3,9 @@ name: Orakel Watchdog
 # Externer Dead-man's-Check außerhalb von Railway. Der öffentliche
 # Health-Endpunkt nennt den letzten Takt; ein alter oder fehlender Takt öffnet
 # ein GitHub-Issue. Nach der Erholung wird das Issue automatisch geschlossen.
+# Vorübergehende Abruffehler wiederholt der Watchdog bis zu dreimal mit je
+# 45 Sekunden Zeitlimit. Das Ergebnis trennt einen Abruffehler vom echten
+# Taktstillstand.
 #
 # GitHub kann geplante Läufe verzögern. Der Workflow ergänzt den
 # Railway-Healthcheck, ersetzt aber keinen vollständigen Dead-man's-Switch.
@@ -61,22 +64,39 @@ jobs:
               wert = daten.get(name)
               return "–" if wert is None or wert == "" else str(wert)
 
+          arten = {
+              "abruf_fehler": (
+                  "Abruffehler: Der Health-Endpunkt war auch nach den "
+                  "Wiederholungen nicht erreichbar. Das ist kein Nachweis "
+                  "eines stehenden Takts."
+              ),
+              "takt_stoerung": (
+                  "Taktstörung: Der Health-Endpunkt antwortet, aber der Takt "
+                  "läuft nicht frisch."
+              ),
+          }
+          art = wert("art")
+          art_text = arten.get(art, "Unbekannte Störung.")
+
           text = "\n".join([
-              "Der externe Orakel-Watchdog hat den Takt als nicht laufend erkannt.",
+              "Der externe Orakel-Watchdog hat eine Störung erkannt.",
               "",
+              f"- Art: `{art}` – {art_text}",
               f"- Grund: `{wert('reason')}`",
               f"- Detail: {wert('detail')}",
               f"- Taktstatus: `{wert('status')}`",
               f"- Letzter Takt: `{wert('letzter_takt')}`",
               f"- Takt-Alter: `{wert('takt_alter_sekunden')} s` "
               f"(Limit `{wert('max_alter_sekunden')} s`)",
+              f"- Versuche: `{wert('versuche')}`",
               f"- Warnungen: `{wert('warnungen')}`",
               f"- Commit: `{wert('commit')}`",
               f"- Geprüft: `{wert('checked_at')}`",
               f"- Health: {wert('health_url')}",
               "",
-              "Der Workflow bleibt rot, bis der Takt wieder frisch ist. "
-              "Dann wird dieses Issue automatisch geschlossen.",
+              "Der Workflow bleibt rot, bis der Health-Endpunkt wieder "
+              "antwortet und der Takt frisch ist. Dann wird dieses Issue "
+              "automatisch geschlossen.",
           ])
           Path("watchdog-body.md").write_text(text + "\n", encoding="utf-8")
           print(text)
@@ -111,7 +131,7 @@ jobs:
             exit 0
           fi
           detail=$(python -c 'import json; print(json.load(open("watchdog.json"))["detail"])')
-          gh issue close "$issue" --comment "Der externe Watchdog sieht den Takt wieder als frisch: $detail"
+          gh issue close "$issue" --comment "Der externe Watchdog erreicht den Health-Endpunkt wieder und sieht den Takt als frisch: $detail"
 
       - name: Workflow bei Störung rot
         if: steps.check.outputs.rc != '0'
