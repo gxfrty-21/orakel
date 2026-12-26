@@ -58,7 +58,17 @@ jobs:
           import json
           from pathlib import Path
 
-          daten = json.loads(Path("watchdog.json").read_text(encoding="utf-8"))
+          standard = {
+              "art": "pruef_fehler",
+              "reason": "bericht_nicht_lesbar",
+              "detail": "watchdog.json fehlt oder ist nicht lesbar.",
+          }
+          try:
+              roh = json.loads(Path("watchdog.json").read_text(encoding="utf-8"))
+              daten = roh if isinstance(roh, dict) else dict(standard)
+          except Exception as fehler:
+              daten = dict(standard)
+              daten["detail"] = f"{type(fehler).__name__}: {fehler}"
 
           def wert(name: str) -> str:
               wert = daten.get(name)
@@ -74,9 +84,17 @@ jobs:
                   "Taktstörung: Der Health-Endpunkt antwortet, aber der Takt "
                   "läuft nicht frisch."
               ),
+              "pruef_fehler": (
+                  "Prüffehler: Der Watchdog-Bericht fehlt oder ist nicht "
+                  "lesbar."
+              ),
           }
           art = wert("art")
           art_text = arten.get(art, "Unbekannte Störung.")
+          titel = {
+              "abruf_fehler": "[Watchdog] Health-Abruf fehlgeschlagen",
+              "takt_stoerung": "[Watchdog] Orakel-Takt steht",
+          }.get(art, "[Watchdog] Watchdog-Prüfung fehlgeschlagen")
 
           text = "\n".join([
               "Der externe Orakel-Watchdog hat eine Störung erkannt.",
@@ -99,6 +117,7 @@ jobs:
               "automatisch geschlossen.",
           ])
           Path("watchdog-body.md").write_text(text + "\n", encoding="utf-8")
+          Path("watchdog-title.txt").write_text(titel + "\n", encoding="utf-8")
           print(text)
           PY
 
@@ -106,32 +125,32 @@ jobs:
         if: steps.check.outputs.rc != '0'
         env:
           GH_TOKEN: ${{ github.token }}
-          TITLE: "[Watchdog] Orakel-Takt steht"
         run: |
           issue=$(gh issue list --state open \
-            --search "$TITLE in:title" \
+            --search "[Watchdog] in:title" \
             --json number --jq '.[0].number // empty')
           if [ -n "$issue" ]; then
             echo "Alarm-Issue #$issue ist bereits offen."
           else
-            gh issue create --title "$TITLE" --body-file watchdog-body.md
+            gh issue create --title "$(cat watchdog-title.txt)" --body-file watchdog-body.md
           fi
 
       - name: Erholung melden
         if: steps.check.outputs.rc == '0'
         env:
           GH_TOKEN: ${{ github.token }}
-          TITLE: "[Watchdog] Orakel-Takt steht"
         run: |
-          issue=$(gh issue list --state open \
-            --search "$TITLE in:title" \
-            --json number --jq '.[0].number // empty')
-          if [ -z "$issue" ]; then
+          issues=$(gh issue list --state open \
+            --search "[Watchdog] in:title" \
+            --json number --jq '.[].number')
+          if [ -z "$issues" ]; then
             echo "Kein offenes Alarm-Issue."
             exit 0
           fi
           detail=$(python -c 'import json; print(json.load(open("watchdog.json"))["detail"])')
-          gh issue close "$issue" --comment "Der externe Watchdog erreicht den Health-Endpunkt wieder und sieht den Takt als frisch: $detail"
+          for issue in $issues; do
+            gh issue close "$issue" --comment "Der externe Watchdog erreicht den Health-Endpunkt wieder und sieht den Takt als frisch: $detail"
+          done
 
       - name: Workflow bei Störung rot
         if: steps.check.outputs.rc != '0'

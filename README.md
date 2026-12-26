@@ -814,7 +814,8 @@ Windows-Client und der Task-Scheduler stehen; die manuelle Windows-Abnahme steht
    Ablauf und Abnahmekriterien stehen in
    [SOAK-ABNAHME.md](docs/spider/SOAK-ABNAHME.md). Der externe Watchdog ist in
    `.github/workflows/watchdog.yml` angelegt und prüft nach dem Push auf `main`
-   den Takt alle fünf Minuten.
+   den Takt alle fünf Minuten. Vorübergehende Abruffehler wiederholt er bis zu
+   dreimal mit 45 Sekunden Zeitlimit und trennt sie von einem stehenden Takt.
 5. **Selbstlernen**: Auswertung abgeschlossener Backtest-Trades aus Validierungen und Richter-Ergebnisse ist additiv umgesetzt (`orakel/company/learning.py`, Gewichte nur als Rangfolge unter bestandenen Kandidaten). Eine breitere Fehleranalyse je Trade bleibt offen; Richter und Risikogrenzen werden nicht verändert.
 
 ## Grundsätze im Code
@@ -836,24 +837,24 @@ Drift und wird mit Datei und Zeile gemeldet.
 
 | Kennzahl | Wert |
 |---|---|
-| Tests | **1.901 bestanden** |
-| Python-Zeilen | 110.313 |
-| Statements gesamt (`orakel/` + `scripts/`) | 35.058 |
-| Coverage gesamt (Linux) | **72,27 %** |
-| Coverage gesamt (Windows/lokal) | **72,32 %** |
+| Tests | **1.904 bestanden** |
+| Python-Zeilen | 110.465 |
+| Statements gesamt (`orakel/` + `scripts/`) | 35.085 |
+| Coverage gesamt (Linux) | **72,31 %** |
+| Coverage gesamt (Windows/lokal) | **72,36 %** |
 | Coverage der vier Kernmodule zusammen | **93,97 %** |
 | Versionierte Dateien (Mess-Commit) | 521 |
 | Python-Dateien | 275 |
 | Testdateien | 133 |
 | JavaScript-Dateien (`.js`) / ES-Module (`.mjs`) | 26 / 17 |
 
-Der Linux-Wert **72,27 %** stammt aus dem CI-Coverage-Lauf am 26.12.2026
+Der Linux-Wert **72,31 %** stammt aus dem CI-Coverage-Lauf am 26.12.2026
 (Ubuntu 24.04, Python 3.12.16) mit denselben Coverage-Optionen für `orakel/`
-und `scripts/` wie im Coverage-Job. Der Windows-Wert **72,32 %** und die
+und `scripts/` wie im Coverage-Job. Der Windows-Wert **72,36 %** und die
 übrigen Zahlen stammen aus der Windows-Messung der CI am 26.12.2026
-(Arbeitsstand `f9d9224`, ohne `daten/` und `artifacts/`). Die Testzahl zählt
+(Arbeitsstand `d513899`, ohne `daten/` und `artifacts/`). Die Testzahl zählt
 die dort bestandenen Tests; 18 Integrationstests werden ohne `daten/` und
-`artifacts/` übersprungen (1.919 gesammelt, 1.901 bestanden).
+`artifacts/` übersprungen (1.922 gesammelt, 1.904 bestanden).
 
 ## Qualitätstor
 
