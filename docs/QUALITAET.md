@@ -87,9 +87,10 @@ Coverage:
 
 - `Gitleaks` scannt die **vollständige Git-Historie** mit `fetch-depth: 0`.
   Die Ausgabe wird mit `--redact=100` vollständig maskiert; der Job erzeugt
-  keinen Report mit Rohwerten. Die fünf historischen Treffer sind synthetische
-  Test- und Doku-Platzhalter und stehen als Fingerprints in `.gitleaksignore`.
-  Neue Treffer lassen den Job scheitern.
+  keinen Report mit Rohwerten. Die sechs bekannten Treffer sind fünf
+  synthetische Test- und Doku-Platzhalter sowie ein falsch positiver
+  SHA-256-Eintrag im UTC-Laufmanifest; sie stehen als Fingerprints in
+  `.gitleaksignore`. Neue Treffer lassen den Job scheitern.
 - `Abhängigkeitsprüfung` prüft die exakt gepinnten Python-Abhängigkeiten über
   `requirements-dev.txt` (enthält `requirements.txt` per `-r`) mit
   `pip-audit==2.10.1` und die npm-Prüfwerkzeuge unter `scripts/` mit

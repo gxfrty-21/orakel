@@ -4,7 +4,10 @@ Geprüft werden das festgeschriebene Auswahlartefakt (44 Kandidaten, 24:20,
 34 Symbole), die Ableitung der Auswahl aus dem gebundenen Entwicklungsbericht,
 die Ablehnung manipulierter oder falsch gehashter Auswahl sowie die
 Verweigerung einer zweiten Holdout-Öffnung. Die Tests lesen keine
-Holdout-Preise und schreiben keine Datenbankzeilen.
+Holdout-Preise und schreiben keine Datenbankzeilen. Ohne lokale
+Paper-Testplan-Artefakte werden die betroffenen Tests mit Begruendung
+uebersprungen; im CI-Checkout fehlen diese absichtlich nicht versionierten
+Dateien.
 """
 
 from __future__ import annotations
@@ -34,7 +37,53 @@ def _sha_datei(pfad: Path) -> str:
     return hashlib.sha256(pfad.read_bytes()).hexdigest()
 
 
+def _verlange_artefakte(*rel_pfade: str) -> None:
+    fehlend = [rel for rel in rel_pfade if not (ROOT / rel).is_file()]
+    if fehlend:
+        pytest.skip("Lokale Paper-Testplan-Artefakte fehlen: " + ", ".join(fehlend))
+
+
+_OF_SIDECAR_NAMEN = (
+    "of-holdout-auswahl.sha256",
+    "of-holdout-rohdaten.sha256",
+    "of-holdout-ergebnisse.sha256",
+    "of-holdout-familienbestaetigung.sha256",
+    "of-holdout-oeffnung.sha256",
+)
+_OF_KONTEXT_ARTEFAKTE = (
+    oh.DEV_REL,
+    oh.MANIFEST_REL,
+    oh.PREREG_OF1_REL,
+    oh.PREREG_OF2_REL,
+    oh.CONFIG_REL,
+    oh.PROFIL_REL,
+    "orakel/kern/judge.py",
+    "orakel/kern/backtest.py",
+    "orakel/kern/strategies.py",
+    "daten/stufe1/prepared/h1-utc/umrechnungsmanifest-A.json",
+    "orakel.db",
+)
+
+
+def test_texte_bindungen_akzeptieren_lf_und_crlf(tmp_path: Path) -> None:
+    for rel, erwartet in (
+        (oh.CONFIG_REL, oh.CONFIG_SHA),
+        (
+            oh.PROFIL_REL,
+            "26230fd08ad2981cbf6881cf9ba8cee0496b1709a926ede65f106ac1b3656ae3",
+        ),
+        ("orakel/kern/judge.py", oh.RICHTER_SHA),
+        ("orakel/kern/backtest.py", oh.BACKTEST_SHA),
+    ):
+        ohne_cr = (ROOT / rel).read_bytes().replace(b"\r\n", b"\n")
+        for variante in (ohne_cr, ohne_cr.replace(b"\n", b"\r\n")):
+            probe = tmp_path / ("probe-" + Path(rel).name)
+            probe.write_bytes(variante)
+            assert oh._pruefe_datei_sha(probe, erwartet, rel)
+
+
 def test_auswahlartefakt_ist_festgeschrieben_und_hat_44() -> None:
+    _verlange_artefakte(oh.AUSWAHL_JSON_REL)
     pfad = ROOT / oh.AUSWAHL_JSON_REL
     sha = _sha_datei(pfad)
     assert sha == oh.AUSWAHL_SHA == (
@@ -56,6 +105,7 @@ def test_auswahlartefakt_ist_festgeschrieben_und_hat_44() -> None:
 
 
 def test_auswahlartefakt_lehnt_falsche_sha_und_manipulation_ab() -> None:
+    _verlange_artefakte(oh.AUSWAHL_JSON_REL)
     auswahl = _lies(oh.AUSWAHL_JSON_REL)
     sha = _sha_datei(ROOT / oh.AUSWAHL_JSON_REL)
 
@@ -81,6 +131,7 @@ def test_auswahlartefakt_lehnt_falsche_sha_und_manipulation_ab() -> None:
 
 
 def test_auswahl_ist_aus_gebundenem_entwicklungsbericht_ableitbar() -> None:
+    _verlange_artefakte(oh.AUSWAHL_JSON_REL, *_OF_KONTEXT_ARTEFAKTE)
     ctx = oh._lade_kontext(ROOT)
     erwartet = oh._erwartete_auswahl(ctx["dev"], ctx)
     auswahl = _lies(oh.AUSWAHL_JSON_REL)
@@ -101,6 +152,7 @@ def test_auswahl_ist_aus_gebundenem_entwicklungsbericht_ableitbar() -> None:
 
 
 def test_historische_of_bindung_trennt_artefakt_vom_live_code() -> None:
+    _verlange_artefakte(*_OF_KONTEXT_ARTEFAKTE)
     ctx = oh._lade_kontext(ROOT)
     info = ctx["strategien_code"]
     assert info["historisch"] == oh.STRATEGIEN_SHA
@@ -114,6 +166,7 @@ def test_historische_of_bindung_trennt_artefakt_vom_live_code() -> None:
 
 
 def test_zweite_holdout_oeffnung_wird_verweigert() -> None:
+    _verlange_artefakte(oh.AUSWAHL_JSON_REL, oh.OEFFNUNG_JSON_REL)
     # Vorhandene Öffnungsartefakte blockieren jeden weiteren Lauf vor jedem
     # Datenzugriff; es entsteht keine neue Protokollzeile und keine Validierung.
     with pytest.raises(oh.HoldoutFehler, match="Oeffnungsartefakt existiert bereits"):
@@ -124,6 +177,17 @@ def test_zweite_holdout_oeffnung_wird_verweigert() -> None:
 
 
 def test_oeffnungsbericht_ist_vollstaendig_und_konsistent() -> None:
+    _verlange_artefakte(
+        oh.OEFFNUNG_JSON_REL,
+        oh.OEFFNUNG_MD_REL,
+        oh.RAW_JSON_REL,
+        oh.ERGEBNISSE_JSON_REL,
+        oh.FAMILIE_JSON_REL,
+        oh.FAMILIE_MD_REL,
+        oh.AUSWAHL_JSON_REL,
+        oh.AUSWAHL_MD_REL,
+        *(f"artifacts/paper-testplan/{name}" for name in _OF_SIDECAR_NAMEN),
+    )
     oeffnung = _lies(oh.OEFFNUNG_JSON_REL)
     roh = _lies(oh.RAW_JSON_REL)
     ergebnisse = _lies(oh.ERGEBNISSE_JSON_REL)
@@ -217,13 +281,7 @@ def test_oeffnungsbericht_ist_vollstaendig_und_konsistent() -> None:
 
     # Sidecars muessen LF-Zeilenenden haben und mit sha256sum -c pruefbar sein.
     basis = ROOT / "artifacts/paper-testplan"
-    for name in (
-        "of-holdout-auswahl.sha256",
-        "of-holdout-rohdaten.sha256",
-        "of-holdout-ergebnisse.sha256",
-        "of-holdout-familienbestaetigung.sha256",
-        "of-holdout-oeffnung.sha256",
-    ):
+    for name in _OF_SIDECAR_NAMEN:
         roh_bytes = (basis / name).read_bytes()
         assert b"\r" not in roh_bytes
         zeilen = roh_bytes.decode("utf-8").splitlines()

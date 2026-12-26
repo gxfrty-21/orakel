@@ -121,6 +121,17 @@ PREREG_OF2_SHA = "f1125b51bc1c05bb0d6a520cdff66adb7dc6e2914a88babd74fc716bf26db3
 STRATEGIEN_SHA = "a7ae0911e5be73a070f94c23468a98ca87da776b80733bedb54c37175b081f5d"
 RICHTER_SHA = "e73541ea607d238af7a1e5aed5a486a78774f3c48e5b69b82e12844f289a44e3"
 BACKTEST_SHA = "f1147d03cda8a8fe57363a5d4c324671155acf48d7e8fb8daf758aa5839a6bcf"
+# Die historischen Bindungen enthalten die rohen Windows-CRLF-Hashes. Git
+# normalisiert die versionierten Textdateien im Linux-Checkout auf LF; die
+# zugehoerigen LF-Hashes stehen im Manifest als Codebasis-Hashes.
+TEXT_SHA_LF = {
+    CONFIG_SHA: "fd94383c6fddabc74034917e9544da55e0e1dc612e8bb12f12918e1dbec353cc",
+    "26230fd08ad2981cbf6881cf9ba8cee0496b1709a926ede65f106ac1b3656ae3": (
+        "591ffe5d117c2b32d049d239dc32991f539cef455093a63c854dadce3007f043"
+    ),
+    RICHTER_SHA: "8c1cc24e6e4db44279eae636d1c4b0652e496ebe165a5d401aefeb339d3a28a9",
+    BACKTEST_SHA: "263ee180c17f24cb34c37d5632ac48f754b08f273fbac1b6fb315f26c42c2949",
+}
 GATES_HASH_ERWARTET = "1442b559b5cab1e94e42a89fb5315d02bad8e67a9061344b211f5e14f38e7c13"
 ERWARTETE_AUSWAHL = 44
 ERWARTETE_AUSWAHL_JE_FAMILIE = {"OF-1": 24, "OF-2": 20}
@@ -153,6 +164,16 @@ def _utc_jetzt() -> str:
 
 def _sha256(pfad: Path) -> str:
     return hashlib.sha256(Path(pfad).read_bytes()).hexdigest()
+
+
+def _text_sha256_lf(pfad: Path) -> str:
+    """SHA-256 ueber UTF-8-Bytes mit LF-Zeilenenden (CRLF/CR normalisiert)."""
+    try:
+        roh = Path(pfad).read_bytes().decode("utf-8")
+    except (OSError, UnicodeDecodeError) as fehler:
+        raise HoldoutFehler(f"{pfad}: nicht als UTF-8 lesbar ({fehler})") from fehler
+    text = roh.replace("\r\n", "\n").replace("\r", "\n")
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
 def _lies_json(pfad: Path, bezeichnung: str) -> dict[str, Any]:
@@ -202,11 +223,15 @@ def _pruefe_datei_sha(pfad: Path, erwartet: str, bezeichnung: str) -> str:
     if not pfad.is_file():
         raise HoldoutFehler(f"{bezeichnung} fehlt: {pfad}")
     ist = _sha256(pfad)
-    if ist != erwartet:
-        raise HoldoutFehler(
-            f"{bezeichnung} hat SHA-256 {ist} statt gebunden {erwartet}"
-        )
-    return ist
+    if ist == erwartet:
+        return ist
+    if erwartet in TEXT_SHA_LF:
+        lf_ist = _text_sha256_lf(pfad)
+        if lf_ist == TEXT_SHA_LF[erwartet]:
+            return lf_ist
+    raise HoldoutFehler(
+        f"{bezeichnung} hat SHA-256 {ist} statt gebunden {erwartet}"
+    )
 
 
 def _db_zaehlung_ro(db_pfad: Path) -> dict[str, int]:
