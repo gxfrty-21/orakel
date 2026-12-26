@@ -1250,6 +1250,191 @@ def cmd_holdout(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_familie_bestaetigung(args: argparse.Namespace) -> int:
+    """Wertet die Familienbestätigung nach § 7 nur lesend aus."""
+    from .familienbestaetigung import bericht
+
+    try:
+        ergebnis = bericht(args.entwicklung, args.holdout)
+    except (OSError, ValueError) as fehler:
+        print(f"FEHLER Familienbestaetigung: {fehler}", file=sys.stderr)
+        return 2
+
+    if args.json:
+        print(json.dumps(ergebnis, ensure_ascii=True, indent=2))
+        return 0
+    _utf8_ausgabe()
+    z = ergebnis["zusammenfassung"]
+    print("Familienbestaetigung OF-1/OF-2 (§ 7) - nur lesend, diese Auswertung "
+          "oeffnet kein Holdout")
+    print(
+        f"Entwicklungsgewinner {z['entwicklungsgewinner']}: n={z['n']} geoeffnete, "
+        f"k={z['k']} bestandene; bestaetigte Familien {z['bestaetigt']} "
+        f"von {z['familien']}"
+    )
+    print(
+        f"{'Familie':<8} {'Gewinner':>8} {'n':>5} {'k':>5} {'Symbole':>7} "
+        f"{'Quote':>8} {'Wilson':>8} Status"
+    )
+    anzeige = {
+        "keine_holdout_zahlen": "keine Holdout-Zahlen",
+        "protokollverletzung": "Protokollverletzung",
+        "nicht_bestaetigt": "nicht bestaetigt",
+        "bestaetigt": "bestaetigt",
+    }
+    for familie in ergebnis["familien"]:
+        quote = familie["bestehensquote"]
+        wilson = familie["wilson_untergrenze"]
+        quote_text = "-" if quote is None else f"{quote * 100:.2f} %"
+        wilson_text = "-" if wilson is None else f"{wilson * 100:.2f} %"
+        print(
+            f"{familie['familie']:<8} {familie['entwicklungsgewinner']:>8} "
+            f"{familie['n']:>5} {familie['k']:>5} "
+            f"{familie['symbole_bestanden']:>7} {quote_text:>8} "
+            f"{wilson_text:>8} {anzeige[familie['status']]}"
+        )
+    for familie in ergebnis["familien"]:
+        for kandidat in familie["mehrfach_geoeffnete_kandidaten"]:
+            print(
+                f"WARNUNG {familie['familie']} {kandidat['symbol']} "
+                f"{kandidat['variante']}: {kandidat['holdout_oeffnungen']} "
+                "Holdout-Oeffnungen; nicht in n und k"
+            )
+    print(
+        "Hinweis: n = Entwicklungsgewinner mit genau einer Holdout-Oeffnung; "
+        "k = zusaetzlich Richter-Gates und 2x/4x/8x bestanden. Je Familie "
+        "muessen 10 verschiedene Symbole, k/n >= 5 % und die Wilson-Untergrenze "
+        ">= 2,5 % erfuellt sein. Diese Auswertung oeffnet kein Holdout und "
+        "aendert keine Datei."
+    )
+    return 0
+
+
+def cmd_holdout_ergebnisse(args: argparse.Namespace) -> int:
+    """Erzeugt den Holdout-Ergebnisbericht aus gelieferten JSON-Rohdaten."""
+    from .holdout_ergebnisse import bericht_aus_dateien, schreibe_bericht
+
+    try:
+        ergebnis = bericht_aus_dateien(args.entwicklung, args.roh)
+        if args.ausgabe:
+            schreibe_bericht(args.ausgabe, ergebnis)
+    except (OSError, ValueError) as fehler:
+        print(f"FEHLER Holdout-Ergebnisse: {fehler}", file=sys.stderr)
+        return 2
+
+    if args.json:
+        print(json.dumps(ergebnis, ensure_ascii=True, indent=2))
+        return 0
+    _utf8_ausgabe()
+    z = ergebnis["zusammenfassung"]
+    print("Holdout-Ergebnisse OF-1/OF-2 - Erzeuger, Holdout nicht geoeffnet")
+    print(
+        f"Kandidaten {z['kandidaten']}: genau eine Oeffnung "
+        f"{z['genau_eine_oeffnung']}, keine {z['keine_oeffnung']}, "
+        f"mehrfach {z['mehrfach_geoeffnet']}; "
+        f"Holdout-Oeffnungen {z['holdout_oeffnungen']}"
+    )
+    print(
+        f"Richter-Gates bestanden {z['richter_gates_bestanden']}, "
+        f"Kostenbedingung 2x/4x/8x {z['kosten_bedingung_2x_4x_8x_erfuellt']}, "
+        f"beides {z['beide_bedingungen_erfuellt']}"
+    )
+    if args.ausgabe:
+        print(f"Geschrieben: {args.ausgabe}")
+    else:
+        print(
+            "Hinweis: mit --ausgabe PFAD wird der Bericht gespeichert; "
+            "--json zeigt ihn auf stdout."
+        )
+    print(
+        "Hinweis: Dieser Erzeuger liest nur JSON-Berichte, oeffnet kein "
+        "Holdout und keine Datenbank und legt keine Order an."
+    )
+    return 0
+
+
+def cmd_stufe2_trockenlauf(args: argparse.Namespace) -> int:
+    """Prüft den Stufe-2-Holdout-Trockenlauf OF-1/OF-2 rein lesend."""
+    from . import stufe2_trockenlauf as stufe2
+    from .experimente import gates_aus_config, gates_hash
+
+    cfg = _cfg(args.config)
+    manifest_pfad = (
+        Path(args.manifest)
+        if args.manifest
+        else Path(__file__).resolve().parents[1]
+        / "artifacts" / "paper-testplan" / "a-fenster-2024-2026-manifest.json"
+    )
+    db_pfad = Path(args.db) if args.db else Path(cfg.db_pfad)
+    try:
+        ergebnis = stufe2.trockenlauf(
+            args.entwicklung,
+            manifest_pfad=manifest_pfad,
+            db_pfad=db_pfad,
+            erwartete_entwicklung_sha256=stufe2.ENTWICKLUNGSBERICHT_SHA,
+            erwartete_manifest_sha256=stufe2.A_FENSTER_MANIFEST_SHA,
+            erwartete_gewinner=stufe2.ERWARTETE_ENTWICKLUNGSGEWINNER,
+            erwartete_gewinner_je_familie=(
+                stufe2.ERWARTETE_GEWINNER_JE_FAMILIE
+            ),
+            gates_hash_erwartet=gates_hash(gates_aus_config(cfg)),
+        )
+    except (OSError, ValueError) as fehler:
+        print(f"FEHLER Stufe-2-Trockenlauf: {fehler}", file=sys.stderr)
+        return 2
+
+    if args.json:
+        print(json.dumps(ergebnis, ensure_ascii=True, indent=2))
+        return 0
+    _utf8_ausgabe()
+    z = ergebnis["zusammenfassung"]
+    je = z["je_familie"]
+    print(
+        "Stufe-2-Trockenlauf OF-1/OF-2 - nur lesend, Holdout nicht "
+        "geoeffnet, Datenbank nicht geaendert"
+    )
+    print(f"Status: {ergebnis['status']}")
+    print(
+        f"Entwicklungsgewinner {z['entwicklungsgewinner']} "
+        f"(OF-1: {je['OF-1']['entwicklungsgewinner']}, "
+        f"OF-2: {je['OF-2']['entwicklungsgewinner']}); "
+        f"Registrierungen ok {z['registrierungen_ok']}; "
+        f"Budget {z['budget_je_kandidat']} je Kandidat; "
+        f"Holdout-Oeffnungen {z['holdout_oeffnungen']}"
+    )
+    a = ergebnis["pruefungen"]["a_fenster"]
+    print(
+        "A-Fenster: Manifest "
+        f"{ergebnis['bindung']['a_fenster_manifest']['sha256']} gebunden; "
+        f"{a['a_fenster_von_utc']} bis {a['a_fenster_bis_utc']}, "
+        f"versiegelt; Universum {a['universum_symbole']} Symbole; "
+        f"{a['gewinner_im_universum']} Gewinner gebunden"
+    )
+    print(
+        f"Erwartete Kandidaten ({ergebnis['plan']['kandidaten']}), "
+        "je genau eine Holdout-Oeffnung im A-Fenster:"
+    )
+    print(
+        f"{'Symbol':<8} {'Familie':<7} {'Variante':<10} "
+        f"{'Reg-ID':>6} {'Budget':>6} {'Oeffn.':>6} Parameter"
+    )
+    for k in ergebnis["kandidaten"]:
+        parameter = ", ".join(
+            f"{key}={value}" for key, value in sorted(k["parameter"].items())
+        )
+        print(
+            f"{k['symbol']:<8} {k['familie']:<7} {k['variante']:<10} "
+            f"{k['registrierung_id']:>6} {k['holdout_budget']:>6} "
+            f"{k['erwartete_oeffnungen']:>6} {parameter}"
+        )
+    print(
+        "Hinweis: Dieser Trockenlauf oeffnet kein Holdout, liest keine Kerzen "
+        "und schreibt keine Datei oder Datenbankzeile. Die Datenbank wurde "
+        "nur mit mode=ro gelesen."
+    )
+    return 0
+
+
 def cmd_schattenbuch(args: argparse.Namespace) -> int:
     """Wertet eingefrorene Schattenkandidaten vorwärts aus."""
     from .schattenbuch import bewerte_alle, bericht
@@ -1799,6 +1984,68 @@ def baue_parser() -> argparse.ArgumentParser:
     fa.add_argument("--json", action="store_true",
                     help="vollständige Ausgabe als JSON")
     fa.set_defaults(func=cmd_familie)
+
+    fb = sub.add_parser(
+        "familie-bestaetigung",
+        help="Familienbestaetigung OF-1/OF-2 nach § 7 read-only auswerten",
+    )
+    fb.add_argument(
+        "--entwicklung", required=True, metavar="PFAD",
+        help="Entwicklungsbericht als JSON (of-entwicklung-walk-forward.json)",
+    )
+    fb.add_argument(
+        "--holdout", default=None, metavar="PFAD",
+        help="Holdout-Ergebnisbericht als JSON; ohne Angabe n=0 (kein Holdout-Zugriff)",
+    )
+    fb.add_argument("--json", action="store_true",
+                    help="vollständige Ausgabe als JSON")
+    fb.set_defaults(func=cmd_familie_bestaetigung)
+
+    hb = sub.add_parser(
+        "holdout-ergebnisse",
+        help="Holdout-Ergebnisbericht OF-1/OF-2 aus JSON-Rohdaten erzeugen",
+    )
+    hb.add_argument(
+        "--entwicklung", required=True, metavar="PFAD",
+        help="Entwicklungsbericht als JSON (of-entwicklung-walk-forward.json)",
+    )
+    hb.add_argument(
+        "--roh", required=True, metavar="PFAD",
+        help="Rohdatenbericht der Holdout-Auswertung als JSON",
+    )
+    hb.add_argument(
+        "--ausgabe", default=None, metavar="PFAD",
+        help="Zielpfad für den Holdout-Ergebnisbericht als JSON",
+    )
+    hb.add_argument("--json", action="store_true",
+                    help="Bericht als JSON auf stdout ausgeben")
+    hb.set_defaults(func=cmd_holdout_ergebnisse)
+
+    st2 = sub.add_parser(
+        "stufe2-trockenlauf",
+        help="Stufe-2-Holdout-Trockenlauf OF-1/OF-2 nur lesend pruefen",
+    )
+    st2.add_argument(
+        "--entwicklung", required=True, metavar="PFAD",
+        help="Entwicklungsbericht als JSON (of-entwicklung-walk-forward.json)",
+    )
+    st2.add_argument(
+        "--manifest", default=None, metavar="PFAD",
+        help=(
+            "A-Fenster-Manifest als JSON (Standard: "
+            "artifacts/paper-testplan/a-fenster-2024-2026-manifest.json)"
+        ),
+    )
+    st2.add_argument(
+        "--db", default=None,
+        help=(
+            "Datenbank (Standard: config.toml/ORAKEL_DB_PFAD; wird nur mit "
+            "mode=ro gelesen)"
+        ),
+    )
+    st2.add_argument("--json", action="store_true",
+                     help="vollständige Ausgabe als JSON")
+    st2.set_defaults(func=cmd_stufe2_trockenlauf)
 
     ho = sub.add_parser(
         "holdout",
