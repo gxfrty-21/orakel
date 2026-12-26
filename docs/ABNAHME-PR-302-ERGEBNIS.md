@@ -2,7 +2,7 @@
 
 **Gegenstand:** Windows-Transportclient, Intraday-Wächter und Task-Scheduler aus PR #441 auf dem Abnahmerechner HPGIANLUCA. Grundlage ist der [Ablaufplan](ABNAHME-PR-302.md).
 
-**Gesamtergebnis:** **nicht vollständig bestanden, Abnahme offen.** Die lokal ausführbaren Fälle sind bestanden, einschliesslich der ergänzenden Netzwerk-/Retry-Fälle N1–N14 und 6.4 im Intraday-Modus und der Tagesblock-Varianten N1–N14, 6.4, F2 und des Tagesblock-Teils von S4 im Fenster nach Servermitternacht am 22.12.2026 23:03–23:04 lokal; I5 ist dort verbindlich als „nicht eingetreten“ dokumentiert. Offen bleiben die reale Abnahme-Serverstrecke (A1/A2/A3 und Server-Ledger zu I1–I3), I4 und die W6-Variante ausserhalb der Sitzung sowie der Schlaf-/Aufwachtest S7. PR #441 wurde nicht gemergt.
+**Gesamtergebnis:** **nicht vollständig bestanden, Abnahme offen.** Die lokal ausführbaren Fälle sind bestanden, einschliesslich der ergänzenden Netzwerk-/Retry-Fälle N1–N14 und 6.4 im Intraday-Modus, der Tagesblock-Varianten N1–N14, 6.4, F2 und des Tagesblock-Teils von S4 im Fenster nach Servermitternacht am 22.12.2026 23:03–23:04 lokal sowie I4 und W6 (einschliesslich der Variante ohne MT5) im sitzungsfreien Fenster am 25.12.2026; I5 ist dort verbindlich als „nicht eingetreten“ dokumentiert. Offen bleiben die reale Abnahme-Serverstrecke (A1/A2/A3 und Server-Ledger zu I1–I3) sowie der Schlaf-/Aufwachtest S7. PR #441 wurde nicht gemergt.
 
 ## Umgebung und Sicherheitsgrenzen
 
@@ -40,14 +40,14 @@ Zeiten sind lokale Zeit (CET), sofern nicht anders angegeben. Serverzeit ist ein
 | I1 | 09:11:47 | 0 | `erfolg`, `grund=null`, `details.modus=intraday`, `details.codes=[0,0]`; 2 Records `erfolgreich`, HTTP 200, `server_code=importiert`, `versuche=1`, `staged_path=intraday/...` | 2 | Je Symbol ein Request: EURUSD `bb62baf8b3df8075d9b517e93bd4cfb348a519404e7c424b5858b9d5b6c0b04a`, US500 `d3f409b1519026ba2c268b8746758cdfcdc59926dec3eab1dd526fa3788e9866`; letzte enthaltene abgeschlossene Kerze 09:45 Serverzeit |
 | I2 | 09:11:49 | 0 | `erfolg`, Record unverändert, Log `intraday_unveraendert` | 0 | Beide SHA-256 unverändert; kein neuer Upload, Datei unter `intraday/` unverändert |
 | I3 | 09:15:04 | 0 | `erfolg`, `details.codes=[0,0]`, 2 neue Records `erfolgreich`, HTTP 200, `importiert`, `versuche=1` | 2 | Neue SHA-256 nach Schluss der 10:00-Kerze: EURUSD `0a7f91bc79e1e91c41c95d4cdab90230a0f32363b20fc83241372a8126a49327`, US500 `8e74bcf5d366d5af03aab2523b1ddce489a52510fdd1e1970f8e02713cba84c1`; Datei-SHAs stimmen; Log `intraday_upload_erfolg`; `sent/` leer |
-| I4 | — | — | nicht durchgeführt | — | Aktive Handelssitzung; der Fall verlangt eine Zeit ausserhalb der Sitzung bzw. ohne frische Kerzen. Offen |
+| I4 | 25.12.2026 10:16 | 0 | `erfolg`, `grund=null`, `details.modus=intraday`, `details.codes=[0,0]`; EURUSD `daten_veraltet`, US500 `keine_kerzen` | 0 | Evidenz `Fenster-20261225-20261225-101627-312201`; `status_intraday.json` neu geschrieben; `uploads`/`intraday` und Dateien unter `intraday/`, `staging/`, `sent/` unverändert; bestanden |
 | I5 | 22.12.2026 23:04 | — | `nicht eingetreten` | — | S4-Tagesblock bucht `handelstag=2026-12-22`; I5-Vorprüfung ergibt Intraday-Server-Handelstag `2026-12-23` für EURUSD und US500; kein same-day-Lauf, keine separate Variante. Isolierte, synthetische `I5-Fixture` bestand (Exit 0, `details.modus=intraday`, `codes=[0,0]`, 0 Requests, 2 Skip-Ereignisse) |
 | W1 | 09:12:56 | 0 | Fixture frischer Erfolg; 0→0 Alarme | 0 | Kein neuer Alarm, Laufzeit 0,33 s |
 | W2 | 09:13:17 | 0 | Statusdatei fehlt; 0→1 Alarm | 0 | `intraday_lauf_ausgeblieben`, Text nennt `status_intraday.json` und `15 Minuten`; Laufzeit 20,36 s |
 | W3 | 09:13:37 | 0 | Fixture 30 Minuten alt; 1→2 Alarme | 0 | `intraday_lauf_ausgeblieben`, Text nennt Alter über 20 Minuten; Laufzeit 20,59 s |
 | W4 | 09:13:38 | 0 | Frischer Fehlerstatus; 2→3 Alarme | 0 | `intraday_kein_erfolg`, Text `Status transient, Grund netzwerk`; Laufzeit 0,36 s |
 | W5 | 09:13:38 | 0 | Statusdatei fehlt, Log `intraday_lauf_bereits_aktiv`; 3→3 Alarme | 0 | Kein neuer Alarm, keine Wartezeit, Laufzeit 0,31 s |
-| W6 | 09:13:39 | 0 | ohne MT5 (falscher `terminal_pfad`), Datei fehlt; 0→0 Alarme | 0 | Warnung `WARNUNG Intraday-Wächter: ...` auf stderr, Exit 0, kein Alarm; Variante **ausserhalb der Sitzung** nicht durchgeführt und offen |
+| W6 | 09:13:39 und 25.12.2026 10:16 | 0 | 22.12.: ohne MT5 (falscher `terminal_pfad`), Datei fehlt, 0→0 Alarme; 25.12.: ausserhalb der Sitzung in `state-watchdog-w6` und erneut ohne MT5, jeweils 0→0 Alarme | 0 | 25.12.: beide Varianten bestanden; Warnung `WARNUNG Intraday-Wächter: ...` nur bei falschem `terminal_pfad`; Evidenz `Fenster-20261225-20261225-101627-312201` |
 | W7 | 09:13:39 | 0 | Runner-Alarm bei Exit-Code 2; 3→4 Alarme | 0 | `task_fehler`, Text nennt `Orakel Transport Intraday`, `Exit-Code 2`, `Status: transient`, `Grund: netzwerk` |
 | N15 | 09:16:44 | 3 | `status_intraday.json` `blockiert`, `grund=null`, `details.codes=[3]`, `details.modus=intraday`; Record `blockiert`, `grund=bootstrap`, `versuche=1` | 1 | Stub `bootstrap`, HTTP 409; `uploads` leer |
 | N16 | 09:16:46 | 3 | `status_intraday.json` `blockiert`, `grund=null`, `details.codes=[3]`, `details.modus=intraday`; Record `blockiert`, `grund=daten_veraltet`, `versuche=1` | 1 | Stub `veraltet`, HTTP 409; `uploads` leer |
@@ -147,7 +147,7 @@ Die Request-ID `15dad3079e3b4d9a8913cb9a5105ef9c` ist in allen sechs Stub-Anfrag
 
 **Harness und Einordnung:** Das lokale Harness `%LOCALAPPDATA%\Orakel\Abnahme\abnahme_tagesblock.py` prüft vor dem Lauf Konfigurationen (nur `127.0.0.1`), Ports, Benutzer-Token, fehlende Abnahmetasks und die MT5-Frische für EURUSD und US500 und bricht bei stale Daten mit Exit 2 ohne Änderungen ab. Am 22.12.2026 um 23:02 lokal lieferte `--vorpruefung` Exit 0; der volle Lauf um 23:03–23:04 lokal endete mit Exit 0. Die frühere Sperre wegen der 4-h-Frischegrenze (letzte Kerze 21.12.2026 23:45 Serverzeit) ist für die Tagesblock-Fälle damit aufgelöst. I5 prüft zuerst die dokumentierte Vorbedingung: Nach Servermitternacht gehört der S4-Tagesblock zum Vortag, während der Intraday-Tag der neue Tag ist; dann gilt I5 laut Ablaufplan verbindlich als `nicht_eingetreten` (keine separate same-day-Variante). Für den Skip-Zweig lief ergänzend die isolierte, synthetische `I5-Fixture`; sie ist keine zusätzliche Pflichtabnahme und kein Ersatz für einen echten Tagesblock-Lauf.
 
-**Weitere offene Fälle:** I4 und die W6-Variante ausserhalb der Sitzung brauchen ein sitzungsfreies Zeitfenster ohne frische Ticks. S7 (Schlaf/Aufwachen) braucht ein Wartungsfenster, Administratorrechte für die vollständige `powercfg`-Prüfung und eine funktionierende Hardware-Weckquelle; der Test wurde nicht durchgeführt und ist nicht bestanden.
+**Weitere offene Fälle (Stand 22.12.2026):** I4 und die W6-Variante ausserhalb der Sitzung brauchten ein sitzungsfreies Zeitfenster ohne frische Ticks; beide wurden am 25.12.2026 bestanden (siehe Abschnitt „I4/W6-Abnahme am 25.12.2026: bestanden“). S7 (Schlaf/Aufwachen) braucht weiterhin ein Wartungsfenster, Administratorrechte für die vollständige `powercfg`-Prüfung und eine funktionierende Hardware-Weckquelle; der Test wurde nicht durchgeführt und ist nicht bestanden.
 
 ## Nachweise
 
@@ -156,8 +156,9 @@ Die Rohnachweise liegen lokal unter `%LOCALAPPDATA%\Orakel\Abnahme\evidenz` (je 
 ## Was für den Abschluss benötigt wird
 
 1. Eine ausdrücklich freigegebene Abnahme-Serverinstanz mit Abnahme-Token/Key-ID, aktiviertem Transport und gesetztem Bootstrap-Marker für die reale Strecke A1/A2/A3 sowie die Server-Ledger-Prüfung zu I1/I2/I3. A1/A2 brauchen ein Mitternachtsfenster mit frischem Tagesblock; A3 und I1–I3 brauchen eine aktive Handelssitzung.
-2. Ein sitzungsfreies Zeitfenster für I4 und die W6-Variante ausserhalb der Sitzung.
-3. Ein Wartungsfenster mit Administratorrechten und funktionierender Hardware-Weckquelle für S7. Nach der S7-Klärung ist Ruhezustand (S4) im Netzbetrieb die empfohlene Schlafphase; falls S4 auf der Hardware nicht weckt, muss Gianluca entscheiden, ob S0-Leerlauf im Netzbetrieb als Ausweichvariante genügt.
+2. Ein Wartungsfenster mit Administratorrechten und funktionierender Hardware-Weckquelle für S7. Nach der S7-Klärung ist Ruhezustand (S4) im Netzbetrieb die empfohlene Schlafphase; falls S4 auf der Hardware nicht weckt, muss Gianluca entscheiden, ob S0-Leerlauf im Netzbetrieb als Ausweichvariante genügt.
+
+I4 und W6 (einschliesslich der Variante ohne MT5) sind am 25.12.2026 bestanden; siehe Abschnitt „I4/W6-Abnahme am 25.12.2026: bestanden“.
 
 ## Abnahme-Fahrplan für die offenen Fälle
 
@@ -168,7 +169,7 @@ Voraussetzung für die Serverfälle: eine ausdrücklich freigegebene Abnahme-Ser
 | **Erledigt am 22.12.2026 23:03–23:04 lokal:** Nach Servermitternacht 00:00–03:45 Serverzeit (23:00–02:45 lokale CET; Server Europe/Athens UTC+2) | Tagesblock-Varianten N1–N14 und 6.4, F2 und Tagesblock-Teil S4 (Loopback-Stub); I5 dokumentiert | Vorprüfung Exit 0 um 23:02 lokal; voller Harness-Lauf Exit 0; alle Fälle bestanden, I5 `nicht_eingetreten`; Nachweise unter `evidenz\Tagesblock-20261222-230319`. Ablauf: zuerst `.venv\Scripts\python.exe %LOCALAPPDATA%\Orakel\Abnahme\abnahme_tagesblock.py --vorpruefung` aufrufen; nur bei Exit 0 weiter; danach der volle Harness-Lauf. I5 ist kein eigener Lauf: „nicht eingetreten“ mit Handelstag aus `S4/ergebnis.json` und Intraday-Handelstag aus der I5-Vorprüfung belegen. |
 | **Nach Servermitternacht** (gleiches Fenster, freigegebener Abnahme-Server) | A1 und A2 auf dem Abnahme-Server | Frischen Tagesblock voraussetzen. A1: genau eine Server-Ledger-Buchung mit passendem Symbol, Zeitrahmen und `bis`; Datei-SHA-256 prüfen. A2 direkt danach: Exit 0, kein neuer Upload und keine zweite Ledger-Zeile, Log `tag_bereits_erfolgreich`. Nachweise: `status.json`, State-Record, CSV-SHA-256, Ledger-Abfrage vor/nach A2, Token-Scan ohne Treffer. |
 | **Laufende Handelssitzung** mit frischen M15-Kerzen für EURUSD und US500 (z. B. Vormittag bis Abend lokal) | A3 und I1–I3 auf dem Abnahme-Server; Server-Ledger-Nachweise | Vorher frische Kerzen und Ticks prüfen. A3 nur, wenn der Server den kontrollierten Fehlerzustand anbietet. Nachweise: `status.json`/`status_intraday.json`, State-Records, CSV-SHA-256, Server-Ledger-Abfrage mit genau einer Buchung bzw. unverändertem Ledger bei Wiederholung, Token-Scan ohne Treffer. |
-| **Sitzungsfreies Fenster:** Wochenende oder nach Handelsschluss; letzte M15 älter als 4 h und kein Tick jünger als 5 min | I4 und W6 ausserhalb der Sitzung | Mit den isolierten Zuständen `state-intraday` und `state-watchdog-w6` laufen lassen; die alte Evidenz in `state-watchdog` bleibt unangetastet. Nachweise: Log `intraday_uebersprungen` mit Grund, neu geschriebener Status, keine HTTP-Anfrage, W6 ohne neuen Alarm, Zeitstempel und Sitzungszustand dokumentieren. |
+| **Erledigt am 25.12.2026 10:16 lokal:** Sitzungsfreies Fenster; letzte M15 älter als 4 h und kein Tick jünger als 5 min | I4 und W6 einschliesslich der Variante ohne MT5 | Bestanden mit Exit 0; Nachweise unter `evidenz\Fenster-20261225-20261225-101627-312201`: Logs `intraday_uebersprungen` (EURUSD `daten_veraltet`, US500 `keine_kerzen`), neu geschriebener Status, keine HTTP-Anfrage, W6 in `state-watchdog-w6` 0→0 Alarme, Variante mit falschem `terminal_pfad` mit erwarteter Warnung und 0→0 Alarmen; `state-watchdog` blieb unangetastet. |
 | **Wartungsfenster mit Administratorrechten:** Phase A ausserhalb der Handelssitzung möglich (z. B. Wochenende); Phase B in aktiver Handelssitzung mit frischem MT5-Tick und mindestens 30 Minuten Schlaf | S7 Schlaf/Aufwachen: Phase A Tagesblock/Tagesblock-Wächter weckt, Phase B Intraday-Task/-Wächter wecken nicht | Ablauf nach Abschnitt 5.7 in [ABNAHME-PR-302.md](ABNAHME-PR-302.md). Vorab `powercfg /devicequery wake_armed`, `powercfg /waketimers` und `powercfg /query SCHEME_CURRENT SUB_SLEEP RTCWAKE` prüfen; Schlafphase nach Abschnitt „S7-Klärung“ (primär Ruhezustand S4 im Netzbetrieb, S0-Leerlauf nur als Ausweichvariante); S3 ist nicht verfügbar. Phase A: Tagesblock in 10–15 Minuten planen, Rechner schlafen, Aufwachen und Task-Lauf prüfen. Phase B: Intraday-Trigger in 10–15 Minuten planen, mindestens 30 Minuten schlafen; kein Lauf, kein Wecktimer und keine Statusänderung durch Intraday-Task/-Wächter; nach manuellem Aufwachen darf der Intraday-Task einmal nachholen, der Wächter nicht. Nachweise: `powercfg`-Ausgaben, `Get-ScheduledTaskInfo`, Task-Verlauf, Systemereignisprotokoll, `powercfg /lastwake`, Statuszeitstempel; Einstellungen und Tasks danach zurückstellen. Kann die Hardware nicht wecken, bleibt S7 offen. |
 | **Abschluss** | Merge-Freigabe | Ergebnisse in diesem Bericht mit Datum, Exit-Codes und Evidenzpfaden nachtragen und auf dem PR-Branch committen. Danach CI vollständig grün abwarten, besonders `Windows-Messung`, und Review einholen. |
 
@@ -221,6 +222,11 @@ Quellen (Microsoft Learn): [System power states](https://learn.microsoft.com/en-
 Weitere vorbereitete Dateien unter `%LOCALAPPDATA%\Orakel\Abnahme`: `VORBEREITUNG-OFFEN.md`, `FENSTER-20261225.md`, `S7-KLAERUNG.md`, `transport-watchdog-w6.toml` und `abnahme_fenster_20261225.py`. Die Server-Vorlagen und das Fenster-Skript wurden auf Abwesenheit des Tokenwerts geprüft (Token-Scan 0 Treffer). A1/A2/A3, die Server-Ledger-Nachweise zu I1–I3, I4, W6 und S7 bleiben offen; PR #441 bleibt ungemergt.
 
 ## Vorbereitungsstand S7 Phase B und I4/W6 (Stand 24.12.2026)
+
+**Hinweis (Stand 24.12.2026 abends):** Die S7-Zeitangaben und der S7-Ablauf in
+diesem Abschnitt sind überholt; der Versuch vom 24.12.2026 wurde abgebrochen,
+neuer Termin ist Montag 28.12.2026 18:30. Maßgeblich ist der Abschnitt „Stand
+24.12.2026 abends“ am Ende dieses Berichts.
 
 Dieser Abschnitt ergänzt den Vorbereitungsstand vom 23.12.2026. Am 24.12.2026
 lokal geprüft (S7-Prüfstand: 13:34–13:35 lokal); die Abnahme bleibt offen. Es
@@ -350,3 +356,150 @@ Sitzung (`sitzung_frei=false`). `--vorpruefung` und `--sitzungsprobe` schreiben
 keine Evidenz; Evidenz erzeugt nur `--lauf` (`vorpruefung.json`,
 `ergebnis.json` und Zustands-/Logkopien). Nach erfolgreichem Lauf diese
 Evidenz sichern und den Abschluss in diesem Bericht nachtragen.
+
+## Stand 24.12.2026 abends: S7 auf 28.12. verschoben, I4/W6-Fenster frei
+
+Dieser Abschnitt ergänzt den Bericht. Die Abschnitte zu S7 und I1/I4/W6 oben
+beschreiben den früheren Stand vom 24.12.2026; die S7-Zeitangaben dort sind
+überholt. Es wurden keine Abnahmefälle neu gestartet und keine Evidenz
+überschrieben.
+
+### S7 Phase B auf Montag 28.12.2026 verschoben
+
+Der für 24.12.2026 18:20 geplante S7-Lauf startete um 17:55:01 mit Prepare,
+registrierte um 18:20:45 die vier Abnahmetasks und brach um 18:21:26 ab: Die
+Evidenzvorprüfung nach Apply wertete den Exit-0-Lauf wegen eines leeren
+Status fälschlich als Fehler („Evidenz Exit 0, Status leer, Aufgaben 6“). Die
+vier Abnahmetasks wurden um 18:21:19 automatisch wieder entfernt; ein
+Schlaf-/Aufwachtest lief nicht und es entstand keine S7-Evidenz. Die Automatik
+wurde nachgebessert: Das Warten auf
+das Freebuff-Ende prüft Freebuff-Prozesse und `powercfg /requests` (weich ab
+19:00, hart ab 19:25), der Evidenz-Parser erkennt den Sammelstatus auch ohne
+Doppelpunkt, die Postcheck-Marker sind gehärtet, und der SelfTest prüft die
+Kalenderlage. Der SelfTest am 24.12.2026 um 19:53 lokal war grün
+(`Today=2026-12-28`, `RunDir=S7-S0-Auto-20261228`, Trockenlauf Exit 0,
+0 Abnahmetasks, 2 produktive Fingerprints unverändert).
+
+Neuer Termin: **Montag 28.12.2026, 18:30 lokal** (Weihnachten hat keine
+frischen MT5-Ticks; die Historie vom 25.12.2025 enthält 0 M15-Kerzen).
+Zeitplan: Start 18:30, Freebuff bis 19:00, weiche Wartezeit bis 19:25,
+Registrierung 19:30, Wecken 20:10–20:20, Notfall-Aufräumen bis 21:25. Die
+Hilfsaufgaben sind für 28.12.2026 registriert: `Orakel S7 S0 Ablauf` 18:30,
+`Orakel S7 S0 Nachkontrolle` 20:10 (PT2M/PT30M) und
+`Orakel S7 S0 Aufraeumen` 20:55 (PT5M/PT30M); alle `Ready`,
+`WakeToRun=False`, `StartWhenAvailable=True`, RunLevel Highest. Die alten
+Hilfsaufgaben für den 25.12. sind entfernt; es gibt keinen 10:00-Trigger.
+Für den Lauf gilt der registrierte Ablauf mit S0-Schlaf („Energie sparen“);
+die frühere S4-Empfehlung ist mit der Entscheidung vom 24.12.2026 erledigt.
+Offen bleibt, ob der Lauf am 28.12.2026 durchgeht (frische Ticks,
+Freebuff-Ende, Adminrechte vor Ort). Details: `S7-AUTO-20261228.md` und
+`S7-AUTO-HEUTE.html` unter `%LOCALAPPDATA%\Orakel\Abnahme`.
+
+### I4/W6: Fenster 25.–27.12.2026 frei, noch nicht gelaufen
+
+Am 24.12.2026 lokal geprüft: `--check-config` ist für
+`transport-intraday.toml` und `transport-watchdog-w6.toml` gültig (Loopback
+`127.0.0.1:18080`, Zustände `state-intraday` und `state-watchdog-w6`);
+`ORAKEL_TRANSPORT_TOKEN` ist in der Umgebung gesetzt (Wert nicht ausgegeben);
+kein Orakel-Task hat einen 10:00-Trigger. Der Lauf wurde nicht gestartet:
+`--vorpruefung` und `--lauf` starten nur im Datumsfenster 25.–27.12.2026 und
+bei `sitzung_frei=true`. Der Vorschlag bleibt **Freitag 25.12.2026, 10:00
+lokal**; ohne Startfreigabe oder wenn die Sitzungsprobe scheitert, ist am
+26. oder 27.12. auszuweichen.
+
+### Serverstrecke A1/A2/A3 und I1–I3 weiter offen
+
+Die drei TOML-Vorlagen für die isolierte Abnahme-Serverinstanz sind
+unverändert vorbereitet (`transport-server.vorlage.toml`,
+`transport-server-a3.vorlage.toml`, `transport-intraday-server.vorlage.toml`)
+und enthalten absichtlich Platzhalter. Es gibt weiterhin keine Serverinstanz,
+keine URL, keine Key-ID, keinen Server-Ledger und keinen kontrollierten
+Fehlerzustand für A3. Die Vorbereitung steht in
+`%LOCALAPPDATA%\Orakel\Abnahme\VORBEREITUNG-OFFEN.md`.
+
+### PR-Status
+
+PR #441 (`werkzeug/transport-intraday-waechter`) ist am 24.12.2026 offen,
+nicht gemergt, HEAD `53a435fc6cfc2224c55e4cbcc9e3d0c8edc2cc78`; alle 38
+GitHub-Checks auf diesem Stand sind grün (`mergeStateStatus=CLEAN`). Die
+Video-Auswertungen bleiben unverändert und uncommittet.
+
+## I4/W6-Abnahme am 25.12.2026: bestanden
+
+**Durchführung:** Freitag 25.12.2026 im freigegebenen Fenster 25.–27.12.2026,
+lokal 10:13–10:17 (CET), Serverzeit 11:13–11:17 (Europe/Athens). Die
+read-only-Vorprüfung wurde um 10:13:05 und nach Ergänzung der W6-Variante ohne
+MT5 um 10:16:21 lokal ausgeführt; beide Läufe endeten mit Exit 0,
+`bestanden=true` und `sitzung_frei=true`. Der Lauf startete um 10:16:26 lokal
+und endete mit Exit 0 und `bestanden=true`.
+
+**Vorprüfung (`--vorpruefung`, read-only):**
+
+- Zeit: `lokal=2026-12-25T10:16:21.230903+01:00`,
+  `zeit_utc=2026-12-25T09:16:21.230903+00:00`,
+  `serverzeit=2026-12-25T11:16:21.582916+02:00`.
+- Konfigurationen: `transport-intraday.toml` → `state-intraday`,
+  `transport-watchdog-w6.toml` → `state-watchdog-w6`,
+  `transport-watchdog-ohne-mt5.toml` → `state-watchdog-w6`; alle Loopback
+  `http://127.0.0.1:18080/api/daten/import`, `ORAKEL_TRANSPORT_TOKEN` gesetzt,
+  Port 18080 frei, `config_hash` jeweils
+  `e8a8ac2b85068360880684d94b1422c5a9497fdc35995ea95edf86014cd7087d`. Der
+  falsche `terminal_pfad` `C:/nicht/vorhanden/terminal64.exe` existiert nicht.
+- EURUSD: Server-Handelstag 2026-12-25, 1 M15-Kerze (abgeschlossen), letzte
+  Kerze `2026-12-25T00:00:00` Serverzeit, Alter 11,273 h (Grenze 4 h) →
+  `i4_grund=daten_veraltet`; letzter Tick `2026-12-24T22:05:02+00:00`,
+  Tickalter 671,326 min, `tick_frisch=false`.
+- US500: 0 M15-Kerzen, `letzte_kerze=null`, `i4_grund=keine_kerzen`; letzter
+  Tick `2026-12-24T18:14:44+00:00`, Tickalter 901,626 min,
+  `tick_frisch=false`.
+- `sitzung_frei=true`, `fehler=[]`, `bestanden=true`.
+
+Die erste Vorprüfung um 10:13:05 lokal (Exit 0, `sitzung_frei=true`) ist nicht
+separat als Datei gespeichert; die Evidenz enthält die wiederholte Vorprüfung
+um 10:16:21 (`vorpruefung.json`), die dieselben Werte lieferte.
+
+**Evidenzstand vor dem Lauf:** Unter `%LOCALAPPDATA%\Orakel\Abnahme\evidenz`
+lagen 744 Dateien (2,4 MB); der letzte alte Ordner war
+`S7-Vorpruefung-20261224-182053-23060`. `state-intraday` enthielt die alte
+I1–I3-Evidenz (zwei Intraday-CSV, Status, Log) und `state-watchdog` die alte
+W1–W7-Evidenz (4 Alarme, `alarm.json`, alte `transient`-Statusdatei). Der
+vorbereitete W6-Zustand `state-watchdog-w6` war leer (nur `lock`, `state.json`,
+`status.json`; keine `status_intraday.json`, keine Alarme). Alle Hashes von
+`state-watchdog` und `state-watchdog-w6` waren nach dem Lauf unverändert;
+`state-watchdog` blieb unangetastet.
+
+**Lauf und Evidenz:** Laufzeit 10:16:27–10:16:28 lokal; Evidenzordner
+`%LOCALAPPDATA%\Orakel\Abnahme\evidenz\Fenster-20261225-20261225-101627-312201`
+mit 24 Dateien (`vorpruefung.json`, `ergebnis.json`,
+Vorher-/Nachher-Kopien und Prozessausgaben). `ergebnis.json` hat SHA-256
+`3afbf5a85674b77db0af5b4bb4634f8a7c57a75c13415a437fed859b458066c7`;
+`token_scan_treffer=0`, `http_anfragen_gesamt=0`.
+
+- **I4:** Exit 0, Dauer 0,297 s; `state-intraday\status_intraday.json` neu
+  geschrieben (`2026-12-25T09:16:27.606702+00:00`) mit `status=erfolg`,
+  `grund=null`, `details.modus=intraday`, `details.codes=[0,0]`; neue
+  Logzeilen `intraday_uebersprungen` für EURUSD (`daten_veraltet`) und US500
+  (`keine_kerzen`). `uploads`, `intraday`-Records sowie Dateien unter
+  `intraday/`, `staging/`, `sent/` unverändert; keine HTTP-Anfrage.
+- **W6 (ausserhalb der Sitzung):** Exit 0, Dauer 0,328 s; im vorbereiteten
+  isolierten Zustand `state-watchdog-w6`; Alarme 0→0, keine neue Logzeile,
+  kein `alarm.json`, keine `status_intraday.json`, kein stderr, keine
+  HTTP-Anfrage; Zustand unverändert. Der Nutzer nannte `state-watchdog`; W6
+  lief bewusst in `state-watchdog-w6`, weil die alte W1–W7-Evidenz und die
+  alte `transient`-Statusdatei in `state-watchdog` sonst gelöscht oder
+  verändert worden wären; `state-watchdog` blieb bytegleich.
+- **W6 ohne MT5 (falscher `terminal_pfad`):** Konfiguration
+  `transport-watchdog-ohne-mt5.toml` mit `C:/nicht/vorhanden/terminal64.exe`;
+  Exit 0, Dauer 0,313 s; Warnung
+  `WARNUNG Intraday-Wächter: MT5-Terminal nicht erreichbar oder nicht angemeldet.`
+  auf stderr; Alarme 0→0, keine neue Logzeile, keine Statusdatei, keine
+  HTTP-Anfrage; Zustand unverändert.
+
+**Grenzen und offene Punkte:** Nur Paper; `order_freigabe=false`, Tasks,
+Risikogrenzen und Sperren blieben unverändert; kein Commit und kein Push. Der
+Lauf änderte nur `state-intraday\status_intraday.json` und
+`state-intraday\logs\transport.jsonl`; alte Evidenz und `orakel.db` blieben
+unberührt. Für diese I4/W6-Abnahme fehlt von Gianluca nichts. Die
+Gesamtabnahme bleibt offen wegen der realen Abnahme-Serverstrecke A1/A2/A3
+und der Server-Ledger-Nachweise zu I1–I3 sowie S7 (geplant 28.12.2026); PR
+#441 ist weiterhin nicht gemergt.
