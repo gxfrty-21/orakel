@@ -49,6 +49,83 @@ Railway (läuft) ──Export──▶ Archiv ──scp──▶ Oracle ──Im
 5. Bei „out of host capacity": andere Availability Domain versuchen oder
    später erneut; das ist ein bekanntes Oracle-Problem, kein Fehler bei dir.
 
+### 1.1 Bei „out of host capacity“: automatisch anlegen in der Cloud Shell
+
+Wenn Oracle meldet „Out of capacity for shape VM.Standard.A1.Flex in
+availability domain AD-1“, kann `scripts/oracle-vm-retry.sh` die Instanz in der
+Oracle Cloud Shell (Browser-Konsole von Oracle) anlegen. Das Skript versucht es
+alle 2–5 Minuten mit Zufalls-Jitter erneut, bis Kapazität frei ist. Bei
+anderen Fehlern gibt es die Meldung vollständig aus und stoppt.
+
+Das Skript:
+
+- prüft zuerst, ob im Root-Compartment `gxfrty21` schon ein öffentliches
+  Subnetz `10.0.0.0/24` mit Route über ein aktives Internet-Gateway existiert
+  (z. B. aus dem gescheiterten Versuch `vcn-20261226-1418`), und nutzt es.
+  Sonst nutzt oder ergänzt es ein vorhandenes, unvollständiges VCN `orakel-vcn`
+  (Internet-Gateway, Routentabelle, öffentliches Subnetz `10.0.0.0/24`) oder
+  legt diese Teile neu an. Ein vorhandenes, aber ausgeschaltetes
+  Internet-Gateway schaltet es ein. Bricht das Skript beim Netzaufbau ab, wird
+  das begonnene VCN beim nächsten Start wiederverwendet und vervollständigt;
+  noch nicht fertige Teile im Zustand PROVISIONING wartet es (bis zu 5
+  Minuten) ab, statt sie doppelt anzulegen. Ein zweites VCN dieses Skripts
+  entsteht nicht,
+- sucht das neueste Image `Canonical Ubuntu 24.04 Minimal aarch64` für
+  `VM.Standard.A1.Flex` in `eu-zurich-1` und der Availability Domain AD-1
+  (`fAcb:EU-ZURICH-1-AD-1`),
+- startet `VM.Standard.A1.Flex` mit 2 OCPU und 12 GB RAM, 50 GB Boot-Volume,
+  Balanced (10 VPU), In-Transit-Verschlüsselung, ohne zusätzliche Block-Volumes,
+  ohne Shielded/Confidential Computing und mit öffentlicher IPv4. Es nutzt nur
+  Always-Free-Ressourcen und ändert keine Kostenstufe,
+- zeigt nach Erfolg Instanz-OCID, öffentliche IP und Zeitpunkt und danach die
+  nächsten Schritte an. Auf der VM richtet es nichts ein.
+
+**SSH-Schlüssel:** Der private Schlüssel bleibt auf deinem Windows-PC. Erzeuge
+auf dem PC im Ordner der Datei `ssh-key-2026-12-26.key` den öffentlichen
+Schlüssel:
+
+```powershell
+ssh-keygen -y -f .\ssh-key-2026-12-26.key | Out-File -Encoding ascii .\ssh-key-2026-12-26.pub
+Get-Content .\ssh-key-2026-12-26.pub
+```
+
+Lege die ausgegebene Zeile in der Cloud Shell in `~/orakel-ssh.pub` ab. Dazu
+den Inhalt einfügen:
+
+```bash
+cat > ~/orakel-ssh.pub <<'EOF'
+ssh-ed25519 AAAA... hier die Zeile aus ssh-keygen -y einfügen
+EOF
+```
+
+Oder die `.pub`-Datei über das Cloud-Shell-Menü (Actions → Upload file)
+hochladen; sie landet dann als `~/ssh-key-2026-12-26.pub` und wird einmal
+umbenannt:
+
+```bash
+mv ~/ssh-key-2026-12-26.pub ~/orakel-ssh.pub
+```
+
+Dann `scripts/oracle-vm-retry.sh` über dasselbe Menü hochladen (landet als
+`~/oracle-vm-retry.sh`) und starten:
+
+```bash
+SSH_PUB_DATEI=~/orakel-ssh.pub bash ~/oracle-vm-retry.sh
+```
+
+Optional per Umgebungsvariable: `REGION` (Standard `eu-zurich-1`),
+`COMPARTMENT_NAME` (Standard `gxfrty21`), `COMPARTMENT_ID` statt Name und
+`AD_NAME` (Standard `fAcb:EU-ZURICH-1-AD-1`). Die Cloud Shell ist kein
+Dauerläufer: Eine Sitzung endet spätestens nach 24 Stunden und nach 60 Minuten
+ohne Aktivität. Damit die Sitzung bei längerer Wartezeit nicht als inaktiv gilt,
+zwischendurch eine Taste drücken (z. B. Enter); das Skript liest keine Eingaben.
+Wenn die Sitzung schließt, das Skript einfach erneut starten; ein vorhandenes
+VCN (auch ein unvollständiges `orakel-vcn`) und Subnetz werden wiederverwendet
+und fehlende Teile ergänzt. Vorher in der Konsole prüfen, ob die Instanz schon
+angelegt wurde. Der Aufruf in der Cloud Shell
+gegen das eigene Konto ist nicht getestet; lokal geprüft sind Syntax und
+Ablauf mit Attrappen.
+
 ### Security List
 
 Networking → VCN → Security List → Ingress:
