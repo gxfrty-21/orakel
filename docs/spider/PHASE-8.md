@@ -246,10 +246,15 @@ muss `ORAKEL_TAKT=1` auf dem Zielhost gesetzt und der Takt in `/api/health`
 sichtbar sein. Der externe Watchdog ist als GitHub-Actions-Workflow
 `.github/workflows/watchdog.yml` angelegt. Der Workflow wird mit dem Push auf
 den Default-Branch aktiv und prüft alle fünf Minuten den öffentlichen
-Health-Endpunkt, öffnet bei einem Taktalter über 300 Sekunden
-oder einem Status ungleich `laeuft` ein GitHub-Issue und schließt es nach der
-Erholung wieder. GitHub kann geplante Läufe verzögern; der Watchdog ist kein
-Ersatz für einen vollständigen Dead-man's-Switch.
+Health-Endpunkt. `orakel/watchdog.py` wiederholt vorübergehende Abruffehler bis
+zu dreimal mit je 45 Sekunden Zeitlimit und wachsender Pause. Das Ergebnis
+trennt einen Abruffehler (`abruf_fehler`, Health-Endpunkt nicht erreichbar,
+kein Nachweis eines stehenden Takts) von einer Taktstörung (`takt_stoerung`,
+Health-Endpunkt antwortet, Takt nicht frisch). Bei einem Taktalter über 300
+Sekunden, einem Status ungleich `laeuft` oder einem anhaltenden Abruffehler
+öffnet der Workflow ein GitHub-Issue und schließt es nach der Erholung wieder.
+GitHub kann geplante Läufe verzögern; der Watchdog ist kein Ersatz für einen
+vollständigen Dead-man's-Switch.
 
 Offen bleibt der Abschluss des 24-Stunden-Soaks. Paper-Trading,
 Risikogrenzen und der Nachtlauf bleiben unverändert.

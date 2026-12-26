@@ -6,6 +6,10 @@ dessen letzter erfolgreicher Takt zu lange zurückliegt. Die Benachrichtigung
 erfolgt über ein GitHub-Issue; der Workflow schließt es nach der Erholung
 wieder.
 
+Vorübergehende Abruffehler werden wiederholt. Ein Abruffehler bleibt als
+eigene Art ``abruf_fehler`` von einer Taktstoerung ``takt_stoerung`` getrennt,
+bei der der Health-Endpunkt antwortet, aber der Takt nicht frisch ist.
+
 Der Health-Endpunkt bleibt bewusst ohne Login erreichbar. Der Watchdog braucht
 deshalb weder Railway-Token noch Dashboard-Zugangsdaten.
 """
@@ -16,6 +20,7 @@ import argparse
 import json
 import os
 import sys
+import time
 import urllib.error
 import urllib.request
 from datetime import datetime, timezone
@@ -23,6 +28,10 @@ from typing import Any
 
 STANDARD_URL = "https://orakel-production-fb18.up.railway.app/api/health"
 STANDARD_MAX_ALTER_SEKUNDEN = 300.0
+STANDARD_TIMEOUT_SEKUNDEN = 45.0
+STANDARD_VERSUCHE = 3
+STANDARD_PAUSE_SEKUNDEN = 2.0
+WIEDERHOLBARE_HTTP_CODES = frozenset({408, 429, 500, 502, 503, 504})
 
 
 def _jetzt() -> datetime:
@@ -54,7 +63,8 @@ def bewerte(
 
     ``ok`` ist nur dann wahr, wenn der Health-Endpunkt selbst ``ok: true``
     meldet, der Taktstatus ``laeuft`` ist und der letzte Takt nicht älter als
-    ``max_alter_sekunden`` ist.
+    ``max_alter_sekunden`` ist. Eine Taktstoerung hat die Art
+    ``takt_stoerung``.
     """
     jetzt = jetzt_wert or _jetzt()
     max_alter = max(1.0, float(max_alter_sekunden))
@@ -69,6 +79,7 @@ def bewerte(
 
     ergebnis: dict[str, Any] = {
         "ok": False,
+        "art": "takt_stoerung",
         "checked_at": _iso(jetzt),
         "health_ok": daten.get("ok") is True,
         "status": status,
@@ -78,6 +89,7 @@ def bewerte(
         "warnungen": betrieb.get("warnungen"),
         "hinweise": betrieb.get("hinweise"),
         "commit": daten.get("commit"),
+        "versuche": None,
         "reason": "",
         "detail": "",
     }
@@ -101,6 +113,7 @@ def bewerte(
         )
     else:
         ergebnis["ok"] = True
+        ergebnis["art"] = "frisch"
         ergebnis["reason"] = "frisch"
         ergebnis["detail"] = (
             f"Der Takt läuft; der letzte Takt ist {alter:.0f} s alt "
@@ -110,9 +123,10 @@ def bewerte(
 
 
 def _abruf_fehler(jetzt: datetime, reason: str, detail: str,
-                  url: str) -> dict[str, Any]:
+                  url: str, versuche: int) -> dict[str, Any]:
     return {
         "ok": False,
+        "art": "abruf_fehler",
         "checked_at": _iso(jetzt),
         "health_url": url,
         "health_ok": False,
@@ -123,40 +137,61 @@ def _abruf_fehler(jetzt: datetime, reason: str, detail: str,
         "warnungen": None,
         "hinweise": None,
         "commit": None,
+        "versuche": versuche,
         "reason": reason,
         "detail": detail,
     }
 
 
+def _pause(sekunden: float) -> None:
+    if sekunden > 0:
+        time.sleep(sekunden)
+
+
 def pruefe(
     url: str = STANDARD_URL,
     max_alter_sekunden: float = STANDARD_MAX_ALTER_SEKUNDEN,
-    timeout: float = 20.0,
+    timeout: float = STANDARD_TIMEOUT_SEKUNDEN,
+    versuche: int = STANDARD_VERSUCHE,
+    pause_sekunden: float = STANDARD_PAUSE_SEKUNDEN,
 ) -> dict[str, Any]:
-    """Holt den Health-Endpunkt und bewertet ihn."""
-    jetzt = _jetzt()
+    """Holt den Health-Endpunkt mit Wiederholung und bewertet ihn.
+
+    Vorübergehende Abruffehler werden bis zu ``versuche`` mal mit wachsender
+    Pause wiederholt. HTTP-Fehler außer 408, 429 und 5xx gelten als dauerhaft
+    und werden nicht wiederholt. Das Ergebnis trennt ``abruf_fehler`` von
+    ``takt_stoerung``.
+    """
+    anzahl_versuche = max(1, int(versuche))
+    pause = max(0.0, float(pause_sekunden))
     anfrage = urllib.request.Request(  # noqa: S310 - URL stammt aus Register oder Datenbank, nicht aus einer Anfrage
         url, headers={"User-Agent": "orakel-takt-watchdog/1"}
     )
-    try:
-        with urllib.request.urlopen(anfrage, timeout=timeout) as antwort:  # noqa: S310 - URL stammt aus Register oder Datenbank, nicht aus einer Anfrage
-            rohtext = antwort.read().decode("utf-8")
-        daten = json.loads(rohtext)
-        if not isinstance(daten, dict):
-            raise ValueError("Health-Antwort ist kein JSON-Objekt")
-    except urllib.error.HTTPError as exc:
-        return _abruf_fehler(
-            jetzt, f"http_{exc.code}",
-            f"Der Health-Endpunkt antwortet mit HTTP {exc.code}.", url,
-        )
-    except Exception as exc:
-        return _abruf_fehler(
-            jetzt, "abruf_fehlgeschlagen",
-            f"{type(exc).__name__}: {exc}", url,
-        )
-    ergebnis = bewerte(daten, jetzt, max_alter_sekunden)
-    ergebnis["health_url"] = url
-    return ergebnis
+    reason = "abruf_fehlgeschlagen"
+    detail = ""
+    for versuch in range(1, anzahl_versuche + 1):
+        try:
+            with urllib.request.urlopen(anfrage, timeout=timeout) as antwort:  # noqa: S310 - URL stammt aus Register oder Datenbank, nicht aus einer Anfrage
+                rohtext = antwort.read().decode("utf-8")
+            daten = json.loads(rohtext)
+            if not isinstance(daten, dict):
+                raise ValueError("Health-Antwort ist kein JSON-Objekt")
+        except urllib.error.HTTPError as exc:
+            reason = f"http_{exc.code}"
+            detail = f"Der Health-Endpunkt antwortet mit HTTP {exc.code}."
+            if exc.code not in WIEDERHOLBARE_HTTP_CODES:
+                return _abruf_fehler(_jetzt(), reason, detail, url, versuch)
+        except Exception as exc:
+            reason = "abruf_fehlgeschlagen"
+            detail = f"{type(exc).__name__}: {exc}"
+        else:
+            ergebnis = bewerte(daten, _jetzt(), max_alter_sekunden)
+            ergebnis["health_url"] = url
+            ergebnis["versuche"] = versuch
+            return ergebnis
+        if versuch < anzahl_versuche:
+            _pause(pause * 2 ** (versuch - 1))
+    return _abruf_fehler(_jetzt(), reason, detail, url, anzahl_versuche)
 
 
 def _env_float(name: str, standard: float) -> float:
@@ -181,8 +216,17 @@ def main(argv: list[str] | None = None) -> int:
         help="Maximales Alter des letzten Takts in Sekunden (Standard: 300)",
     )
     parser.add_argument(
-        "--timeout", type=float, default=20.0,
-        help="HTTP-Timeout in Sekunden (Standard: 20)",
+        "--timeout", type=float, default=STANDARD_TIMEOUT_SEKUNDEN,
+        help="HTTP-Timeout je Versuch in Sekunden (Standard: 45)",
+    )
+    parser.add_argument(
+        "--versuche", type=int, default=STANDARD_VERSUCHE,
+        help="Abrufversuche bei vorübergehenden Fehlern (Standard: 3)",
+    )
+    parser.add_argument(
+        "--pause", type=float, default=STANDARD_PAUSE_SEKUNDEN,
+        help="Pause vor der ersten Wiederholung in Sekunden (Standard: 2); "
+             "jeder weitere Versuch wartet doppelt so lange",
     )
     parser.add_argument("--json", action="store_true", help="JSON ausgeben")
     args = parser.parse_args(argv)
@@ -190,14 +234,20 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("--max-age-seconds muss positiv sein")
     if args.timeout <= 0:
         parser.error("--timeout muss positiv sein")
+    if args.versuche < 1:
+        parser.error("--versuche muss mindestens 1 sein")
+    if args.pause < 0:
+        parser.error("--pause darf nicht negativ sein")
 
-    ergebnis = pruefe(args.url, args.max_age_seconds, args.timeout)
+    ergebnis = pruefe(args.url, args.max_age_seconds, args.timeout,
+                      args.versuche, args.pause)
     if args.json:
         print(json.dumps(ergebnis, ensure_ascii=False, indent=2))
     elif ergebnis["ok"]:
         print(f"OK: {ergebnis['detail']}")
     else:
-        print(f"WATCHDOG-FEHLER: {ergebnis['reason']}: {ergebnis['detail']}")
+        print(f"WATCHDOG-FEHLER [{ergebnis['art']}]: "
+              f"{ergebnis['reason']}: {ergebnis['detail']}")
     return 0 if ergebnis["ok"] else 1
 
 
