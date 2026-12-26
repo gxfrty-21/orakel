@@ -418,11 +418,16 @@ class Betrieb:
         plan = [
             Job("paper", "Paper-Takt", lambda: tick(self.cfg, self.db),
                 0, _int(b.get("backoff_max_sekunden"), 3600, 60)),
+            # Beide Jobs hängen vom Kalendertag ab. Sie nutzen die Uhr des
+            # Betriebs, damit ein injizierter Teststand nicht von der Wanduhr
+            # abhängt und die Coverage nicht mit der Tageszeit schwankt.
             Job("konferenz", "Mitternachtskonferenz",
-                lambda: konferenz_nachholen(self.cfg, self.db),
+                lambda: konferenz_nachholen(
+                    self.cfg, self.db, jetzt_wert=self._jetzt()),
                 0, _int(b.get("backoff_max_sekunden"), 3600, 60)),
             Job("agenda", "Abendagenda",
-                lambda: agenda_nachholen(self.cfg, self.db),
+                lambda: agenda_nachholen(
+                    self.cfg, self.db, jetzt_wert=self._jetzt()),
                 0, _int(b.get("backoff_max_sekunden"), 3600, 60)),
         ]
         # Die Evidenz-Auswertung hängt am Datenlauf-Marker der Pipeline und

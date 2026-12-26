@@ -5,6 +5,7 @@ from typing import Any, Callable
 
 import numpy as np
 import pandas as pd
+from numpy.lib.stride_tricks import sliding_window_view
 
 # Alle Signale sind kausal: Signal an Kerze i nutzt ausschliesslich Kerzen <= i.
 # Der Backtest eröffnet erst zur Eröffnung von Kerze i+1 — nie zum selben Schlusskurs.
@@ -21,7 +22,10 @@ def _rsi(close: pd.Series, periode: int) -> pd.Series:
     avg_g = gewinn.ewm(alpha=1 / periode, adjust=False, min_periods=periode).mean()
     avg_v = verlust.ewm(alpha=1 / periode, adjust=False, min_periods=periode).mean()
     rs = avg_g / avg_v.replace(0.0, np.nan)
-    return (100 - 100 / (1 + rs)).fillna(50.0)
+    rsi = 100 - 100 / (1 + rs)
+    # Wilder-RSI: ohne Verlust und mit Gewinn ist RSI 100 (nicht 50).
+    rsi = rsi.mask((avg_v == 0.0) & (avg_g > 0.0), 100.0)
+    return rsi.fillna(50.0)
 
 
 def atr(df: pd.DataFrame, periode: int = 14) -> pd.Series:
@@ -493,6 +497,407 @@ def _hvn_absorption(df: pd.DataFrame, p: dict[str, Any]) -> Signalplan:
     return Signalplan(ziel=ziel, stop=stop, reentry_sperre=False)
 
 
+# Gebundene OF-1/OF-2-Parameter aus den Praeregistrierungen. Die festen
+# Parameter stehen als Konstanten im Code, weil config.toml unveraendert
+# bleibt und kein weiteres Raster freigegeben ist.
+_OF_ATR_PERIODE = 14
+_OF_STOP_PUFFER_ATR = 0.25
+_OF_TP_R = 2.0
+_OF_MAX_HOLD = 24
+_OF1_LOOKBACKS = (20, 40, 55)
+
+_OF2_ZONE_ATR = 0.75
+_OF2_PROFIL_FENSTER = (20, 40, 80)
+_OF2_WICK_MIN = 0.20
+_OF2_ZONEN_PUFFER_ATR = 0.25
+
+
+def _of1_sweep(df: pd.DataFrame, p: dict[str, Any]) -> Signalplan:
+    """OF-1: Fehlgeschlagenes Level / Liquidity Sweep, long-only H1.
+
+    Das Level ist das tiefste Tief der letzten ``L`` Kerzen strikt vor der
+    Signal-Kerze. Ein Signal entsteht, wenn die Kerze das Level unterschreitet
+    und darueber schliesst. Stop unter dem Signal-Tief minus 0,25 ATR(14), Ziel
+    2R ab Signal-Schluss, maximale Haltedauer 24 H1-Kerzen; Stop hat Vorrang.
+    Waehrend einer offenen Position entstehen keine neuen Signale.
+    """
+    n = len(df)
+    ziel = np.zeros(n, dtype=float)
+    stop = np.full(n, np.nan, dtype=float)
+    lookback = int(p["L"])
+    if lookback < 1:
+        raise ValueError("OF-1: L muss mindestens 1 sein")
+
+    level = (
+        df["low"].rolling(lookback, min_periods=lookback).min().shift(1)
+        .to_numpy(dtype=float)
+    )
+    tief = df["low"].to_numpy(dtype=float)
+    close = df["close"].to_numpy(dtype=float)
+    atr_werte = atr(df, _OF_ATR_PERIODE).to_numpy(dtype=float)
+
+    in_position = False
+    positions_stop = np.nan
+    ziel_preis = np.nan
+    entry_bar = -1
+
+    for i in range(n):
+        if in_position:
+            if tief[i] <= positions_stop:
+                in_position = False
+                continue
+            if close[i] >= ziel_preis:
+                in_position = False
+                continue
+            if i - entry_bar >= _OF_MAX_HOLD:
+                in_position = False
+                continue
+            ziel[i] = 1.0
+            stop[i] = positions_stop
+            continue
+
+        if not np.isfinite(level[i]):
+            continue
+        if not np.isfinite(atr_werte[i]) or atr_werte[i] <= 0:
+            continue
+        if tief[i] >= level[i] or close[i] <= level[i]:
+            continue
+        stop_wert = tief[i] - _OF_STOP_PUFFER_ATR * atr_werte[i]
+        if (
+            not np.isfinite(stop_wert)
+            or stop_wert <= 0
+            or stop_wert >= close[i]
+        ):
+            continue
+        ziel_preis = close[i] + _OF_TP_R * (close[i] - stop_wert)
+        if not np.isfinite(ziel_preis):
+            continue
+        ziel[i] = 1.0
+        stop[i] = stop_wert
+        positions_stop = stop_wert
+        entry_bar = i
+        in_position = True
+
+    return Signalplan(ziel=ziel, stop=stop, reentry_sperre=False)
+
+
+def _lvn_zone(
+    hoch: np.ndarray, tief: np.ndarray, volumen: np.ndarray,
+    ende: int, fenster: int, breite: float,
+) -> tuple[float, float] | None:
+    """LVN-Zone aus den ``fenster`` Kerzen vor ``ende``.
+
+    Dieselbe Preis-Histogramm-Naeherung wie ``_hvn_zone``, aber die Zone ist
+    das Feld mit dem kleinsten kumulierten Volumen strikt groesser null; bei
+    Gleichstand gewinnt das tiefere Feld (kleinerer Index).
+    """
+    if (
+        fenster < 2
+        or ende < fenster
+        or ende > len(hoch)
+        or len(tief) != len(hoch)
+        or len(volumen) != len(hoch)
+        or not np.isfinite(breite)
+        or breite <= 0
+    ):
+        return None
+    h = np.asarray(hoch[ende - fenster:ende], dtype=float)
+    t = np.asarray(tief[ende - fenster:ende], dtype=float)
+    v = np.asarray(volumen[ende - fenster:ende], dtype=float)
+    if not (
+        np.isfinite(h).all()
+        and np.isfinite(t).all()
+        and np.isfinite(v).all()
+        and (v >= 0.0).all()
+        and (h >= t).all()
+    ):
+        return None
+    unten, oben = float(np.min(t)), float(np.max(h))
+    if not np.isfinite(unten) or not np.isfinite(oben) or oben <= unten:
+        return None
+    anzahl = int(np.ceil((oben - unten) / breite))
+    if anzahl < 1:
+        return None
+    if anzahl > 200:
+        breite = (oben - unten) / 200
+        anzahl = 200
+    historie = np.zeros(anzahl, dtype=float)
+    for j in range(len(h)):
+        von = int(np.floor((t[j] - unten) / breite))
+        bis = int(np.floor((h[j] - unten) / breite))
+        von = max(0, min(anzahl - 1, von))
+        bis = max(0, min(anzahl - 1, bis))
+        if bis < von:
+            continue
+        historie[von:bis + 1] += float(v[j]) / (bis - von + 1)
+    if float(historie.sum()) <= 0:
+        return None
+    positiv = historie > 0.0
+    if not bool(np.any(positiv)):
+        return None
+    bester = int(np.argmin(np.where(positiv, historie, np.inf)))
+    zone_unten = unten + bester * breite
+    return zone_unten, zone_unten + breite
+
+
+def _lvn_zonen_vektorisiert(
+    hoch: np.ndarray, tief: np.ndarray, volumen: np.ndarray,
+    atr_werte: np.ndarray, i_idx: np.ndarray, fenster: int,
+    zone_atr: float = _OF2_ZONE_ATR,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """LVN-Zonen fuer Zielindizes ``i_idx``; gleiche Regeln wie ``_lvn_zone``.
+
+    Rueckgabe: (zone_unten, zone_oben, gueltig), jeweils gleiche Laenge wie
+    ``i_idx``. Die Histogramm-Addition erfolgt je Feld in aufsteigender
+    Kerzenreihenfolge wie in ``_lvn_zone``; damit bleiben Gleichstaende exakt
+    und das tiefere Feld gewinnt.
+    """
+    h_arr = np.asarray(hoch, dtype=np.float64)
+    l_arr = np.asarray(tief, dtype=np.float64)
+    v_arr = np.asarray(volumen, dtype=np.float64)
+    a_arr = np.asarray(atr_werte, dtype=np.float64)
+    idx = np.asarray(i_idx, dtype=np.int64)
+    if idx.ndim != 1:
+        raise ValueError("LVN: i_idx muss eine 1D-Reihe sein")
+    n = len(h_arr)
+    if l_arr.shape != (n,) or v_arr.shape != (n,) or a_arr.shape != (n,):
+        raise ValueError("LVN: hoch, tief, volumen und atr muessen gleich lang sein")
+    if idx.size and (int(idx.min()) < 0 or int(idx.max()) >= n):
+        raise ValueError("LVN: Zielindex ausserhalb der Reihe")
+    k_all = idx.size
+    unten_out = np.full(k_all, np.nan, dtype=np.float64)
+    oben_out = np.full(k_all, np.nan, dtype=np.float64)
+    gueltig = np.zeros(k_all, dtype=bool)
+    if fenster < 2 or not np.isfinite(zone_atr) or zone_atr <= 0 or n <= fenster or k_all == 0:
+        return unten_out, oben_out, gueltig
+    pos = np.flatnonzero(idx >= fenster)
+    if pos.size == 0:
+        return unten_out, oben_out, gueltig
+    i_pos = idx[pos]
+    rows = i_pos - fenster
+    hwin = sliding_window_view(h_arr, fenster)[rows]
+    lwin = sliding_window_view(l_arr, fenster)[rows]
+    vwin = sliding_window_view(v_arr, fenster)[rows]
+    unten = np.min(lwin, axis=1)
+    oben = np.max(hwin, axis=1)
+    spanne = oben - unten
+    w0 = zone_atr * a_arr[i_pos - 1]
+    profil_ok = (
+        np.isfinite(hwin).all(axis=1)
+        & np.isfinite(lwin).all(axis=1)
+        & np.isfinite(vwin).all(axis=1)
+        & (vwin >= 0.0).all(axis=1)
+        & (hwin >= lwin).all(axis=1)
+    )
+    guelt = (
+        profil_ok
+        & np.isfinite(unten)
+        & np.isfinite(oben)
+        & (spanne > 0.0)
+        & np.isfinite(w0)
+        & (w0 > 0.0)
+    )
+    if not bool(guelt.any()):
+        return unten_out, oben_out, gueltig
+    gpos = pos[guelt]
+    h = hwin[guelt]
+    l = lwin[guelt]
+    v = vwin[guelt]
+    unten_g = unten[guelt]
+    oben_g = oben[guelt]
+    spanne_g = oben_g - unten_g
+    w0_g = w0[guelt]
+    anzahl_roh = np.ceil(spanne_g / w0_g)
+    ueber_200 = anzahl_roh > 200.0
+    breite = np.where(ueber_200, spanne_g / 200.0, w0_g)
+    anzahl = np.minimum(anzahl_roh, 200.0).astype(np.int64)
+    anzahl = np.maximum(anzahl, 1)
+    kv = h.shape[0]
+    von = np.floor((l - unten_g[:, None]) / breite[:, None]).astype(np.int64)
+    bis = np.floor((h - unten_g[:, None]) / breite[:, None]).astype(np.int64)
+    np.clip(von, 0, anzahl[:, None] - 1, out=von)
+    np.clip(bis, 0, anzahl[:, None] - 1, out=bis)
+    max_bins = int(anzahl.max())
+    historie = np.zeros((kv, max_bins), dtype=np.float64)
+    alle_zeilen = np.arange(kv)
+    for j in range(fenster):
+        vj = v[:, j]
+        von_j = von[:, j]
+        bis_j = bis[:, j]
+        laenge = bis_j - von_j + 1
+        betrag = vj / laenge
+        max_laenge = int(laenge.max())
+        historie[alle_zeilen, von_j] += betrag
+        for k in range(1, max_laenge):
+            maske = laenge > k
+            if not bool(maske.any()):
+                break
+            historie[alle_zeilen[maske], von_j[maske] + k] += betrag[maske]
+    positiv = historie > 0.0
+    hat_positiv = positiv.any(axis=1)
+    if not bool(hat_positiv.any()):
+        return unten_out, oben_out, gueltig
+    idx_feld = np.argmin(np.where(positiv, historie, np.inf), axis=1)
+    ok_g = np.flatnonzero(hat_positiv)
+    ziel_pos = gpos[ok_g]
+    zone_unten = unten_g[ok_g] + idx_feld[ok_g] * breite[ok_g]
+    unten_out[ziel_pos] = zone_unten
+    oben_out[ziel_pos] = zone_unten + breite[ok_g]
+    gueltig[ziel_pos] = True
+    return unten_out, oben_out, gueltig
+
+
+def _of2_lvn(df: pd.DataFrame, p: dict[str, Any]) -> Signalplan:
+    """OF-2: LVN-Kante, long-only H1.
+
+    Die LVN-Zone entsteht aus den ``profil_fenster`` Kerzen strikt vor der
+    Signal-Kerze. Ein Signal braucht Ankunft von oben, Beruehrung der Zone,
+    einen unteren Dochtanteil von mindestens 0,20 und einen Schluss zurueck in
+    oder ueber der Zone. Stop unter dem tieferen aus Signal-Tief und
+    Zonenunterkante minus 0,25 ATR(14), Ziel 2R ab Signal-Schluss, maximale
+    Haltedauer 24 H1-Kerzen; Stop hat Vorrang. Waehrend einer offenen Position
+    entstehen keine neuen Signale; der Spread-Filter ist aus.
+    """
+    n = len(df)
+    ziel = np.zeros(n, dtype=float)
+    stop = np.full(n, np.nan, dtype=float)
+    profil = int(p["profil_fenster"])
+    if profil < 2:
+        raise ValueError("OF-2: profil_fenster muss mindestens 2 sein")
+    zone_atr = float(p.get("zone_atr", _OF2_ZONE_ATR))
+    if not np.isfinite(zone_atr) or zone_atr <= 0:
+        raise ValueError("OF-2: zone_atr muss endlich und positiv sein")
+    if n <= max(profil, _OF_ATR_PERIODE):
+        return Signalplan(ziel=ziel, stop=stop, reentry_sperre=False)
+
+    offen = df["open"].to_numpy(dtype=float)
+    hoch = df["high"].to_numpy(dtype=float)
+    tief = df["low"].to_numpy(dtype=float)
+    close = df["close"].to_numpy(dtype=float)
+    if "tick_volume" in df.columns:
+        volumen = df["tick_volume"].to_numpy(dtype=float)
+    elif "volume" in df.columns:
+        volumen = df["volume"].to_numpy(dtype=float)
+    else:
+        raise ValueError("OF-2 braucht tick_volume oder volume")
+    atr_werte = atr(df, _OF_ATR_PERIODE).to_numpy(dtype=float)
+
+    profil_unten = (
+        df["low"].rolling(profil, min_periods=profil).min().shift(1)
+        .to_numpy(dtype=float)
+    )
+    profil_oben = (
+        df["high"].rolling(profil, min_periods=profil).max().shift(1)
+        .to_numpy(dtype=float)
+    )
+    atr_prev = np.concatenate(([np.nan], atr_werte[:-1]))
+    w0 = zone_atr * atr_prev
+    w0_sicher = np.where(np.isfinite(w0) & (w0 > 0.0), w0, 0.0)
+    atr_i_sicher = np.where(
+        np.isfinite(atr_werte) & (atr_werte > 0.0), atr_werte, 0.0,
+    )
+    close_prev = np.concatenate(([np.nan], close[:-1]))
+    wick = (
+        (np.minimum(offen, close) - tief)
+        / np.maximum(hoch - tief, 1e-12)
+    )
+    # Vorfilter mit notwendigen Bedingungen; die LVN-Zone wird nur fuer
+    # Kandidatenkerzen berechnet. Das Ergebnis bleibt identisch zur direkten
+    # Pruefung jeder Kerze.
+    kandidat = (
+        np.isfinite(profil_unten)
+        & np.isfinite(profil_oben)
+        & (profil_oben > profil_unten)
+        & np.isfinite(atr_werte)
+        & (atr_werte > 0.0)
+        & np.isfinite(atr_prev)
+        & (atr_prev > 0.0)
+        & np.isfinite(w0)
+        & (w0 > 0.0)
+        & np.isfinite(wick)
+        & (wick >= _OF2_WICK_MIN)
+        & np.isfinite(close_prev)
+        & (close_prev > profil_unten)
+        & np.isfinite(tief)
+        & np.isfinite(hoch)
+        & np.isfinite(close)
+        & (tief <= profil_oben + w0_sicher)
+        & (hoch >= profil_unten)
+        & (close >= profil_unten)
+        & (
+            close
+            <= profil_oben + w0_sicher + _OF2_ZONEN_PUFFER_ATR * atr_i_sicher
+        )
+    )
+
+    kandidat_indizes = np.flatnonzero(kandidat)
+    zone_unten_arr = np.full(n, np.nan, dtype=np.float64)
+    zone_oben_arr = np.full(n, np.nan, dtype=np.float64)
+    if kandidat_indizes.size:
+        zu_k, zo_k, ok_k = _lvn_zonen_vektorisiert(
+            hoch, tief, volumen, atr_werte, kandidat_indizes, profil, zone_atr,
+        )
+        gueltige_indizes = kandidat_indizes[ok_k]
+        zone_unten_arr[gueltige_indizes] = zu_k[ok_k]
+        zone_oben_arr[gueltige_indizes] = zo_k[ok_k]
+
+    in_position = False
+    positions_stop = np.nan
+    ziel_preis = np.nan
+    entry_bar = -1
+    start = max(profil, _OF_ATR_PERIODE)
+
+    for i in range(start, n):
+        if in_position:
+            if tief[i] <= positions_stop:
+                in_position = False
+                continue
+            if close[i] >= ziel_preis:
+                in_position = False
+                continue
+            if i - entry_bar >= _OF_MAX_HOLD:
+                in_position = False
+                continue
+            ziel[i] = 1.0
+            stop[i] = positions_stop
+            continue
+
+        if not kandidat[i]:
+            continue
+        zone_unten = float(zone_unten_arr[i])
+        zone_oben = float(zone_oben_arr[i])
+        if not np.isfinite(zone_unten) or not np.isfinite(zone_oben):
+            continue
+        if close_prev[i] <= zone_oben:
+            continue
+        if tief[i] > zone_oben or hoch[i] < zone_unten:
+            continue
+        if (
+            close[i] < zone_unten
+            or close[i] > zone_oben + _OF2_ZONEN_PUFFER_ATR * atr_werte[i]
+        ):
+            continue
+        stop_wert = (
+            min(tief[i], zone_unten) - _OF_STOP_PUFFER_ATR * atr_werte[i]
+        )
+        if (
+            not np.isfinite(stop_wert)
+            or stop_wert <= 0
+            or stop_wert >= close[i]
+        ):
+            continue
+        ziel_preis = close[i] + _OF_TP_R * (close[i] - stop_wert)
+        if not np.isfinite(ziel_preis):
+            continue
+        ziel[i] = 1.0
+        stop[i] = stop_wert
+        positions_stop = stop_wert
+        entry_bar = i
+        in_position = True
+
+    return Signalplan(ziel=ziel, stop=stop, reentry_sperre=False)
+
+
 @dataclass(frozen=True, slots=True)
 class Strategie:
     name: str
@@ -514,13 +919,16 @@ class Strategie:
         return f"{self.name}|{teile}"
 
 
-def strategien(cfg: Any, *, zeitrahmen: str | None = None) -> dict[str, Strategie]:
+def strategien(
+    cfg: Any, *, zeitrahmen: str | None = None, mit_of: bool = False,
+) -> dict[str, Strategie]:
     """Baut das Strategienraster für ein Bewertungsraster.
 
     ``zeitrahmen`` beschränkt das Raster auf den tatsächlich gelesenen
     Zeitrahmen. H1 bleibt zusätzlich an ``richter_zeitrahmen = "H1"``
     gebunden; der Paper-Takt übergibt ``M15`` und kann die H1-Strategie
-    deshalb nicht aktivieren.
+    deshalb nicht aktivieren. Das alte Stufe-1-H1-Raster bleibt ohne
+    ``mit_of=True`` unverändert; OF-1/OF-2 werden nur explizit ergänzt.
     """
     r = cfg["research"]
     richter = cfg.richter_zeitrahmen
@@ -538,6 +946,8 @@ def strategien(cfg: Any, *, zeitrahmen: str | None = None) -> dict[str, Strategi
     retest_grid = []
     level_grid = []
     hvn_grid = []
+    of1_grid = []
+    of2_grid = []
     if h1_aktiv:
         retest_grid = [
             {"lookback": lookback, "retest_fenster": fenster, "stop_puffer_pct": puffer}
@@ -581,6 +991,16 @@ def strategien(cfg: Any, *, zeitrahmen: str | None = None) -> dict[str, Strategi
             for tp in r.get("hvn_tp_r", ())
             for hold in r.get("hvn_max_hold", ())
         ]
+        # OF-1/OF-2 sind als getrennte Familien mit festen, vorab gebundenen
+        # Varianten nur im H1-Raster und nur explizit ueber mit_of=True aktiv.
+        # Die Raster stehen im Code, weil config.toml unveraendert bleibt und
+        # das alte Stufe-1-H1-Raster nicht veraendert werden darf.
+        if mit_of:
+            of1_grid = [{"L": L} for L in _OF1_LOOKBACKS]
+            of2_grid = [
+                {"profil_fenster": N, "zone_atr": _OF2_ZONE_ATR}
+                for N in _OF2_PROFIL_FENSTER
+            ]
 
     auswahl = {
         "ema_cross": Strategie(
@@ -661,16 +1081,57 @@ def strategien(cfg: Any, *, zeitrahmen: str | None = None) -> dict[str, Strategi
             rechner=_level_reentry,
             grid=tuple(level_grid),
         )
+    if of1_grid:
+        auswahl["of1_sweep"] = Strategie(
+            name="of1_sweep",
+            beschreibung="OF-1 (Liquidity Sweep): Long nach Sweep unter das Tief der letzten L "
+                         "H1-Kerzen und Schluss darueber; Stop unter Signal-Tief minus 0,25 ATR(14), "
+                         "Ziel 2R, maximal 24 H1-Kerzen. Feste Varianten L=20, 40, 55; Long-only, "
+                         "Spread-Filter aus.",
+            warmup=60,
+            rechner=_of1_sweep,
+            grid=tuple(of1_grid),
+        )
+    if of2_grid:
+        auswahl["of2_lvn"] = Strategie(
+            name="of2_lvn",
+            beschreibung="OF-2 (LVN-Kante): Long nach Ankunft von oben, Beruehrung der LVN-Zone "
+                         "aus N H1-Kerzen und Ablehnung der Unterkante; Stop unter Signal-Tief/Zone "
+                         "minus 0,25 ATR(14), Ziel 2R, maximal 24 H1-Kerzen. Feste Varianten N=20, 40, 80 "
+                         "mit zone_atr=0,75; Long-only, Spread-Filter aus.",
+            warmup=100,
+            rechner=_of2_lvn,
+            grid=tuple(of2_grid),
+        )
     return auswahl
 
 
-def kandidaten(cfg: Any) -> list[tuple[Strategie, dict[str, Any]]]:
+def kandidaten(
+    cfg: Any, *, mit_of: bool = False,
+) -> list[tuple[Strategie, dict[str, Any]]]:
     """Das freigegebene Parameter-Raster. Nichts ausserhalb dieser Liste wird getestet."""
     raus: list[tuple[Strategie, dict[str, Any]]] = []
-    for strat in strategien(cfg).values():
+    for strat in strategien(cfg, mit_of=mit_of).values():
         for parameter in strat.grid:
             raus.append((strat, dict(parameter)))
     return raus
+
+
+def of_strategien(
+    cfg: Any, *, zeitrahmen: str | None = None,
+) -> dict[str, Strategie]:
+    """Liefert nur die getrennten OF-1/OF-2-H1-Strategien.
+
+    Die Strategien bleiben an ``richter_zeitrahmen = "H1"`` und das H1-Raster
+    gebunden; ohne H1-Bindung ist die Auswahl leer. Das alte Stufe-1-H1-Raster
+    in ``strategien(cfg)`` bleibt unveraendert.
+    """
+    raster = strategien(cfg, zeitrahmen=zeitrahmen, mit_of=True)
+    return {
+        name: raster[name]
+        for name in ("of1_sweep", "of2_lvn")
+        if name in raster
+    }
 
 
 def nachbarn(parameter: dict[str, Any], grid: tuple[dict[str, Any], ...]) -> list[dict[str, Any]]:

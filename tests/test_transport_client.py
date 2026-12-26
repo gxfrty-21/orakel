@@ -16,6 +16,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 JETZT = datetime(2025, 1, 3, 0, 15, tzinfo=timezone.utc)
 FRUEH_JETZT = datetime(2025, 1, 2, 23, 15, tzinfo=timezone.utc)
+INTRADAY_JETZT = datetime(2025, 1, 2, 15, 0, tzinfo=timezone.utc)
 TOKEN = "transport-client-test-token"  # noqa: S105
 
 
@@ -184,6 +185,15 @@ def _lauf(modul, cfg, fake_mt5, sender, *, token: str | None = TOKEN,
     return code, schlaf
 
 
+def _lauf_intraday(modul, cfg, fake_mt5, sender, *, token: str | None = TOKEN,
+                   jetzt: datetime | None = None):
+    schlaf: list[float] = []
+    code = modul.run_intraday(cfg, mt5=fake_mt5, sender=sender,
+                              jetzt=jetzt or INTRADAY_JETZT,
+                              schlaf=schlaf.append, token=token)
+    return code, schlaf
+
+
 def _state(cfg) -> dict:
     return json.loads((cfg.state.pfad / "state.json").read_text(encoding="utf-8"))
 
@@ -309,6 +319,284 @@ def test_fruehschluss_halbtag_wird_mit_begrenztem_mindestziel_gesendet(tmp_path)
     assert code == 0
     assert len(sender.aufrufe) == 1
     assert sender.aufrufe[0][2]["X-Orakel-Dateiname"] == "US500_M15_20250102.csv"
+
+
+def test_intraday_m15_snapshot_wird_waehrend_der_sitzung_gesendet(tmp_path):
+    modul = _modul()
+    cfg = _cfg(tmp_path)
+    fake = FakeMT5({"2025-01-02": _bars("2025-01-02", 20, start_stunde=10)},
+                   tick="2025-01-02T14:45:00")
+    sender = FakeSender()
+
+    code, schlaf = _lauf_intraday(modul, cfg, fake, sender)
+
+    assert code == 0
+    assert schlaf == []
+    assert len(sender.aufrufe) == 1
+    url, body, headers, timeout = sender.aufrufe[0]
+    assert url == cfg.endpoint.url
+    assert timeout == 5
+    assert headers["Authorization"] == f"Bearer {TOKEN}"
+    assert headers["X-Orakel-Dateiname"] == "EURUSD_M15_20250102.csv"
+    assert headers["X-Orakel-Content-SHA256"] == hashlib.sha256(body).hexdigest()
+    zeilen = body.decode("utf-8").splitlines()
+    assert len(zeilen) == 21  # Teilblock, deutlich unter min_kerzen_pro_tag
+    assert zeilen[-1].startswith("2025.01.02\t14:45:00")
+    hoch = _state(cfg)
+    assert hoch["uploads"] == {}
+    eintrag = hoch["intraday"]["EURUSD|M15|2025-01-02"]
+    assert eintrag["status"] == "erfolgreich"
+    assert eintrag["sha256"] == hashlib.sha256(body).hexdigest()
+    assert eintrag["staged_path"] == "intraday/EURUSD_M15_20250102.csv"
+    datei = cfg.state.pfad / "intraday" / "EURUSD_M15_20250102.csv"
+    assert datei.read_bytes() == body
+    assert hoch["serien"]["EURUSD|M15"]["letzter_intraday_handelstag"] == "2025-01-02"
+    assert "letzter_erfolgreicher_handelstag" not in hoch["serien"]["EURUSD|M15"]
+    status = json.loads(
+        (cfg.state.pfad / "status_intraday.json").read_text(encoding="utf-8")
+    )
+    assert status["status"] == "erfolg"
+    assert status["details"]["modus"] == "intraday"
+    assert status["details"]["codes"] == [0]
+    assert json.loads(
+        (cfg.state.pfad / "status.json").read_text(encoding="utf-8")
+    )["details"]["hinweis"] == "leerer Zustand angelegt"
+
+
+def test_intraday_unveraenderter_snapshot_wird_nicht_doppelt_gesendet(tmp_path):
+    modul = _modul()
+    cfg = _cfg(tmp_path)
+    bars = _bars("2025-01-02", 20, start_stunde=10)
+    fake = FakeMT5({"2025-01-02": bars}, tick="2025-01-02T14:45:00")
+    sender = FakeSender()
+
+    assert _lauf_intraday(modul, cfg, fake, sender)[0] == 0
+    assert _lauf_intraday(modul, cfg, fake, sender)[0] == 0
+    assert len(sender.aufrufe) == 1
+
+    geaendert = [dict(bar) for bar in bars]
+    geaendert[-1]["close"] += 0.01
+    geaendert[-1]["high"] += 0.01
+    fake_update = FakeMT5({"2025-01-02": geaendert}, tick="2025-01-02T14:45:00")
+    assert _lauf_intraday(modul, cfg, fake_update, sender)[0] == 0
+
+    assert len(sender.aufrufe) == 2
+    assert sender.aufrufe[0][1] != sender.aufrufe[1][1]
+    assert sender.aufrufe[1][2]["X-Orakel-Dateiname"] == "EURUSD_M15_20250102.csv"
+    eintrag = _state(cfg)["intraday"]["EURUSD|M15|2025-01-02"]
+    assert eintrag["sha256"] == hashlib.sha256(sender.aufrufe[1][1]).hexdigest()
+    datei = cfg.state.pfad / "intraday" / "EURUSD_M15_20250102.csv"
+    assert datei.read_bytes() == sender.aufrufe[1][1]
+
+
+def test_intraday_laufende_kerze_wird_nicht_exportiert(tmp_path):
+    modul = _modul()
+    cfg = _cfg(tmp_path)
+    bars = _bars("2025-01-02", 20, start_stunde=10)
+    fake = FakeMT5({"2025-01-02": bars}, tick="2025-01-02T14:45:00")
+    sender = FakeSender()
+    jetzt = datetime(2025, 1, 2, 14, 50, tzinfo=timezone.utc)
+
+    assert _lauf_intraday(modul, cfg, fake, sender, jetzt=jetzt)[0] == 0
+    assert len(sender.aufrufe) == 1
+    zeilen = sender.aufrufe[0][1].decode("utf-8").splitlines()
+    assert len(zeilen) == 20  # Kopf plus 19 abgeschlossene Kerzen
+    assert zeilen[-1].startswith("2025.01.02\t14:30:00")
+    eintrag = _state(cfg)["intraday"]["EURUSD|M15|2025-01-02"]
+    assert eintrag["letzte_kerze"] == "2025-01-02T14:30:00"
+
+    laufend = [dict(bar) for bar in bars]
+    laufend[-1]["close"] += 0.01
+    laufend[-1]["high"] += 0.01
+    laufend[-1]["tick_volume"] += 1
+    fake_update = FakeMT5({"2025-01-02": laufend}, tick="2025-01-02T14:50:00")
+    assert _lauf_intraday(modul, cfg, fake_update, sender, jetzt=jetzt)[0] == 0
+    assert len(sender.aufrufe) == 1
+    assert _state(cfg)["intraday"]["EURUSD|M15|2025-01-02"]["sha256"] == eintrag["sha256"]
+
+
+def test_intraday_veralteter_snapshot_wird_nicht_gesendet(tmp_path):
+    modul = _modul()
+    cfg = _cfg(tmp_path)
+    fake = FakeMT5({"2025-01-02": _bars("2025-01-02", 20, start_stunde=10)},
+                   tick="2025-01-02T14:45:00")
+    sender = FakeSender()
+    jetzt = datetime(2025, 1, 2, 20, 0, tzinfo=timezone.utc)  # 5 h 15 min alt
+
+    code, schlaf = _lauf_intraday(modul, cfg, fake, sender, jetzt=jetzt)
+
+    assert code == 0
+    assert schlaf == []
+    assert sender.aufrufe == []
+    assert _state(cfg)["intraday"] == {}
+    status = json.loads(
+        (cfg.state.pfad / "status_intraday.json").read_text(encoding="utf-8")
+    )
+    assert status["status"] == "erfolg"
+    log = (cfg.state.pfad / "logs" / "transport.jsonl").read_text(encoding="utf-8")
+    assert "intraday_uebersprungen" in log
+    assert "daten_veraltet" in log
+
+
+def test_intraday_veralteter_block_schliesst_offenen_record(tmp_path):
+    modul = _modul()
+    cfg = _cfg(tmp_path)
+    fake = FakeMT5({"2025-01-02": _bars("2025-01-02", 20, start_stunde=10)},
+                   tick="2025-01-02T14:45:00")
+    sender = FakeSender([
+        _antwort(500, "interner_fehler"),
+        _antwort(500, "interner_fehler"),
+    ])
+    assert _lauf_intraday(modul, cfg, fake, sender)[0] == 2
+    assert _state(cfg)["intraday"]["EURUSD|M15|2025-01-02"]["status"] == "wartend"
+
+    sender2 = FakeSender()
+    jetzt = datetime(2025, 1, 2, 20, 0, tzinfo=timezone.utc)  # 5 h 15 min alt
+    code, _ = _lauf_intraday(modul, cfg, fake, sender2, jetzt=jetzt)
+
+    assert code == 0
+    assert sender2.aufrufe == []
+    eintrag = _state(cfg)["intraday"]["EURUSD|M15|2025-01-02"]
+    assert eintrag["status"] == "blockiert"
+    assert eintrag["grund"] == "daten_veraltet"
+
+
+def test_intraday_nutzt_serverzeitzone_und_sommerzeit(tmp_path):
+    modul = _modul()
+    ordner_frisch = tmp_path / "frisch"
+    ordner_frisch.mkdir()
+    cfg = _cfg(ordner_frisch, zeitzone='"Europe/Athens"')
+    fake = FakeMT5({"2025-07-02": _bars("2025-07-02", 20, start_stunde=10)},
+                   tick="2025-07-02T14:45:00")
+    sender = FakeSender()
+    jetzt_frisch = datetime(2025, 7, 2, 11, 50, tzinfo=timezone.utc)  # 14:50 EEST
+
+    code, _ = _lauf_intraday(modul, cfg, fake, sender, jetzt=jetzt_frisch)
+
+    assert code == 0
+    assert len(sender.aufrufe) == 1
+    assert sender.aufrufe[0][2]["X-Orakel-Dateiname"] == "EURUSD_M15_20250702.csv"
+    eintrag = _state(cfg)["intraday"]["EURUSD|M15|2025-07-02"]
+    assert eintrag["letzte_kerze"] == "2025-07-02T14:30:00"
+
+    ordner_alt = tmp_path / "alt"
+    ordner_alt.mkdir()
+    cfg_alt = _cfg(ordner_alt, zeitzone='"Europe/Athens"')
+    sender_alt = FakeSender()
+    jetzt_alt = datetime(2025, 7, 2, 15, 46, tzinfo=timezone.utc)  # 18:46 EEST
+    code_alt, _ = _lauf_intraday(modul, cfg_alt, fake, sender_alt, jetzt=jetzt_alt)
+
+    assert code_alt == 0
+    assert sender_alt.aufrufe == []
+    assert _state(cfg_alt)["intraday"] == {}
+
+
+def test_intraday_ohne_heutige_kerzen_ueberspringt_ohne_alarm(tmp_path):
+    modul = _modul()
+    cfg = _cfg(tmp_path)
+    fake = FakeMT5({"2025-01-02": _bars("2025-01-02", 96)})
+    sender = FakeSender()
+
+    code, _ = _lauf_intraday(modul, cfg, fake, sender, jetzt=JETZT)
+
+    assert code == 0
+    assert sender.aufrufe == []
+    assert _state(cfg)["uploads"] == {}
+    assert _state(cfg)["intraday"] == {}
+    log = (cfg.state.pfad / "logs" / "transport.jsonl").read_text(encoding="utf-8")
+    assert "keine_kerzen" in log
+
+
+def test_intraday_bootstrap_und_server_frische_bleiben_blockiert(tmp_path):
+    modul = _modul()
+    cfg = _cfg(tmp_path)
+    fake = FakeMT5({"2025-01-02": _bars("2025-01-02", 20, start_stunde=10)},
+                   tick="2025-01-02T14:45:00")
+    sender = FakeSender([_antwort(409, "bootstrap_erforderlich")])
+
+    code, schlaf = _lauf_intraday(modul, cfg, fake, sender)
+
+    assert code == 3
+    assert schlaf == []
+    assert len(sender.aufrufe) == 1
+    eintrag = _state(cfg)["intraday"]["EURUSD|M15|2025-01-02"]
+    assert eintrag["status"] == "blockiert"
+    assert eintrag["grund"] == "bootstrap"
+    assert eintrag["versuche"] == 1
+    # Derselbe unveränderte Snapshot löst keinen erneuten Bootstrap-Versuch aus.
+    assert _lauf_intraday(modul, cfg, fake, sender)[0] == 3
+    assert len(sender.aufrufe) == 1
+
+    tmp_path2 = tmp_path / "server"
+    tmp_path2.mkdir()
+    cfg2 = _cfg(tmp_path2)
+    sender2 = FakeSender([_antwort(409, "daten_veraltet")])
+    code2, _ = _lauf_intraday(modul, cfg2, fake, sender2)
+    assert code2 == 3
+    assert len(sender2.aufrufe) == 1
+    eintrag2 = _state(cfg2)["intraday"]["EURUSD|M15|2025-01-02"]
+    assert eintrag2["status"] == "blockiert"
+    assert eintrag2["grund"] == "daten_veraltet"
+
+
+def test_intraday_transient_bleibt_wartend_und_wird_fortgesetzt(tmp_path):
+    modul = _modul()
+    cfg = _cfg(tmp_path)
+    fake = FakeMT5({"2025-01-02": _bars("2025-01-02", 20, start_stunde=10)},
+                   tick="2025-01-02T14:45:00")
+    sender = FakeSender([
+        _antwort(500, "interner_fehler"),
+        _antwort(500, "interner_fehler"),
+    ])
+
+    code, _ = _lauf_intraday(modul, cfg, fake, sender)
+
+    assert code == 2
+    assert len(sender.aufrufe) == 2
+    eintrag = _state(cfg)["intraday"]["EURUSD|M15|2025-01-02"]
+    assert eintrag["status"] == "wartend"
+    assert eintrag["grund"] == "server_500"
+
+    sender2 = FakeSender()
+    code2, _ = _lauf_intraday(modul, cfg, fake, sender2)
+    assert code2 == 0
+    assert len(sender2.aufrufe) == 1
+    eintrag2 = _state(cfg)["intraday"]["EURUSD|M15|2025-01-02"]
+    assert eintrag2["status"] == "erfolgreich"
+    assert eintrag2["versuche"] == 3
+
+
+def test_intraday_ueberspringt_nach_erfolgreichem_fruehschluss_tagesblock(tmp_path):
+    modul = _modul()
+    cfg = _cfg(
+        tmp_path,
+        symbole='"US500"',
+        min_pro_symbol="US500 = { M15 = 70 }",
+        fruehschluss='[export.fruehschluss.US500]\n"2025-01-02" = { schluss = "21:00" }',
+    )
+    fake = FakeMT5({"2025-01-02": _bars("2025-01-02", 76, start_stunde=1)},
+                   tick="2025-01-02T19:45:00")
+    sender = FakeSender()
+
+    assert _lauf(modul, cfg, fake, sender, jetzt=FRUEH_JETZT)[0] == 0
+    assert len(sender.aufrufe) == 1
+    assert _lauf_intraday(modul, cfg, fake, sender, jetzt=FRUEH_JETZT)[0] == 0
+
+    assert len(sender.aufrufe) == 1
+    hoch = _state(cfg)
+    assert "US500|M15|2025-01-02" in hoch["uploads"]
+    assert hoch["intraday"] == {}
+
+
+def test_intraday_cli_flag_waehlt_intraday_modus(tmp_path, monkeypatch):
+    modul = _modul()
+    pfad = _konfiguration(tmp_path)
+    aufrufe: list[str] = []
+    monkeypatch.setattr(modul, "run_intraday", lambda cfg: aufrufe.append("intraday") or 7)
+    monkeypatch.setattr(modul, "run", lambda cfg: aufrufe.append("tagesblock") or 8)
+
+    assert modul.main(["--config", str(pfad), "--intraday"]) == 7
+    assert aufrufe == ["intraday"]
 
 
 def test_fruehschluss_greift_nicht_vor_schluss_oder_bei_normalem_handel(tmp_path):
@@ -557,6 +845,40 @@ def test_authfehler_stoppt_sofort(tmp_path):
     assert code == 3
     assert len(sender.aufrufe) == 1
     assert next(iter(_state(cfg)["uploads"].values()))["grund"] == "auth"
+    status = json.loads((cfg.state.pfad / "status.json").read_text(encoding="utf-8"))
+    assert status["status"] == "blockiert"
+    assert status["grund"] == "auth"
+    assert status["details"] == {}
+
+
+@pytest.mark.parametrize(("http_status", "server_code", "grund"), [
+    (401, "token_ungueltig", "auth"),
+    (503, "transport_deaktiviert", "transport_deaktiviert"),
+])
+def test_intraday_globaler_stopp_schreibt_modus_ohne_codes(
+    tmp_path, http_status, server_code, grund
+):
+    modul = _modul()
+    cfg = _cfg(tmp_path)
+    fake = FakeMT5({"2025-01-02": _bars("2025-01-02", 20, start_stunde=10)},
+                   tick="2025-01-02T14:45:00")
+    sender = FakeSender([_antwort(http_status, server_code)])
+
+    lauf, schlaf = _lauf_intraday(modul, cfg, fake, sender)
+
+    assert lauf == 3
+    assert schlaf == []
+    assert len(sender.aufrufe) == 1
+    status = json.loads(
+        (cfg.state.pfad / "status_intraday.json").read_text(encoding="utf-8")
+    )
+    assert status["status"] == "blockiert"
+    assert status["grund"] == grund
+    assert status["details"] == {"modus": "intraday"}
+    assert "codes" not in status["details"]
+    eintrag = next(iter(_state(cfg)["intraday"].values()))
+    assert eintrag["status"] == "blockiert"
+    assert eintrag["grund"] == grund
 
 
 def test_bereits_vorhanden_ist_erfolg(tmp_path):

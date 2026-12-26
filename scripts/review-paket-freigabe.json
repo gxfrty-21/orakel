@@ -91,6 +91,10 @@
       "ziel": "dateien/docs/ABNAHME-PR-302.md"
     },
     {
+      "quelle": "docs/ABNAHME-PR-302-ERGEBNIS.md",
+      "ziel": "dateien/docs/ABNAHME-PR-302-ERGEBNIS.md"
+    },
+    {
       "quelle": "docs/ARCHITEKTUR-KERN.md",
       "ziel": "dateien/docs/ARCHITEKTUR-KERN.md"
     },
@@ -1881,6 +1885,162 @@
     {
       "quelle": "tests/test_stufe1_utc_loader.py",
       "ziel": "dateien/tests/test_stufe1_utc_loader.py"
+    },
+    {
+      "quelle": "docs/AUSSTIEG-NACHPRUEFUNG.md",
+      "ziel": "dateien/docs/AUSSTIEG-NACHPRUEFUNG.md"
+    },
+    {
+      "quelle": "orakel/demo_order.py",
+      "ziel": "dateien/orakel/demo_order.py"
+    },
+    {
+      "quelle": "orakel/familienbestaetigung.py",
+      "ziel": "dateien/orakel/familienbestaetigung.py"
+    },
+    {
+      "quelle": "orakel/holdout_ergebnisse.py",
+      "ziel": "dateien/orakel/holdout_ergebnisse.py"
+    },
+    {
+      "quelle": "orakel/mt5_konto.py",
+      "ziel": "dateien/orakel/mt5_konto.py"
+    },
+    {
+      "quelle": "orakel/of_berichte.py",
+      "ziel": "dateien/orakel/of_berichte.py"
+    },
+    {
+      "quelle": "orakel/stufe2_trockenlauf.py",
+      "ziel": "dateien/orakel/stufe2_trockenlauf.py"
+    },
+    {
+      "quelle": "scripts/ausstieg_nachpruefung.py",
+      "ziel": "dateien/scripts/ausstieg_nachpruefung.py"
+    },
+    {
+      "quelle": "scripts/of_setup_haeufigkeit.py",
+      "ziel": "dateien/scripts/of_setup_haeufigkeit.py"
+    },
+    {
+      "quelle": "tests/test_ausstieg_nachpruefung.py",
+      "ziel": "dateien/tests/test_ausstieg_nachpruefung.py"
+    },
+    {
+      "quelle": "tests/test_rsi.py",
+      "ziel": "dateien/tests/test_rsi.py"
+    },
+    {
+      "quelle": "docs/DATENBASIS-NEUE-FAMILIEN.md",
+      "ziel": "dateien/docs/DATENBASIS-NEUE-FAMILIEN.md"
+    },
+    {
+      "quelle": "docs/DATENINVENTUR-PAPER-TESTPLAN.md",
+      "ziel": "dateien/docs/DATENINVENTUR-PAPER-TESTPLAN.md"
+    },
+    {
+      "quelle": "docs/ENTSCHEIDUNGSVORLAGE-SCHATTEN-DATENWEGE.md",
+      "ziel": "dateien/docs/ENTSCHEIDUNGSVORLAGE-SCHATTEN-DATENWEGE.md"
+    },
+    {
+      "quelle": "docs/HOLDOUT-OEFFNUNG-OF-1-OF-2.md",
+      "ziel": "dateien/docs/HOLDOUT-OEFFNUNG-OF-1-OF-2.md"
+    },
+    {
+      "quelle": "docs/PAPER-TESTPLAN-TRADING-VIDEOS.md",
+      "ziel": "dateien/docs/PAPER-TESTPLAN-TRADING-VIDEOS.md"
+    },
+    {
+      "quelle": "docs/PRAEREGISTRIERUNG-OF-1.md",
+      "ziel": "dateien/docs/PRAEREGISTRIERUNG-OF-1.md"
+    },
+    {
+      "quelle": "docs/PRAEREGISTRIERUNG-OF-2.md",
+      "ziel": "dateien/docs/PRAEREGISTRIERUNG-OF-2.md"
+    },
+    {
+      "quelle": "docs/video-auswertung-millionaire.md",
+      "ziel": "dateien/docs/video-auswertung-millionaire.md"
+    },
+    {
+      "quelle": "docs/video-auswertung-trading.md",
+      "ziel": "dateien/docs/video-auswertung-trading.md"
+    },
+    {
+      "quelle": "scripts/of_entwicklung.py",
+      "ziel": "dateien/scripts/of_entwicklung.py"
+    },
+    {
+      "quelle": "scripts/of_holdout.py",
+      "ziel": "dateien/scripts/of_holdout.py"
+    },
+    {
+      "quelle": "tests/of_bericht_helfer.py",
+      "ziel": "dateien/tests/of_bericht_helfer.py"
+    },
+    {
+      "quelle": "tests/test_familienbestaetigung.py",
+      "ziel": "dateien/tests/test_familienbestaetigung.py"
+    },
+    {
+      "quelle": "tests/test_holdout_ergebnisse.py",
+      "ziel": "dateien/tests/test_holdout_ergebnisse.py"
+    },
+    {
+      "quelle": "tests/test_of_entwicklung.py",
+      "ziel": "dateien/tests/test_of_entwicklung.py"
+    },
+    {
+      "quelle": "tests/test_of_holdout.py",
+      "ziel": "dateien/tests/test_of_holdout.py"
+    },
+    {
+      "quelle": "tests/test_of_setup_haeufigkeit.py",
+      "ziel": "dateien/tests/test_of_setup_haeufigkeit.py"
+    },
+    {
+      "quelle": "tests/test_of_strategien.py",
+      "ziel": "dateien/tests/test_of_strategien.py"
+    },
+    {
+      "quelle": "tests/test_stufe2_trockenlauf.py",
+      "ziel": "dateien/tests/test_stufe2_trockenlauf.py"
+    },
+    {
+      "quelle": "docs/KALIBRIERUNGSPROTOKOLL-V-1.md",
+      "ziel": "dateien/docs/KALIBRIERUNGSPROTOKOLL-V-1.md"
+    },
+    {
+      "quelle": "docs/KALIBRIERUNGSPROTOKOLL-V-1b.md",
+      "ziel": "dateien/docs/KALIBRIERUNGSPROTOKOLL-V-1b.md"
+    },
+    {
+      "quelle": "docs/KALIBRIERUNGSPROTOKOLL-V-2.md",
+      "ziel": "dateien/docs/KALIBRIERUNGSPROTOKOLL-V-2.md"
+    },
+    {
+      "quelle": "scripts/v1b_har_rv.py",
+      "ziel": "dateien/scripts/v1b_har_rv.py"
+    },
+    {
+      "quelle": "scripts/v_kalibrierung.py",
+      "ziel": "dateien/scripts/v_kalibrierung.py"
+    },
+    {
+      "quelle": "tests/test_v1b_har_rv.py",
+      "ziel": "dateien/tests/test_v1b_har_rv.py"
+    },
+    {
+      "quelle": "tests/test_v_kalibrierung.py",
+      "ziel": "dateien/tests/test_v_kalibrierung.py"
+    },
+    {
+      "quelle": "docs/TRADESPECS-PRUEFUNG.md",
+      "ziel": "dateien/docs/TRADESPECS-PRUEFUNG.md"
+    },
+    {
+      "quelle": "tests/test_lookahead_invarianz.py",
+      "ziel": "dateien/tests/test_lookahead_invarianz.py"
     }
   ],
   "dokumente": [
@@ -1952,6 +2112,10 @@
     {
       "quelle": "railway.json",
       "grund": "Plattform-Deskriptor; Deployment beschreiben DEPLOY.md und das Dockerfile."
+    },
+    {
+      "quelle": ".gitattributes",
+      "grund": "Git-Attribut fuer bytegenaue Evidenzberichte; kein Laufzeitcode und keine Nachweise."
     }
   ]
 }

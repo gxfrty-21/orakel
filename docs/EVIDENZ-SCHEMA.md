@@ -1,6 +1,6 @@
 # Evidenz-Schema und Abnahmekriterien
 
-**Stand:** 15. Dezember 2026.
+**Stand:** 24. Dezember 2026.
 **Geltung:** Verbindlich für jede gespeicherte Strategie-Bewertung und für die
 Evidenzstufen Holdout-Protokoll, Schattenbuch und Paper-Nachweis sowie das
 Experiment- und Evidenzregister. Prüfpass,
@@ -396,6 +396,104 @@ keine Zeile in `validierungen`, `holdout_zugriffe`, `trades`, `entscheide` oder
 Fehlen `validierungen` oder `holdout_zugriffe` (Evidenz-Schema vor 0015/0016),
 endet der CLI-Befehl mit Exitcode 2; `GET /api/holdout/bericht` antwortet mit
 HTTP 503 `holdout_nicht_lesbar`. Beide lassen die Datei unverändert.
+
+### 6.3 Familienbestätigung OF-1/OF-2 (nur lesend)
+
+`python -m orakel familie-bestaetigung --entwicklung PFAD [--holdout PFAD] [--json]`
+setzt die Familienbestätigung aus Abschnitt 7 der OF-Präregistrierungen als
+reine Leseauswertung um. Der Befehl liest ausschliesslich JSON-Berichte, öffnet
+weder Holdout noch Datenbank oder Kerzen und schreibt keine Datei. Der
+Holdout-Ergebnisbericht ist die Zulieferung aus Stufe 2; diese Auswertung
+prüft seine Struktur und Flag-Konsistenz, rechnet aber keine Preise oder Gates
+neu. `holdout_durch_auswertung_geoeffnet` ist deshalb immer `false`.
+
+Der Erzeuger dafür ist
+`python -m orakel holdout-ergebnisse --entwicklung PFAD --roh PFAD [--ausgabe PFAD] [--json]`.
+Er liest nur JSON und öffnet ebenfalls kein Holdout, keine Datenbank und keine
+Kerzen. Der Rohdatenbericht (`schema =
+paper-testplan-of-holdout-rohdaten.v1`) ist die Zulieferung der Holdout-Auswertung
+und enthält je Entwicklungsgewinner genau einen Eintrag mit `symbol`,
+`strategie`, `parameter_hash`, `registrierung_id`, `holdout_oeffnungen`, bei
+genau einer Öffnung den Richter-Block `holdout` (`bestanden`, `gruende`,
+`kennzahlen.trades`) sowie `kosten_stress` mit den Faktoren 2×, 4× und 8×
+(`holdout.trades`, `holdout.netto`, `holdout.gebuehren`). Der Erzeuger prüft,
+dass der Rohdatenbericht jeden Entwicklungsgewinner genau einmal nennt (auch
+Kandidaten mit 0 oder mehr als 1 Öffnung), dass der Kandidat ein
+Entwicklungsgewinner mit passendem `parameter_hash` und passender
+`registrierung_id` ist, dass bestandene Gates mindestens 10 Holdout-Trades
+nennen und dass `bestanden` und `gruende` nicht widersprechen. Die
+Kostenbedingung wird je Faktor wie im Richter- und Entwicklungstest aus
+`gebuehren < |netto| + 1e-9` abgeleitet; das ist die Gebührendeckung, keine
+zusätzliche Positivitätsbedingung, und alle drei Faktoren müssen gedeckt sein.
+Die tatsächliche Holdout-Öffnung und die Richter-/Kostenrechnung liefert der
+Stufe-2-Lauf; der Erzeuger prüft nur Struktur, Konsistenz und Bindung der
+Rohdaten und öffnet selbst keinen Holdout. Kandidaten mit 0 oder mehr als 1
+Öffnung werden ohne Ergebnis übernommen und zählen nicht in `n` oder `k`. Der
+Bericht nennt zusätzlich
+`holdout_trades`, Entwicklungs-Metadaten und eine Zusammenfassung; die
+Familienbestätigung kann ihn als `--holdout` lesen und prüft dabei die
+SHA-256-Bindung an den Entwicklungsbericht.
+
+Der rein lesende Stufe-2-Trockenlauf ist
+`python -m orakel stufe2-trockenlauf --entwicklung PFAD [--manifest PFAD] [--db PFAD] [--json]`.
+Er prüft vor einer allfälligen Holdout-Öffnung den Entwicklungsbericht gegen
+seine gebundene SHA-256
+(`3d0662f5718ff0a1a1f3b90e6399db5506bde0289b833f77665f723e38281790`)
+sowie die erwarteten **165**
+Entwicklungsgewinner (OF-1 **100**, OF-2 **65**), je Gewinner die Registerzeile
+in `experimente` (Parameter, Parameter-Hash, Paper-Schlüssel, Zeitrahmen H1,
+Gates-Hash gegen die aktuelle Konfiguration und `holdout_budget = 1`), alle
+OF-Registerzeilen auf Budget 1, H1 und Gates-Hash sowie das Holdout-Protokoll
+(keine OF-Öffnungen, Budget 1) und die Bindung an das versiegelte
+A-Fenster-Manifest (`paper-testplan-a-fenster.v1`): dessen SHA-256 gegen die
+gebundene Fassung und die Bindung des Entwicklungsberichts, die Fenstergrenzen
+(Entwicklung bis 2023-12-31, A-Fenster 2024-01-01 bis 2026-12-11),
+die Versiegelungs-Flags, das 559er-Universum samt Kanonik-Hash sowie je
+Gewinner die gebundene A-Fenster-Datei, Zeilenzahl und Datei-Hashes. Er liest
+dazu nur JSON-Berichte und die SQLite-Datenbank mit `mode=ro`; er öffnet kein
+Holdout, liest keine Kerzen, ruft `pruefe_holdout` nicht auf und schreibt
+weder Datei noch Datenbankzeile. Ausgegeben wird der Plan mit der erwarteten
+Kandidatenliste (`schema = paper-testplan-of-stufe2-trockenlauf.v1`), je
+Entwicklungsgewinner genau eine Holdout-Öffnung im A-Fenster mit Budget 1 und
+`holdout_oeffnungen = 0`. Abweichungen oder fehlende Bindungen sind Fehler mit
+Exitcode 2.
+
+Eingaben und Zählung:
+
+- **Entwicklungsbericht:** `of-entwicklung-walk-forward.json` aus
+  `scripts/of_entwicklung.py` (`schema =
+  paper-testplan-of-entwicklung-walk-forward.v1`). Als Entwicklungsgewinner
+  zählen Kandidaten mit `entwicklung_bestanden = true` und gewähltem
+  `finaler_parameter`.
+- **Holdout-Ergebnisbericht** (optional, `schema =
+  paper-testplan-of-holdout-ergebnisse.v1`): Liste `kandidaten` mit `symbol`,
+  `strategie`, `parameter_hash`, `holdout_oeffnungen`,
+  `holdout_bestanden` und `kosten_bedingung_2x_4x_8x_erfuellt`. Optional ist
+  `holdout_trades`; wer weniger als 10 Holdout-Trades meldet, darf die
+  Richter-Gates nicht als bestanden melden. Ein Eintrag ohne passenden
+  Entwicklungsgewinner, ein doppelter oder ein fehlender Eintrag ist ein
+  Fehler; der Bericht muss jeden Entwicklungsgewinner genau einmal nennen
+  (auch mit 0 oder mehreren Öffnungen). Bei der Dateiauswertung prüft
+  `familie-bestaetigung` zusätzlich die `bindung.entwicklung.sha256` gegen die
+  SHA-256 des gelesenen Entwicklungsberichts; eine fehlende oder abweichende
+  Bindung ist ein Fehler, ebenso ein gebundener Bericht ohne erwartete
+  SHA-256. Auch ein doppelter Entwicklungsgewinner je Symbol × Variante ist
+  ein Fehler. Ohne Holdout-Bericht ist `n = 0`.
+- **`n`:** Entwicklungsgewinner mit genau einer protokollierten
+  Holdout-Öffnung. Kandidaten mit 0 Holdout-Trades zählen mit, wenn die
+  Öffnung protokolliert ist. Mehr als eine Öffnung wird als Protokollverletzung
+  gemeldet und zählt nicht in `n` oder `k`; gibt es sonst keine gültigen
+  Holdout-Zahlen, lautet der Familienstatus `protokollverletzung`.
+- **`k`:** Kandidaten aus `n` mit bestandenen Richter-Gates auf dem Holdout
+  **und** bestandener Gebührenbedingung 2×/4×/8×.
+
+Je Familie (`OF-1`, `OF-2`) müssen drei Bedingungen erfüllt sein: mindestens
+10 verschiedene Symbole mit einem Kandidaten aus `k`, `k/n >= 5 %` (ganzzahlig
+geprüft) und die untere 95-%-Wilson-Grenze `>= 2,5 %`. Die Wilson-Formel nutzt
+unverändert `z = 1,959963984540054` aus der Präregistrierung. Die Familien
+werden nicht gepoolt. Ohne Holdout-Zahlen bleiben Quote und Wilson-Grenze leer
+(`null`); die Familie ist nicht bestätigt. Der Bericht ist rein beschreibend
+und ändert keine Auswahl, keine Schwelle und `order_freigabe` nicht.
 
 ## 7. Schattenbuch
 

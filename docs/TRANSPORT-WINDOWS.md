@@ -1,7 +1,9 @@
 # Windows-Client und Scheduler für den Datentransport
 
-Der Windows-Rechner lädt nach dem Handelsschluss genau einen abgeschlossenen
-MT5-Server-Kalendertag über `POST /api/daten/import` hoch. Der Server bleibt die
+Der Windows-Rechner lädt nach dem Handelsschluss einen abgeschlossenen
+MT5-Server-Kalendertag über `POST /api/daten/import` hoch. Zusätzlich sendet er
+während der Handelssitzung aktuelle M15-Schnappschüsse desselben Tages, damit
+der Server und das Cockpit frische Kurse sehen. Der Server bleibt die
 Wahrheit: Er prüft Bootstrap-Marker, Hash, Datenqualität und Frische und führt
 Kerzen und Ledger in einer Transaktion. Der Client ist kein Broker-Zugang und
 erzeugt keine Order; das Projekt bleibt Paper-only.
@@ -25,16 +27,16 @@ Dieses Dokument beschreibt nur die Windows-Inbetriebnahme.
 
 | Datei | Zweck |
 |---|---|
-| `scripts/transport_client.py` | eigenständiger Client, ein Lauf mit `--once` |
+| `scripts/transport_client.py` | eigenständiger Client, Tagesblock mit `--once`, M15-Schnappschuss mit `--intraday` |
 | `scripts/transport_client.example.toml` | Beispielkonfiguration ohne Secrets |
 | `scripts/transport_alarm.py` | Fehleralarm, optionaler Webhook und Wächterprüfung |
 | `scripts/transport_nachholung.py` | manuelle Nachholung eines verpassten Tagesblocks mit Manifest |
 | `scripts/transport_nyse_kalender.py` | Abgleich des US500-Kalenders mit der offiziellen NYSE-Seite |
-| `scripts/windows_transport_run.ps1` | Task-Runner: Clientlauf, Alarmierung, Exit-Code |
-| `scripts/windows_transport_task.ps1` | Installer/Deinstaller von Transport- und Wächtertask |
-| `tests/test_transport_client.py` | Export-, HTTP- und Retry-Tests |
-| `tests/test_transport_client_state.py` | Fail-closed- und Neustarttests |
-| `tests/test_transport_betrieb.py` | Alarm-, Wächter- und Nachholtests |
+| `scripts/windows_transport_run.ps1` | Task-Runner: Clientlauf (Tagesblock oder Intraday), Alarmierung, Exit-Code |
+| `scripts/windows_transport_task.ps1` | Installer/Deinstaller von Tagesblock-, Wächter-, Intraday- und Intraday-Wächter-Task |
+| `tests/test_transport_client.py` | Export-, HTTP-, Retry- und Intraday-Tests |
+| `tests/test_transport_client_state.py` | Fail-closed-, Intraday-State- und Neustarttests |
+| `tests/test_transport_betrieb.py` | Alarm-, Wächter-, Intraday-Wächter- und Nachholtests |
 
 ## Konfiguration
 
@@ -130,6 +132,48 @@ Regeln:
   Zustandsreset ergänzen. `tests/test_transport_client.py` prüft, dass der
   Kalenderblock hier und in der Beispielkonfiguration gleich bleibt.
 
+### Intraday-M15-Schnappschüsse
+
+Der Modus `--intraday` nutzt dieselbe Konfiguration, denselben Endpunkt,
+dieselben Header und denselben Zustandsordner wie der Tagesblock. Er ändert
+keine Serverregel und keine Frischegrenze:
+
+- Er liest den heutigen Server-Kalendertag aus den MT5-Daten und exportiert den
+  M15-Block von Tagesbeginn bis zur jüngsten abgeschlossenen Kerze. Die noch
+  laufende M15-Kerze wird nicht exportiert, damit derselbe Block innerhalb des
+  Intervalls einen stabilen Hash behält. Der Block darf
+  kürzer als `min_kerzen_pro_tag` sein; Tageszugehörigkeit, OHLC-Werte,
+  Dateigrösse und mindestens eine Kerze werden geprüft.
+- Die jüngste Kerze muss innerhalb von `max_alter_stunden.M15` liegen
+  (Standard 4 Stunden). Ist der Block leer oder zu alt, wird **nichts** an den
+  Server gesendet; der Lauf endet mit Exit-Code `0` und protokolliert
+  `intraday_uebersprungen` mit Grund `keine_kerzen` oder `daten_veraltet`.
+  Die Grenze wird weder erhöht noch umgangen.
+- Ist der Block frisch, sendet der Client `SYMBOL_M15_JJJJMMTT.csv` mit dem
+  SHA-256 des aktuellen Blocks. Der Server prüft weiterhin Bootstrap-Marker,
+  zusammengeführte Reihe, Datenqualität und Frische. `409
+  bootstrap_erforderlich` und `409 daten_veraltet` blockieren den Upload wie
+  beim Tagesblock (Exit-Code `3`, kein automatischer Bootstrap, kein Retry).
+- Pro Handelstag und Symbol merkt sich der Client im getrennten Bereich
+  `intraday` von `state.json` den letzten Schnappschuss. Ist der SHA-256
+  unverändert und erfolgreich gebucht, sendet er nicht doppelt
+  (`intraday_unveraendert`). Ändert sich der Block, wird die Datei unter
+  `intraday/` atomar ersetzt und der neue Hash gesendet. Fehlgeschlagene
+  transiente Versuche bleiben wie beim Tagesblock `wartend` und werden beim
+  nächsten Lauf mit demselben Hash fortgesetzt; blockierte Hashes werden nicht
+  blind wiederholt.
+- Hat der Tagesblock für denselben Tag bereits erfolgreich gelegen (etwa an
+  einem Frühschluss-Tag), überspringt der Intraday-Lauf den Tag ohne weiteren
+  Upload (`tagesblock_bereits_erfolgreich`). Der Tagesblock-Transport bleibt in
+  jedem Fall bestehen und läuft unabhängig weiter.
+- Der Server speichert jede neue SHA-256-Buchung im Ledger `datenimporte`;
+  die Serverdatei `SYMBOL_M15_JJJJMMTT.csv` im Datenordner enthält jeweils den
+  zuletzt importierten Stand und wird vom vollständigen Tagesblock abgelöst. Die
+  SQLite-Datenbank bleibt die Wahrheit.
+- Der Intraday-Modus ist auf M15 beschränkt. H1-Blöcke werden weiterhin nur
+  über den Tagesblockmodus exportiert. Ältere oder verpasste Blöcke werden im
+  Intraday-Modus nicht nachgeholt.
+
 ### NYSE-Kalender abgleichen
 
 `scripts/transport_nyse_kalender.py` ruft die offizielle NYSE-Seite zu
@@ -175,17 +219,33 @@ Konfiguration übernehmen.
    ```
 
 4. Einmalig den leeren lokalen Zustand anlegen. Das ist nur erlaubt, wenn
-   `staging/` und `sent/` leer sind. Der Befehl lädt nichts hoch:
+   `staging/`, `sent/` und `intraday/` leer sind. Der Befehl lädt nichts hoch:
 
    ```powershell
    .\venv\Scripts\python.exe scripts\transport_client.py `
        --config "$env:LOCALAPPDATA\Orakel\Transport\transport.toml" --init-state
    ```
 
-5. Vor dem Scheduler einen manuellen Lauf mit `--once` ausführen und Log sowie
-   `status.json` prüfen. Der Server-Bootstrap muss bereits gesetzt sein.
+5. Vor dem Scheduler einen manuellen Tagesblocklauf mit `--once` ausführen und
+   Log sowie `status.json` prüfen. Der Server-Bootstrap muss bereits gesetzt
+   sein. Danach während einer Handelssitzung einen manuellen Intraday-Lauf
+   ausführen und `status_intraday.json` prüfen:
 
-6. Task und Wächter zunächst mit `-WhatIf` planen, dann registrieren:
+   ```powershell
+   .\venv\Scripts\python.exe scripts\transport_client.py `
+       --config "$env:LOCALAPPDATA%\Orakel\Transport\transport.toml" --once --intraday
+   ```
+
+   Erwartung: Exit-Code `0`; bei frischen heutigen M15-Kerzen steht in
+   `status_intraday.json` `status = "erfolg"`, `details.modus = "intraday"`,
+   und `state.json` enthält unter `intraday` den Eintrag
+   `<SYMBOL>|M15|<JJJJ-MM-TT>` mit Status `erfolgreich` (oder
+   `erfolgreich_degraded`). Ausserhalb der Sitzung oder bei zu alten Kerzen
+   bleibt der Lauf bei Exit-Code `0` und überspringt den Upload; das Log nennt
+   `intraday_uebersprungen`. Der Bootstrap-Marker muss weiterhin gesetzt sein,
+   sonst blockiert der Server mit `409 bootstrap_erforderlich`.
+
+6. Tasks und Wächter zunächst mit `-WhatIf` planen, dann registrieren:
 
    ```powershell
    .\scripts\windows_transport_task.ps1 -Config "$env:LOCALAPPDATA\Orakel\Transport\transport.toml" `
@@ -199,13 +259,24 @@ Konfiguration übernehmen.
    die dokumentierten Zonen `Europe/Athens`, `Europe/Berlin`, `Europe/Zurich`,
    `Europe/Vienna` und `UTC`; alternativ eine Windows-Zeitzonen-ID übergeben.
    `-ServerZeitzone` muss zu `server_zeitzone` in der TOML passen; der Installer
-   liest die TOML nicht.
+   liest die TOML nicht. Der Aufruf registriert zusätzlich den Intraday-Task
+   `Orakel Transport Intraday` (Standard: ab `00:05` Serverzeit alle 15 Minuten,
+   ohne den Rechner zu wecken) und den versetzten Intraday-Wächter
+   `Orakel Transport Intraday Wächter` (Standard: ab `00:12` Serverzeit, alle
+   15 Minuten, ohne `WakeToRun` und ohne `StartWhenAvailable`). Mit `-NoIntraday`
+   werden Intraday-Task und Intraday-Wächter nicht registriert; `-IntradayStart`,
+   `-IntradayIntervalMinutes` und `-IntradayWatchdogOffsetMinutes` passen den
+   Intraday-Plan an (der Versatz ist standardmässig 7 Minuten bzw. höchstens
+   `Intervall - 1`, wenn das Intervall kürzer ist). `-WhatIf` plant alle vier
+   Tasks nur und registriert keinen.
 
-7. Task und Wächter entfernen:
+7. Tasks und Wächter entfernen:
 
    ```powershell
    .\scripts\windows_transport_task.ps1 -Remove
    ```
+
+   Das entfernt Tagesblock-, Wächter-, Intraday- und Intraday-Wächter-Task.
 
 ## HTTPS-Abnahmelauf gegen eine Abnahmeinstanz
 
@@ -327,7 +398,7 @@ bestandenem `--once`-Lauf und ausdrücklicher Freigabe registrieren.
 
 ## Task-Scheduler
 
-Der Installer registriert zwei Tasks im angemeldeten Benutzerkonto:
+Der Installer registriert vier Tasks im angemeldeten Benutzerkonto:
 
 - den Transporttask mit einem täglichen Trigger zu `-UploadStart`, umgerechnet
   in lokale Windows-Zeit (Hauptlauf, Standard `00:15` Serverzeit), und
@@ -340,12 +411,28 @@ Der Installer registriert zwei Tasks im angemeldeten Benutzerkonto:
   `01:15`, `14:15`, `18:15` und `00:15` Serverzeit. Jeder Wächterlauf prüft
   den zuletzt vor mindestens 15 Minuten fälligen Upload aus der an ihn
   übergebenen Zeitliste; dadurch überschneidet sich der Wächter um `00:15`
-  nicht mit dem gleichzeitig startenden Hauptlauf.
+  nicht mit dem gleichzeitig startenden Hauptlauf,
+- den Intraday-Task `Orakel Transport Intraday` mit einem `-Once`-Trigger ab
+  `-IntradayStart` (Standard `00:05` Serverzeit) und unbegrenzter Wiederholung
+  alle `-IntradayIntervalMinutes` (Standard 15 Minuten). PowerShell 5.1 erlaubt
+  die Wiederholung nicht direkt am `-Daily`-Umschalter; der `-Once`-Trigger
+  ohne `-RepetitionDuration` wiederholt sich unbegrenzt. Der Start um `:05`
+  liegt bewusst neben den Tagesblockzeiten `:15`, damit sich die Läufe in der
+  Regel nicht überlappen. Mit `-NoIntraday` wird dieser Task nicht angelegt.
+- den Intraday-Wächter `Orakel Transport Intraday Wächter` mit einem
+  `-Once`-Trigger ab `-IntradayStart` plus `-IntradayWatchdogOffsetMinutes`
+  (Standard automatisch 7 Minuten, bei Intervallen unter 8 Minuten höchstens
+  `Intervall - 1`; bei 15 Minuten also ab `00:12` Serverzeit) und unbegrenzter
+  Wiederholung alle `-IntradayIntervalMinutes`. Der Versatz lässt dem
+  Intraday-Task Zeit, den Status zu schreiben, bevor der Wächter prüft.
 
-Der Transporttask startet nicht mehr direkt den Client, sondern
+Der Transporttask startet nicht direkt den Client, sondern
 `windows_transport_run.ps1`. Der Runner führt `transport_client.py --once` aus
 und übergibt den Exit-Code an `transport_alarm.py`; der ursprüngliche Exit-Code
-bleibt das Ergebnis des Tasks. Beide Tasks haben:
+bleibt das Ergebnis des Tasks. Für den Intraday-Task führt er
+`transport_client.py --once --intraday` aus und übergibt dem Alarmmelder
+zusätzlich `--intraday`, damit dieser `status_intraday.json` liest. Tagesblock-
+und Wächtertask haben:
 
 - `StartWhenAvailable` für einen verpassten Lauf nach Login oder Boot,
 - `WakeToRun`, damit Windows den Rechner aus Standby oder Ruhezustand weckt,
@@ -354,6 +441,17 @@ bleibt das Ergebnis des Tasks. Beide Tasks haben:
 - ein Ausführungslimit von 15 Minuten,
 - höchstens zwei native Neustarts im Abstand von 30 Minuten,
 - Start auch im Akkubetrieb; ein Wechsel auf Akku stoppt den Lauf nicht.
+
+Der Intraday-Task hat bewusst **kein** `WakeToRun`, damit der Rechner nicht
+alle 15 Minuten aus dem Standby geweckt wird. Er hat `StartWhenAvailable`,
+`IgnoreNew`, ein Ausführungslimit von 10 Minuten, höchstens zwei native
+Neustarts im Abstand von 5 Minuten sowie Start- und Weiterlauf im Akkubetrieb.
+Der Intraday-Wächter hat weder `WakeToRun` noch `StartWhenAvailable`, dazu
+`IgnoreNew`, ein Ausführungslimit von 5 Minuten, höchstens einen nativen Neustart
+im Abstand von 2 Minuten sowie Start- und Weiterlauf im Akkubetrieb. Damit läuft
+er im Schlaf nicht und holt verpasste Prüfungen nach dem Aufwachen nicht nach.
+Alle vier Tasks laufen nur bei angemeldetem Benutzer und mit demselben
+Konfigurations- und Zustandsordner.
 
 ### Schlaf, Ruhezustand und Abmeldung
 
@@ -380,10 +478,24 @@ bleibt das Ergebnis des Tasks. Beide Tasks haben:
 - Ein vollständig heruntergefahrener Rechner wird nicht aufgeweckt. Verpasste
   Läufe holt `StartWhenAvailable` erst beim nächsten Login nach; das reicht
   wegen der 4-Stunden-Frischegrenze meist nicht für den Hauptlauf.
-- Bei abgemeldetem Konto laufen Transport- und Wächtertask nicht, weil MT5
-  eine angemeldete Desktop-Sitzung braucht. `StartWhenAvailable` startet beide
-  beim nächsten Login nach; der Wächter meldet dann den ausgebliebenen Lauf.
-  Für die nächtliche Abdeckung muss das Task-Konto angemeldet bleiben.
+- Bei abgemeldetem Konto laufen Transport-, Wächter-, Intraday- und
+  Intraday-Wächter-Task nicht, weil MT5 eine angemeldete Desktop-Sitzung
+  braucht. `StartWhenAvailable` startet Tagesblock-, Wächter- und Intraday-Task
+  beim nächsten Login nach; der Tagesblock-Wächter meldet dann den
+  ausgebliebenen Tagesblocklauf. Der Intraday-Wächter hat bewusst kein
+  `StartWhenAvailable` und läuft erst wieder zu seinem nächsten regulären
+  Trigger. Für die nächtliche Abdeckung muss das Task-Konto angemeldet bleiben.
+- Der Intraday-Task weckt den Rechner nicht. Schläft der Rechner während der
+  Handelssitzung, werden keine Zwischenschnappschüsse gesendet; nach dem
+  Aufwachen sendet der nächste reguläre Lauf den dann aktuellen M15-Block,
+  sofern er noch innerhalb der 4-Stunden-Frischegrenze liegt. Verpasste
+  Zwischenschnappschüsse werden nicht nachgespielt.
+- Der Intraday-Wächter weckt den Rechner nicht und hat kein
+  `StartWhenAvailable`; im Schlaf läuft er nicht und erzeugt keine Fehlalarme.
+  Zusätzlich erkennt er die Handelssitzung nur an frischen MT5-Ticks (siehe
+  unten). Nach dem Aufwachen prüft er erst wieder zum nächsten regulären
+  Trigger; der Intraday-Task holt seinen verpassten Lauf über
+  `StartWhenAvailable` nach.
 - Auto-Login ist optional und nur mit BitLocker/TPM und kontrolliertem
   physischem Zugang sinnvoll; es ist nicht Teil des Installers.
 
@@ -397,7 +509,10 @@ Frischeprüfung wird dafür nicht gelockert.
 
 Der Client schläft nie über Minuten und plant keine eigenen Retry-Timer. Die
 HTTP-Ebene hat höchstens zwei Versuche pro Lauf; die Scheduler-Ebene höchstens
-zwei folgenlose Restarts. Jeder Versuch sendet denselben Hash.
+zwei folgenlose Restarts. Jeder Versuch sendet denselben Hash. Tagesblock und
+Intraday teilen sich die Dateisperre im Zustandsordner; ein Lauf, der die Sperre
+nicht bekommt, beendet sich ohne Upload (Tagesblock protokolliert
+`lauf_bereits_aktiv`, Intraday `intraday_lauf_bereits_aktiv`).
 
 ## Fehleralarm und Wächter
 
@@ -419,8 +534,38 @@ schreibt er einen Alarm mit Grund `lauf_ausgeblieben` oder `kein_erfolg`. Ein
 `lauf_bereits_aktiv`-Eintrag im Transportlog nach der erwarteten Zeit gilt als
 laufender Vorgang und nicht als Ausfall. Der Wächter liest nur `status.json`
 und das Transportlog und löst keinen Upload aus; Frische- und
-Mindestkerzenprüfung bleiben unverändert. Ist die Konfiguration selbst
-unlesbar, schreibt der Alarm einen Fallback-Eintrag unter
+Mindestkerzenprüfung bleiben unverändert.
+
+Der Intraday-Task schreibt seinen Status getrennt nach `status_intraday.json`;
+sein Runner alarmiert bei jedem Exit-Code ungleich `0` über
+`transport_alarm.py --intraday`. Zusätzlich prüft der Intraday-Wächter im
+Intervall des Intraday-Tasks (`--intraday-intervall-minuten`, Standard 15):
+
+- Die Handelssitzung gilt als aktiv, wenn mindestens ein konfiguriertes Symbol
+  einen MT5-Tick liefert, dessen Zeit höchstens 5 Minuten von der aktuellen
+  Zeit abweicht. Ist kein Tick frisch oder ist MT5 nicht verfügbar, schweigt der
+  Wächter. So entstehen ausserhalb der Sitzung, an Feiertagen und bei fehlendem
+  Feed keine Fehlalarme.
+- Innerhalb der Sitzung muss `status_intraday.json` höchstens
+  `Intervall + 5 Minuten` alt sein (Standard 20 Minuten). Fehlt sie oder ist sie
+  zu alt, prüft er vor einem Alarm nach einer kurzen Nachholfrist von 20 Sekunden
+  erneut, damit ein gerade gestarteter oder nach dem Aufwachen nachgeholter Lauf
+  nicht als Ausfall gilt. Bleibt der Befund, meldet er
+  `intraday_lauf_ausgeblieben`; bei Status ungleich `erfolg` meldet er sofort
+  `intraday_kein_erfolg` mit Status und Grund.
+- Bei fehlender oder zu alter Statusdatei gilt eine belegte Transport-Sperre
+  (`lock`) oder ein `intraday_lauf_bereits_aktiv`-Eintrag im Transportlog
+  innerhalb der Zeitspanne als laufender Vorgang und nicht als Ausfall; die
+  gemeinsame Sperre kann auch ein Tagesblocklauf halten. Ist die Sperre selbst
+  nicht prüfbar, behandelt der Wächter sie nicht als laufenden Vorgang. Der
+  tägliche Wächter bewertet weiterhin `status.json`, der Intraday-Wächter
+  `status_intraday.json`; beide lesen das gemeinsame Transportlog.
+- Der Intraday-Wächter hat kein `WakeToRun` und kein `StartWhenAvailable`;
+  im Schlaf läuft er nicht und holt verpasste Prüfungen nicht nach. Er löst
+  keinen Upload aus und verändert keine Frische- oder Mindestkerzenprüfung.
+
+Ist die Konfiguration selbst unlesbar,
+schreibt der Alarm einen Fallback-Eintrag unter
 `%LOCALAPPDATA%\Orakel\Transport`, damit der Fehler nicht in einer versteckten
 Task stumm bleibt. Eine manuelle Prüfung ist möglich mit:
 
@@ -428,6 +573,15 @@ Task stumm bleibt. Eine manuelle Prüfung ist möglich mit:
 .\venv\Scripts\python.exe scripts\transport_alarm.py `
     --config "$env:LOCALAPPDATA\Orakel\Transport\transport.toml" --watchdog `
     --erwartet-serverzeit "00:15,13:15,17:15,23:15"
+
+# Intraday-Wächter (nur in der Handelssitzung) manuell prüfen
+.\venv\Scripts\python.exe scripts\transport_alarm.py `
+    --config "$env:LOCALAPPDATA\Orakel\Transport\transport.toml" `
+    --intraday-watchdog --intraday-intervall-minuten 15
+
+# Intraday-Abschlussmeldung mit Intraday-Status prüfen
+.\venv\Scripts\python.exe scripts\transport_alarm.py `
+    --config "$env:LOCALAPPDATA\Orakel\Transport\transport.toml" --exit-code 0 --intraday
 ```
 
 ## Zustand und Fail-closed
@@ -439,35 +593,48 @@ Der Zustandsordner enthält:
   state.json
   state.json.bak
   status.json
+  status_intraday.json
   lock
   staging\
   sent\
+  intraday\
   quarantine\
   logs\
 ```
 
 `state.json` wird über `state.json.tmp` und `os.replace` atomar ersetzt;
 `state.json.bak` ist die letzte gültige Sicherung. Der Server-Ledger bleibt die
-Wahrheit, der lokale Zustand ist nur ein Intent-Journal.
+Wahrheit, der lokale Zustand ist nur ein Intent-Journal. Tagesblöcke stehen
+unter `uploads`, Intraday-Schnappschüsse getrennt unter `intraday`; ältere
+Zustandsdateien ohne `intraday` bleiben lesbar und werden beim Laden um einen
+leeren Bereich ergänzt. Die lokale Intraday-Datei liegt unter `intraday/` und
+wird nie mit `sent/` oder `staging/` des Tagesblocks vermischt; die Aufbewahrung
+löscht abgelaufene Intraday-Dateien entsprechend `sent_aufbewahrung_tage`.
+Offene Intraday-Records werden von der Aufbewahrung geschützt; ein Intraday-Lauf
+schliesst offene Records vergangener Tage als `blockiert` (`nicht_mehr_aktuell`)
+und bei leerem oder veraltetem Block als `keine_kerzen` bzw. `daten_veraltet`,
+damit ein transienter Fehlschlag am Sitzungsende den Zustand nicht dauerhaft
+sperrt. Ein offener Intraday-Record darf nur auf `intraday/` zeigen.
 
 Bei folgenden Befunden wird **kein HTTP-Request und kein neuer MT5-Export**
 ausgeführt:
 
-- `state.json` fehlt oder ist unlesbar, während `staging/` oder `sent/` eine
-  Datei enthält,
+- `state.json` fehlt oder ist unlesbar, während `staging/`, `sent/` oder
+  `intraday/` eine Datei enthält,
 - die Sperrdatei nicht geöffnet oder gesperrt werden kann (`lock_fehler`),
-- der SHA-256 einer Staging- oder Sent-Datei weicht vom Zustand ab,
+- der SHA-256 einer Staging-, Sent- oder Intraday-Datei weicht vom Zustand ab,
 - eine im Zustand referenzierte offene Datei fehlt.
 
 Der Lauf endet mit Exit 5, schreibt `status=state_reparatur_erforderlich` und
 den Grund (`state_fehlt`, `state_unlesbar`, `hash_mismatch`, `datei_fehlt`,
-`lock_fehler`) in `status.json`. `.bak` wird **nicht automatisch** übernommen
-und Dateien werden nicht automatisch verschoben oder gelöscht.
+`lock_fehler`) in die Statusdatei des Laufs (`status.json` beim Tagesblock,
+`status_intraday.json` beim Intraday-Lauf). `.bak` wird **nicht automatisch**
+übernommen und Dateien werden nicht automatisch verschoben oder gelöscht.
 
 ### Bedieneraktion bei Fail-closed
 
 1. Task deaktivieren, damit keine weiteren No-Op-Läufe starten.
-2. `state.json`, `.bak`, `status.json`, Logs und die betroffenen Dateien sichern.
+2. `state.json`, `.bak`, `status.json`, `status_intraday.json` (falls vorhanden), Logs und die betroffenen Dateien sichern.
 3. Im serverseitigen Ledger (DB/CLI) prüfen, ob die Datei bereits gebucht ist.
 4. `.bak` nur übernehmen, wenn sie gültig ist, zum aktuellen Schema und
    Konfigurationsfingerabdruck passt, alle Datei-Hashes bestätigt und der
@@ -483,15 +650,15 @@ und Dateien werden nicht automatisch verschoben oder gelöscht.
 7. Erst nach einem manuellen `--once`-Testlauf den Task wieder aktivieren und den
    Vorfall im Log dokumentieren.
 
-Sind `staging/` und `sent/` leer, verlangt der Client trotzdem eine bewusste
-Initialisierung mit `--init-state`; ein fehlender Zustand wird nie stillschweigend
-als leerer Zustand behandelt.
+Sind `staging/`, `sent/` und `intraday/` leer, verlangt der Client trotzdem eine
+bewusste Initialisierung mit `--init-state`; ein fehlender Zustand wird nie
+stillschweigend als leerer Zustand behandelt.
 
 ## Exit-Codes
 
 | Code | Bedeutung |
 |---|---|
-| `0` | Erfolg, bereits erledigt oder Lauf bereits aktiv |
+| `0` | Erfolg, bereits erledigt, Lauf bereits aktiv oder Intraday ohne frische Kerzen übersprungen |
 | `2` | transient; Scheduler darf erneut starten |
 | `3` | Bedienerentscheidung nötig (Bootstrap, veraltet, Auth, Konfiguration) |
 | `4` | MT5 nicht verfügbar oder keine Daten |
@@ -504,7 +671,9 @@ als leerer Zustand behandelt.
 - `200` mit Warnung `Teilwiederherstellung`: Erfolg für den Block, Status
   `erfolgreich_degraded`; der Bootstrap-Marker bleibt ungültig.
 - `409 bootstrap_erforderlich`: blockiert, kein automatischer Bootstrap.
-- `409 daten_veraltet`: blockiert, kein Retry.
+- `409 daten_veraltet`: blockiert, kein Retry. (Die lokale Intraday-Vorprüfung
+  überspringt einen zu alten Block bereits vor dem HTTP-Aufruf mit Exit-Code
+  `0`; der Server lehnt einen zu alten Block weiterhin mit `409` ab.)
 - `409 import_belegt`: genau ein Retry mit `Retry-After` (maximal 120 s).
 - `400`/`413`/`415`/`401`/`403`/`503 transport_deaktiviert`: blockiert oder
   Quarantäne; kein blinder Retry.
@@ -525,7 +694,12 @@ und nennt eine Warnung, bis `orakel datenakte` den Stand nachzieht.
 Get-ScheduledTask -TaskName "Orakel Transport"
 Get-ScheduledTaskInfo -TaskName "Orakel Transport"
 Get-ScheduledTask -TaskName "Orakel Transport Wächter"
+Get-ScheduledTask -TaskName "Orakel Transport Intraday"
+Get-ScheduledTaskInfo -TaskName "Orakel Transport Intraday"
+Get-ScheduledTask -TaskName "Orakel Transport Intraday Wächter"
+Get-ScheduledTaskInfo -TaskName "Orakel Transport Intraday Wächter"
 Get-Content "$env:LOCALAPPDATA\Orakel\Transport\status.json"
+Get-Content "$env:LOCALAPPDATA\Orakel\Transport\status_intraday.json"
 Get-Content "$env:LOCALAPPDATA\Orakel\Transport\alarm.json"
 Get-Content "$env:LOCALAPPDATA\Orakel\Transport\logs\transport.jsonl" -Tail 50
 Get-Content "$env:LOCALAPPDATA\Orakel\Transport\logs\alarms.jsonl" -Tail 20
@@ -646,5 +820,9 @@ Blöcke oder fehlende Symbole brechen ab.
   verkürzten Sitzung passen und darf nicht zum Hochladen unvollständiger Blöcke
   verwendet werden.
 - Der Client startet MT5 nicht und speichert kein Kontopasswort.
-- Die Aufbewahrung löscht nur abgelaufene `sent/`-, `quarantine/`- und Logdateien.
+- Die Aufbewahrung löscht nur abgelaufene `sent/`-, `intraday/`-, `quarantine/`- und Logdateien.
   Den Zustand selbst löscht der Client nicht automatisch.
+- Der Intraday-Modus liefert nur aktuelle M15-Kerzen innerhalb der
+  konfigurierten Frischegrenze (Standard 4 Stunden). Er ersetzt keinen Tagesblock, lockert keinen
+  Bootstrap und keine Paper-Sperre und holt keine verpassten Zwischenschnappschüsse
+  nach. Für jeden neuen Snapshot entsteht eine Ledger-Zeile in `datenimporte`.

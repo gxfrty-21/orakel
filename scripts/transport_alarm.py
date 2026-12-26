@@ -13,6 +13,7 @@ import json
 import os
 import subprocess
 import sys
+import time as time_mod
 from collections.abc import Callable, Sequence
 from datetime import datetime, time, timedelta, timezone
 from pathlib import Path
@@ -25,10 +26,15 @@ import transport_client as client  # noqa: E402
 
 WEBHOOK_ENV = "ORAKEL_ALARM_WEBHOOK_URL"
 HINWEIS_ENV = "ORAKEL_ALARM_HINWEIS"
+INTRADAY_STATUS_DATEI = "status_intraday.json"
+INTRADAY_TICK_MAX_ALTER_MINUTEN = 5.0
+INTRADAY_STATUS_ZUSCHLAG_MINUTEN = 5
+INTRADAY_NACHHOL_FRIST_SEKUNDEN = 20.0
 
 
-def _status_lesen(cfg: client.ClientKonfiguration) -> dict[str, Any] | None:
-    pfad = cfg.state.pfad / "status.json"
+def _status_lesen(cfg: client.ClientKonfiguration,
+                  dateiname: str = "status.json") -> dict[str, Any] | None:
+    pfad = cfg.state.pfad / dateiname
     try:
         daten = json.loads(pfad.read_text(encoding="utf-8"))
     except (OSError, UnicodeError, json.JSONDecodeError):
@@ -208,8 +214,8 @@ def _letzte_erwartete_aus_liste(cfg: client.ClientKonfiguration,
     return max(paare, key=lambda paar: paar[0])
 
 
-def _lauf_bereits_aktiv_seit(cfg: client.ClientKonfiguration,
-                             erwartet: datetime) -> bool:
+def _ereignis_seit(cfg: client.ClientKonfiguration, erwartet: datetime,
+                   ereignis: str) -> bool:
     pfad = cfg.state.pfad / "logs" / "transport.jsonl"
     try:
         zeilen = pfad.read_text(encoding="utf-8").splitlines()
@@ -220,7 +226,7 @@ def _lauf_bereits_aktiv_seit(cfg: client.ClientKonfiguration,
             eintrag = json.loads(zeile)
         except json.JSONDecodeError:
             continue
-        if not isinstance(eintrag, dict) or eintrag.get("ereignis") != "lauf_bereits_aktiv":
+        if not isinstance(eintrag, dict) or eintrag.get("ereignis") != ereignis:
             continue
         try:
             zeit = datetime.fromisoformat(str(eintrag.get("ts")))
@@ -229,6 +235,95 @@ def _lauf_bereits_aktiv_seit(cfg: client.ClientKonfiguration,
         if zeit.tzinfo is None:
             zeit = zeit.replace(tzinfo=timezone.utc)
         if zeit >= erwartet:
+            return True
+    return False
+
+
+def _lauf_bereits_aktiv_seit(cfg: client.ClientKonfiguration,
+                             erwartet: datetime) -> bool:
+    return _ereignis_seit(cfg, erwartet, "lauf_bereits_aktiv")
+
+
+def _status_zeit(status: dict[str, Any]) -> datetime | None:
+    roh = status.get("aktualisiert")
+    try:
+        aktualisiert = datetime.fromisoformat(str(roh))
+    except ValueError:
+        return None
+    if aktualisiert.tzinfo is None:
+        aktualisiert = aktualisiert.replace(tzinfo=timezone.utc)
+    return aktualisiert.astimezone(timezone.utc)
+
+
+def _intraday_lauf_aktiv(cfg: client.ClientKonfiguration) -> bool:
+    """Prüft, ob ein Transportlauf die gemeinsame Sperre hält."""
+    try:
+        sperre = client.Dateisperre(cfg.state.pfad / "lock")
+        if sperre.erwerben():
+            sperre.freigeben()
+            return False
+        return True
+    except client.ZustandsFehler:
+        # Ein nicht prüfbarer Lock darf den Wächter nicht stumm schalten; der
+        # Statusbefund wird dann wie ohne laufenden Vorgang gemeldet.
+        return False
+
+
+def _intraday_status_befund(cfg: client.ClientKonfiguration, zeitpunkt: datetime,
+                            intervall_minuten: int) -> tuple[str, str] | None:
+    """Liefert Grund und Text eines Intraday-Befunds oder None, wenn alles frisch ist."""
+    status = _status_lesen(cfg, INTRADAY_STATUS_DATEI)
+    schwelle = timedelta(minutes=intervall_minuten + INTRADAY_STATUS_ZUSCHLAG_MINUTEN)
+    erwartet = zeitpunkt - schwelle
+
+    def aktiv_seit() -> bool:
+        return (_intraday_lauf_aktiv(cfg)
+                or _ereignis_seit(cfg, erwartet, "intraday_lauf_bereits_aktiv"))
+
+    if status is None:
+        if aktiv_seit():
+            return None
+        return (
+            "intraday_lauf_ausgeblieben",
+            f"Intraday-Lauf in der Handelssitzung ausgeblieben: {INTRADAY_STATUS_DATEI} fehlt "
+            f"(Intervall {intervall_minuten} Minuten).",
+        )
+    aktualisiert = _status_zeit(status)
+    if aktualisiert is None or aktualisiert < erwartet:
+        if aktiv_seit():
+            return None
+        letzter = aktualisiert.isoformat() if aktualisiert is not None else "unbekannt"
+        return (
+            "intraday_lauf_ausgeblieben",
+            f"Intraday-Lauf in der Handelssitzung ausgeblieben: letzter Status {letzter} "
+            f"ist älter als {intervall_minuten + INTRADAY_STATUS_ZUSCHLAG_MINUTEN} Minuten.",
+        )
+    if status.get("status") != "erfolg":
+        return (
+            "intraday_kein_erfolg",
+            f"Letzter Intraday-Lauf nicht erfolgreich: Status "
+            f"{status.get('status') or 'unbekannt'}, Grund {status.get('grund') or '-'}.",
+        )
+    return None
+
+
+def _intraday_sitzung_aktiv(cfg: client.ClientKonfiguration, mt5: Any,
+                            jetzt: datetime, *,
+                            max_alter_minuten: float = INTRADAY_TICK_MAX_ALTER_MINUTEN) -> bool:
+    """Erkennt die Handelssitzung anhand frischer MT5-Ticks der konfigurierten Symbole."""
+    for symbol in cfg.export.symbole:
+        try:
+            if not mt5.symbol_select(symbol, True):
+                continue
+            tick = mt5.symbol_info_tick(symbol)
+            if tick is None:
+                continue
+            zeit = client._zeitstempel(client._feld(tick, "time"))
+            tick_zeit = client._als_utc(zeit, cfg)
+        except (AttributeError, OSError, RuntimeError, TypeError, ValueError, OverflowError):
+            continue
+        alter = (jetzt - tick_zeit).total_seconds() / 60.0
+        if -max_alter_minuten <= alter <= max_alter_minuten:
             return True
     return False
 
@@ -249,13 +344,7 @@ def watchdog(cfg: client.ClientKonfiguration,
             f"Erwarteter Lauf um {letzte_zeit} Serverzeit hat keine status.json geschrieben.",
             jetzt=jetzt, hinweis=hinweis, sender=sender,
         )
-    roh = status.get("aktualisiert")
-    try:
-        aktualisiert = datetime.fromisoformat(str(roh))
-    except ValueError:
-        aktualisiert = None
-    if aktualisiert is not None and aktualisiert.tzinfo is None:
-        aktualisiert = aktualisiert.replace(tzinfo=timezone.utc)
+    aktualisiert = _status_zeit(status)
     if aktualisiert is None or aktualisiert < erwartet:
         if _lauf_bereits_aktiv_seit(cfg, erwartet):
             return None
@@ -274,6 +363,62 @@ def watchdog(cfg: client.ClientKonfiguration,
     return None
 
 
+def watchdog_intraday(cfg: client.ClientKonfiguration,
+                      intervall_minuten: int = 15, *,
+                      jetzt: datetime | None = None,
+                      mt5: Any = None,
+                      hinweis: Callable[[str], Any] | None = None,
+                      sender: Any = None,
+                      warte: Callable[[float], None] | None = None) -> dict[str, Any] | None:
+    """Meldet ausgebliebene oder fehlerhafte Intraday-Läufe nur in der Sitzung.
+
+    Die Sitzung wird anhand frischer MT5-Ticks erkannt. Ausserhalb der Sitzung,
+    bei fehlendem/stalem Feed oder nicht verfügbarem MT5 wird still übersprungen.
+    Vor einem Ausbleiben-Alarm wird eine kurze Nachholfrist abgewartet, damit
+    ein gerade gestarteter oder nach dem Aufwachen nachgeholter Lauf nicht als
+    Ausfall gilt.
+    """
+    if (isinstance(intervall_minuten, bool) or not isinstance(intervall_minuten, int)
+            or not 1 <= intervall_minuten <= 60):
+        raise ValueError("intraday-intervall-minuten muss zwischen 1 und 60 liegen.")
+    zeitpunkt = (jetzt or datetime.now(timezone.utc)).astimezone(timezone.utc)
+    mt5_obj = mt5
+    gestartet = False
+    try:
+        if mt5_obj is None:
+            try:
+                mt5_obj = client._terminal()
+                client._starte_mt5(mt5_obj, cfg)
+                gestartet = True
+            except client.Mt5Fehler as exc:
+                print(f"WARNUNG Intraday-Wächter: {exc.text}", file=sys.stderr)
+                return None
+        if not _intraday_sitzung_aktiv(cfg, mt5_obj, zeitpunkt):
+            return None
+        befund = _intraday_status_befund(cfg, zeitpunkt, intervall_minuten)
+        if befund is None:
+            return None
+        if befund[0] == "intraday_lauf_ausgeblieben":
+            (warte or time_mod.sleep)(INTRADAY_NACHHOL_FRIST_SEKUNDEN)
+            zeitpunkt = (jetzt if jetzt is not None
+                         else datetime.now(timezone.utc)).astimezone(timezone.utc)
+            if not _intraday_sitzung_aktiv(cfg, mt5_obj, zeitpunkt):
+                return None
+            befund = _intraday_status_befund(cfg, zeitpunkt, intervall_minuten)
+            if befund is None:
+                return None
+        return alarm_senden(
+            cfg, befund[0], befund[1],
+            jetzt=zeitpunkt, hinweis=hinweis, sender=sender,
+        )
+    finally:
+        if gestartet and mt5_obj is not None:
+            try:
+                mt5_obj.shutdown()
+            except (OSError, RuntimeError):
+                pass
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", required=True, help="Pfad zur TOML-Konfiguration")
@@ -282,10 +427,20 @@ def main(argv: list[str] | None = None) -> int:
                          help="Exit-Code des soeben gelaufenen Transportclients")
     auswahl.add_argument("--watchdog", action="store_true",
                          help="prüft, ob der erwartete Lauf einen Erfolg geschrieben hat")
+    auswahl.add_argument("--intraday-watchdog", action="store_true",
+                         help="prüft in der Handelssitzung, ob der Intraday-Task erfolgreich war")
     parser.add_argument("--erwartet-serverzeit", default="00:15",
                         metavar="HH:MM[,HH:MM...]",
                         help="Server-Wandzeit(en) der erwarteten Läufe, kommagetrennt")
+    parser.add_argument("--intraday-intervall-minuten", type=int, default=15,
+                        metavar="MINUTEN",
+                        help="Wiederholungsabstand des Intraday-Tasks in Minuten, Standard 15")
+    parser.add_argument("--intraday", action="store_true",
+                        help="bei --exit-code den Status aus status_intraday.json lesen")
     args = parser.parse_args(argv)
+    if args.intraday and (args.watchdog or args.intraday_watchdog):
+        print("FEHLER --intraday ist nur mit --exit-code erlaubt.", file=sys.stderr)
+        return 2
 
     try:
         cfg = client.load_config(args.config)
@@ -293,9 +448,13 @@ def main(argv: list[str] | None = None) -> int:
         if args.exit_code == 0:
             print(f"FEHLER {exc.text}", file=sys.stderr)
             return 3
-        text = f"Orakel Transport meldet Konfigurationsfehler: {exc.text}"
+        if args.intraday_watchdog:
+            label = "Orakel Transport Intraday-Wächter"
+        else:
+            label = "Orakel Transport Intraday" if args.intraday else "Orakel Transport"
+        text = f"{label} meldet Konfigurationsfehler: {exc.text}"
         if args.exit_code is not None:
-            text = f"Orakel Transport endete mit Exit-Code {args.exit_code}; " + text
+            text = f"{label} endete mit Exit-Code {args.exit_code}; " + text
         alarm_ausloesen(_fallback_pfad(), "konfiguration", text)
         print(f"FEHLER {exc.text}", file=sys.stderr)
         return 3
@@ -303,13 +462,25 @@ def main(argv: list[str] | None = None) -> int:
     if args.exit_code is not None:
         if args.exit_code == 0:
             return 0
-        status = _status_lesen(cfg)
+        status = _status_lesen(
+            cfg, INTRADAY_STATUS_DATEI if args.intraday else "status.json",
+        )
         zustand = status.get("status") if status else None
         grund = status.get("grund") if status else None
-        text = f"Orakel Transport endete mit Exit-Code {args.exit_code}."
+        label = "Orakel Transport Intraday" if args.intraday else "Orakel Transport"
+        text = f"{label} endete mit Exit-Code {args.exit_code}."
         if zustand or grund:
             text += f" Status: {zustand or '-'}, Grund: {grund or '-'}."
         alarm_senden(cfg, "task_fehler", text)
+        return 0
+
+    if args.intraday_watchdog:
+        try:
+            watchdog_intraday(cfg, args.intraday_intervall_minuten)
+        except ValueError as exc:
+            alarm_senden(cfg, "konfiguration", f"Intraday-Wächterzeit ungültig: {exc}")
+            print(f"FEHLER {exc}", file=sys.stderr)
+            return 3
         return 0
 
     try:

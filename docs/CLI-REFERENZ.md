@@ -26,6 +26,9 @@ Optionsliste.
 | `paper-diagnose` | `--db`, `--fenster`, `--min-trades`, `--json` |
 | `paper-nachweis` | `--db`, `--registrieren`, `--strategie`, `--symbol`, `--mindest-effekt`, `--sigma`, `--min-trades`, `--alpha`, `--beta`, `--json` |
 | `familie` | `--db`, `--json` |
+| `familie-bestaetigung` | `--entwicklung`, `--holdout`, `--json` |
+| `holdout-ergebnisse` | `--entwicklung`, `--roh`, `--ausgabe`, `--json` |
+| `stufe2-trockenlauf` | `--entwicklung`, `--manifest`, `--db`, `--json` |
 | `holdout` | `--bericht`, `--db`, `--json` |
 | `schattenbuch` | `--db`, `--json` |
 | `experiment` | `--db`, `--registrieren`, `--symbol`, `--strategie`, `--parameter`, `--zeitrahmen`, `--holdout-budget`, `--titel`, `--hypothese`, `--json` |

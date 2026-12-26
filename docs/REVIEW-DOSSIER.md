@@ -1,6 +1,6 @@
 # Review-Dossier Orakel
 
-**Stand:** 21. Dezember 2026, Windows-Messung der CI; der Linux-Wert kommt aus einem Linux-Lauf.
+**Stand:** 26. Dezember 2026, Windows-Messung der CI; der Linux-Wert kommt aus einem Linux-Lauf.
 **Zweck:** Eine externe KI soll das Repository realistisch einschätzen und die
 schwächsten Bereiche identifizieren. Dieses Dossier liefert dafür Architektur,
 Randbedingungen, gemessene Zahlen, Dateipfade und konkrete Prüfaufträge.
@@ -521,21 +521,22 @@ Details: [ARCHITEKTUR-KERN.md](ARCHITEKTUR-KERN.md).
 | Betriebssystem | Windows (GitHub-Runner `windows-latest`); Linux: Ubuntu 24.04 (CI-Coverage-Job) |
 | Python | 3.12.10 im Windows-CI-Job; 3.12.16 im Linux-CI-Coverage-Job |
 | CPUs | GitHub-gehostete Runner (Windows und Linux); CPU-Zahl nicht erhoben |
-| Messzeitpunkt | 21.12.2026, Windows-Messung der CI; Linux aus einem Linux-Lauf |
-| Suite | 1.714 Tests, 565,88 s JUnit-Testzeit (Lauf mit Coverage) |
+| Messzeitpunkt | 26.12.2026, Windows-Messung der CI; Linux aus einem Linux-Lauf |
+| Suite | 1.901 Tests, 550,14 s JUnit-Testzeit (Lauf mit Coverage) |
 | Datenbank | SQLite, WAL, ein schreibender Prozess |
 
 Die Laufzeit ist maschinen- und cacheabhängig. Sie ist keine Zusage für CI
-oder Produktion. Die Suite-Zeit 565,88 s gilt für die Windows-Messung der CI
-mit Coverage; der Linux-Coverage-Lauf der CI brauchte 167,23 s (JUnit-Testzeit).
+oder Produktion. Die Suite-Zeit 550,14 s gilt für die Windows-Messung der CI
+mit Coverage; der Linux-Coverage-Lauf der CI brauchte 163,74 s (JUnit-Testzeit).
 
-Der Linux-Wert **77,17 %** in Abschnitt 4.1 stammt aus dem CI-Coverage-Lauf am
-21.12.2026 (Ubuntu 24.04, Python 3.12.16) mit denselben Coverage-Optionen für
-`orakel/` und `scripts/` wie im Coverage-Job der CI. Dort werden 1.720 Tests
-gesammelt, 6 wegen fehlender lokaler Bestände übersprungen und 1.714 bestanden.
-Der Windows-Wert und die übrigen Messwerte stammen aus der Windows-Messung der
-CI am 21.12.2026 (Arbeitsstand `a88145b`, ohne `daten/` und `artifacts/`); dort
-werden ebenfalls 1.720 Tests gesammelt und 6 übersprungen.
+Der Linux-Wert **72,27 %** in Abschnitt 4.1 stammt aus dem CI-Coverage-Lauf am
+26.12.2026 (Ubuntu 24.04, Python 3.12.16) auf `f9d9224` mit denselben
+Coverage-Optionen für `orakel/` und `scripts/` wie im Coverage-Job der CI. Dort
+werden 1.919 Tests gesammelt, 18 wegen fehlender lokaler Bestände und Artefakte
+übersprungen und 1.901 bestanden. Der Windows-Wert und die übrigen Messwerte
+stammen aus der Windows-Messung der CI am 26.12.2026 (Arbeitsstand `f9d9224`,
+ohne `daten/` und `artifacts/`); dort werden ebenfalls 1.919 Tests gesammelt
+und 18 übersprungen.
 Alle versionierten Dateien
 einschliesslich `scripts/mt5_stufe1.py` wurden gemessen; eine `omit`-Option war
 nicht nötig.
@@ -551,25 +552,25 @@ Coverage zählt Statements, nicht Verhalten.
 
 | Kennzahl | Wert |
 |---|---|
-| Tests | **1.714 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
-| Testdateien | 120 |
-| Statements gesamt (`orakel/` + `scripts/`) | 28.468 |
-| Coverage gesamt (Linux) | **77,17 %** |
-| Coverage gesamt (Windows/lokal) | **77,23 %** |
+| Tests | **1.901 bestanden**, 0 fehlgeschlagen, 0 übersprungen |
+| Testdateien | 133 |
+| Statements gesamt (`orakel/` + `scripts/`) | 35.058 |
+| Coverage gesamt (Linux) | **72,27 %** |
+| Coverage gesamt (Windows/lokal) | **72,32 %** |
 | Coverage der vier Kernmodule zusammen | **93,97 %** |
 | CI-Untergrenze Kern | 85 % |
-| Übersprungene Tests im CI (lokale Daten/Artefakte fehlen) | 6 |
+| Übersprungene Tests im CI (lokale Daten/Artefakte fehlen) | 18 |
 
-Der Windows-Wert (77,23 %) stammt aus der Windows-Messung der CI mit JUnit- und
+Der Windows-Wert (72,32 %) stammt aus der Windows-Messung der CI mit JUnit- und
 Coverage-Bericht, der Linux-Wert aus dem CI-Coverage-Lauf. Die
-Windows-Werte und die übrigen Zahlen wurden am 21.12.2026 in der
-Windows-Messung der CI auf `a88145b` (ohne `daten/` und `artifacts/`) gemessen.
-Dort werden sechs Integrationstests wegen fehlender lokaler Bestände
-übersprungen; von 1.720 gesammelten Tests zählt die Tabelle deshalb 1.714
-bestandene. Der Linux-Wert **77,17 %** stammt aus dem CI-Coverage-Lauf am
-21.12.2026 (Ubuntu 24.04, Python 3.12.16) mit denselben Coverage-Optionen für
-`orakel/` und `scripts/`; auch dort werden von 1.720 gesammelten Tests 6
-übersprungen und 1.714 bestehen.
+Windows-Werte und die übrigen Zahlen wurden am 26.12.2026 in der
+Windows-Messung der CI auf `f9d9224` (ohne `daten/` und `artifacts/`)
+gemessen. Dort werden 18 Integrationstests wegen fehlender lokaler Bestände
+und Artefakte übersprungen; von 1.919 gesammelten Tests zählt die Tabelle
+deshalb 1.901 bestandene. Der Linux-Wert **72,27 %** stammt aus dem
+CI-Coverage-Lauf am 26.12.2026 (Ubuntu 24.04, Python 3.12.16) mit denselben
+Coverage-Optionen für `orakel/` und `scripts/`; auch dort werden von 1.919
+gesammelten Tests 18 übersprungen und 1.901 bestehen.
 Geprüft wird der zur
 Laufzeit passende Wert. Den Windows-Wert misst der Workflow `Windows-Messung`
 nach (wöchentlich und bei Änderungen an den Messdateien); dabei sind 0,1
@@ -589,16 +590,24 @@ Niedrige Coverage außerhalb des Kerns (nur Dateien ab 40 Statements):
 
 | Datei | Coverage | Statements | fehlende Zeilen |
 |---|---:|---:|---:|
+| `orakel/demo_order.py` | 0,0 % | 47 | 47 |
+| `orakel/mt5_konto.py` | 0,0 % | 128 | 128 |
 | `scripts/backoff_fehlerfall.py` | 0,0 % | 86 | 86 |
 | `scripts/mt5_stufe1.py` | 0,0 % | 575 | 575 |
 | `scripts/seed_trade_panel.py` | 0,0 % | 85 | 85 |
 | `scripts/seed_widerspruch.py` | 0,0 % | 53 | 53 |
 | `scripts/stufe1_laufmanifest_utc.py` | 0,0 % | 131 | 131 |
+| `scripts/of_holdout.py` | 11,5 % | 976 | 864 |
 | `scripts/deckel_festparameter.py` | 31,5 % | 241 | 165 |
+| `scripts/of_entwicklung.py` | 36,9 % | 743 | 469 |
 | `scripts/strategiensatz_pruefung.py` | 43,8 % | 345 | 194 |
 | `scripts/messe_synthetisch.py` | 50,0 % | 274 | 137 |
+| `scripts/v1b_har_rv.py` | 50,1 % | 794 | 396 |
+| `scripts/v_kalibrierung.py` | 50,1 % | 1022 | 510 |
 | `scripts/pruefe_doku.py` | 50,5 % | 390 | 193 |
+| `scripts/of_setup_haeufigkeit.py` | 51,9 % | 776 | 373 |
 | `orakel/watchdog.py` | 54,8 % | 93 | 42 |
+| `scripts/ausstieg_nachpruefung.py` | 56,5 % | 789 | 343 |
 | `scripts/stufe1_umrechnung.py` | 57,1 % | 1033 | 443 |
 | `scripts/soak_probe.py` | 57,4 % | 68 | 29 |
 | `scripts/soak_abnahme.py` | 58,4 % | 315 | 131 |
@@ -610,12 +619,12 @@ Niedrige Coverage außerhalb des Kerns (nur Dateien ab 40 Statements):
 | `scripts/generiere_messzahlen.py` | 63,8 % | 480 | 174 |
 | `orakel/web.py` | 71,3 % | 777 | 223 |
 | `scripts/stufe1_universum.py` | 71,9 % | 320 | 90 |
-| `orakel/__main__.py` | 73,2 % | 1197 | 321 |
 | `scripts/soak_monitor.py` | 74,6 % | 276 | 70 |
+| `orakel/__main__.py` | 75,0 % | 1292 | 323 |
 | `scripts/stufe1_datenversion.py` | 76,4 % | 611 | 144 |
 | `scripts/stufe1_a_lauf.py` | 78,3 % | 706 | 153 |
-| `scripts/transport_client.py` | 80,3 % | 1075 | 212 |
 | `orakel/spider.py` | 80,7 % | 384 | 74 |
+| `scripts/transport_client.py` | 82,2 % | 1195 | 213 |
 
 Die Tabelle nennt alle Dateien ab 40 Statements unter 61 % Coverage sowie
 die zehn Dateien unter 86 % mit den meisten fehlenden Zeilen. Alle vier
@@ -624,7 +633,7 @@ fehlenden Zeilen sind fünf Zeilen Abweichung erlaubt; mehr Unterschied zwischen
 Windows und Linux gab es am 13.12.2026 in keiner Datei (grösster Fall:
 `orakel/arbeiter_lock.py`, 18 zu 23).
 
-7 Dateien mit mindestens 40 Statements liegen unter 50 % Coverage.
+11 Dateien mit mindestens 40 Statements liegen unter 50 % Coverage.
 
 ### 4.2 Statische Prüfungen
 
@@ -632,7 +641,7 @@ Windows und Linux gab es am 13.12.2026 in keiner Datei (grösster Fall:
 |---|---|
 | `ruff check .` | **All checks passed** (Exit 0) |
 | `mypy` | **Success: no issues found in 8 source files** (Exit 0) |
-| Doku-Prüfung | **OK**: 59 Dateien inkl. diesem Dossier, 161 relative Links, 10 Ankerlinks, 473 Backtick-Pfade (Windows) bzw. 450 (Linux-VM), 12 datierte Dokumente ohne Pfadprüfung, 0 Befunde |
+| Doku-Prüfung | **OK**: 75 Dateien inkl. diesem Dossier, 213 relative Links, 10 Ankerlinks, 554 Backtick-Pfade, 12 datierte Dokumente ohne Pfadprüfung, 0 Befunde |
 | Doku-Drift | **OK**: CLI, API-Routen, Umgebungsvariablen und Kopfzahlen stimmen überein |
 | `pip-audit` | **No known vulnerabilities found** (Exit 0) |
 | `git diff --check` | Exit 0 |
@@ -644,7 +653,7 @@ Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
   `holdout.py`, `evidenz_takt.py`, `experimente.py`) samt deren Kernimporten.
   Web, Company, Nexus, Scheduler und Skripte bleiben außen vor.
 - ruff nutzt eine **Schuldenliste**: 24 `per-file-ignores`-Einträge (19
-  Module in `orakel/`, 4 Soak-Skripte, `tests/**`) sowie 265
+  Module in `orakel/`, 4 Soak-Skripte, `tests/**`) sowie 331
   `noqa`-Kommentare.
   Neue blinde Fänge außerhalb der Liste lassen die CI scheitern; der
   Altbestand bleibt erlaubt.
@@ -656,14 +665,14 @@ Die grünen Prüfungen sind kein Beweis für Typ- oder Fehlerfreiheit:
 
 | Kennzahl | Wert |
 |---|---|
-| Versionierte Dateien (Mess-Commit) | 476 |
-| Python-Dateien | 250 |
-| Python-Zeilen | 90.287 |
-| Testdateien | 120 |
+| Versionierte Dateien (Mess-Commit) | 521 |
+| Python-Dateien | 275 |
+| Python-Zeilen | 110.313 |
+| Testdateien | 133 |
 | JavaScript-Dateien (`.js`) / ES-Module (`.mjs`) | 26 / 17 |
 | CSS / HTML | 10 / 11 (von den 11 HTML-Dateien sind 10 Test-Fixtures unter `tests/fixtures/crawler_site/`; Anwendungscode ist nur `orakel/web/static/index.html`) |
-| SQL-Migrationen | 42 (21 hoch, 21 zurück) |
-| Markdown-Dateien (Mess-Commit) | 59 |
+| SQL-Migrationen | 46 (23 hoch, 23 zurück) |
+| Markdown-Dateien (Mess-Commit) | 75 |
 
 Der pytest-Job vergleicht die Zeilen zu Python-, Test- und
 JavaScript-Dateien sowie Python-Zeilen und versionierten Dateien mit
@@ -674,19 +683,19 @@ Größte Python-Dateien:
 
 | Datei | Zeilen |
 |---|---:|
+| `scripts/of_holdout.py` | 2.386 |
 | `orakel/kern/db.py` | 2.204 |
+| `orakel/__main__.py` | 2.154 |
+| `scripts/v_kalibrierung.py` | 2.104 |
 | `scripts/stufe1_umrechnung.py` | 1.943 |
-| `orakel/__main__.py` | 1.907 |
-| `scripts/transport_client.py` | 1.516 |
+| `scripts/transport_client.py` | 1.775 |
+| `scripts/of_entwicklung.py` | 1.622 |
+| `scripts/ausstieg_nachpruefung.py` | 1.515 |
+| `scripts/v1b_har_rv.py` | 1.486 |
+| `scripts/of_setup_haeufigkeit.py` | 1.409 |
 | `orakel/web.py` | 1.370 |
 | `scripts/stufe1_a_lauf.py` | 1.370 |
 | `scripts/baue_review_paket.py` | 1.323 |
-| `tests/test_data.py` | 1.218 |
-| `scripts/stufe1_datenversion.py` | 1.040 |
-| `scripts/strategiensatz_pruefung.py` | 1.038 |
-| `tests/test_stufe1_utc_loader.py` | 1.013 |
-| `tests/test_schattenbuch.py` | 959 |
-| `orakel/betrieb.py` | 948 |
 
 Die beiden Paketskripte haben 1.323 (`scripts/baue_review_paket.py`) und
 281 (`scripts/erzeuge_review_dokumente.py`) Zeilen, zusammen 1.604.
@@ -699,11 +708,11 @@ Längste Funktionen (nur `orakel/`):
 | `baue_globe()` | 421 | `orakel/globe.py:266` |
 | `tick()` | 373 | `orakel/kern/paper.py:276` |
 | `lauf()` | 359 | `orakel/pipeline.py:250` |
-| `baue_parser()` | 273 | `orakel/__main__.py:1623` |
+| `baue_parser()` | 335 | `orakel/__main__.py:1808` |
+| `trockenlauf()` | 253 | `orakel/stufe2_trockenlauf.py:852` |
 | `rendere_markdown()` | 246 | `orakel/strategiebericht.py:537` |
-| `berechne()` | 228 | `orakel/company/learning.py:586` |
 
-53 Funktionen in `orakel/` sind mindestens 80 Zeilen lang.
+64 Funktionen in `orakel/` sind mindestens 80 Zeilen lang.
 
 ### 4.4 CI und Repository-Zustand
 
@@ -726,21 +735,22 @@ Längste Funktionen (nur `orakel/`):
   `main` gemergt; `main` steht auf `812e30c`. Der Branch
   `werkzeug/stufe1-europe-athens` stellt `config.toml` auf `Europe/Athens` um
   und erneuert die Stufe-1-A-UTC-Bindung.
-- Die Tabellen in Abschnitt 4 messen den Stand der CI-Messung vom 21.12.2026
+- Die Tabellen in Abschnitt 4 messen den Stand der CI-Messung vom 22.12.2026
   (Windows- und Linux-Lauf): Der Windows-Wert stammt aus der Windows-Messung
   der CI, der Linux-Wert aus dem CI-Coverage-Lauf. Die Testzahl zählt die
   bestandenen Tests; sechs Integrationstests werden ohne lokale Daten und
   Artefakte übersprungen.
 
-### 4.5 Stufe-1-Stand (21.12.2026)
+### 4.5 Stufe-1-Stand (25.12.2026)
 
 Der Stufe-1-Plan (`041163a`, PR #431), der erste A-Lauf (PR #433) und die
 getrennte UTC-Datenversion `h1-utc` samt versiegeltem Level-Reentry-Lauf
 (PR #434/#435) sind in `main` gemergt. Auf dem Branch
 `werkzeug/stufe1-europe-athens` wird `config.toml` für die MetaQuotes-Demo auf
 `Europe/Athens` umgestellt und die Stufe-1-A-UTC-Bindung samt Laufmanifest,
-Bericht, Tests und Dokumentation neu ausgestellt. Manifest, Journal, Log und
-Sicherungen bleiben lokal und nicht im Review-Paket.
+Bericht, Tests und Dokumentation neu ausgestellt. Das Laufmanifest samt Sidecar
+und der Level-Reentry-Bericht sind versioniert; Log und Sicherungen bleiben lokal
+und nicht im Review-Paket.
 
 - **UTC-Datenversion:** Profil `config/stufe1-utc.toml` und
   Umrechnungsmanifest `daten/stufe1/prepared/h1-utc/umrechnungsmanifest-A.json`
@@ -751,7 +761,7 @@ Sicherungen bleiben lokal und nicht im Review-Paket.
   `fd94383c6fddabc74034917e9544da55e0e1dc612e8bb12f12918e1dbec353cc`). Das
   Manifest `run-manifest-A-utc.json` (ursprüngliche Versiegelung
   `704a3551495459944882df467dabbe5ac71a6ac5f85ebcdd35bc60645a147037`; aktuelle
-  Neubindung siehe Level-Reentry) und
+  Neubindung vom 25.12.2026 siehe Level-Reentry) und
   der Qualitätsbericht `qualitaet-A-utc.json`
   (`0ce4d3e00d35d09a11e9f86391b4c11be40926cd60af34c3cd03af5f750348a8`) sind
   versiegelt: `holdout_geoeffnet=false`, `seite_b_geoeffnet=false` und
@@ -767,9 +777,9 @@ Sicherungen bleiben lokal und nicht im Review-Paket.
   Werte nur aus Entwicklung bis `2023-12-31`.
 - **Level-Reentry:** `scripts/level_reentry_versiegelt.py` erzeugt den
   Bericht `artifacts/level-reentry-utc/level-reentry-pruefung.json`
-  (SHA-256 `d56ea268356f3a9333f5d4e441d9fe5169fbf28dc2d32cbf819019ae2472a869`)
+  (SHA-256 `ee1587e6826e81b3cc6fa8c0dfe36770dd89a2c8f87d820cccc073329d948823`)
   und `.md`
-  (SHA-256 `ec3142109ddea71ee29c17492d1507a498ae077150c01287d2c93468af0be95d`)
+  (SHA-256 `182ffc185ce0943df94cb4c5664fb2cfad7f4b834f15131f0fabb1da8d535e7c`)
   für 1.206 Symbole: 162 bestanden, 1.044 abgelehnt, 417 ohne Parameter und
   82.398 Walk-Forward-Trades; 0 Abweichungen zu `lauf-A-utc.json`. Der Holdout
   bleibt versiegelt, Seite B wurde nicht gelesen. Werkzeugbindung
@@ -778,16 +788,39 @@ Sicherungen bleiben lokal und nicht im Review-Paket.
   Werkzeug schreibt JSON und Markdown atomar als Paar, lehnt Manifestpfade
   ausserhalb des Repos ab und prüft die Markdown-Anpassungen vor dem Schreiben.
   Nach der Umstellung von `config.toml` auf `[daten] server_zeitzone =
-  "Europe/Athens"` wurde das lokale Manifest auf Basis `bef5505` neu erzeugt
+  "Europe/Athens"` wurde das damals lokale Manifest auf Basis `bef5505` neu erzeugt
   (SHA-256 `711e0003…`, 184 Dateien) und der Bericht ohne Holdout-Öffnung neu
-  gebunden (JSON `d56ea268356f3a9333f5d4e441d9fe5169fbf28dc2d32cbf819019ae2472a869`, MD `ec3142109ddea71ee29c17492d1507a498ae077150c01287d2c93468af0be95d`, Stand `2026-12-21T11:24:42+01:00`). Die
-  genannten Hashes `704a…`, `55c3879…`, `3c597b9…`, `190cbe65…` und
-  `97254193…`/`1db43753…` dokumentieren die früheren Läufe; die historischen
-  A-Artefakte `lauf-A-utc.json` und `paare-A-utc.json` bleiben an `704a…`
-  gebunden. Holdout und Seite B blieben versiegelt.
-- **Offene Punkte:** Der Level-Reentry-Bericht und die UTC-Artefakte sind
-  lokal und nicht versioniert; die CI prüft Bindung und Zahlen über die
-  Tests. Holdout und Seite B bleiben ohne dokumentierte Freigabe versiegelt.
+  gebunden (JSON `d56ea268356f3a9333f5d4e441d9fe5169fbf28dc2d32cbf819019ae2472a869`, MD `ec3142109ddea71ee29c17492d1507a498ae077150c01287d2c93468af0be95d`, Stand `2026-12-21T11:24:42+01:00`).
+  Nach der OF-Erweiterung in `orakel/kern/strategies.py` wurde das Manifest am
+  25.12.2026 erneut bewusst gebunden (SHA-256 `802976bd…`, 190 Dateien,
+  Basis-Commit `53a435f`, `arbeitsbaum_uncommittet=true`) und der Bericht ohne
+  Holdout-Öffnung neu erzeugt (JSON `9270f9457c15551c0701f54bf3ed8dca433561b347c5b6afe7f454318acaece7`,
+  MD `6f6a5e79c5aae902d194935db6a3d7588f86bda8316ada173fb881c1cdd65050`, Stand
+  `2026-12-25T15:23:41+01:00`); Kandidaten und Zahlen blieben identisch. Die
+  genannten Hashes `704a…`, `55c3879…`, `3c597b9…`, `190cbe65…`,
+  `97254193…`/`1db43753…`, `711e0003…` und `d56ea268…`/`ec314210…`
+  dokumentieren die früheren Läufe; die historischen A-Artefakte
+  `lauf-A-utc.json` und `paare-A-utc.json` bleiben an `704a…` gebunden. Holdout
+  und Seite B blieben versiegelt.
+  Nach der RSI-Korrektur in `orakel/kern/strategies.py` wurde das Manifest am
+  25.12.2026 gegen den Commit-Codebaum neu gebunden (SHA-256 `9802939e…`, 190
+  Dateien) und der Bericht ohne Holdout-Öffnung an das neue Manifest neu
+  gebunden (JSON
+  `ee1587e6826e81b3cc6fa8c0dfe36770dd89a2c8f87d820cccc073329d948823`, MD
+  `182ffc185ce0943df94cb4c5664fb2cfad7f4b834f15131f0fabb1da8d535e7c`, Stand
+  `2026-12-25T18:49:34+01:00`); Kandidaten und Zahlen blieben identisch. Die
+  OF-Holdout-Artefakte blieben unangetastet und historisch. Die zuvor genannten
+  Hashes `802976bd…` und `9270f945…`/`6f6a5e79…` dokumentieren den Stand vor
+  der RSI-Korrektur.
+- **Offene Punkte:** Das Laufmanifest `artifacts/stufe1-pruefung/run-manifest-A-utc.json`
+  samt Sidecar `run-manifest-A-utc.sha256` und der Level-Reentry-Bericht
+  (`artifacts/level-reentry-utc/level-reentry-pruefung.json` und `.md`) sind seit
+  dem Commit `60ae723` versioniert. Die Tests prüfen Bindung und Zahlen, sofern
+  die benötigten lokalen Daten und Artefakte vorhanden sind; in der CI werden
+  die datenabhängigen Tests übersprungen. Die übrigen UTC-Artefakte (u. a.
+  `qualitaet-A-utc.json`, `universum-A-utc.json`, `kandidaten-A-utc.json`,
+  `lauf-A-utc.json` und `paare-A-utc.json`) bleiben lokal und nicht versioniert.
+  Holdout und Seite B bleiben ohne dokumentierte Freigabe versiegelt.
   Einzelheiten stehen in [STUFE1-A-UTC-LOADER.md](STUFE1-A-UTC-LOADER.md) und
   [LEVEL-REENTRY-SPEZIFIKATION.md](LEVEL-REENTRY-SPEZIFIKATION.md).
 
@@ -819,11 +852,13 @@ Reihenfolge nach Schaden bei Fehlverhalten, Größe der unbelegten Fläche und
 
 ### 6.1 Reale Datenstrecke Windows/MT5 — höchstes Risiko
 
-**Befund:** Der Transportclient ist mit 1.516 Zeilen und 1.075 Statements der
-zweitgrößte Python-Baustein, hat 80,3 % Coverage und ist nur mit Fake-MT5,
-injiziertem HTTP und einem Loopback-Stub getestet. Die reale Abnahme auf
-Windows mit MT5, Broker-Symbolen, Zeitzonen und Abnahme-Server ist **nicht
-ausgeführt**. Das steht offen in [ABNAHME-PR-302.md](ABNAHME-PR-302.md).
+**Befund:** Der Transportclient ist mit 1.775 Zeilen und 1.195 Statements der
+zweitgrößte Python-Baustein (nach Statements), hat 82,2 % Coverage und ist nur
+mit Fake-MT5, injiziertem HTTP und einem Loopback-Stub automatisiert getestet.
+Die lokale Windows-/MT5-Abnahme lief gegen den Loopback-Stub; die reale Strecke
+zum Abnahme-Server ist **nicht ausgeführt** und steht offen in
+[ABNAHME-PR-302.md](ABNAHME-PR-302.md) und
+[ABNAHME-PR-302-ERGEBNIS.md](ABNAHME-PR-302-ERGEBNIS.md).
 
 **Warum kritisch:** Ohne verlässlichen Tagesimport hat der Rest des Systems
 keine echten Daten. Fehler in Retry, Zustand, Quarantäne, Zeitzone oder
@@ -902,7 +937,7 @@ Buchung ist schwer zu bemerken und schwer zu reparieren.
 
 **Befund:** mypy prüft acht Dateien: die vier Kernmodule und die vier
 Evidenzmodule (`evidenz.py`, `holdout.py`, `evidenz_takt.py`,
-`experimente.py`). 24 `per-file-ignores`-Einträge und 217 `noqa`-Kommentare
+`experimente.py`). 24 `per-file-ignores`-Einträge und 331 `noqa`-Kommentare
 erlauben breite Fänge und stilles Schlucken im Altbestand.
 Das ist bewusst als Schuldenliste dokumentiert, aber es verdeckt Fehler.
 
@@ -1041,16 +1076,24 @@ prüft ohne den Schalter alle Tabellen; die CI führt die Prüfung im
 Coverage-Job aus. Die Dossier-Prüfung (`pruefe_dossier_zahlen.py`) meldet
 `Dossier-Zahlen OK` für die Kopfzahlen.
 
-Die Messung vom 21.12.2026 umfasste alle versionierten Dateien;
+Die Messung vom 22.12.2026 umfasste alle versionierten Dateien;
 `scripts/mt5_stufe1.py` ist versioniert und wurde mitgemessen.
 
 ## 9. Offene Datenlücken
 
 Diese Punkte konnte oder sollte dieses Dossier nicht belegen:
 
-- **Keine reale Windows-/MT5-Abnahme:** Hardware, Brokerdaten,
-  Abnahme-Server und Token fehlen; der Scheduled Task wurde nur mit `-WhatIf`
-  geprüft. Siehe [ABNAHME-PR-302.md](ABNAHME-PR-302.md).
+- **Reale Abnahme-Serverstrecke und zeitgebundene Fälle offen:** Die lokale
+  Windows-/MT5-Abnahme am 22.12.2026 bestand Setup, S1–S3, S5/S6, I1–I3,
+  W1–W5, W7, W6 ohne MT5, N15/N16 sowie F1 und F3–F9; S4 bestand den
+  Intraday-Teil, der Tagesblock-Teil scheiterte an `daten_veraltet`. Offen
+  bleiben A1–A3 mit Server-Ledger-Nachweisen zu I1–I3, die Tagesblock-Varianten
+  von N1–N14 und 6.4, F2 und der Tagesblock-Teil von S4, I4, W6 ausserhalb der
+  Sitzung und S7. Die lokalen Netzwerkfälle liefen gegen den Loopback-Stub;
+  Abnahme-Serverinstanz, Token und Bootstrap-Marker fehlen. I5 gilt nach
+  Servermitternacht verbindlich als „nicht eingetreten“. Siehe
+  [ABNAHME-PR-302-ERGEBNIS.md](ABNAHME-PR-302-ERGEBNIS.md) und
+  [ABNAHME-PR-302.md](ABNAHME-PR-302.md).
 - **Keine Safari-/iPad-Hardware:** Chromium- und WebKit-Emulation sind kein
   Ersatz; die Checkliste bleibt offen.
 - **Keine Produktionslast:** Alle Performancewerte sind synthetisch.

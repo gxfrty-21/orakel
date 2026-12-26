@@ -131,6 +131,24 @@ class FakeSender:
         return _modul().client.HttpAntwort(self.status, {}, b"")
 
 
+class FakeSitzungMT5:
+    def __init__(self, tick: dict | None = None):
+        self.tick = tick
+        self.beendet = False
+
+    def initialize(self, **kwargs) -> bool:
+        return True
+
+    def symbol_select(self, symbol: str, an: bool) -> bool:
+        return True
+
+    def symbol_info_tick(self, symbol: str):
+        return self.tick
+
+    def shutdown(self) -> None:
+        self.beendet = True
+
+
 def test_alarm_schreibt_lokal_und_exit_null_meldet_nichts(tmp_path, monkeypatch):
     alarm = _modul()
     cfg = alarm.client.load_config(_konfiguration(tmp_path))
@@ -178,6 +196,34 @@ def test_exit_code_meldet_status_ohne_token(tmp_path, monkeypatch):
     assert "netzwerk" in eintrag["text"]
     assert eintrag["kanal"]["hinweis"] is False
     assert "geheimer-token-nicht-loggen" not in roh
+
+
+def test_exit_code_intraday_liest_status_intraday(tmp_path, monkeypatch):
+    alarm = _modul()
+    cfg_pfad = _konfiguration(tmp_path)
+    cfg = alarm.client.load_config(cfg_pfad)
+    cfg.state.pfad.mkdir(parents=True, exist_ok=True)
+    (cfg.state.pfad / "status.json").write_text(
+        json.dumps({"status": "blockiert", "grund": "daten_veraltet",
+                    "aktualisiert": "2025-01-03T00:20:00+00:00"}),
+        encoding="utf-8",
+    )
+    (cfg.state.pfad / "status_intraday.json").write_text(
+        json.dumps({"status": "transient", "grund": "netzwerk",
+                    "aktualisiert": "2025-01-03T00:20:00+00:00"}),
+        encoding="utf-8",
+    )
+    monkeypatch.delenv(alarm.WEBHOOK_ENV, raising=False)
+    monkeypatch.setenv(alarm.HINWEIS_ENV, "0")
+
+    assert alarm.main(["--config", str(cfg_pfad), "--exit-code", "2", "--intraday"]) == 0
+    eintrag = json.loads((cfg.state.pfad / "alarm.json").read_text(encoding="utf-8"))
+    assert "Intraday" in eintrag["text"]
+    assert "transient" in eintrag["text"]
+    assert "netzwerk" in eintrag["text"]
+    assert "daten_veraltet" not in eintrag["text"]
+
+    assert alarm.main(["--config", str(cfg_pfad), "--watchdog", "--intraday"]) == 2
 
 
 def test_webhook_kommt_aus_umgebung_und_url_steht_nicht_in_dateien(tmp_path, monkeypatch):
@@ -250,6 +296,206 @@ def test_watchdog_meldet_fehlenden_lauf_nicht_erfolg_und_akzeptiert_erfolg(tmp_p
     )
     assert alarm.watchdog(cfg, "00:15", jetzt=jetzt, hinweis=hinweis) is None
     assert len((cfg.state.pfad / "logs" / "alarms.jsonl").read_text(encoding="utf-8").splitlines()) == 2
+
+
+def test_intraday_watchdog_schweigt_ausserhalb_sitzung_und_bei_stalem_tick(tmp_path, monkeypatch):
+    alarm = _modul()
+    cfg = alarm.client.load_config(_konfiguration(tmp_path))
+    monkeypatch.delenv(alarm.WEBHOOK_ENV, raising=False)
+    monkeypatch.setenv(alarm.HINWEIS_ENV, "0")
+    jetzt = datetime(2025, 1, 3, 15, 0, tzinfo=timezone.utc)
+    hinweis = lambda text: True  # noqa: E731
+
+    assert alarm.watchdog_intraday(
+        cfg, jetzt=jetzt, mt5=FakeSitzungMT5(None), hinweis=hinweis,
+    ) is None
+    stale = {"time": int((jetzt - timedelta(minutes=6)).timestamp())}
+    assert alarm.watchdog_intraday(
+        cfg, jetzt=jetzt, mt5=FakeSitzungMT5(stale), hinweis=hinweis,
+    ) is None
+    assert not (cfg.state.pfad / "logs" / "alarms.jsonl").exists()
+
+
+def test_intraday_watchdog_meldet_fehlenden_status_und_kein_erfolg(tmp_path, monkeypatch):
+    alarm = _modul()
+    cfg = alarm.client.load_config(_konfiguration(tmp_path))
+    monkeypatch.delenv(alarm.WEBHOOK_ENV, raising=False)
+    jetzt = datetime(2025, 1, 3, 15, 0, tzinfo=timezone.utc)
+    tick = {"time": int((jetzt - timedelta(minutes=1)).timestamp())}
+    hinweis = lambda text: True  # noqa: E731
+    warte = lambda sekunden: None  # noqa: E731
+
+    erster = alarm.watchdog_intraday(
+        cfg, jetzt=jetzt, mt5=FakeSitzungMT5(tick), hinweis=hinweis, warte=warte,
+    )
+    assert erster is not None and erster["grund"] == "intraday_lauf_ausgeblieben"
+    assert "status_intraday.json" in erster["text"]
+
+    cfg.state.pfad.mkdir(parents=True, exist_ok=True)
+    status_pfad = cfg.state.pfad / "status_intraday.json"
+    status_pfad.write_text(
+        json.dumps({"status": "transient", "grund": "netzwerk",
+                    "aktualisiert": (jetzt - timedelta(minutes=5)).isoformat()}),
+        encoding="utf-8",
+    )
+    zweiter = alarm.watchdog_intraday(
+        cfg, jetzt=jetzt, mt5=FakeSitzungMT5(tick), hinweis=hinweis, warte=warte,
+    )
+    assert zweiter is not None and zweiter["grund"] == "intraday_kein_erfolg"
+    assert "transient" in zweiter["text"] and "netzwerk" in zweiter["text"]
+
+    status_pfad.write_text(
+        json.dumps({"status": "erfolg",
+                    "aktualisiert": (jetzt - timedelta(minutes=5)).isoformat()}),
+        encoding="utf-8",
+    )
+    assert alarm.watchdog_intraday(
+        cfg, jetzt=jetzt, mt5=FakeSitzungMT5(tick), hinweis=hinweis, warte=warte,
+    ) is None
+    zeilen = (cfg.state.pfad / "logs" / "alarms.jsonl").read_text(encoding="utf-8").splitlines()
+    assert len(zeilen) == 2
+
+
+def test_intraday_watchdog_meldet_alten_status_und_akzeptiert_nur_intraday_lock(
+    tmp_path, monkeypatch,
+):
+    alarm = _modul()
+    cfg = alarm.client.load_config(_konfiguration(tmp_path))
+    monkeypatch.delenv(alarm.WEBHOOK_ENV, raising=False)
+    jetzt = datetime(2025, 1, 3, 15, 0, tzinfo=timezone.utc)
+    tick = {"time": int((jetzt - timedelta(minutes=1)).timestamp())}
+    hinweis = lambda text: True  # noqa: E731
+    warte = lambda sekunden: None  # noqa: E731
+    cfg.state.pfad.mkdir(parents=True, exist_ok=True)
+    (cfg.state.pfad / "status_intraday.json").write_text(
+        json.dumps({"status": "erfolg",
+                    "aktualisiert": (jetzt - timedelta(minutes=21)).isoformat()}),
+        encoding="utf-8",
+    )
+
+    alt = alarm.watchdog_intraday(
+        cfg, jetzt=jetzt, mt5=FakeSitzungMT5(tick), hinweis=hinweis, warte=warte,
+    )
+    assert alt is not None and alt["grund"] == "intraday_lauf_ausgeblieben"
+    assert "20 Minuten" in alt["text"]
+
+    logs = cfg.state.pfad / "logs"
+    logs.mkdir(parents=True, exist_ok=True)
+    log_pfad = logs / "transport.jsonl"
+    log_pfad.write_text(
+        json.dumps({"ts": (jetzt - timedelta(minutes=10)).isoformat(),
+                    "ereignis": "intraday_lauf_bereits_aktiv"}) + "\n",
+        encoding="utf-8",
+    )
+    assert alarm.watchdog_intraday(
+        cfg, jetzt=jetzt, mt5=FakeSitzungMT5(tick), hinweis=hinweis, warte=warte,
+    ) is None
+
+    log_pfad.write_text(
+        json.dumps({"ts": (jetzt - timedelta(minutes=10)).isoformat(),
+                    "ereignis": "lauf_bereits_aktiv"}) + "\n",
+        encoding="utf-8",
+    )
+    ohne_intraday_lock = alarm.watchdog_intraday(
+        cfg, jetzt=jetzt, mt5=FakeSitzungMT5(tick), hinweis=hinweis, warte=warte,
+    )
+    assert ohne_intraday_lock is not None
+    assert ohne_intraday_lock["grund"] == "intraday_lauf_ausgeblieben"
+
+
+def test_intraday_watchdog_ueberspringt_laufenden_und_nachgeholten_lauf(
+    tmp_path, monkeypatch,
+):
+    alarm = _modul()
+    cfg = alarm.client.load_config(_konfiguration(tmp_path))
+    monkeypatch.delenv(alarm.WEBHOOK_ENV, raising=False)
+    jetzt = datetime(2025, 1, 3, 15, 0, tzinfo=timezone.utc)
+    tick = {"time": int((jetzt - timedelta(minutes=1)).timestamp())}
+    hinweis = lambda text: True  # noqa: E731
+    warte = lambda sekunden: None  # noqa: E731
+
+    sperre = alarm.client.Dateisperre(cfg.state.pfad / "lock")
+    assert sperre.erwerben()
+    try:
+        assert alarm.watchdog_intraday(
+            cfg, jetzt=jetzt, mt5=FakeSitzungMT5(tick), hinweis=hinweis, warte=warte,
+        ) is None
+    finally:
+        sperre.freigeben()
+    assert not (cfg.state.pfad / "logs" / "alarms.jsonl").exists()
+
+    status_pfad = cfg.state.pfad / "status_intraday.json"
+    status_pfad.write_text(
+        json.dumps({"status": "erfolg",
+                    "aktualisiert": (jetzt - timedelta(minutes=30)).isoformat()}),
+        encoding="utf-8",
+    )
+
+    def nachholen(sekunden: float) -> None:
+        status_pfad.write_text(
+            json.dumps({"status": "erfolg",
+                        "aktualisiert": (jetzt - timedelta(minutes=1)).isoformat()}),
+            encoding="utf-8",
+        )
+
+    assert alarm.watchdog_intraday(
+        cfg, jetzt=jetzt, mt5=FakeSitzungMT5(tick), hinweis=hinweis, warte=nachholen,
+    ) is None
+    assert not (cfg.state.pfad / "logs" / "alarms.jsonl").exists()
+
+
+def test_intraday_watchdog_behandelt_nicht_pruefbaren_lock_nicht_als_aktiv(
+    tmp_path, monkeypatch,
+):
+    alarm = _modul()
+    cfg = alarm.client.load_config(_konfiguration(tmp_path))
+    monkeypatch.delenv(alarm.WEBHOOK_ENV, raising=False)
+    jetzt = datetime(2025, 1, 3, 15, 0, tzinfo=timezone.utc)
+    tick = {"time": int((jetzt - timedelta(minutes=1)).timestamp())}
+
+    def kaputte_sperre(pfad):
+        raise alarm.client.ZustandsFehler("lock_fehler", "Sperre nicht nutzbar.")
+
+    monkeypatch.setattr(alarm.client, "Dateisperre", kaputte_sperre)
+    eintrag = alarm.watchdog_intraday(
+        cfg, jetzt=jetzt, mt5=FakeSitzungMT5(tick),
+        hinweis=lambda text: True, warte=lambda sekunden: None,
+    )
+
+    assert eintrag is not None
+    assert eintrag["grund"] == "intraday_lauf_ausgeblieben"
+
+
+def test_intraday_watchdog_ohne_mt5_und_cli(tmp_path, monkeypatch):
+    alarm = _modul()
+    cfg_pfad = _konfiguration(tmp_path)
+    cfg = alarm.client.load_config(cfg_pfad)
+    monkeypatch.delenv(alarm.WEBHOOK_ENV, raising=False)
+    monkeypatch.setenv(alarm.HINWEIS_ENV, "0")
+    jetzt = datetime(2025, 1, 3, 15, 0, tzinfo=timezone.utc)
+
+    def fehlt():
+        raise alarm.client.Mt5Fehler("mt5_fehlt", "MetaTrader5 fehlt im Test.")
+
+    monkeypatch.setattr(alarm.client, "_terminal", fehlt)
+    assert alarm.watchdog_intraday(
+        cfg, jetzt=jetzt, hinweis=lambda text: True,
+    ) is None
+    assert not (cfg.state.pfad / "logs" / "alarms.jsonl").exists()
+
+    tick = {"time": int((datetime.now(timezone.utc) - timedelta(minutes=1)).timestamp())}
+    fake = FakeSitzungMT5(tick)
+    monkeypatch.setattr(alarm.client, "_terminal", lambda: fake)
+    monkeypatch.setattr(alarm.time_mod, "sleep", lambda sekunden: None)
+    assert alarm.main([
+        "--config", str(cfg_pfad), "--intraday-watchdog",
+        "--intraday-intervall-minuten", "15",
+    ]) == 0
+    eintrag = json.loads((cfg.state.pfad / "alarm.json").read_text(encoding="utf-8"))
+    assert eintrag["grund"] == "intraday_lauf_ausgeblieben"
+    assert fake.beendet is True
+    with pytest.raises(ValueError):
+        alarm.watchdog_intraday(cfg, 0, mt5=fake)
 
 
 def test_letzte_erwartete_zeit_nutzt_serverzeitzone(tmp_path):

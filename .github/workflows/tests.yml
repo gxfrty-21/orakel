@@ -140,7 +140,8 @@ jobs:
 
   # Scannt die vollständige Historie, nicht nur den Arbeitsbaum. Die Ausgabe
   # redigiert Gitleaks vollständig; es wird kein Report mit Rohwerten erzeugt
-  # oder hochgeladen. Die fünf historischen Test-/Doku-Platzhalter stehen mit
+  # oder hochgeladen. Die sechs bekannten Treffer (fünf Test-/Doku-Platzhalter
+  # und ein falsch positiver SHA-256-Eintrag im UTC-Laufmanifest) stehen mit
   # Fingerprints in .gitleaksignore, neue Treffer lassen den Job scheitern.
   gitleaks:
     name: Gitleaks

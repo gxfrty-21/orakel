@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""Einmaliger Windows-Client für den Upload abgeschlossener MT5-Tagesblöcke.
+"""Einmaliger Windows-Client für Tagesblöcke und aktuelle M15-Schnappschüsse.
 
 Der Client läuft neben dem Server und spricht ausschliesslich den bereits
-gemergten Endpunkt ``POST /api/daten/import`` an. Er exportiert genau einen
-abgeschlossenen Server-Kalendertag, schreibt die Datei zuerst in einen
-Staging-Bereich und hält den lokalen Fortschritt in einer atomar ersetzten
-``state.json``. Der Server-Ledger bleibt die Wahrheit.
+gemergten Endpunkt ``POST /api/daten/import`` an. Im Standardmodus exportiert
+er genau einen abgeschlossenen Server-Kalendertag; mit ``--intraday`` exportiert
+er den heutigen M15-Block abgeschlossener Kerzen bis jetzt, sofern er innerhalb
+der unveränderten Frischegrenze liegt. Die Datei wird zuerst in einen Staging-Bereich geschrieben
+und der lokale Fortschritt in einer atomar ersetzten ``state.json`` gehalten.
+Der Server-Ledger bleibt die Wahrheit.
 
 Der Token wird nie als Argument übergeben und nie in Zustand, Status oder Log
 geschrieben. Er kommt aus der konfigurierten Umgebungsvariable.
@@ -602,8 +604,8 @@ def _mindest_kerzen(cfg: ClientKonfiguration, symbol: str, zeitrahmen: str,
     ).get(zeitrahmen, basis)
 
 
-def _pruefe_tagesblock(kerzen: Sequence[Kerze], tag: date, zeitrahmen: str,
-                       cfg: ClientKonfiguration, symbol: str) -> None:
+def _pruefe_kerzen(kerzen: Sequence[Kerze], tag: date) -> None:
+    """Prüft Tageszugehörigkeit und OHLC für Tagesblock und Intraday-Snapshot."""
     if not kerzen:
         raise TransientFehler("keine_kerzen", f"Keine Kerzen für {tag}.")
     if any(k.zeit.date() != tag for k in kerzen):
@@ -614,6 +616,11 @@ def _pruefe_tagesblock(kerzen: Sequence[Kerze], tag: date, zeitrahmen: str,
                 or kerze.high < max(kerze.open, kerze.close, kerze.low)
                 or kerze.low > min(kerze.open, kerze.close, kerze.high)):
             raise TransientFehler("datenqualitaet", f"Ungültige OHLC-Werte am {kerze.zeit}.")
+
+
+def _pruefe_tagesblock(kerzen: Sequence[Kerze], tag: date, zeitrahmen: str,
+                       cfg: ClientKonfiguration, symbol: str) -> None:
+    _pruefe_kerzen(kerzen, tag)
     mindestens = _mindest_kerzen(cfg, symbol, zeitrahmen, tag)
     if len(kerzen) < mindestens:
         raise TransientFehler(
@@ -713,7 +720,10 @@ def _finde_zieltag(mt5: Any, symbol: str, zeitrahmen: str, cfg: ClientKonfigurat
 
 
 def _leerer_zustand(config_hash: str) -> dict[str, Any]:
-    return {"schema": SCHEMA, "config_hash": config_hash, "serien": {}, "uploads": {}}
+    return {
+        "schema": SCHEMA, "config_hash": config_hash, "serien": {},
+        "uploads": {}, "intraday": {},
+    }
 
 
 def _root(cfg: ClientKonfiguration) -> Path:
@@ -721,7 +731,7 @@ def _root(cfg: ClientKonfiguration) -> Path:
 
 
 def _dateien_vorhanden(cfg: ClientKonfiguration) -> bool:
-    for name in ("staging", "sent"):
+    for name in ("staging", "sent", "intraday"):
         ordner = _root(cfg) / name
         if not ordner.is_dir():
             continue
@@ -748,7 +758,10 @@ def _lade_zustand(cfg: ClientKonfiguration) -> dict[str, Any]:
     pfad = root / "state.json"
     if not pfad.exists():
         if _dateien_vorhanden(cfg):
-            raise ZustandsFehler("state_fehlt", "state.json fehlt, aber staging/ oder sent/ enthält Dateien.")
+            raise ZustandsFehler(
+                "state_fehlt",
+                "state.json fehlt, aber staging/, sent/ oder intraday/ enthält Dateien.",
+            )
         raise ZustandsFehler("state_fehlt_init", "state.json fehlt; Initialisierung nur mit --init-state.")
     try:
         roh = pfad.read_text(encoding="utf-8")
@@ -764,8 +777,11 @@ def _lade_zustand(cfg: ClientKonfiguration) -> dict[str, Any]:
         raise KonfigurationsFehler("schema", f"Unbekanntes state-Schema {zustand.get('schema')!r}.")
     if zustand.get("config_hash") != cfg.config_hash:
         raise KonfigurationsFehler("konfiguration", "state.json gehört zu einer anderen Konfiguration.")
-    if not isinstance(zustand.get("serien"), dict) or not isinstance(zustand.get("uploads"), dict):
-        raise ZustandsFehler("state_unlesbar", "state.json hat keine gültigen serien/uploads.")
+    intraday = zustand.setdefault("intraday", {})
+    if (not isinstance(zustand.get("serien"), dict)
+            or not isinstance(zustand.get("uploads"), dict)
+            or not isinstance(intraday, dict)):
+        raise ZustandsFehler("state_unlesbar", "state.json hat keine gültigen serien/uploads/intraday.")
     _pruefe_state_dateien(cfg, zustand)
     return zustand
 
@@ -781,12 +797,9 @@ def _state_zeit(wert: Any, schluessel: str, feld: str) -> datetime:
         ) from exc
 
 
-def _pruefe_state_dateien(cfg: ClientKonfiguration, zustand: Mapping[str, Any]) -> None:
-    root = _root(cfg)
-    for schluessel, serie in zustand["serien"].items():
-        if not isinstance(schluessel, str) or not isinstance(serie, dict):
-            raise ZustandsFehler("state_unlesbar", f"Serie {schluessel} ist kein Objekt.")
-    for schluessel, rec in zustand["uploads"].items():
+def _pruefe_state_uploads(cfg: ClientKonfiguration, root: Path,
+                          uploads: Mapping[str, Any], *, intraday: bool) -> None:
+    for schluessel, rec in uploads.items():
         if not isinstance(rec, dict):
             raise ZustandsFehler("state_unlesbar", f"Upload {schluessel} ist kein Objekt.")
         symbol = rec.get("symbol")
@@ -798,6 +811,8 @@ def _pruefe_state_dateien(cfg: ClientKonfiguration, zustand: Mapping[str, Any]) 
             raise ZustandsFehler("state_unlesbar", f"Upload {schluessel} hat kein gültiges Symbol.")
         if not isinstance(zeitrahmen, str) or zeitrahmen not in ZEITRAHMEN:
             raise ZustandsFehler("state_unlesbar", f"Upload {schluessel} hat keinen gültigen Zeitrahmen.")
+        if intraday and zeitrahmen != "M15":
+            raise ZustandsFehler("state_unlesbar", f"Intraday-Upload {schluessel} ist nicht M15.")
         if not isinstance(tag_wert, str):
             raise ZustandsFehler("state_unlesbar", f"Upload {schluessel} hat keinen Handelstag.")
         try:
@@ -811,9 +826,9 @@ def _pruefe_state_dateien(cfg: ClientKonfiguration, zustand: Mapping[str, Any]) 
             raise ZustandsFehler("state_unlesbar", f"Upload {schluessel} passt nicht zu seinen Feldern.")
         if not isinstance(status, str) or status not in UPLOAD_STATUS:
             raise ZustandsFehler("state_unlesbar", f"Upload {schluessel} hat einen unbekannten Status.")
-        if not isinstance(sha, str) or (status in OFFENE_STATUS | ERFOLGS_STATUS and not SHA256_MUSTER.fullmatch(sha)):
-            raise ZustandsFehler("state_unlesbar", f"Upload {schluessel} hat keinen gültigen Hash.")
-        if sha and not SHA256_MUSTER.fullmatch(sha):
+        if (not isinstance(sha, str)
+                or (sha and not SHA256_MUSTER.fullmatch(sha))
+                or (status in OFFENE_STATUS | ERFOLGS_STATUS and not sha)):
             raise ZustandsFehler("state_unlesbar", f"Upload {schluessel} hat keinen gültigen Hash.")
         request_id = rec.get("request_id")
         if request_id is not None and (
@@ -827,10 +842,25 @@ def _pruefe_state_dateien(cfg: ClientKonfiguration, zustand: Mapping[str, Any]) 
             _state_zeit(letzte_kerze, schluessel, "letzte_kerze")
         elif status in OFFENE_STATUS | ERFOLGS_STATUS:
             raise ZustandsFehler("state_unlesbar", f"Upload {schluessel} hat keine letzte Kerze.")
+        if intraday and status in OFFENE_STATUS:
+            staged = rec.get("staged_path")
+            if not isinstance(staged, str) or not staged.startswith("intraday/"):
+                raise ZustandsFehler(
+                    "state_unlesbar",
+                    f"Offener Intraday-Upload {schluessel} hat keinen gültigen Pfad.",
+                )
+        if intraday:
+            relativs: tuple[Any, ...] = (rec.get("staged_path"),)
+        else:
+            relativs = (rec.get("staged_path"), f"staging/{dateiname}", f"sent/{dateiname}")
         pfad: Path | None = None
-        for relativ in (rec.get("staged_path"), f"staging/{dateiname}", f"sent/{dateiname}"):
+        for relativ in relativs:
             if not isinstance(relativ, str) or not relativ:
                 continue
+            if intraday and not (relativ.startswith("intraday/") or relativ.startswith("quarantine/")):
+                raise ZustandsFehler(
+                    "state_unlesbar", f"Intraday-Upload {schluessel} hat einen unzulässigen Pfad.",
+                )
             kandidat = _sicherer_pfad(root, relativ)
             if kandidat.is_file():
                 pfad = kandidat
@@ -848,6 +878,18 @@ def _pruefe_state_dateien(cfg: ClientKonfiguration, zustand: Mapping[str, Any]) 
                 "hash_mismatch",
                 f"Hash von {pfad.name} passt nicht zum Zustand ({schluessel}).",
             )
+
+
+def _pruefe_state_dateien(cfg: ClientKonfiguration, zustand: Mapping[str, Any]) -> None:
+    root = _root(cfg)
+    for schluessel, serie in zustand["serien"].items():
+        if not isinstance(schluessel, str) or not isinstance(serie, dict):
+            raise ZustandsFehler("state_unlesbar", f"Serie {schluessel} ist kein Objekt.")
+    _pruefe_state_uploads(cfg, root, zustand["uploads"], intraday=False)
+    intraday = zustand.get("intraday", {})
+    if not isinstance(intraday, dict):
+        raise ZustandsFehler("state_unlesbar", "state.json hat kein gültiges intraday.")
+    _pruefe_state_uploads(cfg, root, intraday, intraday=True)
 
 
 def _speichere_zustand(cfg: ClientKonfiguration, zustand: dict[str, Any]) -> None:
@@ -873,7 +915,8 @@ def _speichere_zustand(cfg: ClientKonfiguration, zustand: dict[str, Any]) -> Non
 
 
 def _status_schreiben(cfg: ClientKonfiguration, status: str, grund: str | None = None,
-                      details: Mapping[str, Any] | None = None) -> None:
+                      details: Mapping[str, Any] | None = None, *,
+                      dateiname: str = "status.json") -> None:
     root = _root(cfg)
     try:
         root.mkdir(parents=True, exist_ok=True)
@@ -883,11 +926,11 @@ def _status_schreiben(cfg: ClientKonfiguration, status: str, grund: str | None =
             "grund": grund,
             "details": dict(details or {}),
         }
-        tmp = root / "status.json.tmp"
+        tmp = root / f"{dateiname}.tmp"
         tmp.write_text(json.dumps(daten, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-        os.replace(tmp, root / "status.json")
+        os.replace(tmp, root / dateiname)
     except OSError as exc:
-        print(f"WARNUNG status.json nicht schreibbar: {exc}", file=sys.stderr)
+        print(f"WARNUNG {dateiname} nicht schreibbar: {exc}", file=sys.stderr)
 
 
 def _log(cfg: ClientKonfiguration, ereignis: str, **felder: Any) -> None:
@@ -1045,6 +1088,21 @@ def _upload_fuer(zustand: Mapping[str, Any], symbol: str, zeitrahmen: str,
     return wert if isinstance(wert, dict) else None
 
 
+def _upload_basis(symbol: str, zeitrahmen: str, tag: date) -> dict[str, Any]:
+    return {
+        "symbol": symbol,
+        "zeitrahmen": zeitrahmen,
+        "handelstag": tag.isoformat(),
+        "dateiname": _dateiname(symbol, zeitrahmen, tag),
+    }
+
+
+def _setze_upload_stand(rec: dict[str, Any], status: str, grund: str | None) -> None:
+    rec["status"] = status
+    rec["grund"] = grund
+    rec["updated_at"] = datetime.now(timezone.utc).isoformat()
+
+
 def _blockiere_ohne_datei(cfg: ClientKonfiguration, zustand: dict[str, Any],
                           symbol: str, zeitrahmen: str, tag: date, grund: str) -> None:
     """Merkt einen dauerhaften Fehler auch dann, wenn noch keine Datei entstand."""
@@ -1052,18 +1110,13 @@ def _blockiere_ohne_datei(cfg: ClientKonfiguration, zustand: dict[str, Any],
     rec = zustand["uploads"].get(key)
     if not isinstance(rec, dict):
         rec = {
-            "symbol": symbol,
-            "zeitrahmen": zeitrahmen,
-            "handelstag": tag.isoformat(),
-            "dateiname": _dateiname(symbol, zeitrahmen, tag),
+            **_upload_basis(symbol, zeitrahmen, tag),
             "sha256": "",
             "staged_path": None,
             "letzte_kerze": None,
         }
         zustand["uploads"][key] = rec
-    rec["status"] = "blockiert"
-    rec["grund"] = grund
-    rec["updated_at"] = datetime.now(timezone.utc).isoformat()
+    _setze_upload_stand(rec, "blockiert", grund)
     _speichere_zustand(cfg, zustand)
 
 
@@ -1076,10 +1129,13 @@ def _offener_upload(zustand: Mapping[str, Any], symbol: str, zeitrahmen: str) ->
     return sorted(offen, key=lambda rec: str(rec.get("handelstag", "")), reverse=True)[0]
 
 
-def _datei_fuer_upload(cfg: ClientKonfiguration, rec: Mapping[str, Any]) -> Path | None:
+def _datei_fuer_upload(cfg: ClientKonfiguration, rec: Mapping[str, Any], *,
+                       nur_staged: bool = False) -> Path | None:
     root = _root(cfg)
     dateiname = str(rec.get("dateiname") or "")
-    for relativ in (rec.get("staged_path"), f"staging/{dateiname}", f"sent/{dateiname}"):
+    relativs = ((rec.get("staged_path"),) if nur_staged
+                else (rec.get("staged_path"), f"staging/{dateiname}", f"sent/{dateiname}"))
+    for relativ in relativs:
         if isinstance(relativ, str) and relativ:
             p = _sicherer_pfad(root, relativ)
             if p.is_file():
@@ -1127,12 +1183,13 @@ def _synchronisiere_sent(cfg: ClientKonfiguration, zustand: dict[str, Any]) -> b
     return geaendert
 
 
-def _quarantaene(cfg: ClientKonfiguration, rec: dict[str, Any], fehler: str) -> None:
+def _quarantaene(cfg: ClientKonfiguration, rec: dict[str, Any], fehler: str, *,
+                 nur_staged: bool = False) -> None:
     root = _root(cfg)
     dateiname = str(rec["dateiname"])
     zielordner = root / "quarantine"
     ziel = zielordner / dateiname
-    quelle = _datei_fuer_upload(cfg, rec)
+    quelle = _datei_fuer_upload(cfg, rec, nur_staged=nur_staged)
     try:
         zielordner.mkdir(parents=True, exist_ok=True)
         if quelle is not None and quelle.resolve() != ziel.resolve():
@@ -1157,7 +1214,7 @@ def _sende(cfg: ClientKonfiguration, sender: Any, rec: dict[str, Any], pfad: Pat
     except OSError as exc:
         raise ZustandsFehler("datei_fehlt", f"{pfad.name} ist nicht lesbar: {exc}") from exc
     if len(body) > cfg.endpoint.max_bytes:
-        raise SerienFehler("datei_zu_gross", "Die Tagesdatei überschreitet die Grösse des Endpunkts.",
+        raise SerienFehler("datei_zu_gross", "Die Datei überschreitet die Grösse des Endpunkts.",
                            quarantaene=True)
     sha = hashlib.sha256(body).hexdigest()
     if sha != rec["sha256"]:
@@ -1174,7 +1231,7 @@ def _sende(cfg: ClientKonfiguration, sender: Any, rec: dict[str, Any], pfad: Pat
     rec["request_id"] = headers["X-Orakel-Request-Id"]
     for versuch in range(1, cfg.retry.http_versuche + 1):
         if int(rec.get("versuche") or 0) >= MAX_VERSUCHE:
-            raise SerienFehler("budget", "Das Tagesbudget von sechs HTTP-Versuchen ist verbraucht.")
+            raise SerienFehler("budget", "Das Versuchsbudget von sechs HTTP-Versuchen ist verbraucht.")
         rec["versuche"] = int(rec.get("versuche") or 0) + 1
         rec["status"] = "wartend"
         rec["updated_at"] = datetime.now(timezone.utc).isoformat()
@@ -1204,6 +1261,127 @@ def _server_kennzahlen(rec: dict[str, Any], klass: Klassifikation) -> None:
     rec["server_code"] = daten.get("code") or klass.grund
 
 
+def _neuer_upload_record(symbol: str, zeitrahmen: str, tag: date,
+                         sha: str, staged_path: str, letzte_kerze: Kerze) -> dict[str, Any]:
+    """Legt einen neuen Upload-Record mit dem gemeinsamen State-Schema an."""
+    jetzt = datetime.now(timezone.utc).isoformat()
+    return {
+        **_upload_basis(symbol, zeitrahmen, tag),
+        "sha256": sha,
+        "staged_path": staged_path,
+        "status": "vorbereitet",
+        "grund": None,
+        "versuche": 0,
+        "http_status": None,
+        "server_code": None,
+        "server_sha256": None,
+        "request_id": None,
+        "warnungen": [],
+        "letzte_kerze": letzte_kerze.zeit.isoformat(),
+        "created_at": jetzt,
+        "updated_at": jetzt,
+        "completed_at": None,
+    }
+
+
+def _upload_body(kerzen: Sequence[Kerze], max_bytes: int, label: str) -> bytes:
+    body = _csv_bytes(kerzen)
+    if len(body) > max_bytes:
+        raise SerienFehler(
+            "datei_zu_gross",
+            f"Die {label} überschreitet die Grösse des Endpunkts.",
+            quarantaene=True,
+        )
+    return body
+
+
+def _speichere_upload_record(cfg: ClientKonfiguration, zustand: dict[str, Any],
+                             bereich: str, symbol: str, zeitrahmen: str, tag: date,
+                             kerzen: Sequence[Kerze], body: bytes, *,
+                             ordner: str) -> tuple[dict[str, Any], Path]:
+    """Schreibt die Upload-Datei atomar und trägt den Record im State-Bereich ein."""
+    dateiname = _dateiname(symbol, zeitrahmen, tag)
+    ziel = _root(cfg) / ordner / dateiname
+    ziel.parent.mkdir(parents=True, exist_ok=True)
+    tmp = ziel.with_name(ziel.name + ".part")
+    try:
+        tmp.write_bytes(body)
+        with tmp.open("rb+") as datei:
+            os.fsync(datei.fileno())
+        os.replace(tmp, ziel)
+    except OSError as exc:
+        label = "Staging-Datei" if ordner == "staging" else "Intraday-Datei"
+        raise ZustandsFehler("staging_schreiben", f"{label} nicht schreibbar: {exc}") from exc
+    rec = _neuer_upload_record(
+        symbol, zeitrahmen, tag, hashlib.sha256(body).hexdigest(),
+        f"{ordner}/{dateiname}", kerzen[-1],
+    )
+    zustand.setdefault(bereich, {})[_upload_schluessel(symbol, zeitrahmen, tag)] = rec
+    _speichere_zustand(cfg, zustand)
+    return rec, ziel
+
+
+def _blockiere_upload(cfg: ClientKonfiguration, zustand: dict[str, Any],
+                      rec: dict[str, Any], grund: str, *,
+                      quarantaene: bool, intraday: bool) -> None:
+    _setze_upload_stand(rec, "quarantaene" if quarantaene else "blockiert", grund)
+    if quarantaene:
+        _quarantaene(cfg, rec, grund, nur_staged=intraday)
+    _speichere_zustand(cfg, zustand)
+
+
+def _verarbeite_upload(cfg: ClientKonfiguration, zustand: dict[str, Any],
+                       rec: dict[str, Any], pfad: Path, sender: Any, token: str,
+                       symbol: str, zeitrahmen: str,
+                       schlaf: Callable[[float], None], *, intraday: bool) -> int:
+    """Gemeinsamer HTTP-, Retry-, Fehler- und Erfolgsweg beider Upload-Arten."""
+    log_prefix = "intraday_upload" if intraday else "upload"
+    try:
+        klass = _sende(cfg, sender, rec, pfad, token, zustand, schlaf)
+    except SerienFehler as exc:
+        _blockiere_upload(cfg, zustand, rec, exc.grund,
+                          quarantaene=exc.quarantaene, intraday=intraday)
+        raise
+    _server_kennzahlen(rec, klass)
+    if klass.art == "erfolg":
+        status = "erfolgreich_degraded" if any(
+            "Teilwiederherstellung" in str(w) for w in rec.get("warnungen", [])) else "erfolgreich"
+        _setze_upload_stand(rec, status, None)
+        rec["completed_at"] = rec["updated_at"]
+        serie = zustand["serien"].setdefault(f"{symbol}|{zeitrahmen}", {})
+        serie["symbol"] = symbol
+        serie["zeitrahmen"] = zeitrahmen
+        if intraday:
+            serie["letzter_intraday_handelstag"] = rec["handelstag"]
+            serie["letzte_intraday_kerze"] = rec["letzte_kerze"]
+            serie["letzte_intraday_server_sha256"] = rec.get("server_sha256") or rec["sha256"]
+        else:
+            serie["letzter_erfolgreicher_handelstag"] = rec["handelstag"]
+            serie["letzte_server_sha256"] = rec.get("server_sha256") or rec["sha256"]
+        _speichere_zustand(cfg, zustand)
+        if not intraday:
+            _nach_sent(cfg, rec)
+            _speichere_zustand(cfg, zustand)
+        _log(cfg, f"{log_prefix}_erfolg", symbol=symbol, zeitrahmen=zeitrahmen,
+             tag=rec["handelstag"], status=rec["status"], code=rec.get("server_code"))
+        # Der Block ist gebucht; degraded ist ein Alarm, kein Retry-Grund.
+        return 0
+    if klass.art == "transient":
+        _setze_upload_stand(rec, "wartend", klass.grund)
+        _speichere_zustand(cfg, zustand)
+        _log(cfg, f"{log_prefix}_transient", symbol=symbol, zeitrahmen=zeitrahmen,
+             tag=rec["handelstag"], grund=klass.grund, versuche=rec.get("versuche"))
+        raise TransientFehler(klass.grund, f"{symbol} {zeitrahmen}: transienter Fehler {klass.grund}.")
+    _blockiere_upload(cfg, zustand, rec, klass.grund,
+                      quarantaene=klass.quarantaene, intraday=intraday)
+    _log(cfg, f"{log_prefix}_blockiert", symbol=symbol, zeitrahmen=zeitrahmen,
+         tag=rec["handelstag"], grund=klass.grund)
+    if klass.global_stopp:
+        raise GlobalFehler(klass.grund, f"{symbol} {zeitrahmen}: {klass.grund}; Lauf gestoppt.")
+    raise SerienFehler(klass.grund, f"{symbol} {zeitrahmen}: {klass.grund}.",
+                       quarantaene=klass.quarantaene)
+
+
 def _verarbeite_serie(cfg: ClientKonfiguration, zustand: dict[str, Any], mt5: Any,
                       sender: Any, symbol: str, zeitrahmen: str, token: str,
                       jetzt: datetime, schlaf: Callable[[float], None]) -> int:
@@ -1226,9 +1404,7 @@ def _verarbeite_serie(cfg: ClientKonfiguration, zustand: dict[str, Any], mt5: An
             try:
                 _pruefe_frische_zeit(letzte_zeit, tag, zeitrahmen, cfg, jetzt)
             except SerienFehler as exc:
-                rec["status"] = "blockiert"
-                rec["grund"] = exc.grund
-                rec["updated_at"] = datetime.now(timezone.utc).isoformat()
+                _setze_upload_stand(rec, "blockiert", exc.grund)
                 _speichere_zustand(cfg, zustand)
                 raise
     else:
@@ -1247,94 +1423,112 @@ def _verarbeite_serie(cfg: ClientKonfiguration, zustand: dict[str, Any], mt5: An
         except SerienFehler as exc:
             _blockiere_ohne_datei(cfg, zustand, symbol, zeitrahmen, tag, exc.grund)
             raise
-        body = _csv_bytes(kerzen)
-        if len(body) > cfg.endpoint.max_bytes:
-            raise SerienFehler("datei_zu_gross", "Die Tagesdatei überschreitet die Grösse des Endpunkts.",
-                               quarantaene=True)
-        dateiname = _dateiname(symbol, zeitrahmen, tag)
-        staging = _root(cfg) / "staging" / dateiname
-        staging.parent.mkdir(parents=True, exist_ok=True)
-        tmp = staging.with_name(staging.name + ".part")
-        try:
-            tmp.write_bytes(body)
-            with tmp.open("rb+") as datei:
-                os.fsync(datei.fileno())
-            os.replace(tmp, staging)
-        except OSError as exc:
-            raise ZustandsFehler("staging_schreiben", f"Staging-Datei nicht schreibbar: {exc}") from exc
-        rec = {
-            "symbol": symbol,
-            "zeitrahmen": zeitrahmen,
-            "handelstag": tag.isoformat(),
-            "dateiname": dateiname,
-            "sha256": hashlib.sha256(body).hexdigest(),
-            "staged_path": f"staging/{dateiname}",
-            "status": "vorbereitet",
-            "grund": None,
-            "versuche": 0,
-            "http_status": None,
-            "server_code": None,
-            "server_sha256": None,
-            "request_id": None,
-            "warnungen": [],
-            "letzte_kerze": kerzen[-1].zeit.isoformat(),
-            "created_at": datetime.now(timezone.utc).isoformat(),
-            "updated_at": datetime.now(timezone.utc).isoformat(),
-            "completed_at": None,
-        }
-        zustand["uploads"][_upload_schluessel(symbol, zeitrahmen, tag)] = rec
-        _speichere_zustand(cfg, zustand)
-        pfad = staging
+        body = _upload_body(kerzen, cfg.endpoint.max_bytes, "Tagesdatei")
+        rec, pfad = _speichere_upload_record(
+            cfg, zustand, "uploads", symbol, zeitrahmen, tag, kerzen, body,
+            ordner="staging",
+        )
 
-    try:
-        klass = _sende(cfg, sender, rec, pfad, token, zustand, schlaf)
-    except SerienFehler as exc:
-        rec["status"] = "quarantaene" if exc.quarantaene else "blockiert"
-        rec["grund"] = exc.grund
-        rec["updated_at"] = datetime.now(timezone.utc).isoformat()
-        if exc.quarantaene:
-            _quarantaene(cfg, rec, exc.grund)
+    return _verarbeite_upload(
+        cfg, zustand, rec, pfad, sender, token, symbol, zeitrahmen, schlaf,
+        intraday=False,
+    )
+
+
+def _beende_offenen_intraday(cfg: ClientKonfiguration, zustand: dict[str, Any],
+                             symbol: str, tag: date, grund: str) -> None:
+    """Schliesst einen nicht mehr aktuellen offenen Intraday-Record."""
+    rec = zustand.setdefault("intraday", {}).get(
+        _upload_schluessel(symbol, "M15", tag)
+    )
+    if isinstance(rec, dict) and rec.get("status") in OFFENE_STATUS:
+        _setze_upload_stand(rec, "blockiert", grund)
         _speichere_zustand(cfg, zustand)
-        raise
-    _server_kennzahlen(rec, klass)
-    if klass.art == "erfolg":
-        rec["status"] = "erfolgreich_degraded" if any(
-            "Teilwiederherstellung" in str(w) for w in rec.get("warnungen", [])) else "erfolgreich"
-        rec["grund"] = None
-        rec["completed_at"] = datetime.now(timezone.utc).isoformat()
-        rec["updated_at"] = rec["completed_at"]
-        serie = zustand["serien"].setdefault(f"{symbol}|{zeitrahmen}", {})
-        serie["symbol"] = symbol
-        serie["zeitrahmen"] = zeitrahmen
-        serie["letzter_erfolgreicher_handelstag"] = rec["handelstag"]
-        serie["letzte_server_sha256"] = rec.get("server_sha256") or rec["sha256"]
-        _speichere_zustand(cfg, zustand)
-        _nach_sent(cfg, rec)
-        _speichere_zustand(cfg, zustand)
-        _log(cfg, "upload_erfolg", symbol=symbol, zeitrahmen=zeitrahmen,
-             tag=rec["handelstag"], status=rec["status"], code=rec.get("server_code"))
-        # Der Block ist gebucht; degraded ist ein Alarm, kein Retry-Grund.
+
+
+def _schliesse_alte_intraday_records(cfg: ClientKonfiguration, zustand: dict[str, Any],
+                                     aktueller_tag: date) -> bool:
+    geaendert = False
+    for rec in zustand.get("intraday", {}).values():
+        if not isinstance(rec, dict) or rec.get("status") not in OFFENE_STATUS:
+            continue
+        try:
+            tag = date.fromisoformat(str(rec.get("handelstag")))
+        except ValueError:
+            continue
+        if tag != aktueller_tag:
+            _setze_upload_stand(rec, "blockiert", "nicht_mehr_aktuell")
+            geaendert = True
+    return geaendert
+
+
+def _abgeschlossene_m15_kerzen(kerzen: Sequence[Kerze], jetzt: datetime,
+                               cfg: ClientKonfiguration) -> list[Kerze]:
+    """Lässt nur M15-Kerzen zu, deren Schlusszeit bereits erreicht ist."""
+    server_jetzt = jetzt.astimezone(_zone(cfg)).replace(tzinfo=None)
+    return [kerze for kerze in kerzen
+            if kerze.zeit + timedelta(minutes=15) <= server_jetzt]
+
+
+def _verarbeite_intraday_serie(cfg: ClientKonfiguration, zustand: dict[str, Any],
+                               mt5: Any, sender: Any, symbol: str, token: str,
+                               jetzt: datetime, schlaf: Callable[[float], None]) -> int:
+    """Sendet den heutigen M15-Block abgeschlossener Kerzen, solange er frisch ist."""
+    zeitrahmen = "M15"
+    tag = _server_jetzt(mt5, symbol, zeitrahmen, cfg, jetzt)
+    tagesrec = _upload_fuer(zustand, symbol, zeitrahmen, tag)
+    if tagesrec is not None and tagesrec.get("status") in ERFOLGS_STATUS:
+        _beende_offenen_intraday(cfg, zustand, symbol, tag, "tagesblock_bereits_erfolgreich")
+        _log(cfg, "intraday_uebersprungen", symbol=symbol, zeitrahmen=zeitrahmen,
+             tag=str(tag), grund="tagesblock_bereits_erfolgreich")
         return 0
-    if klass.art == "transient":
-        rec["status"] = "wartend"
-        rec["grund"] = klass.grund
-        rec["updated_at"] = datetime.now(timezone.utc).isoformat()
-        _speichere_zustand(cfg, zustand)
-        _log(cfg, "upload_transient", symbol=symbol, zeitrahmen=zeitrahmen,
-             tag=rec["handelstag"], grund=klass.grund, versuche=rec.get("versuche"))
-        raise TransientFehler(klass.grund, f"{symbol} {zeitrahmen}: transienter Fehler {klass.grund}.")
-    rec["status"] = "quarantaene" if klass.quarantaene else "blockiert"
-    rec["grund"] = klass.grund
-    rec["updated_at"] = datetime.now(timezone.utc).isoformat()
-    if klass.quarantaene:
-        _quarantaene(cfg, rec, klass.grund)
-    _speichere_zustand(cfg, zustand)
-    _log(cfg, "upload_blockiert", symbol=symbol, zeitrahmen=zeitrahmen,
-         tag=rec["handelstag"], grund=klass.grund)
-    if klass.global_stopp:
-        raise GlobalFehler(klass.grund, f"{symbol} {zeitrahmen}: {klass.grund}; Lauf gestoppt.")
-    raise SerienFehler(klass.grund, f"{symbol} {zeitrahmen}: {klass.grund}.",
-                       quarantaene=klass.quarantaene)
+    kerzen = _abgeschlossene_m15_kerzen(
+        _hole_tageskerzen(mt5, symbol, zeitrahmen, tag), jetzt, cfg
+    )
+    if not kerzen:
+        _beende_offenen_intraday(cfg, zustand, symbol, tag, "keine_kerzen")
+        _log(cfg, "intraday_uebersprungen", symbol=symbol, zeitrahmen=zeitrahmen,
+             tag=str(tag), grund="keine_kerzen")
+        return 0
+    _pruefe_kerzen(kerzen, tag)
+    try:
+        _pruefe_frische_zeit(kerzen[-1].zeit, tag, zeitrahmen, cfg, jetzt)
+    except SerienFehler as exc:
+        if exc.grund == "daten_veraltet":
+            # Ausserhalb der Sitzung oder bei zu altem Feed wird still nichts
+            # gesendet; die Grenze bleibt dieselbe wie beim Tagesblock.
+            _beende_offenen_intraday(cfg, zustand, symbol, tag, exc.grund)
+            _log(cfg, "intraday_uebersprungen", symbol=symbol, zeitrahmen=zeitrahmen,
+                 tag=str(tag), grund=exc.grund, letzte_kerze=kerzen[-1].zeit.isoformat())
+            return 0
+        raise
+    body = _upload_body(kerzen, cfg.endpoint.max_bytes, "Intraday-Datei")
+    sha = hashlib.sha256(body).hexdigest()
+    key = _upload_schluessel(symbol, zeitrahmen, tag)
+    intraday = zustand.setdefault("intraday", {})
+    rec = intraday.get(key)
+    if isinstance(rec, dict) and rec.get("sha256") == sha:
+        if rec.get("status") in ERFOLGS_STATUS:
+            _log(cfg, "intraday_unveraendert", symbol=symbol, zeitrahmen=zeitrahmen,
+                 tag=str(tag))
+            return 0
+        if rec.get("status") in {"blockiert", "quarantaene"}:
+            _log(cfg, "intraday_blockiert", symbol=symbol, zeitrahmen=zeitrahmen,
+                 tag=str(tag), grund=rec.get("grund"))
+            return 3
+        gefunden = _datei_fuer_upload(cfg, rec, nur_staged=True)
+        if gefunden is None:
+            raise ZustandsFehler("datei_fehlt", f"Offene Intraday-Datei für {symbol} {zeitrahmen} fehlt.")
+        pfad = gefunden
+    else:
+        rec, pfad = _speichere_upload_record(
+            cfg, zustand, "intraday", symbol, zeitrahmen, tag, kerzen, body,
+            ordner="intraday",
+        )
+    return _verarbeite_upload(
+        cfg, zustand, rec, pfad, sender, token, symbol, zeitrahmen, schlaf,
+        intraday=True,
+    )
 
 
 def _terminal() -> Any:
@@ -1366,10 +1560,24 @@ def _token(cfg: ClientKonfiguration) -> str:
     return wert
 
 
-def _aufraeumen(cfg: ClientKonfiguration) -> None:
+def _aufraeumen(cfg: ClientKonfiguration, zustand: Mapping[str, Any] | None = None) -> None:
     root = _root(cfg)
     jetzt = datetime.now(timezone.utc)
+    geschuetzt: set[Path] = set()
+    if zustand is not None:
+        # Offene Intraday-Records brauchen ihre Datei fuer den Retry. Die
+        # Aufbewahrung darf sie deshalb nicht vor dem Schliessen loeschen.
+        for rec in zustand.get("intraday", {}).values():
+            if not isinstance(rec, dict) or rec.get("status") not in OFFENE_STATUS:
+                continue
+            relativ = rec.get("staged_path")
+            if isinstance(relativ, str) and relativ:
+                try:
+                    geschuetzt.add(_sicherer_pfad(root, relativ).resolve())
+                except ZustandsFehler:
+                    continue
     for ordner, tage in (("sent", cfg.state.sent_aufbewahrung_tage),
+                         ("intraday", cfg.state.sent_aufbewahrung_tage),
                          ("quarantine", cfg.state.quarantaene_aufbewahrung_tage),
                          ("logs", cfg.state.logs_aufbewahrung_tage)):
         pfad = root / ordner
@@ -1378,6 +1586,12 @@ def _aufraeumen(cfg: ClientKonfiguration) -> None:
         for datei in pfad.iterdir():
             if not datei.is_file():
                 continue
+            if ordner == "intraday":
+                try:
+                    if datei.resolve() in geschuetzt:
+                        continue
+                except OSError:
+                    continue
             try:
                 alter = (jetzt - datetime.fromtimestamp(datei.stat().st_mtime, timezone.utc)).days
                 if alter > tage:
@@ -1386,70 +1600,85 @@ def _aufraeumen(cfg: ClientKonfiguration) -> None:
                 continue
 
 
-def run(cfg: ClientKonfiguration, *, mt5: Any = None, sender: Any = None,
-        jetzt: datetime | None = None, schlaf: Callable[[float], None] = time_mod.sleep,
-        token: str | None = None) -> int:
-    """Führt genau einen Lauf aus und liefert den definierten Exit-Code."""
+def _fuehre_lauf_aus(cfg: ClientKonfiguration, *, intraday: bool, mt5: Any = None,
+                     sender: Any = None, jetzt: datetime | None = None,
+                     schlaf: Callable[[float], None] = time_mod.sleep,
+                     token: str | None = None) -> int:
+    """Gemeinsamer Laufrahmen für Tagesblock- und Intraday-Modus."""
     jetzt = jetzt or datetime.now(timezone.utc)
     root = _root(cfg)
     sperre = Dateisperre(root / "lock")
     mt5_obj = mt5
     gestartet = False
+    status_name = "status_intraday.json" if intraday else "status.json"
+    modus_feld = {"modus": "intraday"} if intraday else {}
+
+    def fehler(status: str, ereignis: str, code: int, exc: ClientFehler, details: Mapping[str, Any] | None = None) -> int:
+        _status_schreiben(cfg, status, exc.grund, details=details, dateiname=status_name)
+        _log(cfg, ereignis, grund=exc.grund, text=exc.text, **modus_feld)
+        print(f"FEHLER {exc.text}", file=sys.stderr)
+        return code
+
     try:
-        try:
-            if not sperre.erwerben():
-                _log(cfg, "lauf_bereits_aktiv")
-                return 0
-            zustand = _lade_zustand(cfg)
-            if _synchronisiere_sent(cfg, zustand):
+        if not sperre.erwerben():
+            _log(cfg, "intraday_lauf_bereits_aktiv" if intraday else "lauf_bereits_aktiv")
+            return 0
+        zustand = _lade_zustand(cfg)
+        if _synchronisiere_sent(cfg, zustand):
+            _speichere_zustand(cfg, zustand)
+        if intraday:
+            aktueller_tag = jetzt.astimezone(_zone(cfg)).date()
+            if _schliesse_alte_intraday_records(cfg, zustand, aktueller_tag):
                 _speichere_zustand(cfg, zustand)
-            token_wert = token or _token(cfg)
-            if mt5_obj is None:
-                mt5_obj = _terminal()
-                _starte_mt5(mt5_obj, cfg)
-                gestartet = True
-            _aufraeumen(cfg)
-            sender = sender or HttpSender()
-            codes: list[int] = []
-            for symbol in cfg.export.symbole:
-                if not mt5_obj.symbol_select(symbol, True):
-                    raise Mt5Fehler("mt5_symbol", f"Symbol {symbol} nicht im Market Watch.")
-                for zeitrahmen in cfg.export.zeitrahmen:
-                    try:
-                        codes.append(_verarbeite_serie(
+        token_wert = token or _token(cfg)
+        if mt5_obj is None:
+            mt5_obj = _terminal()
+            _starte_mt5(mt5_obj, cfg)
+            gestartet = True
+        _aufraeumen(cfg, zustand)
+        sender = sender or HttpSender()
+        codes: list[int] = []
+        for symbol in cfg.export.symbole:
+            if not mt5_obj.symbol_select(symbol, True):
+                raise Mt5Fehler("mt5_symbol", f"Symbol {symbol} nicht im Market Watch.")
+            zeitrahmen_liste = ("M15",) if intraday else cfg.export.zeitrahmen
+            for zeitrahmen in zeitrahmen_liste:
+                try:
+                    if intraday:
+                        code = _verarbeite_intraday_serie(
+                            cfg, zustand, mt5_obj, sender, symbol, token_wert, jetzt, schlaf,
+                        )
+                    else:
+                        code = _verarbeite_serie(
                             cfg, zustand, mt5_obj, sender, symbol, zeitrahmen,
                             token_wert, jetzt, schlaf,
-                        ))
-                    except TransientFehler as exc:
-                        codes.append(2)
-                        _log(cfg, "serie_transient", symbol=symbol, zeitrahmen=zeitrahmen, grund=exc.grund)
-                    except SerienFehler as exc:
-                        codes.append(3)
-                        _log(cfg, "serie_blockiert", symbol=symbol, zeitrahmen=zeitrahmen, grund=exc.grund)
-            gesamt = max(codes, default=0)
-            _status_schreiben(cfg, {0: "erfolg", 2: "transient", 3: "blockiert"}[gesamt],
-                              details={"codes": codes, "serien": zustand.get("serien", {})})
-            return gesamt
-        except ZustandsFehler as exc:
-            _status_schreiben(cfg, "state_reparatur_erforderlich", exc.grund)
-            _log(cfg, "zustandsfehler", grund=exc.grund, text=exc.text)
-            print(f"FEHLER {exc.text}", file=sys.stderr)
-            return 5
-        except KonfigurationsFehler as exc:
-            _status_schreiben(cfg, "blockiert", exc.grund)
-            _log(cfg, "konfigurationsfehler", grund=exc.grund, text=exc.text)
-            print(f"FEHLER {exc.text}", file=sys.stderr)
-            return 3
-        except Mt5Fehler as exc:
-            _status_schreiben(cfg, "mt5_nicht_verfuegbar", exc.grund)
-            _log(cfg, "mt5_fehler", grund=exc.grund, text=exc.text)
-            print(f"FEHLER {exc.text}", file=sys.stderr)
-            return 4
-        except GlobalFehler as exc:
-            _status_schreiben(cfg, "blockiert", exc.grund)
-            _log(cfg, "globaler_stopp", grund=exc.grund, text=exc.text)
-            print(f"FEHLER {exc.text}", file=sys.stderr)
-            return exc.code
+                        )
+                    codes.append(code)
+                except TransientFehler as exc:
+                    codes.append(2)
+                    _log(cfg, "serie_transient", symbol=symbol, zeitrahmen=zeitrahmen,
+                         grund=exc.grund, **modus_feld)
+                except SerienFehler as exc:
+                    codes.append(3)
+                    _log(cfg, "serie_blockiert", symbol=symbol, zeitrahmen=zeitrahmen,
+                         grund=exc.grund, **modus_feld)
+        gesamt = max(codes, default=0)
+        details: dict[str, Any] = {
+            **modus_feld, "codes": codes, "serien": zustand.get("serien", {}),
+        }
+        _status_schreiben(
+            cfg, {0: "erfolg", 2: "transient", 3: "blockiert"}[gesamt],
+            details=details, dateiname=status_name,
+        )
+        return gesamt
+    except ZustandsFehler as exc:
+        return fehler("state_reparatur_erforderlich", "zustandsfehler", 5, exc)
+    except KonfigurationsFehler as exc:
+        return fehler("blockiert", "konfigurationsfehler", 3, exc)
+    except Mt5Fehler as exc:
+        return fehler("mt5_nicht_verfuegbar", "mt5_fehler", 4, exc)
+    except GlobalFehler as exc:
+        return fehler("blockiert", "globaler_stopp", exc.code, exc, details=modus_feld)
     finally:
         if gestartet and mt5_obj is not None:
             try:
@@ -1459,10 +1688,36 @@ def run(cfg: ClientKonfiguration, *, mt5: Any = None, sender: Any = None,
         sperre.freigeben()
 
 
+def run(cfg: ClientKonfiguration, *, mt5: Any = None, sender: Any = None,
+        jetzt: datetime | None = None, schlaf: Callable[[float], None] = time_mod.sleep,
+        token: str | None = None) -> int:
+    """Führt genau einen Tagesblocklauf aus und liefert den Exit-Code."""
+    return _fuehre_lauf_aus(cfg, intraday=False, mt5=mt5, sender=sender,
+                            jetzt=jetzt, schlaf=schlaf, token=token)
+
+
+def _run_intraday(cfg: ClientKonfiguration, *, mt5: Any = None, sender: Any = None,
+                  jetzt: datetime | None = None,
+                  schlaf: Callable[[float], None] = time_mod.sleep,
+                  token: str | None = None) -> int:
+    """Führt einen Intraday-M15-Lauf aus und schreibt status_intraday.json."""
+    return _fuehre_lauf_aus(cfg, intraday=True, mt5=mt5, sender=sender,
+                            jetzt=jetzt, schlaf=schlaf, token=token)
+
+
+def run_intraday(cfg: ClientKonfiguration, *, mt5: Any = None, sender: Any = None,
+                 jetzt: datetime | None = None,
+                 schlaf: Callable[[float], None] = time_mod.sleep,
+                 token: str | None = None) -> int:
+    """Führt genau einen Intraday-M15-Lauf aus und liefert den Exit-Code."""
+    return _run_intraday(cfg, mt5=mt5, sender=sender, jetzt=jetzt,
+                         schlaf=schlaf, token=token)
+
+
 def _initialisiere_state(cfg: ClientKonfiguration) -> int:
     root = _root(cfg)
     if _dateien_vorhanden(cfg):
-        print("FEHLER state.json fehlt, aber staging/ oder sent/ enthält Dateien. "
+        print("FEHLER state.json fehlt, aber staging/, sent/ oder intraday/ enthält Dateien. "
               "Zuerst Dateien prüfen und manuell nach quarantine/ verschieben.", file=sys.stderr)
         _status_schreiben(cfg, "state_reparatur_erforderlich", "state_fehlt")
         return 5
@@ -1487,12 +1742,14 @@ def _initialisiere_state(cfg: ClientKonfiguration) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        description="Abgeschlossene MT5-Tagesblöcke einmalig zum Orakel-Server hochladen."
+        description="MT5-Tagesblöcke oder aktuelle M15-Kerzen einmalig zum Orakel-Server hochladen."
     )
     parser.add_argument("--config", required=True, help="Pfad zur TOML-Konfiguration")
     parser.add_argument("--once", action="store_true", help="genau einen Lauf ausführen (Standard)")
+    parser.add_argument("--intraday", action="store_true",
+                        help="nur den heutigen M15-Block abgeschlossener Kerzen senden, wenn er frisch ist")
     parser.add_argument("--init-state", action="store_true",
-                        help="leeren Zustand nur bei leeren staging-/sent-Ordnern anlegen")
+                        help="leeren Zustand nur bei leeren staging-/sent-/intraday-Ordnern anlegen")
     parser.add_argument("--check-config", action="store_true",
                         help="Konfiguration prüfen, ohne MT5 oder HTTP zu starten")
     args = parser.parse_args(argv)
@@ -1510,6 +1767,8 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.init_state:
         return _initialisiere_state(cfg)
+    if args.intraday:
+        return run_intraday(cfg)
     return run(cfg)
 
 

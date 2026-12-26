@@ -4,3 +4,4 @@
 25471d1e2d02f713305b38ea9d586aa60e0b9e23:.github/workflows/tests.yml:curl-auth-user:91
 b01f2f52811f610e2139474169ad2de12943cd46:tests/test_company.py:generic-api-key:105
 61f0aa86d497cea04456b55cb405f68f5326ec28:.github/workflows/sentry-release.yml:sentry-access-token:58
+60ae7239c5ba3bee738b6eb71e3c24d14357604f:artifacts/stufe1-pruefung/run-manifest-A-utc.json:generic-api-key:27

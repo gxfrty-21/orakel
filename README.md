@@ -563,7 +563,14 @@ Abnahmelage: [docs/MT5-ORDERPFAD.md](docs/MT5-ORDERPFAD.md).
 
 Der Server-Endpunkt `POST /api/daten/import` ist gemergt.
 Der Windows-Client und der Task-Scheduler sind implementiert; die
-Inbetriebnahme mit echtem MT5 steht noch aus. Anleitung: [docs/TRANSPORT-WINDOWS.md](docs/TRANSPORT-WINDOWS.md).
+Inbetriebnahme mit echtem MT5 steht noch aus. Der Windows-Client sendet im
+Standardmodus abgeschlossene Tagesblöcke (`--once`) und mit `--intraday`
+aktuelle M15-Schnappschüsse des laufenden Server-Handelstags; der Scheduler
+registriert dafür einen eigenen Intraday-Task und einen versetzten
+Intraday-Wächter, der nur in der Handelssitzung und nicht im Schlaf prüft.
+Frischegrenze,
+Bootstrap-Marker, Datenqualität und Paper-Sperre bleiben für beide Wege
+unverändert. Anleitung: [docs/TRANSPORT-WINDOWS.md](docs/TRANSPORT-WINDOWS.md).
 
 Der Endpunkt nimmt rohe MT5-CSV-Daten als `text/csv` oder
 `application/octet-stream` an. Er ist standardmässig deaktiviert und braucht
@@ -590,10 +597,13 @@ Content-Type: text/csv
 Der Dateiname muss `SYMBOL_TF_JJJJMMTT.csv` entsprechen; erlaubt sind `M15`
 und der konfigurierte Richter-Zeitrahmen (`[basis] richter_zeitrahmen`). Der
 Server berechnet den SHA-256 selbst und vergleicht ihn mit dem Header. Er
-akzeptiert regulär nur abgeschlossene, bereits serverseitig bekannte Reihen
-mit gültigem Bootstrap-Marker; eine exakt gebuchte Datei darf nach
-Totalverlust ausnahmsweise ihren eigenen Block reparieren (siehe unten). Die
-Datei wird zuerst als `.part` unter
+akzeptiert regulär nur serverseitig bekannte Reihen mit gültigem
+Bootstrap-Marker; das kann ein abgeschlossener Tagesblock oder ein aktueller
+M15-Schnappschuss desselben Tages sein. Auch ein Teilblock durchläuft die
+Prüfung der gesamten zusammengeführten Reihe samt Frischegrenze; ohne
+Bootstrap-Marker antwortet der Endpunkt weiter mit `409 bootstrap_erforderlich`.
+Eine exakt gebuchte Datei darf nach Totalverlust ausnahmsweise ihren eigenen
+Block reparieren (siehe unten). Die Datei wird zuerst als `.part` unter
 daten/inbox/ geschrieben und erst nach erfolgreichem Import nach
 daten/SYMBOL_TF_JJJJMMTT.csv verschoben; bei einem Fehler bleiben Kerzen und
 Ledger unverändert.
@@ -621,9 +631,14 @@ wird nie protokolliert.
 
 Grenzen: Es kommen nur Kerzen, die das Terminal geladen hat — „Max. bars in
 chart" und die Broker-Historie begrenzen die Tiefe, fehlende Bereiche werden
-übersprungen statt erfunden. Broker-Symbole können abweichen (`EURUSD.a`), und
-der Server-Endpunkt, der Windows-Client und der Task-Scheduler
-stehen bereit. Details: [docs/TRANSPORT-WINDOWS.md](docs/TRANSPORT-WINDOWS.md).
+übersprungen statt erfunden. Der Intraday-Modus sendet nur den heutigen
+M15-Block bis jetzt und nur innerhalb der bestehenden Frischegrenze (Standard
+vier Stunden); ausserhalb der Handelssitzung oder bei zu alten Kerzen
+überspringt er den Lauf. Verpasste oder ältere Blöcke holt er nicht nach; dafür bleibt der
+Tagesblock-Transport mit seinen Prüfungen zuständig. Broker-Symbole können
+abweichen (`EURUSD.a`), und der Server-Endpunkt, der Windows-Client und der
+Task-Scheduler stehen bereit. Details:
+[docs/TRANSPORT-WINDOWS.md](docs/TRANSPORT-WINDOWS.md).
 
 Nach dem Import prüft der Befehl die **zusammengeführte** Reihe je Symbol und
 Zeitrahmen (einzelne Blöcke dürfen kürzer als `min_kerzen` sein): Mindestzahl
@@ -821,24 +836,24 @@ Drift und wird mit Datei und Zeile gemeldet.
 
 | Kennzahl | Wert |
 |---|---|
-| Tests | **1.714 bestanden** |
-| Python-Zeilen | 90.287 |
-| Statements gesamt (`orakel/` + `scripts/`) | 28.468 |
-| Coverage gesamt (Linux) | **77,17 %** |
-| Coverage gesamt (Windows/lokal) | **77,23 %** |
+| Tests | **1.901 bestanden** |
+| Python-Zeilen | 110.313 |
+| Statements gesamt (`orakel/` + `scripts/`) | 35.058 |
+| Coverage gesamt (Linux) | **72,27 %** |
+| Coverage gesamt (Windows/lokal) | **72,32 %** |
 | Coverage der vier Kernmodule zusammen | **93,97 %** |
-| Versionierte Dateien (Mess-Commit) | 476 |
-| Python-Dateien | 250 |
-| Testdateien | 120 |
+| Versionierte Dateien (Mess-Commit) | 521 |
+| Python-Dateien | 275 |
+| Testdateien | 133 |
 | JavaScript-Dateien (`.js`) / ES-Module (`.mjs`) | 26 / 17 |
 
-Der Linux-Wert **77,17 %** stammt aus dem CI-Coverage-Lauf am 21.12.2026
+Der Linux-Wert **72,27 %** stammt aus dem CI-Coverage-Lauf am 26.12.2026
 (Ubuntu 24.04, Python 3.12.16) mit denselben Coverage-Optionen für `orakel/`
-und `scripts/` wie im Coverage-Job. Der Windows-Wert **77,23 %** und die
-übrigen Zahlen stammen aus der Windows-Messung der CI am 21.12.2026
-(Arbeitsstand `a88145b`, ohne `daten/` und `artifacts/`). Die Testzahl zählt
-die dort bestandenen Tests; sechs Integrationstests werden ohne `daten/` und
-`artifacts/` übersprungen (1.720 gesammelt, 1.714 bestanden).
+und `scripts/` wie im Coverage-Job. Der Windows-Wert **72,32 %** und die
+übrigen Zahlen stammen aus der Windows-Messung der CI am 26.12.2026
+(Arbeitsstand `f9d9224`, ohne `daten/` und `artifacts/`). Die Testzahl zählt
+die dort bestandenen Tests; 18 Integrationstests werden ohne `daten/` und
+`artifacts/` übersprungen (1.919 gesammelt, 1.901 bestanden).
 
 ## Qualitätstor
 
