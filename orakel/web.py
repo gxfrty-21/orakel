@@ -10,7 +10,7 @@ import threading
 import uuid
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 from fastapi import FastAPI, Path as ApiPath, Query, Request
 from fastapi.exceptions import RequestValidationError
@@ -19,7 +19,9 @@ from fastapi.staticfiles import StaticFiles
 
 from . import agents
 from .betrieb import betrieb_health, betrieb_status
-from .cockpit import cockpit_block
+from .cockpit import cockpit_block, loop_block
+from .demo_order import handel_status
+from .mt5_konto import hole_mt5_block
 from .company.api import agent_detail as company_agent_detail
 from .company.api import agenten as company_agenten
 from .company.api import aufgaben as company_aufgaben
@@ -280,8 +282,12 @@ def _basic_ok(kopf: str, benutzer: str, passwort: str) -> bool:
             and secrets.compare_digest(pw.encode("utf-8"), passwort.encode("utf-8")))
 
 
-def _bericht(cfg: Config) -> dict[str, Any]:
-    """Baut den Bericht live aus der Fakten-Datenbank (Dashboard ist nur ein Spiegel)."""
+def _bericht(
+    cfg: Config,
+    *,
+    mt5_leser: Callable[[Config], dict[str, Any]] | None = None,
+) -> dict[str, Any]:
+    """Baut den Bericht live aus SQLite und dem laufenden MT5-Terminal."""
     db = Facts(cfg.db_pfad)
     basis = db.zustand("bericht_basis") or {}
     bericht = baue_bericht(
@@ -343,7 +349,14 @@ def _bericht(cfg: Config) -> dict[str, Any]:
         "positionen": [dict(p) for p in db.positionen()],
         "konto": db.zustand("paper_konto"),
     }
+    # Das Paper-Cockpit bleibt für den Trade-Marker in «Strategien» erhalten.
     bericht["cockpit"] = cockpit_block(cfg, db)
+    # Die Übersicht liest ausschliesslich den MT5-Block; bei einem Lesefehler
+    # bleibt er leer und die Oberfläche zeigt «–» statt Paper-Zahlen.
+    mt5_block = hole_mt5_block(cfg, leser=mt5_leser)
+    bericht["mt5"] = mt5_block
+    bericht["loop"] = loop_block(cfg, db, mt5_block=mt5_block)
+    bericht["handel"] = handel_status(cfg, mt5_block.get("konto"))
     return bericht
 
 
@@ -373,7 +386,9 @@ def _startfreigabe(host: str | None) -> None:
 
 
 def create_app(cfg_pfad: str = "config.toml", takt: bool = False,
-               host: str | None = None, hintergrund: bool = True) -> FastAPI:
+               host: str | None = None, hintergrund: bool = True,
+               mt5_leser: Callable[[Config], dict[str, Any]] | None = None,
+               taktplan_erforderlich: bool = False) -> FastAPI:
     initialisiere_sentry()
     _startfreigabe(host)
     # Konfiguration einmal je App laden; Endpunkte nutzen denselben Stand.
@@ -389,7 +404,8 @@ def create_app(cfg_pfad: str = "config.toml", takt: bool = False,
             # Ein einziger Hintergrund-Loop: Der Takt-Scheduler arbeitet auch
             # die Lauf-Warteschlange ab. Der Paper-Takt selbst bleibt opt-in.
             takt_thread = Takt(konfig, Facts(konfig.db_pfad), cfg_pfad=cfg_pfad,
-                               takt_aktiv=takt)
+                               takt_aktiv=takt,
+                               taktplan_erforderlich=taktplan_erforderlich)
             takt_thread.start()
         try:
             yield
@@ -538,7 +554,8 @@ def create_app(cfg_pfad: str = "config.toml", takt: bool = False,
 
     @app.get("/api/report")
     def report() -> JSONResponse:
-        return JSONResponse(_bericht(konfig), headers={"Cache-Control": "no-store"})
+        return JSONResponse(_bericht(konfig, mt5_leser=mt5_leser),
+                            headers={"Cache-Control": "no-store"})
 
     @app.get("/api/holdout/bericht")
     def holdout_bericht() -> JSONResponse:
@@ -570,7 +587,7 @@ def create_app(cfg_pfad: str = "config.toml", takt: bool = False,
 
     @app.get("/api/spider/crawler/text")
     def spider_crawler_text(lauf: int | None = Query(None, ge=1),
-                            seite: int | None = Query(None, ge=1, le=100_000)
+                            seite: int | None = Query(None, ge=1, le=10_000_000_000)
                             ) -> JSONResponse:
         """Haupttext einer gecrawlten Seite mit Zitatstellen für den Textlauf."""
         from .crawler.netz import textlauf
@@ -598,17 +615,21 @@ def create_app(cfg_pfad: str = "config.toml", takt: bool = False,
 
     @app.get("/api/company/learning")
     def company_learning() -> JSONResponse:
-        """Aktuelle Strategiegewichte und die Schleifenstufen aus echten Daten."""
+        """Strategiegewichte aus echten MT5-Demo-Trades und Schleifenstufen."""
         cfg = konfig
-        return JSONResponse(lernen_laden(cfg.db_pfad),
+        mt5_block = hole_mt5_block(cfg, leser=mt5_leser)
+        return JSONResponse(lernen_laden(cfg.db_pfad, mt5_block=mt5_block),
                             headers={"Cache-Control": "no-store"})
 
     @app.post("/api/company/learning/refresh")
     def company_learning_refresh() -> JSONResponse:
-        """Berechnet die Gewichte neu und schreibt eine Audit-Momentaufnahme."""
+        """Berechnet Gewichte aus echten MT5-Demo-Trades und speichert sie."""
         cfg = konfig
-        return JSONResponse(lernen_aktualisiere(cfg.db_pfad),
-                            headers={"Cache-Control": "no-store"})
+        mt5_block = hole_mt5_block(cfg, leser=mt5_leser)
+        return JSONResponse(
+            lernen_aktualisiere(cfg.db_pfad, mt5_block=mt5_block),
+            headers={"Cache-Control": "no-store"},
+        )
 
     @app.get("/api/company/paper-guard")
     def company_paper_guard_status() -> JSONResponse:

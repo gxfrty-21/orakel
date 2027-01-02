@@ -292,9 +292,12 @@ def _hvn_zone(
     """Volumenprofil-Zone aus den ``fenster`` Kerzen vor ``ende``.
 
     Das Tick-Volumen jeder Kerze wird gleichmässig auf die Preisfelder
-    verteilt, die ihre Spanne berührt. Die Zone ist das Feld mit dem höchsten
-    kumulierten Volumen; bei Gleichstand gewinnt das tiefere Feld. Alle Daten
-    liegen vor ``ende``, also vor der Signal-Kerze.
+    verteilt, die ihre Spanne berührt. Das ist eine Histogramm-Näherung, kein
+    echtes Volumen je Tick-Preis, weil nur Tick-Volumen je Kerze vorliegt. Die
+    Zone ist das Feld mit dem höchsten kumulierten Volumen; bei Gleichstand
+    gewinnt das tiefere Feld. Bei mehr als 200 Feldern wird die Feldbreite auf
+    (höchstes Hoch − tiefstes Tief) / 200 vergrössert; die Zone wird dadurch
+    breiter. Alle Daten liegen vor ``ende``, also vor der Signal-Kerze.
     """
     if ende < fenster or fenster < 2 or breite <= 0:
         return None
@@ -335,11 +338,13 @@ def _hvn_zone(
 def _hvn_absorption(df: pd.DataFrame, p: dict[str, Any]) -> Signalplan:
     """Orderflow-Näherung mit HVN, Imbalance, Absorption und Heatmap.
 
-    Ausschliesslich Long und kausal. Die Short-Regeln sind gespiegelt, aber
-    der unveränderte Richter ist long-only und führt sie nicht aus.
+    Ausschliesslich Long und kausal; Short-Regeln sind nicht umgesetzt.
 
-    - HVN: Volumenprofil der letzten ``profil_fenster`` Kerzen; die Zone ist
-      das Preisfeld mit dem höchsten Tick-Volumen, Breite ``zone_atr`` × ATR(14).
+    - HVN: Volumenprofil der letzten ``profil_fenster`` Kerzen als
+      Histogramm-Näherung (Tick-Volumen gleichmässig über die Spanne verteilt,
+      höchstens 200 Felder, Breite bei Bedarf vergrössert); die Zone ist das
+      Preisfeld mit dem höchsten so verteilten Tick-Volumen, Breite
+      ``zone_atr`` × ATR(14).
     - Heatmap: mindestens ``min_touches`` Berührungen der Zone in den letzten
       ``touch_fenster`` Kerzen.
     - Imbalance: in den letzten ``setup_fenster`` Kerzen gibt es eine bärische
@@ -393,9 +398,16 @@ def _hvn_absorption(df: pd.DataFrame, p: dict[str, Any]) -> Signalplan:
     else:
         spread = np.zeros(n, dtype=float)
 
-    spanne = np.maximum(hoch - tief, 1e-12)
-    koerper = np.abs(close - offen) / spanne
-    docht_unten = (np.minimum(offen, close) - tief) / spanne
+    spanne = hoch - tief
+    gueltige_spanne = spanne > 0.0
+    koerper = np.divide(
+        np.abs(close - offen), spanne,
+        out=np.zeros(n, dtype=float), where=gueltige_spanne,
+    )
+    docht_unten = np.divide(
+        np.minimum(offen, close) - tief, spanne,
+        out=np.zeros(n, dtype=float), where=gueltige_spanne,
+    )
     atr_werte = atr(df, 14).to_numpy(dtype=float)
     vol_avg = (
         volumen_serie.rolling(volumen_fenster, min_periods=volumen_fenster)
@@ -587,9 +599,11 @@ def _lvn_zone(
 ) -> tuple[float, float] | None:
     """LVN-Zone aus den ``fenster`` Kerzen vor ``ende``.
 
-    Dieselbe Preis-Histogramm-Naeherung wie ``_hvn_zone``, aber die Zone ist
-    das Feld mit dem kleinsten kumulierten Volumen strikt groesser null; bei
-    Gleichstand gewinnt das tiefere Feld (kleinerer Index).
+    Dieselbe Preis-Histogramm-Naeherung wie ``_hvn_zone`` (Tick-Volumen
+    gleichmaessig auf die beruehrten Felder verteilt, bei mehr als 200 Feldern
+    vergroesserte Feldbreite), aber die Zone ist das Feld mit dem kleinsten
+    kumulierten Volumen strikt groesser null; bei Gleichstand gewinnt das
+    tiefere Feld (kleinerer Index).
     """
     if (
         fenster < 2
@@ -751,7 +765,9 @@ def _of2_lvn(df: pd.DataFrame, p: dict[str, Any]) -> Signalplan:
     """OF-2: LVN-Kante, long-only H1.
 
     Die LVN-Zone entsteht aus den ``profil_fenster`` Kerzen strikt vor der
-    Signal-Kerze. Ein Signal braucht Ankunft von oben, Beruehrung der Zone,
+    Signal-Kerze; das Tick-Volumen wird wie bei ``_lvn_zone`` gleichmaessig
+    auf die beruehrten Felder verteilt (Histogramm-Naeherung, bei mehr als 200
+    Feldern vergroesserte Breite). Ein Signal braucht Ankunft von oben, Beruehrung der Zone,
     einen unteren Dochtanteil von mindestens 0,20 und einen Schluss zurueck in
     oder ueber der Zone. Stop unter dem tieferen aus Signal-Tief und
     Zonenunterkante minus 0,25 ATR(14), Ziel 2R ab Signal-Schluss, maximale
@@ -797,9 +813,10 @@ def _of2_lvn(df: pd.DataFrame, p: dict[str, Any]) -> Signalplan:
         np.isfinite(atr_werte) & (atr_werte > 0.0), atr_werte, 0.0,
     )
     close_prev = np.concatenate(([np.nan], close[:-1]))
-    wick = (
-        (np.minimum(offen, close) - tief)
-        / np.maximum(hoch - tief, 1e-12)
+    spanne = hoch - tief
+    wick = np.divide(
+        np.minimum(offen, close) - tief, spanne,
+        out=np.zeros(n, dtype=float), where=spanne > 0.0,
     )
     # Vorfilter mit notwendigen Bedingungen; die LVN-Zone wird nur fuer
     # Kandidatenkerzen berechnet. Das Ergebnis bleibt identisch zur direkten
@@ -1063,8 +1080,7 @@ def strategien(
                          "bärischer Impuls in die Zone, mehrere Zonen-Tests und eine "
                          "Absorptionskerze mit Volumenspike, kleinem Körper und langem "
                          "unterem Docht. Long, Stop unter Tief/Zone, Ziel als R-Vielfaches, "
-                         "maximale Haltedauer. Short-Regeln sind gespiegelt, werden aber "
-                         "vom long-only Richter nicht ausgeführt.",
+                         "maximale Haltedauer. Long-only; Short-Regeln sind nicht umgesetzt.",
             warmup=120,
             rechner=_hvn_absorption,
             grid=tuple(hvn_grid),

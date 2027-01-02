@@ -1,5 +1,5 @@
 /* Navigation: Ansichten registrieren, per URL ansteuern und fokussieren. */
-import { R } from './daten.js';
+import { R } from './daten.js?v=197';
 
 export const ansichten = {};
 const STANDARD = 'overview';

@@ -132,7 +132,7 @@ bezeichnet.
 | `GET` | `/api/spider/crawler` | Betreiber | Basic | – | Netz-Snapshot eines Crawler-Laufs (Seiten, Kanten, Zähler, offene Freigaben) |
 | `GET` | `/api/spider/crawler/text` | Betreiber | Basic | – | Haupttext einer gecrawlten Seite mit Zitatstellen für den Textlauf |
 | `GET` | `/api/company/overview` | Betreiber | Basic | – | Company-Kennzahlen, Agentenstatus, offene Aufgaben |
-| `GET` | `/api/company/learning` | Betreiber | Basic | – | Strategiegewichte und Lernstufen |
+| `GET` | `/api/company/learning` | Betreiber | Basic | – | Strategiegewichte aus echten MT5-Demo-Trades und Lernstufen |
 | `GET` | `/api/company/paper-guard` | Betreiber | Basic | – | Paper-only-Status aus der Konfiguration |
 | `GET` | `/api/company/agents` | Betreiber | Basic | – | Agentenprofile und Status |
 | `GET` | `/api/company/tasks` | Betreiber | Basic | – | Aufgabenqueue mit Filtern |
@@ -168,7 +168,7 @@ Inventar vorbeigeht.
 
 | Methode | Pfad | Rolle | Authentifizierung | Herkunft/CSRF | Zweck |
 |---|---|---|---|---|---|
-| `POST` | `/api/company/learning/refresh` | Betreiber | Basic | Origin/Referer | Gewichte neu berechnen und Audit-Snapshot schreiben |
+| `POST` | `/api/company/learning/refresh` | Betreiber | Basic | Origin/Referer | Gewichte aus echten MT5-Demo-Trades neu berechnen und Audit-Snapshot schreiben |
 | `POST` | `/api/company/agents/{agent_id}/memories` | Betreiber | Basic | Origin/Referer | Erinnerung anlegen oder aktualisieren |
 | `POST` | `/api/company/messages` | Betreiber | Basic | Origin/Referer | Nachricht senden |
 | `POST` | `/api/company/messages/{message_id}/ack` | Betreiber | Basic | Origin/Referer | Nachricht quittieren |

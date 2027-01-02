@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import time
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 
 from fastapi.testclient import TestClient
@@ -263,6 +263,42 @@ def test_grenze_entscheidet_ueber_verwerfen(cfg):
     stand = lauf_queue.stand(db, lauf_id)
     assert stand["status"] == lauf_queue.FEHLER
     assert "30 Minuten" in stand["fehler"]
+
+
+def test_verwerfe_haengende_vergleicht_zeitpunkte_als_zeitobjekt(cfg):
+    """Zeitumstellung und Offset dürfen den Vergleich nicht verfälschen."""
+    db = Facts(cfg.db_pfad)
+    offset_id = lauf_queue.anlegen(db)
+    _aktiviere(db, offset_id, "2026-10-25T02:30:00+02:00")  # 00:30 UTC
+    naiv_id = lauf_queue.anlegen(db)
+    _aktiviere(db, naiv_id, "2026-10-25T00:30:00")  # naiv gilt als UTC
+    jetzt_wert = datetime(2026, 10, 25, 2, 0, tzinfo=timezone(timedelta(hours=1)))
+
+    ids = lauf_queue.verwerfe_haengende(
+        db, grenze=timedelta(minutes=30), jetzt_wert=jetzt_wert,
+    )
+
+    assert ids == [offset_id, naiv_id]
+    assert lauf_queue.stand(db, offset_id)["status"] == lauf_queue.FEHLER
+    assert lauf_queue.stand(db, naiv_id)["status"] == lauf_queue.FEHLER
+
+
+def test_raeume_auf_vergleicht_zeitpunkte_als_zeitobjekt(cfg):
+    db = Facts(cfg.db_pfad)
+    alt = lauf_queue.anlegen(db)
+    neu = lauf_queue.anlegen(db)
+    with db.conn() as c:
+        c.execute("UPDATE laeufe SET status = ?, beendet = ? WHERE id = ?",
+                  (lauf_queue.FERTIG, "2026-10-25T02:30:00+02:00", alt))
+        c.execute("UPDATE laeufe SET status = ?, beendet = ? WHERE id = ?",
+                  (lauf_queue.FERTIG, "2026-10-25T03:30:00+01:00", neu))
+    jetzt_wert = datetime(2026, 10, 25, 3, 0, tzinfo=timezone(timedelta(hours=1)))
+
+    assert lauf_queue.raeume_auf(
+        db, frist=timedelta(hours=1), jetzt_wert=jetzt_wert,
+    ) == [alt]
+    assert lauf_queue.stand(db, alt) is None
+    assert lauf_queue.stand(db, neu)["status"] == lauf_queue.FERTIG
 
 
 def test_verarbeite_einen_zaehlt_den_versuch(cfg):

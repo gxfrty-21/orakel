@@ -161,15 +161,32 @@
 
 .vault-zoom button:hover{color:var(--fg);border-color:var(--accent2)}
 
-.vault-help{position:absolute;z-index:3;left:12px;bottom:12px;font-family:var(--mono);font-size:9px;
-  color:var(--dim);pointer-events:none}
+.vault-help{position:absolute;z-index:3;left:12px;bottom:12px;font-family:var(--mono);font-size:12px;
+  color:var(--muted);pointer-events:none}
 
 .vault-empty{position:absolute;z-index:5;inset:0;display:flex;flex-direction:column;justify-content:center;
   align-items:center;gap:7px;padding:24px;text-align:center;background:rgba(8,4,15,.72)}
 
-.vault-empty b{font-family:var(--mono);font-size:10px;letter-spacing:.12em;color:var(--amber)}
+.vault-empty b{font-family:var(--mono);font-size:12px;letter-spacing:.12em;color:var(--amber)}
 
 .vault-empty span{max-width:46ch;font-size:12px;line-height:1.5;color:var(--muted)}
 
-.vault-empty button{margin-top:3px;padding:5px 9px;border:1px solid var(--line2);border-radius:4px;
-  background:var(--panel2);color:var(--fg);font-size:11px}
+.vault-empty button{margin-top:3px;min-height:32px;padding:5px 10px;border:1px solid var(--line2);border-radius:4px;
+  background:var(--panel2);color:var(--fg);font-size:12px}
+.vault-field{font-size:12px;color:var(--muted)}
+.vault-check{font-size:12px;min-height:28px;padding-bottom:0}
+.vault-check input{width:18px;height:18px;flex:0 0 18px}
+.vault-toolbar .toggle{min-height:28px;font-size:12px}
+.vault-count{font-size:12px}
+.vault-legend{font-size:12px}
+.vault-zoom button{min-width:30px;min-height:30px;font-size:13px}
+.vault-zoom button:last-child{width:auto;font-size:12px}
+.vd-kicker,.vd-meta,.vd-tag,.vd-group .lbl,.vd-link small,.vd-path,.vd-leer,.vault-tip span{font-size:12px}
+.vault-tip b{font-size:12px}
+.vault-tag-optionen small,.vault-tag-optionen .leer{font-size:12px}
+.vault-search-clear,.vault-tag-optionen button{font-size:12px}
+.vault-toolbar input,.vault-toolbar select{min-height:30px;font-size:12px}
+.vault-tag-suche input{min-height:28px;font-size:12px}
+.vault-tag-suche .vault-suche-clear{width:24px;height:24px;right:2px}
+.vault-check input{width:24px;height:24px;flex:0 0 24px}
+#vaultTagFokusLabel{font-size:12px}

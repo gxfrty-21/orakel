@@ -69,7 +69,6 @@ def test_wissensbank_zaehlt_urteile(cfg):
     db.validierung_speichern("X", "ema_cross", "ema_cross|fast=20,slow=100", {"fast": 20, "slow": 100},
                              "abgelehnt", "Test", {"out_of_sample": {}, "gruende": ["Zu wenig Trades"]},
                              lauf="L1")
-    bericht = baue_bericht(cfg, db)
     db.zustand_setzen("letzter_lauf_id", "L1")
     bericht = baue_bericht(cfg, db)
     typen = bericht["wissen"]["typen"]

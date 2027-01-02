@@ -54,6 +54,28 @@ AUFBEWAHRUNG_TAKT = 3600.0
 Engine = Callable[..., dict[str, Any]]
 
 
+def _utc_wert(wert: datetime | None) -> datetime:
+    """Vergleichszeitpunkt in UTC; naive Werte gelten als UTC."""
+    zeitpunkt = wert or datetime.now(timezone.utc)
+    if zeitpunkt.tzinfo is None:
+        return zeitpunkt.replace(tzinfo=timezone.utc)
+    return zeitpunkt.astimezone(timezone.utc)
+
+
+def _zeitpunkt_wert(text: Any) -> datetime | None:
+    """Liest einen ISO-Zeitstempel als UTC; naive Werte gelten als UTC."""
+    if text is None:
+        return None
+    roh = str(text).strip()
+    if not roh:
+        return None
+    try:
+        zeitpunkt = datetime.fromisoformat(roh.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return _utc_wert(zeitpunkt)
+
+
 def _einfuegen(c: sqlite3.Connection, modus: str, spider: bool) -> int:
     cur = c.execute(
         "INSERT INTO laeufe (status, modus, spider, erstellt) VALUES (?, ?, ?, ?)",
@@ -140,14 +162,18 @@ def verwerfe_haengende(db: Facts, *, grenze: timedelta = HAENGE_GRENZE,
     würde die Warteschlange sonst dauerhaft blockieren. Der Fehlertext nennt
     die Grenze. Beim Start ist das nicht nötig: Dort greift ``zuruecksetzen``.
     """
-    bezug = (jetzt_wert or datetime.now(timezone.utc)).astimezone()
-    grenz_zeit = (bezug - grenze).replace(microsecond=0).isoformat()
+    grenz_zeit = _utc_wert(jetzt_wert) - grenze
     with db.conn() as c:
-        ids = [int(zeile["id"]) for zeile in c.execute(
-            "SELECT id FROM laeufe WHERE status = ? AND gestartet IS NOT NULL "
-            "AND gestartet <= ? ORDER BY id",
-            (AKTIV, grenz_zeit),
-        )]
+        zeilen = list(c.execute(
+            "SELECT id, gestartet FROM laeufe "
+            "WHERE status = ? AND gestartet IS NOT NULL ORDER BY id",
+            (AKTIV,),
+        ))
+    ids = []
+    for zeile in zeilen:
+        gestartet = _zeitpunkt_wert(zeile["gestartet"])
+        if gestartet is not None and gestartet <= grenz_zeit:
+            ids.append(int(zeile["id"]))
     minuten = int(grenze.total_seconds() // 60)
     for lauf_id in ids:
         scheitern(
@@ -170,14 +196,18 @@ def raeume_auf(db: Facts, *, frist: timedelta = AUFBEWAHRUNG,
     fest; sie hängt an ``beendet``, nicht an ``erstellt``, damit ein langer Lauf
     nach seinem Ende noch seine Frist behält.
     """
-    bezug = (jetzt_wert or datetime.now(timezone.utc)).astimezone()
-    grenz_zeit = (bezug - frist).replace(microsecond=0).isoformat()
+    grenz_zeit = _utc_wert(jetzt_wert) - frist
     with db.conn() as c:
-        ids = [int(zeile["id"]) for zeile in c.execute(
-            "SELECT id FROM laeufe WHERE status IN (?, ?) AND beendet IS NOT NULL "
-            "AND beendet <= ? ORDER BY id",
-            (FERTIG, FEHLER, grenz_zeit),
-        )]
+        zeilen = list(c.execute(
+            "SELECT id, beendet FROM laeufe WHERE status IN (?, ?) "
+            "AND beendet IS NOT NULL ORDER BY id",
+            (FERTIG, FEHLER),
+        ))
+        ids = []
+        for zeile in zeilen:
+            beendet = _zeitpunkt_wert(zeile["beendet"])
+            if beendet is not None and beendet <= grenz_zeit:
+                ids.append(int(zeile["id"]))
         if ids:
             c.executemany("DELETE FROM laeufe WHERE id = ?",
                           [(lauf_id,) for lauf_id in ids])

@@ -1,6 +1,6 @@
 /* Agenten: Läufe je Abteilung mit Status und Befund. */
-import { R } from '../kern/daten.js';
-import { $, DEP, auswahl, esc } from '../kern/helfer.js';
+import { R } from '../kern/daten.js?v=197';
+import { $, DEP, auswahl, esc } from '../kern/helfer.js?v=197';
 
 function renderAgents(){
   const runs = R.agenten||[];

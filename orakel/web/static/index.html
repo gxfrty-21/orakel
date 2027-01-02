@@ -7,13 +7,13 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2307090c'/%3E%3Ccircle cx='16' cy='16' r='8' fill='none' stroke='%235fe0c8' stroke-width='2'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap">
-<link rel="stylesheet" href="/static/style.css?v=146">
+<link rel="stylesheet" href="/static/style.css?v=197">
 </head>
 <body>
 <a class="skip-link" href="#inhalt">Zum Inhalt</a>
 <div class="app">
   <header class="top">
-    <span class="brand">ORAKEL <b>/</b> TRADING-AGENTEN</span>
+    <span class="brand">ORAKEL <b>/</b> <span class="brand-lang">TRADING-AGENTEN</span></span>
     <button class="toggle nav-toggle" id="navToggle" type="button" aria-expanded="true" aria-controls="hauptnav">Bereiche</button>
     <span class="chip" id="cMode"><span class="dot"></span>–</span>
     <span class="chip" id="cRisk">Risiko: –</span>
@@ -29,21 +29,23 @@
   <nav class="side" id="hauptnav" aria-label="Bereiche">
     <div class="nav-liste">
       <a class="nav on" data-v="overview" href="#/overview" aria-current="page"><b>Übersicht</b><small>Konto, Entscheide, Ereignisse</small></a>
-      <a class="nav" data-v="risk" href="#/risk"><b>Risiko &amp; Daten</b><small>Grenzen, Qualität, Live-Sperre</small></a>
+      <a class="nav" data-v="risk" href="#/risk"><b><span class="nav-lang">Risiko &amp; Daten</span><span class="nav-kurz">Risiko</span></b><small>Grenzen, Qualität, Live-Sperre</small></a>
       <a class="nav" data-v="lab" href="#/lab"><b>Lab</b><small>Validierung jeder Strategie</small></a>
       <a class="nav" data-v="strat" href="#/strat"><b>Strategien</b><small>Bestandene Auswahl</small></a>
       <a class="nav" data-v="research" href="#/research"><b>Research</b><small>Ablauf der Engine</small></a>
+      <a class="nav" data-v="farm" href="#/farm"><b>Prop Farm</b><small>Harvest, Felder, Challenges</small></a>
       <a class="nav" data-v="globe" href="#/globe"><b>Weltkugel</b><small>Intelligence-Netzwerk</small></a>
       <a class="nav" data-v="betrieb" href="#/betrieb"><b>Betrieb</b><small>Takt, Backoff, Grenzen</small></a>
-      <a class="nav" data-v="ship" href="#/ship"><b>Raumschiff</b><small>Abteilungen und Agenten</small></a>
+      <a class="nav" data-v="ship" href="#/ship"><b><span class="nav-lang">Raumschiff</span><span class="nav-kurz">Schiff</span></b><small>Abteilungen und Agenten</small></a>
       <a class="nav" data-v="spider" href="#/spider"><b>Spider</b><small>Quellen und Erkenntnisse</small></a>
-      <a class="nav" data-v="kb" href="#/kb"><b>Wissensbank</b><small>Schlüsse aus Ergebnissen</small></a>
+      <a class="nav" data-v="kb" href="#/kb"><b><span class="nav-lang">Wissensbank</span><span class="nav-kurz">Wissen</span></b><small>Schlüsse aus Ergebnissen</small></a>
     </div>
   </nav>
 
   <main id="inhalt" tabindex="-1">
     <section class="view" id="v-overview">
-      <div><h1>Übersicht</h1><p class="sub">Zustand des letzten Laufs. Jede Zahl stammt aus der Fakten-Datenbank. Fehlt eine Grundlage, steht «–».</p></div>
+      <div><h1>Übersicht</h1><p class="sub">Kontostand, Equity, freie Margin, Gewinn/Verlust und offene Positionen kommen live aus dem MT5-Demo-Konto. Fehlt MT5, steht «–»; es gibt keine Paper- oder Ersatzzahlen.</p></div>
+      <div class="cpQuelle" id="cpQuelle" role="status"></div>
       <div class="cockpit" id="cockpit"></div>
       <div class="panel" id="cpPosPanel" hidden><div class="ph">Offene Positionen<span class="sp"></span><span class="tag" id="cpPosTag"></span></div><div class="tw" id="cpPos"></div></div>
       <div class="kpis" id="ovKpis"></div>
@@ -53,6 +55,8 @@
       </div>
       <div class="panel"><div class="ph">Fehler und Ereignisse<span class="sp"></span><span class="tag">neueste zuerst</span></div><div class="list scroll" id="events"></div></div>
     </section>
+
+    <section class="view farm-view" id="v-farm" hidden></section>
 
     <section class="view" id="v-risk" hidden>
       <div><h1>Risiko &amp; Daten</h1><p class="sub">Das Risikomanagement ist unabhängig. Es prüft jeden Kauf und stoppt den Handel bei Datenfehlern oder überschrittenen Grenzen. Verkäufe bauen Risiko ab und bleiben immer erlaubt.</p></div>
@@ -75,7 +79,7 @@
         </div></div>
       <div class="kpis" id="labKpis"></div>
       <div class="grid2b">
-        <div class="panel"><div class="ph">Geprüfte Kandidaten<span class="sp"></span><span class="labNeu" id="labNeu" role="status" aria-live="polite" hidden></span><span class="tag">Zahl = Profit Factor ungesehen</span></div><div class="list scroll" id="labList"></div></div>
+        <div class="panel"><div class="ph">Geprüfte Kandidaten<span class="sp"></span><span class="labNeu" id="labNeu" role="status" aria-live="polite" hidden></span><span class="tag">PF = Profit Factor ungesehen</span></div><div class="list scroll" id="labList"></div></div>
         <div class="panel" id="labDetail"></div>
       </div>
     </section>
@@ -86,7 +90,7 @@
         <div class="panel"><div class="ph">Bestanden<span class="sp"></span><span class="tag">★ = ausgewählt</span></div><div class="list" id="stratList"></div></div>
         <div class="panel" id="stratDetail"></div>
       </div>
-      <section class="strat-trades" aria-label="Trade-Marker: Paper-Konto und offene Paper-Positionen">
+      <section class="strat-trades" aria-label="Trade-Marker: MetaTrader-Demo-Konto, offene Positionen und ausgeführte Trades">
         <article class="si-panel trade-panel">
           <header><span>TRADE-MARKER</span><b id="stratTradesTag">–</b></header>
           <div class="si-body trade-body" id="stratTradesInhalt"><div class="si-empty">Wird geladen …</div></div>
@@ -95,44 +99,60 @@
     </section>
 
     <section class="view" id="v-research" hidden>
-      <div><h1>Research</h1><p class="sub">Der Ablauf ist fest. Keine Stufe darf übersprungen werden, und die KI ändert keine Regel. Die Selbstlernschleife zeigt, wie Gewichte aus Backtest-Trades und Richter-Ergebnissen entstehen.</p></div>
+      <div><h1>Research</h1><p class="sub">Der Ablauf ist fest. Keine Stufe darf übersprungen werden, und die KI ändert keine Regel. Die Selbstlernschleife zeigt, wie Gewichte aus echten MT5-Demo-Trades entstehen; der Backtest 2024 dient nur als Vergleich.</p></div>
       <div class="grid2"><div class="panel"><div class="ph">Ablauf<span class="sp"></span><span class="tag">Zahlen aus dem letzten Lauf</span></div><div class="list" id="flow"></div></div>
       <div class="panel"><div class="ph">Grundsätze</div><div class="card" id="principles"></div></div></div>
-      <section class="lern-panel" id="lernPanel" aria-label="Selbstlernen und Strategie-Brain">
-        <div class="si-head">
-          <div>
-            <span class="si-kicker">SELBSTLERNEN / STRATEGIE-BRAIN</span>
-            <h2>Der Loop aus echten Trades</h2>
+      <div class="loopkarte" id="loopKarte"></div>
+      <section class="lern-panel" id="lernPanel" aria-label="Backtest-Vergleich und Lernwerte">
+        <article class="loop-card loop-backtest" aria-label="Backtest-Vergleich">
+          <header class="loop-card-head">
+            <div>
+              <span class="loop-kicker">Vergleich</span>
+              <h3>Backtest 2024</h3>
+              <p class="loop-sub">Nur zum Vergleich, nicht das echte Konto</p>
+            </div>
+            <span class="loop-badge" id="siBacktestTag">Backtest 2024</span>
+          </header>
+          <div class="si-pnl" id="siPnl" role="group" aria-label="Backtest-P&amp;L">
+            <div class="si-pnl-haupt">
+              <span class="si-pnl-kicker">Letzter Lauf · Januar bis Mai 2024</span>
+              <span class="si-pnl-basis" id="siPnlBasis">Lernstand wird geladen</span>
+              <strong class="si-pnl-wert"><span id="siPnlWert">–</span><span class="si-einheit">USD</span></strong>
+              <span class="si-pnl-meta" id="siPnlMeta">Wird geladen …</span>
+            </div>
+            <div class="si-pnl-neben">
+              <span class="si-pnl-label">Alle Backtest-Trades · 2024</span>
+              <b class="si-pnl-gesamt"><span id="siPnlGesamt">–</span><span class="si-einheit">USD</span></b>
+              <div class="si-pnl-zahlen" id="siPnlSplit">Wird geladen …</div>
+            </div>
+            <figure class="si-pnl-grafik">
+              <figcaption id="siPnlKurveText">Wird geladen …</figcaption>
+              <svg id="siPnlKurve" viewBox="0 0 320 72" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Backtest-Vergleich: kumulierter Netto-Verlauf der letzten 200 Trades mit Null-Linie" hidden>
+                <defs><linearGradient id="siPnlFade" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0" stop-color="currentColor" stop-opacity=".14"></stop>
+                  <stop offset="1" stop-color="currentColor" stop-opacity="0"></stop>
+                </linearGradient></defs>
+                <line id="siPnlGrenzeOben" class="si-pnl-grenze" x1="6" y1="2.5" x2="314" y2="2.5" vector-effect="non-scaling-stroke"></line>
+                <line id="siPnlGrenzeUnten" class="si-pnl-grenze" x1="6" y1="69.5" x2="314" y2="69.5" vector-effect="non-scaling-stroke"></line>
+                <line id="siPnlNull" class="si-pnl-null" x1="6" y1="6" x2="314" y2="6" vector-effect="non-scaling-stroke" hidden></line>
+                <path id="siPnlFlaeche" fill="url(#siPnlFade)"></path>
+                <path id="siPnlLinie" fill="none" stroke="currentColor" stroke-width="1.8" vector-effect="non-scaling-stroke"></path>
+                <circle id="siPnlEnde" class="si-pnl-ende" cx="314" cy="66" r="2.6" hidden></circle>
+                <text id="siPnlNullLabel" class="si-pnl-null-label" x="6" y="20" hidden>0 USD</text>
+              </svg>
+            </figure>
           </div>
-          <div class="si-head-right">
-            <span class="si-state" id="siState">–</span>
-            <button type="button" class="si-refresh" id="lernRefresh">Neu berechnen</button>
-          </div>
+          <p class="loop-backtest-note">Diese Zahlen sind reine Backtest-Vergleichswerte von 2024 (Januar bis Mai). Sie sind kein Konto, kein Ertrag und kein Versprechen für echte Trades.</p>
+        </article>
+
+        <div class="loop-rest-kopf">
+          <span class="loop-rest-titel">Lernwerte und Details</span>
+          <button type="button" class="si-refresh" id="lernRefresh">Neu berechnen</button>
         </div>
-        <div class="si-pnl" id="siPnl" role="group" aria-label="Backtest-P&L">
-          <div class="si-pnl-haupt">
-            <span class="si-pnl-kicker">BACKTEST-P&amp;L (USD)</span>
-            <span class="si-pnl-basis" id="siPnlBasis">Lernstand wird geladen</span>
-            <strong class="si-pnl-wert" id="siPnlWert">–</strong>
-            <span class="si-pnl-meta" id="siPnlMeta">Wird geladen …</span>
-          </div>
-          <div class="si-pnl-neben">
-            <span class="si-pnl-label">ALLE BACKTEST-TRADES</span>
-            <b class="si-pnl-gesamt" id="siPnlGesamt">–</b>
-            <small id="siPnlSplit">Wird geladen …</small>
-          </div>
-          <figure class="si-pnl-grafik">
-            <svg id="siPnlKurve" viewBox="0 0 320 64" preserveAspectRatio="none" role="img" aria-label="Kumulierter Netto-Verlauf der Backtest-Trades" hidden>
-              <defs><linearGradient id="siPnlFade" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0" stop-color="currentColor" stop-opacity=".32"></stop>
-                <stop offset="1" stop-color="currentColor" stop-opacity="0"></stop>
-              </linearGradient></defs>
-              <path id="siPnlFlaeche" fill="url(#siPnlFade)"></path>
-              <path id="siPnlLinie" fill="none" stroke="currentColor" stroke-width="1.6" vector-effect="non-scaling-stroke"></path>
-            </svg>
-            <figcaption id="siPnlKurveText">Wird geladen …</figcaption>
-          </figure>
-        </div>
+
+        <details class="loop-details">
+          <summary>Details: Brain, Gewichte und Trefferquoten</summary>
+          <p class="loop-details-hinweis">Diese Werte stammen aus echten MT5-Demo-Trades; Backtest 2024 steht nur als Vergleich darüber. Trades zählen nur ab der aktiven Auswahlzeit ihres Symbols; manuelle Trades auf demselben Symbol zählen mit.</p>
         <div class="si-grid">
           <article class="si-panel si-brain">
             <header><span>STRATEGY BRAIN</span><b id="siBrainTag">–</b></header>
@@ -150,6 +170,7 @@
             <div class="si-body" id="siHeat"><div class="si-empty">Wird geladen …</div></div>
           </article>
         </div>
+        </details>
         <p class="si-hint" id="siHint"></p>
       </section>
     </section>
@@ -248,17 +269,19 @@
           </aside>
           <div class="globe-stage" id="globeStage" tabindex="0" aria-label="Interaktive 2D-Weltkugel. Ziehen zum Drehen, scrollen zum Zoomen, Knoten anklicken.">
             <canvas id="globeCanvas"></canvas>
-            <div class="globe-hud-top">
-              <div class="globe-hud-kicker">ORAKEL / INTELLIGENCE CORE</div>
-              <div class="globe-activity" id="globeActivity">–</div>
-              <div class="globe-activity-detail" id="globeActivityDetail"></div>
-            </div>
-            <div class="globe-hud-stats">
-              <span><small>KNOTEN</small><b id="globeNodeCount">–</b></span>
-              <span><small>VERBINDUNGEN</small><b id="globeEdgeCount">–</b></span>
-              <span><small>KANÄLE</small><b id="globeSourceCountTop">–</b></span>
-              <span><small>MELDUNGEN</small><b id="globeMessageCountTop">–</b></span>
-              <span title="Marktsymbole"><small>SYMBOLE</small><b id="globeMarketCountTop">–</b></span>
+            <div class="globe-hud">
+              <div class="globe-hud-top">
+                <div class="globe-hud-kicker">ORAKEL / INTELLIGENCE CORE</div>
+                <div class="globe-activity" id="globeActivity">–</div>
+                <div class="globe-activity-detail" id="globeActivityDetail"></div>
+              </div>
+              <div class="globe-hud-stats">
+                <span><small>KNOTEN</small><b id="globeNodeCount">–</b></span>
+                <span><small>VERBINDUNGEN</small><b id="globeEdgeCount">–</b></span>
+                <span><small>KANÄLE</small><b id="globeSourceCountTop">–</b></span>
+                <span><small>MELDUNGEN</small><b id="globeMessageCountTop">–</b></span>
+                <span title="Marktsymbole"><small>SYMBOLE</small><b id="globeMarketCountTop">–</b></span>
+              </div>
             </div>
             <div class="globe-tooltip" id="globeTooltip" hidden></div>
             <div class="globe-detail" id="globeDetail" hidden></div>
@@ -392,7 +415,7 @@
           <div class="sekTabs" id="sekTabs"></div>
           <div class="sekThread" id="sekThread"><div class="empty">Wird geladen …</div></div>
           <form class="sekForm" id="sekForm">
-            <input id="sekInput" autocomplete="off" placeholder="Frage an das Sekretariat …">
+            <input id="sekInput" autocomplete="off" aria-label="Frage an das Sekretariat" placeholder="Frage an das Sekretariat …">
             <button type="submit" class="toggle main">Senden</button>
           </form>
         </div>
@@ -423,7 +446,14 @@
         <div class="kpis" id="spiderKpis"></div>
         <div class="panel" id="netzPanel">
           <div class="ph">Netz<span class="sp"></span><span class="tag" id="netzTag">–</span></div>
-          <div class="netzWrap"><canvas id="netzCanvas" height="360" role="img" aria-label="Netz aus Quellen, Artikeln und Symbolen"></canvas></div>
+          <div class="netz-legende" id="netzLegende" aria-label="Legende des Netzes, gleiche Farben wie die Spinne">
+            <span><i class="nl-quelle"></i>Quelle</span>
+            <span><i class="nl-artikel"></i>Artikel</span>
+            <span><i class="nl-symbol"></i>Symbol</span>
+            <span><i class="nl-kante"></i>Verbindung</span>
+            <em>Farben wie die Spinne: Cyan, Silber, Türkis, Stahl</em>
+          </div>
+          <div class="netzWrap netzWrap-rel"><canvas id="netzCanvas" height="360" role="img" aria-label="Netz aus Quellen, Artikeln und Symbolen"></canvas><div class="netz-tip" id="netzTip" role="tooltip" hidden></div></div>
           <div class="nacht-status" id="netzHinweis"></div>
         </div>
         <div class="panel" id="nachtPanel">
@@ -451,7 +481,31 @@
         </div>
         <div class="panel" id="crawlerPanel">
           <div class="ph">Crawler-Netz<span class="sp"></span><span class="tag" id="crawlerTag">–</span></div>
-          <div class="netzWrap"><canvas id="crawlerCanvas" width="640" height="420" role="img" aria-label="Crawler-Netz"></canvas></div>
+          <div class="netz-legende" id="crawlerLegende" aria-label="Legende des Crawler-Netzes, gleiche Farben wie die Spinne">
+            <span><i class="nl-start"></i>Startseite</span>
+            <span><i class="nl-offen"></i>offen</span>
+            <span><i class="nl-uebernommen"></i>übernommen</span>
+            <span><i class="nl-verworfen"></i>verworfen</span>
+            <span><i class="nl-fehler"></i>Fehler</span>
+            <span><i class="nl-wartend"></i>wartend</span>
+            <span class="nl-trenner" aria-hidden="true"></span>
+            <span><i class="nl-faden"></i>Link</span>
+            <span><i class="nl-zitat"></i>Zitat</span>
+            <span><i class="nl-weiter"></i>Weiterleitung</span>
+            <em>Farben wie die Spinne: Silber, Stahl, Rot, Cyan</em>
+          </div>
+          <div class="netz-fokus" id="crawlerFokus">
+            <div class="netz-fokus-kopf">
+              <span>FOKUS · SPINNE AM KNOTEN</span>
+              <b id="crawlerFokusTag">–</b>
+            </div>
+            <div class="netzWrap netzWrap-rel netz-fokus-wrap">
+              <canvas id="crawlerFokusCanvas" role="img" aria-label="Große Spinne mit ihren Verbindungen"></canvas>
+              <div class="netz-tip" id="crawlerFokusTip" role="tooltip" hidden></div>
+            </div>
+            <p class="netz-fokus-hinweis" id="crawlerFokusHinweis">Zeiger auf einen Punkt hebt seine Verbindungen hervor. Namen erscheinen als Tooltip, damit nichts verdeckt wird.</p>
+          </div>
+          <div class="netzWrap netzWrap-rel"><canvas id="crawlerCanvas" width="640" height="420" role="img" aria-label="Crawler-Netz"></canvas><div class="netz-tip" id="crawlerTip" role="tooltip" hidden></div></div>
           <div class="nacht-status" id="crawlerHinweis"></div>
           <div class="grid2">
             <div class="list" id="crawlerDetail"><div class="empty">Knoten anklicken für Details.</div></div>
@@ -531,8 +585,8 @@
     </section>
   </main>
 </div>
-<script src="/static/ship-gross.js?v=2"></script>
-<script type="module" src="/static/js/main.js?v=48"></script>
+<script src="/static/ship-gross.js?v=197"></script>
+<script type="module" src="/static/js/main.js?v=197"></script>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 </body>
 </html>

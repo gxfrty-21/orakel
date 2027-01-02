@@ -60,6 +60,24 @@ def test_korrelation_max_ohne_vergleichsbasis_ist_none():
 
 def test_korrelation_max_nimmt_den_groessten_betrag():
     a = kurse(400, seed=1)
-    b = kurse(400, seed=2)
+    b = kurse(400, seed=8)
     wert = korrelation_max("AAA", {"AAA": a, "BBB": b, "CCC": a.copy()}, ["BBB", "CCC"])
-    assert wert is not None and wert > 0.9
+    assert wert == pytest.approx(1.0, abs=1e-9)
+
+
+def test_korrelation_max_behaelt_vorzeichen_negativer_korrelation():
+    a = kurse(400, seed=7)
+    rendite = a["close"].pct_change().fillna(0.0).to_numpy()
+    gegen = a.copy()
+    gegen["close"] = 100.0 * np.cumprod(1.0 - rendite)
+    b = kurse(400, seed=8)
+    erwartet = float(a["close"].pct_change().corr(gegen["close"].pct_change()))
+
+    wert = korrelation_max(
+        "AAA", {"AAA": a, "BBB": b, "CCC": gegen}, ["BBB", "CCC"],
+    )
+
+    assert erwartet == pytest.approx(-1.0)
+    assert wert is not None
+    assert wert == pytest.approx(erwartet)
+    assert wert < 0

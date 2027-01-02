@@ -1,16 +1,12 @@
-"""MT5-Orderplanung ohne echten Orderpfad.
+"""MT5-Orderplanung und Demo-Gateway.
 
-Das Projekt handelt nach ``AGENTS.md`` ausschliesslich Paper. Dieses Modul
-schliesst die bisher fehlende Lücke zwischen Risikomanagement und einem
-Broker-Auftrag: Es prüft Symbol-Metadaten, rundet Volumen auf den
-Broker-Schritt, validiert Stop-Level und baut den vollständigen
-``order_send``-Request. **Es ruft ``order_send`` bewusst nicht auf.** Der
-einzige Gateway ist ein Trockenlauf, der jeden Sendeversuch ablehnt.
-
-Damit ist die Ausführungsarchitektur vorhanden und testbar, ohne die
-Paper-Sperre zu umgehen. Für einen späteren Demobetrieb muss die Policy
-ausdrücklich geändert und ein separater, dann geprüfter Broker-Adapter
-ergänzt werden.
+Das Modul prüft Symbol-Metadaten, rundet Volumen auf den Broker-Schritt,
+validiert Stop-Level und baut den vollständigen ``order_send``-Request.
+``order_send`` wird hier nirgends aufgerufen. Der Echtgeld-Pfad bleibt über
+``PaperOrderGateway`` gesperrt; der Demo-Gateway sendet nur, wenn eine
+ausdrückliche Demo-Freigabe für das verifizierte Demo-Konto vorliegt und ein
+separater Sende-Adapter gebunden ist. Der Adapter (``demo_order.py``) prüft
+Kontotyp, Konto-ID und Server unmittelbar vor jedem ``order_send`` erneut.
 """
 
 from __future__ import annotations
@@ -25,7 +21,22 @@ from .risk import positionsgroesse
 # geführt, damit das Modul ohne installiertes MetaTrader5 importierbar bleibt.
 TRADE_ACTION_DEAL = 1
 ORDER_TYPE_BUY = 0
+ORDER_TYPE_SELL = 1
 ORDER_TIME_GTC = 0
+TRADE_RETCODE_PLACED = 10008
+TRADE_RETCODE_DONE = 10009
+
+# Werte von SYMBOL_TRADE_MODE für die Handelsfreigabe eines Symbols.
+SYMBOL_TRADE_MODE_DISABLED = 0
+SYMBOL_TRADE_MODE_LONGONLY = 1
+SYMBOL_TRADE_MODE_SHORTONLY = 2
+SYMBOL_TRADE_MODE_CLOSEONLY = 3
+SYMBOL_TRADE_MODE_FULL = 4
+
+# Werte von ACCOUNT_TRADE_MODE für die Kontoartpruefung.
+ACCOUNT_TRADE_MODE_DEMO = 0
+ACCOUNT_TRADE_MODE_CONTEST = 1
+ACCOUNT_TRADE_MODE_REAL = 2
 ORDER_FILLING_FOK = 0
 ORDER_FILLING_IOC = 1
 ORDER_FILLING_RETURN = 2
@@ -58,6 +69,10 @@ class OrderFehler(ValueError):
 
 class PaperOnlyError(RuntimeError):
     """Ein echter Broker-Auftrag wurde versucht; die Paper-Sperre greift."""
+
+
+class DemoOrderGesperrtError(RuntimeError):
+    """Der vorbereitete Demo-Order-Weg ist gesperrt; nichts wurde gesendet."""
 
 
 def leite_fuellung(filling_mode: int, trade_exemode: int) -> str:
@@ -303,3 +318,70 @@ class PaperOrderGateway:
             "Echte MT5-Orders sind durch AGENTS.md gesperrt. "
             "Der Request wurde nur geplant und nicht gesendet."
         )
+
+
+@dataclass(frozen=True, slots=True)
+class DemoOrderFreigabe:
+    """Prüfbare Freigabekette für den Demo-Order-Weg.
+
+    Alle Bedingungen müssen ausdrücklich erfüllt sein. Die Reihenfolge der
+    Gründe ist stabil, damit Tests und Oberfläche sie lesen können. Die harte
+    Echtgeld-Sperre (``echtgeld_gesperrt``) ist immer Pflicht und darf nie
+    abgeschaltet werden; Kontotyp, Konto-ID und Server prüft der Sende-Adapter
+    zusätzlich unmittelbar vor jedem ``order_send`` erneut.
+    """
+
+    order_freigabe: bool
+    konto_demo: bool
+    konto_erwartet: bool = False
+    echtgeld_gesperrt: bool = True
+    sende_adapter: bool = False
+
+    def pruefen(self) -> tuple[bool, tuple[str, ...]]:
+        gruende: list[str] = []
+        if self.order_freigabe is not True:
+            gruende.append("Demo-Order-Freigabe ist nicht true")
+        if self.echtgeld_gesperrt is not True:
+            gruende.append("Echtgeld-Sperre ist nicht aktiv")
+        if not self.konto_demo:
+            gruende.append("Konto ist kein Demo-Konto")
+        if not self.konto_erwartet:
+            gruende.append(
+                "MT5-Konto entspricht nicht dem erwarteten Konto oder Server"
+            )
+        if self.sende_adapter is not True:
+            gruende.append("Kein freigegebener MT5-Sende-Adapter im Code")
+        return (not gruende, tuple(gruende))
+
+
+class DemoOrderGateway:
+    """Demo-Gateway: sendet nur über einen gebundenen, prüfenden Adapter.
+
+    Ohne Sende-Adapter bleibt der Weg gesperrt. Der Adapter wird erst nach
+    bestandener Freigabekette aufgerufen und prüft das Konto unmittelbar vor
+    ``order_send`` nochmals. Echtgeld-Aufträge haben keinen Gateway.
+    """
+
+    def __init__(
+        self,
+        sender: Any = None,
+    ) -> None:
+        self._sender = sender
+
+    def senden(self, plan: OrderPlan, freigabe: DemoOrderFreigabe) -> dict[str, Any]:
+        erlaubt, gruende = freigabe.pruefen()
+        if not erlaubt:
+            raise DemoOrderGesperrtError(
+                "Demo-Order gesperrt: " + "; ".join(gruende)
+            )
+        if self._sender is None:
+            raise DemoOrderGesperrtError(
+                "Demo-Order gesperrt: kein Sende-Adapter gebunden; "
+                "order_send wird nicht aufgerufen."
+            )
+        antwort = self._sender(plan, freigabe)
+        if not isinstance(antwort, dict):
+            raise DemoOrderGesperrtError(
+                "Demo-Order gesperrt: Sende-Adapter lieferte keine Antwort."
+            )
+        return antwort

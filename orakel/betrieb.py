@@ -25,6 +25,8 @@ from pathlib import Path
 from typing import Any, Callable
 
 from .config import Config
+from .demo_handel import demo_takt_und_lernen
+from .demo_order import lade_demo_freigabe
 from .kern.data import frische_kennzahl
 from .kern.db import Facts
 from .intel import IntelNetz
@@ -32,6 +34,7 @@ from .knowledge import Vault
 from .latenz import uebersicht as latenz_uebersicht
 from .nexus.missionen import Missionen
 from .sicherung import taegliche_sicherung
+from .taktplan import takt_erlaubt
 from .zeitlimit import Zeitlauf, Zeitlimit
 
 LOGGER = logging.getLogger(__name__)
@@ -418,6 +421,16 @@ class Betrieb:
         plan = [
             Job("paper", "Paper-Takt", lambda: tick(self.cfg, self.db),
                 0, _int(b.get("backoff_max_sekunden"), 3600, 60)),
+        ]
+        if lade_demo_freigabe(self.cfg).get("order_freigabe") is True:
+            # Der Demo-Takt läuft nur mit ausdrücklicher Freigabe in demo.toml
+            # und prüft Kontoart, Konto-ID und Server vor jedem order_send.
+            plan.append(Job(
+                "demo", "Demo-Handel (verifiziertes Demo-Konto)",
+                lambda: demo_takt_und_lernen(self.cfg, self.db),
+                0, _int(b.get("backoff_max_sekunden"), 3600, 60),
+            ))
+        plan.extend([
             # Beide Jobs hängen vom Kalendertag ab. Sie nutzen die Uhr des
             # Betriebs, damit ein injizierter Teststand nicht von der Wanduhr
             # abhängt und die Coverage nicht mit der Tageszeit schwankt.
@@ -429,7 +442,7 @@ class Betrieb:
                 lambda: agenda_nachholen(
                     self.cfg, self.db, jetzt_wert=self._jetzt()),
                 0, _int(b.get("backoff_max_sekunden"), 3600, 60)),
-        ]
+        ])
         # Die Evidenz-Auswertung hängt am Datenlauf-Marker der Pipeline und
         # läuft deshalb höchstens einmal je Lauf. Sie steht nach den Kernjobs
         # und vor den optionalen Schwerjobs, damit sie das Taktbudget erhält.
@@ -714,6 +727,9 @@ class Betrieb:
         snapshot = ressourcen_snapshot(self.db)
         aktiv = self._takt_aktiv(jetzt)
         letzter = _zeit(self._status.get("letzter_takt"))
+        _, takt_plan = takt_erlaubt(self.cfg, jetzt)
+        geplant = takt_plan.get("zustand") == "geplant"
+        plan_fehler = takt_plan.get("zustand") == "fehler"
         jobs: list[dict[str, Any]] = []
         warnungen: list[dict[str, str]] = []
 
@@ -757,8 +773,10 @@ class Betrieb:
                              + (f" ({letzter_fehler.get('text')})"
                                 if letzter_fehler.get("text") else "")),
                 })
-            if naechster is not None and naechster < jetzt - timedelta(
-                    seconds=max(300, job.intervall_sekunden)):
+            if (not geplant and not plan_fehler
+                    and naechster is not None
+                    and naechster < jetzt - timedelta(
+                        seconds=max(300, job.intervall_sekunden))):
                 warnungen.append({
                     "stufe": "warnung", "job": job.name,
                     "text": f"{job.titel} ist seit {_iso(naechster)} überfällig.",
@@ -790,7 +808,22 @@ class Betrieb:
                          f"{pause}."),
             })
 
-        if letzter is None:
+        if plan_fehler:
+            takt_zustand = "fehler"
+            warnungen.append({
+                "stufe": "fehler", "job": "takt",
+                "text": (f"Taktplan ungültig ({takt_plan.get('fehler')}); "
+                         "der Takt bleibt aus."),
+            })
+        elif geplant:
+            takt_zustand = "geplant"
+            warnungen.append({
+                "stufe": "info", "job": "takt",
+                "text": (f"Dauerbetriebstakt ist geplant ab "
+                         f"{takt_plan.get('aktiv_ab')} ({takt_plan.get('zeitzone')}); "
+                         "vorher läuft kein Takt und es wird nicht gehandelt."),
+            })
+        elif letzter is None:
             takt_zustand = "aus"
             warnungen.append({
                 "stufe": "info", "job": "takt",
@@ -864,6 +897,9 @@ class Betrieb:
                 "laeuft_seit": self._status.get("laeuft_seit"),
                 "letzter_abbruch": self._status.get("letzter_abbruch"),
                 "intervall_sekunden": self.takt_sekunden,
+                "planung": takt_plan.get("zustand"),
+                "geplant_ab": takt_plan.get("aktiv_ab"),
+                "plan_fehler": takt_plan.get("fehler"),
             },
             "jobs": jobs,
             "ressourcen": {**snapshot, "limits": self.grenzen.als_dict()},

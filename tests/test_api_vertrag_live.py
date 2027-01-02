@@ -56,7 +56,11 @@ def _status(url: str) -> dict[str, Any]:
 
 @contextlib.contextmanager
 def _api(tmp_path: Path, *, seed: bool) -> Iterator[str]:
-    """Startet ``orakel serve`` auf einer Seed-Kopie und räumt sie wieder auf."""
+    """Startet ``orakel serve`` auf einer Seed-Kopie und räumt sie wieder auf.
+
+    Ist der Port zwischen Auswahl und Bindung belegt (``address already in
+    use``), wird mit einem neuen Port erneut versucht.
+    """
     db = tmp_path / "orakel.db"
     shutil.copy(SEED, db)
     if seed:
@@ -66,39 +70,53 @@ def _api(tmp_path: Path, *, seed: bool) -> Iterator[str]:
         )
         assert lauf.returncode == 0, lauf.stderr
 
-    port = _freier_port()
-    log = (tmp_path / "server.log").open("w", encoding="utf-8")
-    prozess = subprocess.Popen(  # noqa: S603 - fester Aufruf ohne Shell
-        [sys.executable, "-m", "orakel", "serve",
-         "--host", "127.0.0.1", "--port", str(port)],
-        cwd=WURZEL, env={**os.environ, "ORAKEL_DB_PFAD": str(db)},
-        stdout=log, stderr=subprocess.STDOUT,
-    )
-    url = f"http://127.0.0.1:{port}"
-    try:
-        grenze = time.monotonic() + 30
-        while time.monotonic() < grenze:
-            if prozess.poll() is not None:
-                log.close()
-                pytest.fail("Server beendete sich: "
-                            + (tmp_path / "server.log").read_text(encoding="utf-8"))
-            try:
-                _status(url)
-                break
-            except (urllib.error.URLError, OSError, json.JSONDecodeError):
-                time.sleep(0.2)
-        else:
-            pytest.fail("API wurde nicht bereit: "
-                        + (tmp_path / "server.log").read_text(encoding="utf-8"))
-        yield url
-    finally:
-        prozess.terminate()
+    letzter_fehler = ""
+    for versuch in range(5):
+        port = _freier_port()
+        log_pfad = tmp_path / f"server-{versuch}.log"
+        log = log_pfad.open("w", encoding="utf-8")
+        prozess = subprocess.Popen(  # noqa: S603 - fester Aufruf ohne Shell
+            [sys.executable, "-m", "orakel", "serve",
+             "--host", "127.0.0.1", "--port", str(port)],
+            cwd=WURZEL, env={**os.environ, "ORAKEL_DB_PFAD": str(db)},
+            stdout=log, stderr=subprocess.STDOUT,
+        )
+        url = f"http://127.0.0.1:{port}"
         try:
-            prozess.wait(timeout=10)
-        except subprocess.TimeoutExpired:
-            prozess.kill()
-            prozess.wait(timeout=10)
-        log.close()
+            grenze = time.monotonic() + 30
+            bereit = False
+            while time.monotonic() < grenze:
+                if prozess.poll() is not None:
+                    log.close()
+                    text = log_pfad.read_text(encoding="utf-8")
+                    if (("address already in use" in text.lower()
+                         or "10048" in text) and versuch < 4):
+                        letzter_fehler = text
+                        break
+                    pytest.fail("Server beendete sich: " + text)
+                try:
+                    _status(url)
+                    bereit = True
+                    break
+                except (urllib.error.URLError, OSError, json.JSONDecodeError):
+                    time.sleep(0.2)
+            if not bereit:
+                if prozess.poll() is None:
+                    pytest.fail("API wurde nicht bereit: "
+                                + log_pfad.read_text(encoding="utf-8"))
+                continue
+            yield url
+            return
+        finally:
+            if prozess.poll() is None:
+                prozess.terminate()
+            try:
+                prozess.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                prozess.kill()
+                prozess.wait(timeout=10)
+            log.close()
+    pytest.fail("Server startete nach mehreren Portversuchen nicht: " + letzter_fehler)
 
 
 def _pruefe(url: str, modul: Path = MODUL) -> subprocess.CompletedProcess[str]:

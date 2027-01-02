@@ -136,6 +136,40 @@ def test_bericht_endpunkt_nutzt_geladene_konfiguration(cfg, monkeypatch):
     assert len(aufrufe) == 1
 
 
+def test_bericht_loop_block_ignoriert_paper_konto(cfg, monkeypatch, mt5_ohne):
+    db = Facts(cfg.db_pfad)
+    # Fester Paper-Zeitpunkt, deutlich verschieden vom MT5-Zeitpunkt im Fixture.
+    # So zeigt der Test unabhängig von der Uhrzeit: Der Paper-Stand wird ignoriert.
+    with db.conn() as c:
+        c.execute(
+            "INSERT INTO konto(zeit,equity,cash,positionen,hoechststand) VALUES (?,?,?,?,?)",
+            ("2027-01-02T12:00:00+00:00", 100_395.51, 100_395.51, 0, 100_395.51),
+        )
+        c.execute(
+            "INSERT INTO auswahl(symbol,schluessel,validierung_id,zeit) VALUES (?,?,?,?)",
+            ("US500", "ema_cross|fast=10,slow=100", 1, "2026-01-01T00:00:00+00:00"),
+        )
+    monkeypatch.setattr(web, "load_config", lambda _pfad: cfg)
+    client = TestClient(web.create_app(mt5_leser=mt5_ohne))
+
+    antwort = client.get("/api/report")
+
+    assert antwort.status_code == 200
+    loop = antwort.json()["loop"]
+    # Der Paper-Stand (100_395.51 USD) aus der Datenbank ist kein Ersatz:
+    # Die Karte liest ausschliesslich den MT5-Demo-Block.
+    assert loop["konto"]["wert"] == 100_000.0
+    assert loop["konto"]["waehrung"] == "CHF"
+    assert loop["konto"]["konto_id"] == 5060216872
+    assert loop["konto"]["server"] == "MetaQuotes-Demo"
+    assert loop["konto"]["zeit"] == "2027-01-01T00:00:00+00:00"
+    assert loop["gewichte"] == []
+    assert loop["geschlossene_trades"] == 0
+    assert loop["fortschritt"] == {"strategien": 1, "mit_gewicht": 0, "prozent": 0.0}
+    assert loop["verlauf"] == []
+    assert loop["zeitraum"] == {"betrag": None, "pct": None, "start": None}
+
+
 def test_paper_guard_http_hat_keine_schreibenden_seiteneffekte(cfg, monkeypatch):
     db = Facts(cfg.db_pfad)
     store = CompanyStore(db)
@@ -176,7 +210,7 @@ def test_serve_ohne_zugangsdaten_nur_auf_loopback(monkeypatch):
 
     # Die Adressen werden hier nur übergeben; gebunden wird nichts (S104).
     for host in ("0.0.0.0", "192.168.0.10", "::"):  # noqa: S104 - Testdaten, kein Bind
-        with pytest.raises(RuntimeError):
+        with pytest.raises(RuntimeError, match="ohne Login"):
             web.create_app(host=host)
 
 
@@ -187,7 +221,7 @@ def test_serve_ohne_zugangsdaten_nie_extern_auch_nicht_mit_altlast(monkeypatch):
 
     # Eine alte Umgebungsvariable darf einen externen Bind ohne Login nicht
     # wieder freischalten; der Neustart muss fail-closed bleiben.
-    with pytest.raises(RuntimeError):
+    with pytest.raises(RuntimeError, match="ohne Login"):
         web.create_app(host="0.0.0.0")  # noqa: S104 - geprüft wird die Freigabe, kein Bind
 
 
@@ -210,6 +244,8 @@ def test_alle_post_routen_verlangen_anmeldung(cfg, monkeypatch):
         re.sub(r"\{[^}]+\}", "x", route.path)
         for route in app.routes
         if "POST" in getattr(route, "methods", set())
+        # /api/daten/import ist absichtlich von Basic Auth ausgenommen und
+        # verlangt das Transport-Token (geprüft in test_web_vertrag.py).
         and route.path != "/api/daten/import"
     )
     assert len(post_pfade) >= 15

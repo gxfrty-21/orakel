@@ -1,19 +1,20 @@
 /* Einstieg: Ansichten registrieren, Kopfzeile, Bericht laden, Prüfbrücken. */
-import { R, lade, registriereNachLaden, registriereFehler } from './kern/daten.js';
-import { $, COL, MODE, esc } from './kern/helfer.js';
-import { registriereAnsicht, zeige, zeichne, initialisiereNavigation } from './kern/navigation.js';
-import { renderOverview } from './ansichten/uebersicht.js';
-import { renderRisk } from './ansichten/risiko.js';
-import { renderLab, pausiertRenderWegenLabDetail, setzeLabNeuStatus } from './ansichten/lab.js';
-import { renderStrat } from './ansichten/strategien.js?v=9';
-import { renderFlow, researchAktiviere, researchDeaktiviere } from './ansichten/research.js?v=7';
-import { renderKb } from './ansichten/wissen.js';
-import { renderAgents } from './ansichten/agenten.js';
-import { renderKonf } from './ansichten/konferenz.js';
-import { renderGlobe, globeAktiviere, globeDeaktiviere } from './ansichten/globe.js?v=4';
-import { renderBetrieb, betriebAktiviere, betriebDeaktiviere } from './ansichten/betrieb.js?v=3';
-import { renderShip, shipAktiviere, shipDeaktiviere } from './ansichten/raumschiff.js?v=19';
-import { renderSpider, zeichneBewertung } from './ansichten/spider.js?v=17';
+import { R, lade, registriereNachLaden, registriereFehler } from './kern/daten.js?v=197';
+import { $, COL, MODE, esc } from './kern/helfer.js?v=197';
+import { registriereAnsicht, zeige, zeichne, initialisiereNavigation } from './kern/navigation.js?v=197';
+import { renderOverview } from './ansichten/uebersicht.js?v=197';
+import { renderRisk } from './ansichten/risiko.js?v=197';
+import { renderLab, pausiertRenderWegenLabDetail, setzeLabNeuStatus } from './ansichten/lab.js?v=197';
+import { renderStrat } from './ansichten/strategien.js?v=197';
+import { renderFlow, researchAktiviere, researchDeaktiviere } from './ansichten/research.js?v=197';
+import { renderKb } from './ansichten/wissen.js?v=197';
+import { renderAgents } from './ansichten/agenten.js?v=197';
+import { renderKonf } from './ansichten/konferenz.js?v=197';
+import { renderGlobe, globeAktiviere, globeDeaktiviere } from './ansichten/globe.js?v=197';
+import { renderBetrieb, betriebAktiviere, betriebDeaktiviere } from './ansichten/betrieb.js?v=197';
+import { renderShip, shipAktiviere, shipDeaktiviere } from './ansichten/raumschiff.js?v=197';
+import { renderSpider, zeichneBewertung } from './ansichten/spider.js?v=197';
+import { renderFarm, deaktiviereFarm } from './ansichten/farm.js?v=197';
 
 registriereAnsicht('overview', {render: renderOverview});
 registriereAnsicht('risk', {render: renderRisk});
@@ -27,6 +28,7 @@ registriereAnsicht('globe', {render: renderGlobe, aktiviere: globeAktiviere, dea
 registriereAnsicht('betrieb', {render: renderBetrieb, aktiviere: betriebAktiviere, deaktiviere: betriebDeaktiviere});
 registriereAnsicht('ship', {render: renderShip, aktiviere: shipAktiviere, deaktiviere: shipDeaktiviere});
 registriereAnsicht('spider', {render: renderSpider});
+registriereAnsicht('farm', {render: renderFarm, deaktiviere: deaktiviereFarm});
 initialisiereNavigation();
 
 function tabelleKarten(){
@@ -50,7 +52,7 @@ tabelleKarten();
 function renderTop(){
   if(!R) return;
   const m = MODE[R.modus] || ['UNBEKANNT','b-none',''];
-  $('#cMode').innerHTML = `<span class="dot" style="background:${m[2]==='b-none'?COL.dim:m[1]==='b-sim'?COL.bad:m[1]==='b-paper'?COL.good:COL.blue}"></span>${m[0]}`;
+  $('#cMode').innerHTML = `<span class="dot" style="background:${m[1]==='b-none'?COL.dim:m[1]==='b-sim'?COL.bad:m[1]==='b-paper'?COL.good:COL.blue}"></span>${m[0]}`;
   const halt = R.risiko?.status === 'gestoppt';
   $('#cRisk').innerHTML = `Risiko: <span class="${halt?'dn':'up'}">${halt?'GESTOPPT':'aktiv'}</span>`;
   $('#cAge').innerHTML = 'Stand: ' + esc((R.erstellt||'').replace('T',' ').slice(0,16));

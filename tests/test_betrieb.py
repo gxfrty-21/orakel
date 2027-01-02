@@ -346,16 +346,19 @@ def test_job_zeitlimit_beendet_den_takt_und_startet_keinen_zweiten(cfg):
     db = Facts(cfg.db_pfad)
     uhr = Uhr()
     frei = threading.Event()
+    gestartet = threading.Event()
     aufrufe: list[int] = []
 
     def langsam():
         aufrufe.append(1)
+        gestartet.set()
         frei.wait(5)
         return {"ok": True}
 
     betrieb = Betrieb(cfg, db, jetzt_funktion=uhr, jobs={"paper": langsam})
     antwort = betrieb.takt()
 
+    assert gestartet.wait(2)
     assert "Zeitlimit" in antwort["paper"]["fehler"]
     assert betrieb._status["laeuft_seit"] is None
     job = _job(betrieb.status_daten(uhr.jetzt), "paper")
@@ -370,10 +373,11 @@ def test_job_zeitlimit_beendet_den_takt_und_startet_keinen_zweiten(cfg):
     assert "Vorheriger" in zweite["paper"]["uebersprungen"]
     assert aufrufe == [1]
 
-    frei.set()
     lauf = betrieb._laufende.get("paper")
     assert lauf is not None
+    frei.set()
     lauf.faden.join(5)
+    assert not lauf.faden.is_alive()
 
 
 def test_sicherungslauf_legt_backup_an_und_prueft_restore(cfg):

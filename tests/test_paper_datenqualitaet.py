@@ -299,6 +299,17 @@ def test_handelstag_rechnet_in_zuerich_ueber_die_zeitumstellung(cfg):
     # Tag der Umstellung: 00:30 UTC ist in Zürich bereits der neue Tag.
     assert handelstag(datetime(2026, 3, 29, 0, 30, tzinfo=timezone.utc)) == "2026-03-29"
     assert handelstag(datetime(2026, 10, 25, 0, 30, tzinfo=timezone.utc)) == "2026-10-25"
+    # Mitternachtsgrenzen: Winter 23:00 UTC, Sommer 22:00 UTC.
+    assert handelstag(datetime(2026, 1, 15, 22, 59, tzinfo=timezone.utc)) == "2026-01-15"
+    assert handelstag(datetime(2026, 1, 15, 23, 0, tzinfo=timezone.utc)) == "2026-01-16"
+    assert handelstag(datetime(2026, 7, 15, 21, 59, tzinfo=timezone.utc)) == "2026-07-15"
+    assert handelstag(datetime(2026, 7, 15, 22, 0, tzinfo=timezone.utc)) == "2026-07-16"
+    # Rückstellung Herbst: Zürcher Mitternacht am 26.10. ist 23:00 UTC am 25.10.
+    assert handelstag(datetime(2026, 10, 25, 22, 59, tzinfo=timezone.utc)) == "2026-10-25"
+    assert handelstag(datetime(2026, 10, 25, 23, 0, tzinfo=timezone.utc)) == "2026-10-26"
+    # Frühjahrsumstellung: Zürcher Mitternacht am 30.03. ist 29.03. 22:00 UTC.
+    assert handelstag(datetime(2026, 3, 29, 21, 59, tzinfo=timezone.utc)) == "2026-03-29"
+    assert handelstag(datetime(2026, 3, 29, 22, 0, tzinfo=timezone.utc)) == "2026-03-30"
 
 
 def test_mehrere_positionen_mit_fehlendem_kurs(cfg):

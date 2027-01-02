@@ -247,6 +247,42 @@ def _stop_fuer_plan(signale: Any, kurs: float, atr_wert: float,
     return 0.0, ""
 
 
+def _bericht_abschliessen(
+    db: Facts,
+    *,
+    bericht: dict[str, Any],
+    bericht_pfad: str,
+    bericht_modus: str,
+    datenquelle: str,
+    qualitaet: list[dict[str, Any]],
+    plan: list[dict[str, Any]],
+    fehler: list[str],
+    markt: dict[str, Any],
+    agenten: list[dict[str, Any]],
+    konferenz: dict[str, Any] | None,
+    spider: Any,
+    spider_ergebnis: dict[str, Any] | None,
+    start: float,
+) -> dict[str, Any]:
+    """Gemeinsamer Abschluss für normalen und datengestoppten Lauf."""
+    bericht["markt"] = markt
+    bericht["agenten"] = agenten
+    bericht["konferenz"] = konferenz
+    bericht["spider"] = spider
+    bericht["dauer_sekunden"] = round(time.perf_counter() - start, 2)
+    db.zustand_setzen("bericht_basis", {
+        "modus": bericht_modus, "datenquelle": datenquelle, "qualitaet": qualitaet,
+        "plan": plan, "fehler": fehler, "agenten": agenten,
+        "konferenz": konferenz, "markt": markt,
+    })
+    if spider_ergebnis is not None:
+        db.zustand_setzen("spider_letzter_lauf", spider_ergebnis)
+    schreibe_bericht(bericht, bericht_pfad)
+    db.zustand_setzen("letzter_lauf", {"zeit": jetzt(), "modus": bericht_modus,
+                                       "dauer": bericht["dauer_sekunden"]})
+    return bericht
+
+
 def lauf(
     cfg_pfad: str = "config.toml",
     modus: str = "backtest",
@@ -257,6 +293,7 @@ def lauf(
     mit_spider: bool = False,
     frisch: bool = False,
     max_alter_stunden: float | None = None,
+    mt5_leser: Any = None,
 ) -> dict[str, Any]:
     start = time.perf_counter()
     lauf_id = jetzt()
@@ -319,12 +356,33 @@ def lauf(
             vault.notiz("fehler", f"Datenfehler {symbol}",
                         "\n".join(f"- {f}" for f in q.fehler), tags=["daten", "fehler"])
 
-    # Datenfehler stoppen im Paper-Modus den Handel (Sicherheitsgrenzen)
+    # Datenfehler stoppen im Paper-Modus den Handel (Sicherheitsgrenzen).
+    # Danach wird der Lauf sofort beendet: keine Research, kein Holdout, keine
+    # Auswahländerung, kein Plan und keine Agenten; die bestehende Auswahl
+    # bleibt unangetastet.
     if modus == "paper" and fehler:
         db.zustand_setzen("risiko_stopp", {"grund": "Datenfehler: " + fehler[0],
                                            "seit": jetzt(), "drawdown_pct": 0.0,
                                            "tagesverlust_pct": 0.0})
         db.ereignis("fehler", "Risiko", "Handelsstopp wegen Datenfehlern")
+        bericht_modus = (
+            "simulation" if (datenquelle == "synthetisch" and modus != "paper") else modus
+        )
+        db.zustand_setzen("letzter_lauf_id", lauf_id)
+        markt = markt_uebersicht(daten)
+        bericht = baue_bericht(cfg, db, modus=bericht_modus, datenquelle=datenquelle,
+                               qualitaet=qualitaet, plan=[], fehler=fehler)
+        bericht = _bericht_abschliessen(
+            db, bericht=bericht, bericht_pfad=bericht_pfad,
+            bericht_modus=bericht_modus, datenquelle=datenquelle,
+            qualitaet=qualitaet, plan=[], fehler=fehler, markt=markt,
+            agenten=[], konferenz=None,
+            spider=db.zustand("spider_letzter_lauf", {}),
+            spider_ergebnis=None, start=start,
+        )
+        db.ereignis("info", "Engine", f"Lauf beendet in {bericht['dauer_sekunden']} s "
+                                      "(Datenfehler, 0 Prüfungen, Auswahl unverändert)")
+        return bericht
 
     # ---------- Research + Richter: rollierender Walk-Forward ----------
     roh: dict[str, list[tuple[Any, Any]]] = {}
@@ -559,14 +617,17 @@ def lauf(
             db.ereignis("fehler", "Konferenz", f"Konferenz fehlgeschlagen: {exc}")
             fehler.append(f"Konferenz: {exc}")
 
-    # Selbstlernschleife: Gewichte aus den soeben geschriebenen Trades und
-    # Validierungen aktualisieren. Ein Fehler hier darf den Handelslauf nicht
-    # verändern, wird aber im Bericht und als Ereignis sichtbar protokolliert.
+    # Selbstlernschleife: Gewichte aus geschlossenen echten Trades des
+    # MT5-Demo-Kontos aktualisieren (nur lesend). Ein Fehler hier darf den
+    # Handelslauf nicht verändern, wird aber im Bericht und als Ereignis
+    # sichtbar protokolliert.
     selbstlernen: dict[str, Any] | None = None
     try:
         from .company.learning import aktualisiere as lernen_aktualisieren
+        from .mt5_konto import hole_mt5_block
 
-        selbstlernen = lernen_aktualisieren(cfg.db_pfad)
+        mt5_block = hole_mt5_block(cfg, leser=mt5_leser)
+        selbstlernen = lernen_aktualisieren(cfg.db_pfad, mt5_block=mt5_block)
     except Exception as exc:
         db.ereignis("fehler", "Lernen", f"Selbstlernschleife fehlgeschlagen: {exc}")
         fehler.append(f"Lernen: {exc}")
@@ -577,32 +638,24 @@ def lauf(
         for r in db.ereignisse(40)
     ]
     bericht["fehler"] = fehler
-    bericht["agenten"] = agenten_ergebnisse
-    bericht["konferenz"] = protokoll
     if selbstlernen is not None:
         bericht["selbstlernen"] = {
             "data_state": selbstlernen["data_state"],
             "strategien": len(selbstlernen["strategien"]),
-            "trades": selbstlernen["quellen"]["trades"],
+            "trades": int(
+                (selbstlernen.get("echte_trades") or {}).get("anzahl") or 0
+            ),
             "validierungen": selbstlernen["quellen"]["validierungen"],
             "hinweis": selbstlernen["hinweis"],
         }
-    bericht["markt"] = markt
-    bericht["spider"] = spider_ergebnis or db.zustand("spider_letzter_lauf", {})
-    bericht["dauer_sekunden"] = round(time.perf_counter() - start, 2)
-
-    # Basis für die Live-Ansicht: /api/report baut daraus jeden Aufruf neu.
-    db.zustand_setzen("bericht_basis", {
-        "modus": bericht_modus, "datenquelle": datenquelle, "qualitaet": qualitaet,
-        "plan": plan, "fehler": fehler, "agenten": agenten_ergebnisse,
-        "konferenz": protokoll, "markt": markt,
-    })
-    if spider_ergebnis is not None:
-        db.zustand_setzen("spider_letzter_lauf", spider_ergebnis)
-
-    schreibe_bericht(bericht, bericht_pfad)
-    db.zustand_setzen("letzter_lauf", {"zeit": jetzt(), "modus": bericht_modus,
-                                       "dauer": bericht["dauer_sekunden"]})
+    bericht = _bericht_abschliessen(
+        db, bericht=bericht, bericht_pfad=bericht_pfad,
+        bericht_modus=bericht_modus, datenquelle=datenquelle,
+        qualitaet=qualitaet, plan=plan, fehler=fehler, markt=markt,
+        agenten=agenten_ergebnisse, konferenz=protokoll,
+        spider=spider_ergebnis or db.zustand("spider_letzter_lauf", {}),
+        spider_ergebnis=spider_ergebnis, start=start,
+    )
     db.ereignis("info", "Engine", f"Lauf beendet in {bericht['dauer_sekunden']} s "
                                   f"({len(urteil_liste)} Prüfungen, {len(beste)} ausgewählt)")
     return bericht

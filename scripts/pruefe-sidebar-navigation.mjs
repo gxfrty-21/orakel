@@ -3,7 +3,7 @@
  * Browser-Test für die Sidebar-Navigation.
  *
  * Geprüft werden:
- *   - die zehn unveränderten Bereiche und ihre stabilen Links,
+ *   - die elf unveränderten Bereiche und ihre stabilen Links,
  *   - der Start auf «Übersicht» mit genau einem aria-current="page",
  *   - Deep-Links wie #/lab und #/spider nach einem direkten Aufruf,
  *   - der Browser-Verlauf mit Zurück und Vorwärts,
@@ -12,10 +12,10 @@
  *   - ein unbekannter Hash fällt auf «Übersicht» zurück,
  *   - der aktive Link bleibt auf schmalen Viewports sichtbar,
  *   - die Rand-Fades zeigen nur die Richtung mit weiteren Bereichen,
- *   - Tab und Shift+Tab durch alle zehn Links bei 360 und 768 px,
+ *   - Tab und Shift+Tab durch alle elf Links bei 360 und 768 px,
  *     jeweils sichtbar im Ausschnitt und ausserhalb der Rand-Fades,
  *   - die vollständige Tab-Reihenfolge bei 360 und 1024 px:
- *     Skip-Link, Kopfzeilen-Aktion, zehn Sidebar-Links, Hauptinhalt,
+ *     Skip-Link, Kopfzeilen-Aktion, elf Sidebar-Links, Hauptinhalt,
  *     ohne ausgeblendete oder unsichtbare Stopps,
  *   - bei «Bewegung reduzieren» unveränderte Fades, Scroll- und
  *     Fokusführung ohne Animationen oder Übergänge an der Navigation,
@@ -24,7 +24,7 @@
  *   - echte Viewport-Wechsel 1024 × 500 → 1280 × 800 → 1024 × 500,
  *   - der Querformat-Grenzfall 901 × 500,
  *   - eine explizite Änderung der Header-Höhe mit Neuberechnung der max-height,
- *   - Tab und Shift+Tab durch alle zehn Links bei 1024 × 500 und 1280 × 500,
+ *   - Tab und Shift+Tab durch alle elf Links bei 1024 × 500 und 1280 × 500,
  *     jeweils mit sichtbarem Fokus in Liste und Viewport,
  *   - die Querformat-Navigation öffnet sich beim Verlassen des Raumschiffs.
  *
@@ -62,6 +62,7 @@ const ERWARTETE_BEREICHE = [
   ['lab', 'Lab'],
   ['strat', 'Strategien'],
   ['research', 'Research'],
+  ['farm', 'Prop Farm'],
   ['globe', 'Weltkugel'],
   ['betrieb', 'Betrieb'],
   ['ship', 'Raumschiff'],
@@ -117,7 +118,7 @@ async function zustand(page, erwartet) {
 
 async function oeffne(page, suffix = '') {
   await page.goto(`${opts.url}/?v=navigation${suffix}`, { waitUntil: 'networkidle' });
-  await page.waitForFunction(() => document.querySelectorAll('#hauptnav .nav[data-v]').length === 10);
+  await page.waitForFunction(() => document.querySelectorAll('#hauptnav .nav[data-v]').length === 11);
   await warteAufRoute(page, 'overview');
 }
 
@@ -127,7 +128,7 @@ async function pruefeSchmaleNavigation(browser) {
     seite.on('pageerror', fehler => seitenfehler.push(fehler.message));
     try {
       await seite.goto(`${opts.url}/?v=schmal-${breite}#/kb`, { waitUntil: 'networkidle' });
-      await seite.waitForFunction(() => document.querySelectorAll('#hauptnav .nav[data-v]').length === 10);
+      await seite.waitForFunction(() => document.querySelectorAll('#hauptnav .nav[data-v]').length === 11);
       await warteAufRoute(seite, 'kb');
 
       const messe = async () => seite.evaluate(() => {
@@ -192,7 +193,7 @@ async function pruefeSchmaleTastatur(browser) {
     seite.on('pageerror', fehler => seitenfehler.push(fehler.message));
     try {
       await seite.goto(`${opts.url}/?v=schmal-tastatur-${breite}#/overview`, { waitUntil: 'networkidle' });
-      await seite.waitForFunction(() => document.querySelectorAll('#hauptnav .nav[data-v]').length === 10);
+      await seite.waitForFunction(() => document.querySelectorAll('#hauptnav .nav[data-v]').length === 11);
       await warteAufRoute(seite, 'overview');
 
       const ueberlauf = await seite.evaluate(() => {
@@ -281,7 +282,7 @@ async function pruefeSchmaleTastatur(browser) {
       }
       pruefe(stand.scrollLeft === 0,
         `${kontext}: Navigation steht nach Shift+Tab zum ersten Link bei ${stand.scrollLeft} px statt 0`);
-      notiere(`Tastaturfokus bei ${kontext}: Tab und Shift+Tab durch alle zehn Links sichtbar`);
+      notiere(`Tastaturfokus bei ${kontext}: Tab und Shift+Tab durch alle elf Links sichtbar`);
     } finally {
       await seite.close();
     }
@@ -295,7 +296,7 @@ async function pruefeTabReihenfolge(browser) {
     seite.on('pageerror', fehler => seitenfehler.push(fehler.message));
     try {
       await seite.goto(`${opts.url}/?v=tab-reihenfolge-${breite}#/overview`, { waitUntil: 'networkidle' });
-      await seite.waitForFunction(() => document.querySelectorAll('#hauptnav .nav[data-v]').length === 10);
+      await seite.waitForFunction(() => document.querySelectorAll('#hauptnav .nav[data-v]').length === 11);
       await warteAufRoute(seite, 'overview');
 
       const toggleSichtbar = await seite.evaluate(() => {
@@ -365,7 +366,7 @@ async function pruefeTabReihenfolge(browser) {
         `${kontext}: Erster Stopp ist «${stops[0].text || stops[0].tag}» statt der Skip-Link`);
 
       const navIndizes = stops.map((s, i) => s.v ? i : -1).filter(i => i >= 0);
-      pruefe(navIndizes.length === 10, `${kontext}: ${navIndizes.length} statt 10 Sidebar-Stopps`);
+      pruefe(navIndizes.length === 11, `${kontext}: ${navIndizes.length} statt 11 Sidebar-Stopps`);
       pruefe(navIndizes.every((index, position) => index === navIndizes[0] + position),
         `${kontext}: Die Sidebar-Links sind nicht zusammenhängend`);
       const navFolge = navIndizes.map(index => stops[index].v);
@@ -406,7 +407,7 @@ async function pruefeTabReihenfolge(browser) {
           `${kontext}: ${name} hat keine sichtbare Fläche (${s.breite} × ${s.hoehe})`);
       }
 
-      notiere(`Tab-Reihenfolge ${breite} px: Skip-Link → ${davor.length - 1} Kopfzeilen-Stopp(s) → zehn Sidebar-Links → ${nachSidebar.length} Hauptinhalt-Stopps, keine unsichtbaren Stopps`);
+      notiere(`Tab-Reihenfolge ${breite} px: Skip-Link → ${davor.length - 1} Kopfzeilen-Stopp(s) → elf Sidebar-Links → ${nachSidebar.length} Hauptinhalt-Stopps, keine unsichtbaren Stopps`);
     } finally {
       await seite.close();
     }
@@ -416,7 +417,7 @@ async function pruefeTabReihenfolge(browser) {
 async function pruefeStickySidebar(page) {
   for (const route of ['lab', 'spider', 'kb']) {
     await page.goto(`${opts.url}/?v=sticky-${route}#/${route}`, { waitUntil: 'networkidle' });
-    await page.waitForFunction(() => document.querySelectorAll('#hauptnav .nav[data-v]').length === 10);
+    await page.waitForFunction(() => document.querySelectorAll('#hauptnav .nav[data-v]').length === 11);
     await warteAufRoute(page, route);
 
     const position = await page.evaluate(() => {
@@ -457,7 +458,7 @@ async function pruefeStickySidebar(page) {
   // gemessen und blieb danach auch am Seitenanfang unsichtbar.
   await page.setViewportSize({ width: 1280, height: 500 });
   await page.goto(`${opts.url}/?v=sticky-kurz#/kb`, { waitUntil: 'networkidle' });
-  await page.waitForFunction(() => document.querySelectorAll('#hauptnav .nav[data-v]').length === 10);
+  await page.waitForFunction(() => document.querySelectorAll('#hauptnav .nav[data-v]').length === 11);
   await warteAufRoute(page, 'kb');
   await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
   await page.waitForTimeout(100);
@@ -575,7 +576,7 @@ async function pruefeStickySidebar(page) {
     const kontext = `Tastatur ${breite} × 500`;
     await page.setViewportSize({ width: breite, height: 500 });
     await page.goto(`${opts.url}/?v=tastatur-liste-${breite}#/overview`, { waitUntil: 'networkidle' });
-    await page.waitForFunction(() => document.querySelectorAll('#hauptnav .nav[data-v]').length === 10);
+    await page.waitForFunction(() => document.querySelectorAll('#hauptnav .nav[data-v]').length === 11);
     await warteAufRoute(page, 'overview');
     await warteAufDynamischeHoehe();
 
@@ -663,13 +664,13 @@ async function pruefeStickySidebar(page) {
     }
     pruefe(stand.scrollTop === 0,
       `${kontext}: Linkliste steht nach Shift+Tab zum ersten Link bei ${stand.scrollTop} px statt 0`);
-    notiere(`Tastaturfokus bei ${kontext}: Tab und Shift+Tab durch alle zehn Links sichtbar`);
+    notiere(`Tastaturfokus bei ${kontext}: Tab und Shift+Tab durch alle elf Links sichtbar`);
   };
 
   for (const breite of [1280, 1024]) {
     await page.setViewportSize({ width: breite, height: 500 });
     await page.goto(`${opts.url}/?v=sticky-kurz-${breite}#/kb`, { waitUntil: 'networkidle' });
-    await page.waitForFunction(() => document.querySelectorAll('#hauptnav .nav[data-v]').length === 10);
+    await page.waitForFunction(() => document.querySelectorAll('#hauptnav .nav[data-v]').length === 11);
     await warteAufRoute(page, 'kb');
     await warteAufDynamischeHoehe();
 
@@ -701,7 +702,7 @@ async function pruefeStickySidebar(page) {
   // scrollende Desktop-Liste; der aktive Link muss trotzdem sichtbar sein.
   await page.setViewportSize({ width: 901, height: 500 });
   await page.goto(`${opts.url}/?v=sticky-grenze-901#/kb`, { waitUntil: 'networkidle' });
-  await page.waitForFunction(() => document.querySelectorAll('#hauptnav .nav[data-v]').length === 10);
+  await page.waitForFunction(() => document.querySelectorAll('#hauptnav .nav[data-v]').length === 11);
   await warteAufRoute(page, 'kb');
 
   const grenze901 = async () => page.evaluate(() => {
@@ -738,7 +739,7 @@ async function pruefeStickySidebar(page) {
   // aktiven Link nach jedem Schritt neu berechnen.
   await page.setViewportSize({ width: 1024, height: 500 });
   await page.goto(`${opts.url}/?v=resize-start#/kb`, { waitUntil: 'networkidle' });
-  await page.waitForFunction(() => document.querySelectorAll('#hauptnav .nav[data-v]').length === 10);
+  await page.waitForFunction(() => document.querySelectorAll('#hauptnav .nav[data-v]').length === 11);
   await warteAufRoute(page, 'kb');
   await warteAufDynamischeHoehe();
 
@@ -834,7 +835,7 @@ async function pruefeReduzierteBewegung(browser) {
   desktop.on('pageerror', fehler => seitenfehler.push(fehler.message));
   try {
     await desktop.goto(`${opts.url}/?v=reduziert-desktop#/kb`, { waitUntil: 'networkidle' });
-    await desktop.waitForFunction(() => document.querySelectorAll('#hauptnav .nav[data-v]').length === 10);
+    await desktop.waitForFunction(() => document.querySelectorAll('#hauptnav .nav[data-v]').length === 11);
     await warteAufRoute(desktop, 'kb');
     await warteAufListe(desktop);
 
@@ -897,7 +898,7 @@ async function pruefeReduzierteBewegung(browser) {
       'Reduzierte Bewegung Desktop: Fades fehlen in der Mitte');
 
     await desktop.goto(`${opts.url}/?v=reduziert-desktop-fokus#/overview`, { waitUntil: 'networkidle' });
-    await desktop.waitForFunction(() => document.querySelectorAll('#hauptnav .nav[data-v]').length === 10);
+    await desktop.waitForFunction(() => document.querySelectorAll('#hauptnav .nav[data-v]').length === 11);
     await warteAufRoute(desktop, 'overview');
     await warteAufListe(desktop);
 
@@ -951,7 +952,7 @@ async function pruefeReduzierteBewegung(browser) {
     seite.on('pageerror', fehler => seitenfehler.push(fehler.message));
     try {
       await seite.goto(`${opts.url}/?v=reduziert-schmal-${breite}#/overview`, { waitUntil: 'networkidle' });
-      await seite.waitForFunction(() => document.querySelectorAll('#hauptnav .nav[data-v]').length === 10);
+      await seite.waitForFunction(() => document.querySelectorAll('#hauptnav .nav[data-v]').length === 11);
       await warteAufRoute(seite, 'overview');
 
       const medium = await seite.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -992,7 +993,7 @@ async function pruefeReduzierteBewegung(browser) {
       pruefe(fades.links && fades.rechts, `${kontext}: Fades fehlen in der Mitte`);
 
       await seite.goto(`${opts.url}/?v=reduziert-schmal-fokus-${breite}#/overview`, { waitUntil: 'networkidle' });
-      await seite.waitForFunction(() => document.querySelectorAll('#hauptnav .nav[data-v]').length === 10);
+      await seite.waitForFunction(() => document.querySelectorAll('#hauptnav .nav[data-v]').length === 11);
       await warteAufRoute(seite, 'overview');
 
       const mobileFokus = () => seite.evaluate(() => {
@@ -1061,7 +1062,7 @@ async function pruefeQuerformatNavigation(browser) {
   seite.on('pageerror', fehler => seitenfehler.push(fehler.message));
   try {
     await seite.goto(`${opts.url}/?v=querformat`, { waitUntil: 'networkidle' });
-    await seite.waitForFunction(() => document.querySelectorAll('#hauptnav .nav[data-v]').length === 10);
+    await seite.waitForFunction(() => document.querySelectorAll('#hauptnav .nav[data-v]').length === 11);
     await warteAufRoute(seite, 'overview');
 
     const navZustand = async () => seite.evaluate(() => {
@@ -1114,14 +1115,14 @@ async function main() {
         text: link.querySelector('b')?.textContent?.trim() || '',
         href: link.getAttribute('href'),
       })));
-    pruefe(links.length === 10, `Sidebar enthält ${links.length} statt 10 Bereiche`);
+    pruefe(links.length === 11, `Sidebar enthält ${links.length} statt 10 Bereiche`);
     for (const [v, text] of ERWARTETE_BEREICHE) {
       const link = links.find(eintrag => eintrag.v === v);
       pruefe(Boolean(link), `Bereich ${v} fehlt`);
       pruefe(link.text === text, `Bereich ${v} heisst «${link.text}» statt «${text}»`);
       pruefe(link.href === `#/${v}`, `Bereich ${v} verlinkt auf «${link.href}» statt «#/${v}»`);
     }
-    notiere('zehn unveränderte Bereiche mit stabilen Deep-Links');
+    notiere('elf unveränderte Bereiche mit stabilen Deep-Links');
 
     let stand = await zustand(page, 'overview');
     pruefe(stand.hash === '#/overview', `Start-Hash ist «${stand.hash}» statt «#/overview»`);

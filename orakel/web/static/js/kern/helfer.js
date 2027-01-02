@@ -7,13 +7,15 @@ const COL = { accent:'#5fe0c8', amber:'#e8b45a', good:'#62d68a', bad:'#e2616b', 
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
-const num = (v,d=2) => (v==null||isNaN(v)) ? '–' : Number(v).toLocaleString('de-CH',{minimumFractionDigits:d,maximumFractionDigits:d});
+const zahlOk = v => v!=null && v!=='' && typeof v!=='boolean' && Number.isFinite(Number(v));
 
-const pct = (v,d=1) => v==null ? '–' : num(v,d)+' %';
+const num = (v,d=2) => zahlOk(v) ? Number(v).toLocaleString('de-CH',{minimumFractionDigits:d,maximumFractionDigits:d}) : '–';
 
-const money = v => v==null ? '–' : 'USD '+num(v);
+const pct = (v,d=1) => zahlOk(v) ? num(v,d)+' %' : '–';
 
-const cls = v => v==null ? 'na' : v>0 ? 'up' : v<0 ? 'dn' : '';
+const money = v => zahlOk(v) ? 'USD '+num(v) : '–';
+
+const cls = v => !zahlOk(v) ? 'na' : v>0 ? 'up' : v<0 ? 'dn' : '';
 
 const params = p => Object.entries(p||{}).map(([a,b])=>a+'='+b).join(', ');
 
@@ -24,7 +26,7 @@ const MODE = {
   live:['LIVE','b-sim','Echtes Geld — in diesem Projekt gesperrt.'],
 };
 
-const DEP = { A:'Hauptzentrale', B:'Spider Intelligence', C:'Labor', D:'Trading Floor',
+const DEP = { A:'Hauptzentrale', B:'Spider Intelligence', C:'Labor', D:'Handel',
   E:'Forschungsabteilung', F:'Risikomanagement', G:'Wissenszentrum', H:'Entwicklungsabteilung' };
 
 function dauerText(min){

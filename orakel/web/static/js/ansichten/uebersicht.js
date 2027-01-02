@@ -1,7 +1,7 @@
 /* Übersicht: Cockpit, Modus, Risiko, Validierung und Entscheide auf einen Blick. */
-import { R } from '../kern/daten.js';
-import { $, MODE, esc, num, params, pct } from '../kern/helfer.js';
-import { renderCockpit } from './cockpit.js';
+import { R } from '../kern/daten.js?v=197';
+import { $, MODE, esc, num, params, pct } from '../kern/helfer.js?v=197';
+import { renderCockpit } from './cockpit.js?v=197';
 
 function renderOverview(){
   renderCockpit();

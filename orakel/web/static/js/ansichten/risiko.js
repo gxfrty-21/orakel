@@ -1,6 +1,6 @@
 /* Risiko: Handelsstopp, Auslastung der Grenzen und Prüfprotokoll. */
-import { R } from '../kern/daten.js';
-import { $, COL, esc, num } from '../kern/helfer.js';
+import { R } from '../kern/daten.js?v=197';
+import { $, COL, esc, num } from '../kern/helfer.js?v=197';
 
 function renderRisk(){
   const r = R.risiko||{}, a = r.auslastung||{}, L = R.risiko_grenzen||{};
@@ -23,7 +23,7 @@ function renderRisk(){
     <tr><td>Stop-Abstand</td><td class="m">${L.atr_stop_multiple} × ATR</td><td class="m">–</td><td class="na">durchschnittliche Schwankung</td></tr>
   </tbody></table>`;
   const dq = R.datenqualitaet||[];
-  $('#dqTag').textContent = `${dq.filter(q=>q.ok).length} von ${dq.length} Symbolen in Ordnung`;
+  $('#dqTag').textContent = `${dq.filter(q=>q.ok).length} von ${dq.length} ${dq.length === 1 ? 'Symbol' : 'Symbolen'} in Ordnung`;
   $('#dq').innerHTML = dq.length ? `<table class="tbl"><thead><tr><th>Symbol</th><th>Status</th><th class="m">Kerzen</th><th>Zeitraum</th><th>Fehler / Warnungen</th></tr></thead><tbody>
     ${dq.map(q=>`<tr><td>${esc(q.symbol)}</td><td><span class="pill ${q.ok?'':'r'}">${q.ok?'OK':'FEHLER'}</span></td>
     <td class="m">${q.kerzen}</td><td>${esc((q.von||'–').slice(0,16))} bis ${esc((q.bis||'–').slice(0,16))}</td>

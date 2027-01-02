@@ -35,7 +35,7 @@ def _frische_m15(symbol: str = "EURUSD", kerzen: int = 1300,
                                start=start.isoformat())
 
 
-def test_agenten_kontext_enthaelt_schema_2_bericht(cfg, monkeypatch, tmp_path):
+def test_agenten_kontext_enthaelt_schema_2_bericht(cfg, monkeypatch, tmp_path, mt5_ohne):
     from orakel import pipeline
 
     gesehen = {}
@@ -51,18 +51,19 @@ def test_agenten_kontext_enthaelt_schema_2_bericht(cfg, monkeypatch, tmp_path):
     monkeypatch.setattr(pipeline.agenten, "lauf", merke)
 
     pipeline.lauf(bericht_pfad=str(tmp_path / "dashboard.json"),
-                  mit_agenten=True, mit_konferenz=False, mit_spider=False)
+                  mit_agenten=True, mit_konferenz=False, mit_spider=False,
+                  mt5_leser=mt5_ohne)
 
     assert gesehen["bericht"]["schema"] == 2
 
 
-def test_lernfehler_ist_im_bericht_und_im_live_report_sichtbar(cfg, monkeypatch, tmp_path):
+def test_lernfehler_ist_im_bericht_und_im_live_report_sichtbar(cfg, monkeypatch, tmp_path, mt5_ohne):
     from fastapi.testclient import TestClient
 
     from orakel import pipeline, web
     from orakel.company import learning
 
-    def kaputt(_pfad):
+    def kaputt(_pfad, **_kwargs):
         raise RuntimeError("Lernspeicher gesperrt")
 
     monkeypatch.setattr(pipeline, "load_config", lambda pfad="config.toml": cfg)
@@ -75,6 +76,7 @@ def test_lernfehler_ist_im_bericht_und_im_live_report_sichtbar(cfg, monkeypatch,
     bericht = pipeline.lauf(
         bericht_pfad=str(tmp_path / "dashboard.json"),
         mit_agenten=False, mit_konferenz=False, mit_spider=False,
+        mt5_leser=mt5_ohne,
     )
 
     erwartet = "Lernen: Lernspeicher gesperrt"
@@ -519,7 +521,7 @@ def test_ordner_warnung_nutzt_die_frischegrenze_aus_der_option(cfg):
     assert not any("jüngste Kerze" in zeile["text"] for zeile in db.ereignisse())
 
 
-def test_pipeline_verwendet_gesperrtes_paar_nicht(cfg, monkeypatch, tmp_path):
+def test_pipeline_verwendet_gesperrtes_paar_nicht(cfg, monkeypatch, tmp_path, mt5_ohne):
     from orakel import pipeline
     from orakel.datenakte import erstelle_datenakte
     from orakel.kern.strategies import strategien
@@ -570,15 +572,23 @@ def test_pipeline_verwendet_gesperrtes_paar_nicht(cfg, monkeypatch, tmp_path):
     monkeypatch.setattr(pipeline, "strategien",
                         lambda *a, **k: {gewaehlte.name: gewaehlte})
     monkeypatch.setattr(pipeline, "beurteile_walk_forward", beurteile)
+    db.auswahl_setzen("GOOD", "ema_cross|fast=10,slow=50", 1)
 
     bericht = pipeline.lauf(
         modus="paper", bericht_pfad=str(tmp_path / "dashboard.json"),
         mit_agenten=False, mit_konferenz=False, mit_spider=False,
+        mt5_leser=mt5_ohne,
     )
 
-    assert gesehen == ["GOOD"]
-    assert [u["symbol"] for u in bericht["validierungen"]] == ["GOOD"]
-    assert bericht["auswahl"] == []
+    assert gesehen == []
+    assert bericht["validierungen"] == []
+    assert bericht["auswahl"] == [
+        {"symbol": "GOOD", "schluessel": "ema_cross|fast=10,slow=50"}
+    ]
+    assert db.auswahl()[0]["schluessel"] == "ema_cross|fast=10,slow=50"
+    assert bericht["plan"] == []
+    assert db.entscheide(10) == []
+    assert bericht["agenten"] == []
     assert any("Daten-Gate" in f for f in bericht["fehler"])
     schlecht = next(q for q in bericht["datenqualitaet"] if q["symbol"] == "BAD")
     assert schlecht["ok"] is False
@@ -657,3 +667,9 @@ def test_plan_stop_faellt_ohne_gueltigen_planstop_auf_atr_zurueck(cfg):
     stop, quelle = _stop_fuer_plan(np.array([1.0]), kurs=100.0, atr_wert=0.0,
                                    grenzen=grenzen)
     assert stop == 0.0
+    assert quelle == ""
+
+    stop, quelle = _stop_fuer_plan(np.array([1.0]), kurs=100.0, atr_wert=-2.0,
+                                   grenzen=grenzen)
+    assert stop == 0.0
+    assert quelle == ""

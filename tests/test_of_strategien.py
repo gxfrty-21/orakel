@@ -322,6 +322,26 @@ def test_of2_lvn_kauft_mit_zone_stop_und_ziel(cfg):
     assert plan.stop[101] == pytest.approx(stop_soll)
 
 
+def test_of2_lvn_schmale_spanne_behaelt_dochtanteil(cfg):
+    """Extrem schmale Spanne darf den Docht nicht durch 1e-12 verwaessern."""
+    df = of2_kerzen()
+    low = 99.4
+    open_ = low
+    for _ in range(6):
+        open_ = float(np.nextafter(open_, np.inf))
+    close = open_
+    for _ in range(4):
+        close = float(np.nextafter(close, np.inf))
+    high = close
+    for _ in range(10):
+        high = float(np.nextafter(high, np.inf))
+    df.loc[100, ["open", "high", "low", "close"]] = [open_, high, low, close]
+
+    plan = of2_strategie(cfg).signale(df, of2_parameter())
+
+    assert plan.ziel[100] == 1.0
+
+
 def test_of2_stop_nutzt_tiefere_aus_zone_und_tief(cfg):
     df = of2_kerzen()
     df.loc[100, ["open", "high", "low", "close"]] = [99.8, 100.4, 99.4, 100.0]

@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 import threading
 import time
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -16,6 +16,7 @@ from .config import Config, RisikoGrenzen
 from .kern.db import Facts
 from .lauf_queue import (AUFBEWAHRUNG_TAKT, raeume_auf, verarbeite_einen,
                          verwerfe_haengende, zuruecksetzen)
+from .taktplan import takt_erlaubt
 
 LOGGER = logging.getLogger(__name__)
 
@@ -124,13 +125,18 @@ class Takt(threading.Thread):
     """
 
     def __init__(self, cfg: Config, db: Facts, mit_spider: bool = False, *,
-                 cfg_pfad: str = "config.toml", takt_aktiv: bool = True) -> None:
+                 cfg_pfad: str = "config.toml", takt_aktiv: bool = True,
+                 plan_poll_sekunden: float = 5.0,
+                 taktplan_erforderlich: bool = False) -> None:
         super().__init__(daemon=True, name="orakel-takt")
         self.cfg = cfg
         self.db = db
         self.mit_spider = mit_spider
         self.cfg_pfad = cfg_pfad
         self.takt_aktiv = takt_aktiv
+        self.plan_poll_sekunden = max(0.01, float(plan_poll_sekunden))
+        self.taktplan_erforderlich = bool(taktplan_erforderlich)
+        self._plan_gemeldet: str | None = None
         self._stopp = threading.Event()
         self.letzter_lauf: dict[str, Any] = {}
         self.betrieb = Betrieb(cfg, db)
@@ -197,6 +203,30 @@ class Takt(threading.Thread):
         while not self._stopp.is_set():
             beginn = time.monotonic()
             if self.takt_aktiv:
+                erlaubt, plan = takt_erlaubt(
+                    self.cfg, datei_erforderlich=self.taktplan_erforderlich)
+                if not erlaubt:
+                    zustand = str(plan.get("zustand") or "")
+                    if self._plan_gemeldet != zustand:
+                        if zustand == "fehler":
+                            LOGGER.error("Taktplan ungültig; Takt bleibt aus: %s",
+                                         plan.get("fehler"))
+                        else:
+                            LOGGER.info("Dauerbetriebstakt geplant ab %s (%s)",
+                                        plan.get("aktiv_ab"), plan.get("zeitzone"))
+                        self._plan_gemeldet = zustand
+                    wartezeit = self.plan_poll_sekunden
+                    if zustand == "geplant" and plan.get("aktiv_ab"):
+                        try:
+                            rest = (datetime.fromisoformat(str(plan["aktiv_ab"]))
+                                    - datetime.now(timezone.utc)).total_seconds()
+                            wartezeit = min(self.plan_poll_sekunden,
+                                            max(0.01, rest))
+                        except ValueError:
+                            pass
+                    self._stopp.wait(wartezeit)
+                    continue
+                self._plan_gemeldet = None
                 try:
                     self.letzter_lauf = self.betrieb.takt(erzwungen=erzwungen)
                 except Exception:

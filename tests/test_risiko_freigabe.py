@@ -40,9 +40,10 @@ def test_stopp_bleibt_nach_einem_gesunden_takt_aktiv(cfg):
 
 def test_stopp_wird_nach_zwei_gesunden_takten_freigegeben(cfg):
     db = konto_mit_stopp(cfg)
+    jetzt = datetime.now(timezone.utc)
 
-    tick(cfg, db)
-    tick(cfg, db, datetime.now(timezone.utc))
+    tick(cfg, db, jetzt)
+    tick(cfg, db, jetzt)
 
     assert db.zustand("risiko_stopp") is None
     assert any("freigegeben" in r["text"] for r in db.ereignisse(10))
@@ -66,11 +67,12 @@ def test_fehlende_kurse_setzen_den_zaehler_zurueck(cfg):
 def test_konfigurierbare_freigabe_takte(cfg):
     cfg._d["risiko"]["risiko_stopp_freigabe_takte"] = 3
     db = konto_mit_stopp(cfg)
+    jetzt = datetime.now(timezone.utc)
 
-    tick(cfg, db)
-    tick(cfg, db)
+    tick(cfg, db, jetzt)
+    tick(cfg, db, jetzt)
     assert db.zustand("risiko_stopp") is not None
-    tick(cfg, db)
+    tick(cfg, db, jetzt)
 
     assert db.zustand("risiko_stopp") is None
 

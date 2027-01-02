@@ -389,7 +389,7 @@ def test_cli_json_und_tabelle(cfg, kerzen, capsys):
 
 
 def test_pipeline_friert_jede_bewertete_strategie_ein(
-    cfg, kerzen, monkeypatch, tmp_path,
+    cfg, kerzen, monkeypatch, tmp_path, mt5_ohne,
 ):
     """S1: der echte Pipeline-Lauf legt den Kandidaten beim Urteil an."""
     from orakel import pipeline
@@ -435,7 +435,8 @@ def test_pipeline_friert_jede_bewertete_strategie_ein(
         monkeypatch.setattr(judge, "_pruefe_holdout",
                             lambda u, *a, **k: setattr(u, "holdout_bestanden", True))
         pipeline.lauf(bericht_pfad=str(tmp_path / "dashboard.json"),
-                      mit_agenten=False, mit_konferenz=False, mit_spider=False)
+                      mit_agenten=False, mit_konferenz=False, mit_spider=False,
+                      mt5_leser=mt5_ohne)
 
     fliessend()
 
@@ -639,7 +640,7 @@ def test_offener_kandidat_ohne_parameter_wird_markiert(cfg, kerzen):
 
 
 def test_pipeline_friert_auch_ohne_parameter_ein(
-    cfg, kerzen, monkeypatch, tmp_path,
+    cfg, kerzen, monkeypatch, tmp_path, mt5_ohne,
 ):
     """S1: auch ein Urteil vor der Parameterwahl erhält einen Eintrag."""
     from orakel import pipeline
@@ -688,7 +689,8 @@ def test_pipeline_friert_auch_ohne_parameter_ein(
     monkeypatch.setattr(pipeline.schattenbuch, "friere_ein", merke)
 
     pipeline.lauf(bericht_pfad=str(tmp_path / "dashboard.json"),
-                  mit_agenten=False, mit_konferenz=False, mit_spider=False)
+                  mit_agenten=False, mit_konferenz=False, mit_spider=False,
+                  mt5_leser=mt5_ohne)
 
     assert gesehen["parameter"] == {}
     assert gesehen["urteil"] == "zu wenig Daten"

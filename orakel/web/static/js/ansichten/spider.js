@@ -1,8 +1,10 @@
 /* Spider: Quellen, Claims, Nachtbetrieb, Graph und Kalibrierung. */
-import { R, lade } from '../kern/daten.js';
-import { $, esc, kurzZeit, num, pct } from '../kern/helfer.js';
-import { renderCrawlerNetz } from './crawler-netz.js?v=12';
-import { renderTextlauf } from './crawler-textlauf.js?v=11';
+import { R, lade } from '../kern/daten.js?v=197';
+import { $, esc, kurzZeit, num, pct } from '../kern/helfer.js?v=197';
+import { renderCrawlerNetz } from './crawler-netz.js?v=197';
+import { renderTextlauf } from './crawler-textlauf.js?v=197';
+import { beschriftungName, platziereBeschriftungen } from './crawler-beschriftung.js?v=197';
+import { zeichneNetzLeer, SPINNE, NETZ_FARBEN } from './spinne.js?v=197';
 
 let nachtDaten = null, nachtFehler = null;
 let graphWindow = '7d', graphDaten = null, kalibrierungDaten = null;
@@ -32,10 +34,14 @@ function zeigeSpiderReiter(name){
   // Canvas-Inhalte entstehen erst im sichtbaren Reiter; vorher hätte der
   // Zeichenbereich die Breite 0.
   if(aktiverReiter === 'crawler'){
+    stoppeNetzLeer();
     renderCrawlerNetz();
     renderTextlauf();
   } else if(aktiverReiter === 'ueberblick'){
     zeichneNetzCanvas();
+    starteNetzLeer();
+  } else {
+    stoppeNetzLeer();
   }
 }
 
@@ -319,6 +325,32 @@ document.querySelectorAll('#graphWindow [data-w]').forEach(btn => {
 });
 
 let netzDaten = null;
+let netzHover = null;
+let netzPositionen = new Map();
+let netzCanvasGebunden = false;
+let netzLeerRaf = null;
+let netzLeerPhase = 0.6;
+
+function stoppeNetzLeer(){
+  if(netzLeerRaf){ cancelAnimationFrame(netzLeerRaf); netzLeerRaf = null; }
+}
+
+/* Ohne gespeicherte Artikel bleibt das Netz leer; die Spinne im Web bewegt
+   sich trotzdem ruhig, solange der Überblick sichtbar ist. */
+function starteNetzLeer(){
+  stoppeNetzLeer();
+  if(!netzDaten || netzDaten.knoten.length) return;
+  if(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+  if($('#v-spider')?.hidden || $('#spiderReiterUeberblick')?.hidden) return;
+  const schritt = () => {
+    if($('#v-spider')?.hidden || $('#spiderReiterUeberblick')?.hidden
+      || !netzDaten || netzDaten.knoten.length){ netzLeerRaf = null; return; }
+    netzLeerPhase += 0.045;
+    zeichneNetzCanvas();
+    netzLeerRaf = requestAnimationFrame(schritt);
+  };
+  netzLeerRaf = requestAnimationFrame(schritt);
+}
 
 const netzKennung = wert => {
   let h = 0;
@@ -347,66 +379,282 @@ function zeichneNetz(){
     ['Kanten', num(kanten.length,0), netz.gekuerzt ? 'gekürzt' : 'aus gespeicherten Daten'],
   ].map(q=>`<div class="kpi"><div class="l">${q[0]}</div><div class="v">${q[1]}</div><div class="n">${q[2]}</div></div>`).join('');
   $('#netzHinweis').textContent = knoten.length
-    ? 'Netz aus gespeicherten Quellen, Artikeln und Symbolen. Es wird nichts geschätzt.'
+    ? 'Netz aus gespeicherten Quellen, Artikeln und Symbolen. Zeiger auf einen Punkt hebt seine Verbindungen und Namen hervor; bei vielen Knoten erscheinen nur diese Beschriftungen. Es wird nichts geschätzt.'
     : 'Noch kein Netz: Sobald Artikel gespeichert sind, erscheinen Quelle, Artikel und Symbol als Knoten.';
   netzDaten = {knoten, kanten};
+  netzHover = null;
+  verdrahteNetzCanvas();
   zeichneNetzCanvas();
+  if(!knoten.length) starteNetzLeer();
 }
 
+function netzName(k){
+  return String(k.label || k.id || '').replace(/\s+/g, ' ').trim() || 'Knoten';
+}
+
+
+/* Netz aus Quellen, Artikeln und Symbolen in der Farbwelt der Spinne:
+   Cyan für Quellen, Silber für Artikel, Türkis für Symbole, Stahl für Fäden.
+   Hover hebt einen Knoten samt Verbindungen hervor, der Rest tritt zurück. */
 function zeichneNetzCanvas(){
   const canvas = $('#netzCanvas');
   if(!canvas || !netzDaten) return;
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   const breite = Math.max(240, canvas.clientWidth || 320);
   const hoehe = 360;
-  canvas.width = Math.round(breite * dpr);
-  canvas.height = Math.round(hoehe * dpr);
+  if(canvas.width !== Math.round(breite * dpr) || canvas.height !== Math.round(hoehe * dpr)){
+    canvas.width = Math.round(breite * dpr);
+    canvas.height = Math.round(hoehe * dpr);
+  }
   const ctx = canvas.getContext('2d');
   if(!ctx) return;
   ctx.setTransform(dpr,0,0,dpr,0,0);
   ctx.clearRect(0,0,breite,hoehe);
   const {knoten, kanten} = netzDaten;
-  if(!knoten.length) return;
-  const mitte = {x: breite/2, y: hoehe/2};
-  const nachTiefe = new Map();
-  for(const k of knoten){
-    const t = Number(k.tiefe) || 0;
-    if(!nachTiefe.has(t)) nachTiefe.set(t, []);
-    nachTiefe.get(t).push(k);
+  netzPositionen = new Map();
+  if(!knoten.length){
+    netzHover = null;
+    const ruhig = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    zeichneNetzLeer(ctx, breite, hoehe, 'NOCH KEIN NETZ',
+      'Sobald Artikel gespeichert sind, erscheinen Quelle,\nArtikel und Symbol als Knoten.', ruhig ? 0.6 : netzLeerPhase);
+    return;
   }
-  const maxRadius = Math.max(48, Math.min(breite, hoehe)/2 - 24);
+  const bg = ctx.createRadialGradient(breite/2, hoehe/2, 12, breite/2, hoehe/2, Math.max(breite, hoehe) * 0.72);
+  bg.addColorStop(0, '#111624');
+  bg.addColorStop(0.6, '#0c0f18');
+  bg.addColorStop(1, '#07080d');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, breite, hoehe);
+
+  /* Breite Ellipsenbahnen nutzen die ganze Zeichenfläche: Quelle innen,
+     Artikel in der Mitte, Symbole aussen. */
+  const mitte = {x: breite/2, y: hoehe/2};
+  const rxMax = Math.max(80, breite/2 - 62);
+  const ryMax = Math.max(60, hoehe/2 - 46);
+  const gruppen = {quelle: [], artikel: [], symbol: []};
+  for(const k of knoten) (gruppen[k.typ] || gruppen.artikel).push(k);
+  const ring = {quelle: 0.34, artikel: 0.68, symbol: 0.96};
   const pos = new Map();
-  for(const [tiefe, liste] of [...nachTiefe.entries()].sort((x,y)=>x[0]-y[0])){
-    const radius = Math.min(maxRadius, 30 + tiefe * Math.max(44, maxRadius/3));
-    const geordnet = [...liste].sort((x,y)=>netzKennung(x.id)-netzKennung(y.id)
-      || String(x.label).localeCompare(String(y.label)));
-    geordnet.forEach((k, i)=>{
-      const winkel = (netzKennung(k.id) % 360) * Math.PI/180
-        + (i / Math.max(1, geordnet.length)) * Math.PI * 2;
-      pos.set(k.id, {x: mitte.x + Math.cos(winkel)*radius,
-                     y: mitte.y + Math.sin(winkel)*radius});
+  for(const typ of ['quelle', 'artikel', 'symbol']){
+    const liste = [...gruppen[typ]].sort((a, b) => String(a.id).localeCompare(String(b.id)));
+    const n = liste.length;
+    if(!n) continue;
+    const faktor = typ === 'quelle' && n === 1 ? 0 : ring[typ];
+    const basis = typ === 'quelle' ? -Math.PI/2 : typ === 'artikel' ? -Math.PI/2 + 0.35 : -Math.PI/2 + 0.15;
+    liste.forEach((k, i) => {
+      const winkel = n === 1 ? basis : basis + (i / n) * Math.PI * 2;
+      pos.set(k.id, {x: mitte.x + Math.cos(winkel) * rxMax * faktor,
+                     y: mitte.y + Math.sin(winkel) * ryMax * faktor});
     });
   }
+
+  // Web-Ringe und Speichen als ruhiger Hintergrund.
+  ctx.save();
+  ctx.strokeStyle = 'rgba(154,166,186,.1)';
+  ctx.lineWidth = 1;
+  for(const typ of ['quelle', 'artikel', 'symbol']){
+    if(typ === 'quelle' && gruppen.quelle.length < 2) continue;
+    if(!gruppen[typ].length) continue;
+    ctx.beginPath();
+    ctx.ellipse(mitte.x, mitte.y, rxMax * ring[typ], ryMax * ring[typ], 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.strokeStyle = 'rgba(154,166,186,.055)';
+  for(let i = 0; i < 12; i++){
+    const a = (i / 12) * Math.PI * 2;
+    ctx.beginPath();
+    ctx.moveTo(mitte.x + Math.cos(a) * 14, mitte.y + Math.sin(a) * 14);
+    ctx.lineTo(mitte.x + Math.cos(a) * rxMax * 1.06, mitte.y + Math.sin(a) * ryMax * 1.06);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  const hoverId = netzHover && pos.has(netzHover) ? netzHover : null;
+  const nachbarn = new Set();
+  if(hoverId){
+    nachbarn.add(hoverId);
+    for(const k of kanten){
+      if(k.von === hoverId) nachbarn.add(k.nach);
+      if(k.nach === hoverId) nachbarn.add(k.von);
+    }
+  }
+
+  // Kanten: verbunden mit dem Hover-Knoten leuchten, alle anderen treten zurück.
   for(const k of kanten){
     const a = pos.get(k.von), b = pos.get(k.nach);
     if(!a || !b) continue;
-    ctx.strokeStyle = k.art === 'symbol' ? 'rgba(111,227,176,.45)' : 'rgba(143,184,255,.35)';
-    ctx.lineWidth = k.art === 'symbol' ? 0.9 : 0.7;
-    const mx = (a.x+b.x)/2 + (netzKennung(k.von+k.nach)%18 - 9);
-    const my = (a.y+b.y)/2 + (netzKennung(k.nach+k.von)%18 - 9);
+    const typFarbe = k.art === 'symbol' ? NETZ_FARBEN.kanteSymbol : NETZ_FARBEN.kante;
+    const aktiv = hoverId && (k.von === hoverId || k.nach === hoverId);
+    ctx.strokeStyle = hoverId
+      ? (aktiv ? NETZ_FARBEN.kanteAktiv : NETZ_FARBEN.kanteGedimmt)
+      : typFarbe;
+    ctx.lineWidth = aktiv ? 2 : (k.art === 'symbol' ? 1.05 : 0.9);
+    const bogen = (netzKennung(k.von + k.nach) / 360 - 0.5) * 20;
+    const mx = (a.x + b.x) / 2 - (b.y - a.y) * bogen / 100;
+    const my = (a.y + b.y) / 2 + (b.x - a.x) * bogen / 100;
     ctx.beginPath();
     ctx.moveTo(a.x, a.y);
     ctx.quadraticCurveTo(mx, my, b.x, b.y);
     ctx.stroke();
+    if(aktiv){
+      ctx.fillStyle = SPINNE.cyanHell;
+      ctx.beginPath();
+      ctx.arc(mx, my, 2.3, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
-  const stil = {quelle: ['#c9a7ff', 4.2], artikel: ['#8fb8ff', 3.0], symbol: ['#6fe3b0', 2.4]};
+
+  const stil = {
+    quelle: [NETZ_FARBEN.quelle, 7.4],
+    artikel: [NETZ_FARBEN.artikel, 5.2],
+    symbol: [NETZ_FARBEN.symbol, 4.1],
+  };
+  const skala = knoten.length > 90 ? 0.72 : knoten.length > 45 ? 0.86 : 1;
   for(const k of knoten){
     const p = pos.get(k.id);
     if(!p) continue;
-    const [farbe, r] = stil[k.typ] || ['#9aa0b5', 2.4];
-    ctx.fillStyle = farbe;
-    ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI*2); ctx.fill();
+    const [farbe, rBasis] = stil[k.typ] || [SPINNE.stahl, 4.4];
+    const r = rBasis * skala;
+    const istHover = k.id === hoverId;
+    const istNachbar = hoverId && !istHover && nachbarn.has(k.id);
+    const gedimmt = hoverId && !nachbarn.has(k.id);
+    ctx.save();
+    if(gedimmt) ctx.globalAlpha = 0.24;
+    ctx.shadowColor = farbe;
+    ctx.shadowBlur = istHover ? 24 : istNachbar ? 13 : 8;
+    const grad = ctx.createRadialGradient(p.x - r * 0.35, p.y - r * 0.35, 0, p.x, p.y, r * 1.2);
+    grad.addColorStop(0, '#ffffff');
+    grad.addColorStop(0.34, farbe);
+    grad.addColorStop(1, farbe);
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, istHover ? r + 2.2 : r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = 'rgba(11,13,21,.88)';
+    ctx.lineWidth = 1.3;
+    ctx.stroke();
+    if(istHover || istNachbar){
+      ctx.strokeStyle = istHover ? SPINNE.cyanHell : 'rgba(159,252,255,.42)';
+      ctx.lineWidth = istHover ? 2 : 1.2;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, r + (istHover ? 6.5 : 4), 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.restore();
+    netzPositionen.set(k.id, {x: p.x, y: p.y, r: r + 4, k});
   }
+
+  // Beschriftungen: ganze Namen, kollisionsfrei platziert und nie abgeschnitten.
+  // Bei vielen Knoten nur Hover + Nachbarn; bei wenigen Knoten alle, sofern sie
+  // ohne Überlappung Platz finden. Was nicht passt, steht im Tooltip.
+  const alleZeigen = knoten.length <= 14 && breite >= 520;
+  const kandidaten = [];
+  for(const k of knoten){
+    const p = pos.get(k.id);
+    const eintrag = netzPositionen.get(k.id);
+    if(!p || !eintrag) continue;
+    const istHover = k.id === hoverId;
+    const istNachbar = hoverId && nachbarn.has(k.id);
+    if(!istHover && !istNachbar && !alleZeigen) continue;
+    kandidaten.push({id: k.id, x: p.x, y: p.y, r: eintrag.r, text: beschriftungName(netzName(k)),
+      vorrang: istHover ? 0 : istNachbar ? 1 : 2});
+  }
+  kandidaten.sort((a, b) => a.vorrang - b.vorrang || String(a.id).localeCompare(String(b.id)));
+  ctx.font = '12px "Geist", ui-sans-serif, system-ui, "Segoe UI", sans-serif';
+  const kaesten = platziereBeschriftungen(
+    kandidaten,
+    [...netzPositionen.values()].map(e => ({x: e.x, y: e.y, r: e.r})),
+    t => ctx.measureText(t).width,
+    breite, hoehe, hoverId ? 12 : 18,
+  );
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  for(const k of kaesten){
+    const istHover = k.id === hoverId;
+    if(k.linie){
+      ctx.strokeStyle = istHover ? 'rgba(56,232,255,.72)' : 'rgba(232,237,245,.32)';
+      ctx.lineWidth = 0.8;
+      ctx.beginPath();
+      ctx.moveTo(k.von.x, k.von.y);
+      ctx.lineTo(k.linie.x, k.linie.y);
+      ctx.stroke();
+    }
+    ctx.fillStyle = NETZ_FARBEN.labelBg;
+    ctx.beginPath();
+    if(ctx.roundRect) ctx.roundRect(k.x, k.y, k.b, k.h, 5); else ctx.rect(k.x, k.y, k.b, k.h);
+    ctx.fill();
+    ctx.strokeStyle = istHover ? SPINNE.cyan : 'rgba(154,166,186,.32)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.fillStyle = istHover ? '#ffffff' : SPINNE.silber;
+    if(istHover) ctx.font = '600 12px "Geist", ui-sans-serif, system-ui, "Segoe UI", sans-serif';
+    else ctx.font = '12px "Geist", ui-sans-serif, system-ui, "Segoe UI", sans-serif';
+    ctx.fillText(k.text, k.x + 4, k.y + k.h / 2 + 0.5);
+  }
+  ctx.textAlign = 'start';
+  ctx.textBaseline = 'alphabetic';
+}
+
+function netzPunkt(e){
+  const canvas = $('#netzCanvas');
+  if(!canvas) return null;
+  const r = canvas.getBoundingClientRect();
+  const sx = r.width ? Math.max(240, canvas.clientWidth || 320) / r.width : 1;
+  return {x: (e.clientX - r.left) * sx, y: (e.clientY - r.top) * sx};
+}
+
+function netzKnotenBei(p){
+  if(!p) return null;
+  let bester = null, abstand = Infinity;
+  for(const [id, eintrag] of netzPositionen){
+    const d = Math.hypot(eintrag.x - p.x, eintrag.y - p.y);
+    if(d <= eintrag.r + 8 && d < abstand){ abstand = d; bester = id; }
+  }
+  return bester;
+}
+
+function zeigeNetzTip(id, e){
+  const tip = $('#netzTip'), canvas = $('#netzCanvas');
+  if(!tip || !canvas) return;
+  const k = (netzDaten?.knoten || []).find(x => x.id === id);
+  if(!k){ tip.hidden = true; return; }
+  const typ = {quelle: 'Quelle', artikel: 'Artikel', symbol: 'Symbol'}[k.typ] || 'Knoten';
+  const verbindungen = (netzDaten?.kanten || []).filter(x => x.von === id || x.nach === id).length;
+  tip.innerHTML = `<b>${esc(netzName(k))}</b><span>${typ} · ${verbindungen} ${verbindungen === 1 ? 'Verbindung' : 'Verbindungen'}${k.tiefe != null ? ' · Tiefe ' + esc(k.tiefe) : ''}</span>`;
+  const wrap = canvas.parentElement;
+  if(!wrap) return;
+  tip.hidden = false;
+  const wr = wrap.getBoundingClientRect();
+  const x = e.clientX - wr.left, y = e.clientY - wr.top;
+  const tw = tip.offsetWidth, th = tip.offsetHeight;
+  tip.style.left = Math.max(4, Math.min(wr.width - tw - 4, x + 14)) + 'px';
+  tip.style.top = Math.max(4, Math.min(wr.height - th - 4, y + 14)) + 'px';
+}
+
+function verdrahteNetzCanvas(){
+  const canvas = $('#netzCanvas');
+  if(!canvas || netzCanvasGebunden) return;
+  netzCanvasGebunden = true;
+  canvas.addEventListener('pointermove', e => {
+    if(e.pointerType === 'touch') return;
+    const id = netzKnotenBei(netzPunkt(e));
+    if(id !== netzHover){
+      netzHover = id;
+      canvas.style.cursor = id ? 'pointer' : 'default';
+      zeichneNetzCanvas();
+    }
+    if(id) zeigeNetzTip(id, e);
+    else { const tip = $('#netzTip'); if(tip) tip.hidden = true; }
+  });
+  canvas.addEventListener('pointerleave', () => {
+    if(netzHover !== null){ netzHover = null; canvas.style.cursor = 'default'; zeichneNetzCanvas(); }
+    const tip = $('#netzTip'); if(tip) tip.hidden = true;
+  });
+  canvas.addEventListener('pointerdown', e => {
+    const id = netzKnotenBei(netzPunkt(e));
+    if(id){ netzHover = id; zeichneNetzCanvas(); zeigeNetzTip(id, e); }
+  });
 }
 
 let netzBreite = 0;
@@ -416,6 +664,7 @@ window.addEventListener('resize', () => {
   if(breite === netzBreite) return;
   netzBreite = breite;
   zeichneNetzCanvas();
+  if(!netzDaten.knoten.length) starteNetzLeer();
 });
 
 function renderSpider(){

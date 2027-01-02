@@ -237,7 +237,7 @@ def test_kosten_faktor_vervielfacht_die_kosten(tmp_path):
     )
 
     assert dreifach.kennzahlen["gebuehren"] == pytest.approx(
-        einfach.kennzahlen["gebuehren"] * 3, rel=0.05,
+        einfach.kennzahlen["gebuehren"] * 3, abs=0.02,
     )
     assert dreifach.kennzahlen["netto"] < einfach.kennzahlen["netto"]
 

@@ -1161,6 +1161,23 @@ def test_max_alter_stunden_ueberschreibt_die_frischegrenze(cfg, tmp_path):
     assert db.datenimporte() == []
 
 
+@pytest.mark.parametrize("wert", [0.0, -1.0, float("nan")])
+def test_ungueltige_max_alter_stunden_werden_abgelehnt(cfg, tmp_path, capsys, wert):
+    basis = _frische_m15(alter_stunden=1.0)
+    p = tmp_path / "EURUSD_M15.csv"
+    p.write_text(_als_mt5(basis), encoding="utf-8")
+    db = Facts(cfg.db_pfad)
+
+    assert _importiere_csv(
+        cfg, db, _args(csv=[str(p)], max_alter_stunden=wert)) == 2
+
+    fehler = capsys.readouterr().err
+    assert "--max-alter-stunden" in fehler
+    assert "grösser als 0" in fehler
+    assert db.kerzen("EURUSD", "M15") == []
+    assert db.datenimporte() == []
+
+
 def test_importschluessel_trennt_zeitzonen(cfg, tmp_path):
     basis = _frische_m15(alter_stunden=1.0)
     p = tmp_path / "EURUSD_M15.csv"
@@ -1203,6 +1220,10 @@ def test_cli_frischeoptionen_werden_geparst(monkeypatch):
                      "--max-alter-stunden", "6"]) == 0
     assert gesehen[0].frisch is True
     assert gesehen[0].max_alter_stunden == 6.0
+
+    assert cli.main(["daten", "--frisch"]) == 0
+    assert gesehen[-1].frisch is True
+    assert gesehen[-1].max_alter_stunden is None
 
 
 def test_csv_mit_komma_trenner(tmp_path):

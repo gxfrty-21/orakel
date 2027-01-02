@@ -68,3 +68,22 @@ def cfg(tmp_path: Path) -> Config:
 @pytest.fixture
 def kerzen() -> pd.DataFrame:
     return synthetische_kerzen("TEST", kerzen=1500, seed=3)
+
+
+@pytest.fixture
+def mt5_ohne():
+    """MT5-Leser ohne Demo-Trades; Tests laufen nie gegen ein echtes Konto."""
+    def leser(_cfg) -> dict:
+        konto = {
+            "konto_id": 5060216872, "server": "MetaQuotes-Demo",
+            "waehrung": "CHF", "kontotyp": "demo",
+            "kontotyp_text": "Demo-Konto", "demo": True,
+            "trade_mode": 0, "balance": 100000.0, "equity": 100000.0,
+        }
+        return {
+            "ok": True, "verfuegbar": True, "fehler": None,
+            "gelesen": "2027-01-01T00:00:00+00:00", "quelle": "MetaTrader5",
+            "konto": konto, "konto_pruefung": None,
+            "positionen": [], "trades": [], "trades_fehler": None,
+        }
+    return leser

@@ -18,6 +18,32 @@ const SPIN = 0.0019;           // Rotation pro Bild
 const PUNKTE = 2400;           // Fallback-Punkte, falls die Landdatei nicht lädt
 const STANDARD_MAX_DPR = 1;    // Produktivstandard: 600 Knoten halten 60 Hz
 
+/* Die API liefert Abteilungsnamen auf Englisch (Backend-Vertrag). Die Anzeige
+   ist deutsch wie der Rest des Dashboards. */
+const DEPT_NAMEN = {
+  'Trading Floor': 'Handel',
+  'Laboratory': 'Labor',
+  'Research Department': 'Forschungsabteilung',
+  'Risk Management': 'Risikomanagement',
+  'Knowledge Center': 'Wissenszentrum',
+  'Development Department': 'Entwicklungsabteilung',
+  'Headquarters': 'Hauptzentrale',
+};
+const deptName = (name) => DEPT_NAMEN[name] || name;
+
+/* Auch die Quellenkanäle heissen in der Anzeige deutsch; die API-Namen bleiben
+   unverändert (Backend-Vertrag). */
+const QUELLEN_NAMEN = {
+  'News Intelligence': 'Nachrichtenlage',
+  'Market Intelligence': 'Marktlage',
+  'Scientific Research': 'Wissenschaft',
+  'Books & Publications': 'Bücher & Publikationen',
+  'Video Intelligence': 'Videos',
+  'Economic Data': 'Wirtschaftsdaten',
+  'External Research': 'Externe Forschung',
+};
+const quellenName = (name) => QUELLEN_NAMEN[name] || name;
+
 export class IntelligenceGlobe {
   constructor(stage, optionen = {}) {
     // Der Cap begrenzt nur die Renderauflösung, nicht die CSS-Grösse.
@@ -685,7 +711,7 @@ export class IntelligenceGlobe {
     if (!t) { tip.hidden = true; return; }
     const n = t.n;
     tip.hidden = false;
-    tip.innerHTML = `<b>${esc(n.title || n.id)}</b><span>${esc(n.category || n.type || '')}${n.source ? ' · ' + esc(n.source) : ''}</span>`;
+    tip.innerHTML = `<b>${esc(deptName(n.title || n.id))}</b><span>${esc(n.category || n.type || '')}${n.source ? ' · ' + esc(quellenName(n.source)) : ''}</span>`;
     const w = tip.offsetWidth, h = tip.offsetHeight;
     tip.style.left = Math.min(this.w - w - 8, t.x + 14) + 'px';
     tip.style.top = Math.max(8, Math.min(this.h - h - 8, t.y + 14)) + 'px';
@@ -709,9 +735,9 @@ export class IntelligenceGlobe {
     box.hidden = false;
     box.innerHTML = `<div class="gd-top"><span class="gd-type${n.demo ? ' is-demo' : ''}">${esc(n.category || n.type || 'Knoten')}${n.demo ? ' · Demo' : ''}</span>
         <button type="button" class="gd-close" aria-label="Schliessen">×</button></div>
-      <h3>${esc(n.title || n.id)}</h3>
+      <h3>${esc(deptName(n.title || n.id))}</h3>
       ${n.summary ? `<p class="gd-summary">${esc(n.summary)}</p>` : ''}
-      <div class="gd-grid">${feld('Quelle', n.source || '—')}${feld('Abteilung', n.department || '—')}${feld('Zeit', zeit)}${feld('Status', n.status || '—')}${n.agent_runs != null ? `${feld('Einträge', n.items ?? 0)}${feld('Aktive Agenten', n.active_agents ?? 0)}${feld('Läufe', n.agent_runs)}` : ''}</div>
+      <div class="gd-grid">${feld('Quelle', quellenName(n.source) || '—')}${feld('Abteilung', deptName(n.department) || '—')}${feld('Zeit', zeit)}${feld('Status', n.status || '—')}${n.agent_runs != null ? `${feld('Einträge', n.items ?? 0)}${feld('Aktive Agenten', n.active_agents ?? 0)}${feld('Läufe', n.agent_runs)}` : ''}</div>
       ${n.detail ? `<p class="gd-detail">${esc(n.detail)}</p>` : ''}
       ${quelle ? `<a class="gd-link" href="${esc(quelle)}" target="_blank" rel="noopener noreferrer">Quelle öffnen ↗</a>` : ''}`;
   }
@@ -722,7 +748,7 @@ export class IntelligenceGlobe {
     this.selected = `dept:${a.id}`;
     this._detail({
       id: this.selected, type: 'department', category: 'Abteilung',
-      title: a.name, department: a.name, source: 'Orakel',
+      title: deptName(a.name), department: deptName(a.name), source: 'Orakel',
       time: a.last_seen, status: a.status || '—', summary: a.hint,
       items: a.items, agent_runs: a.agent_runs, active_agents: a.active_agents,
       detail: `${a.open_orders ?? 0} offene Aufträge · ${a.active ? 'aktiv' : 'keine aktuelle Aktivität'}`,
@@ -750,12 +776,15 @@ export class IntelligenceGlobe {
         const meldungenQuelle = Number(q.messages) || 0;
         const symbole = Number(q.market_symbols) || 0;
         const anzeige = ohneFeed && meldungenQuelle === 0 ? '–' : meldungenQuelle;
-        const marktHinweis = symbole > 0 ? `<small>${symbole} Marktsymbole</small>` : '';
-        const titel = `${q.name}: ${meldungenQuelle} Meldungen`
-          + (symbole > 0 ? `, ${symbole} Marktsymbole` : '');
+        const marktTitel = symbole === 1 ? '1 Marktsymbol' : `${symbole} Marktsymbole`;
+        const marktSymbole = symbole === 1 ? '1 Symbol' : marktTitel;
+        const marktHinweis = symbole > 0 ? `<small title="${esc(marktTitel)}">${esc(marktSymbole)}</small>` : '';
+        const qName = quellenName(q.name);
+        const titel = `${qName}: ${meldungenQuelle} Meldungen`
+          + (symbole > 0 ? `, ${marktTitel}` : '');
         return `<div class="globe-rail-item${Number(q.count) > 0 ? ' is-live' : ''}${ohneFeed ? ' is-no-feed' : ''}" data-node="source:${esc(q.id)}" title="${esc(titel)}">
         <span class="globe-rail-dot" style="background:${esc(q.color || '#38e8ff')}"></span>
-        <span class="globe-rail-name">${esc(q.name)}${ohneFeed ? '<small>kein Feed konfiguriert</small>' : ''}</span>
+        <span class="globe-rail-name">${esc(qName)}${ohneFeed ? '<small>kein Feed konfiguriert</small>' : ''}</span>
         <span class="globe-rail-count"><span class="globe-rail-count-number">${anzeige}</span>${marktHinweis}</span>
       </div>`;
       }).join('') || '<div class="globe-rail-empty">Keine Quelle verbunden.</div>';
@@ -769,11 +798,12 @@ export class IntelligenceGlobe {
         const eintragWort = eintraege === 1 ? 'Eintrag' : 'Einträge';
         const laufWort = laeufe === 1 ? 'Lauf' : 'Läufe';
         const agentWort = aktive === 1 ? 'aktiver Agent' : 'aktive Agenten';
-        const titel = `${a.name}: ${eintraege} ${eintragWort} im Zeitraum ${zeitraum}`
+        const name = deptName(a.name);
+        const titel = `${name}: ${eintraege} ${eintragWort} im Zeitraum ${zeitraum}`
           + ` · ${laeufe} ${laufWort} · ${aktive} ${agentWort}`;
         return `<div class="globe-rail-item${eintraege > 0 ? ' is-live' : ''}" data-node="dept:${esc(a.id)}" tabindex="0" role="button" title="${esc(titel)}" aria-label="${esc(titel)}. Details öffnen.">
         <span class="globe-rail-dot" style="background:${esc(a.color || '#38e8ff')}"></span>
-        <span class="globe-rail-name">${esc(a.name)}</span>
+        <span class="globe-rail-name">${esc(name)}</span>
         <span class="globe-rail-count" aria-label="${esc(titel)}"><span class="globe-rail-count-number">${eintraege}</span></span>
       </div>`;
       }).join('') || '<div class="globe-rail-empty">Keine Abteilung aktiv.</div>';

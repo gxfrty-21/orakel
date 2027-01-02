@@ -251,3 +251,52 @@
 .globe-lower .panel{background:#0b1117}
 
 .globe-lower .tbl{font-size:12px}
+
+/* Lesbarkeit: Sekundärtexte ab 12 px, Zeitfenster-Knöpfe mindestens 32 px hoch. */
+.globe-kicker,.globe-mode small,.globe-rail-head,.globe-rail-head b,.globe-rail-name small,
+.globe-rail-count small,.globe-activity-detail,.globe-hud-stats small,.globe-hint,
+.globe-tooltip b,.globe-tooltip span,.globe-legend,.globe-meta,.g-legend-item,
+.globe-rail-foot,.globe-rail-empty,.g-rail-index,.g-rail-main small{font-size:12px}
+.globe-mode b{font-size:12px}
+.g-window{min-height:32px;font-size:12px;color:var(--muted);white-space:nowrap}
+.globe-actions{min-width:212px}
+.globe-window{padding:3px;border-radius:5px}
+.globe-rail-name{font-size:12px}
+.globe-rail-count{max-width:50%;min-width:0}
+.globe-rail-count small{white-space:normal;text-align:right;line-height:1.25;max-width:none;overflow:visible;text-overflow:clip}
+.globe-hud-kicker{font-size:12px;line-height:1.3}
+.g-control{font-size:12px;line-height:1.25;min-height:28px;padding:4px 8px}
+
+/* Hinweis über den Knöpfen statt neben ihnen: kein Überlappen bei schmaler Bühne. */
+.globe-hint{left:18px;right:18px;bottom:50px;max-width:none}
+
+/* ==========================================================================
+   Weltkugel-HUD: Kopfdaten und Zähler stehen in einem gemeinsamen Block.
+   So läuft der Titel («ORAKEL / INTELLIGENCE CORE») nie in die Zahlen, und
+   bei schmaler Bühne bleiben die Zahlen als kompakte Paare rechts oben.
+   Die Bühne passt sich der Fensterhöhe an, damit die Kugel sichtbar bleibt.
+   ========================================================================== */
+.globe-hud{position:absolute;z-index:3;top:17px;left:18px;right:18px;display:flex;
+  justify-content:space-between;align-items:flex-start;gap:8px 16px;pointer-events:none}
+.globe-hud-top{position:static;top:auto;left:auto;max-width:min(280px,50%);min-width:0;flex:0 1 auto}
+.globe-hud-stats{position:static;top:auto;right:auto;flex:0 1 auto;min-width:0;margin-left:auto}
+@media (max-width:1430px) and (min-width:621px){
+  .globe-hud{gap:8px 12px}
+  .globe-hud-stats{flex-wrap:wrap;justify-content:flex-end;align-content:flex-start;gap:2px 12px}
+  .globe-hud-stats span{flex-direction:row;align-items:baseline;gap:5px}
+  .globe-hud-stats small{white-space:nowrap}
+}
+@media (min-width:1001px){
+  .globe-grid,.globe-stage{min-height:clamp(380px,calc(100vh - 280px),650px)}
+}
+@media (min-width:1001px) and (max-width:1100px){
+  .globe-grid,.globe-stage{min-height:clamp(360px,calc(100vh - 390px),560px)}
+}
+@media (max-width:620px){
+  .globe-hud{position:relative;top:auto;left:auto;right:auto;display:flex;flex-direction:column;
+    gap:6px;width:100%;flex:0 0 auto}
+  .globe-hud-top,.globe-hud-stats{position:relative;top:auto;left:auto;right:auto;bottom:auto;
+    width:100%;max-width:100%;margin-left:0;flex:0 0 auto;text-align:left}
+  .globe-hud-stats{flex-direction:row;flex-wrap:wrap;justify-content:flex-start;gap:4px 16px}
+  .globe-hud-stats span{flex-direction:row;align-items:baseline;gap:5px}
+}

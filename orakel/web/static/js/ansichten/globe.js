@@ -1,6 +1,6 @@
 /* Weltkugel: Marktdaten, Korrelationen und der Intelligence-Graph. */
-import { R } from '../kern/daten.js';
-import { $, COL, cls, esc, num } from '../kern/helfer.js';
+import { R } from '../kern/daten.js?v=197';
+import { $, COL, cls, esc, num } from '../kern/helfer.js?v=197';
 
 let globeView = null, globeFailed = false, globeWindow = '24h', globeRequest = 0, globeAbort = null, globeLoading = null;
 let aktiv = false;
@@ -14,10 +14,17 @@ function korrSchwelle(){
   return Number.isFinite(s) ? s : 0.85;
 }
 
+function globeStand(iso){
+  if(!iso) return '–';
+  const d = new Date(iso);
+  if(isNaN(d)) return String(iso);
+  return d.toLocaleString('de-CH', {day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit'});
+}
+
 function renderGlobeMarkets(){
   const m = R.markt || {symbole:[], korrelation:[]};
   const sym = m.symbole || [];
-  $('#globeTag').textContent = `${sym.length} Märkte · ${(m.stand||'').replace('T',' ')}`;
+  $('#globeTag').textContent = `${sym.length} ${sym.length === 1 ? 'Markt' : 'Märkte'} · ${globeStand(m.stand)}`;
   $('#globeTable').innerHTML = sym.length ? `<table class="tbl"><thead><tr><th>Symbol</th><th>Platz</th><th class="m">Kurs</th><th class="m">24 h</th><th class="m">ATR</th><th>Regime</th></tr></thead><tbody>
     ${sym.map(s=>`<tr><td>${esc(s.symbol)}</td><td>${esc(s.stadt)}</td><td class="m">${num(s.kurs,5)}</td>
     <td class="m ${cls(s.aenderung_24h_pct)}">${num(s.aenderung_24h_pct,2)} %</td>
@@ -76,7 +83,7 @@ async function ensureGlobe(){
   if(!stage) return null;
   globeLoading = (async () => {
     try{
-      const mod = await import('/static/globe2d.js?v=9');
+      const mod = await import('/static/globe2d.js?v=197');
       globeView = new mod.IntelligenceGlobe(stage);
       if(aktiv) globeView.setActive(true);
       return globeView;

@@ -1,5 +1,5 @@
 /* Betrieb: Takt, Backoff, Grenzen und Betriebsprotokoll. */
-import { $, COL, esc, num } from '../kern/helfer.js';
+import { $, COL, esc, num } from '../kern/helfer.js?v=197';
 
 let betriebDaten = null, betriebFehler = null, betriebTimer = null;
 
@@ -102,12 +102,16 @@ function renderBetrieb(){
   const d = betriebDaten, t = d.takt || {}, jobs = d.jobs || [];
   const res = d.ressourcen || {}, lim = res.limits || {}, st = d.statistik || {};
   const laufend = t.status === 'laeuft' ? '<span class="up">LÄUFT</span>'
+    : t.status === 'geplant' ? '<span class="pill b">GEPLANT</span>'
     : t.status === 'ueberfaellig' ? '<span class="dn">ÜBERFÄLLIG</span>'
+    : t.status === 'fehler' ? '<span class="dn">FEHLER</span>'
     : t.status === 'aus' ? '<span class="na">AUS</span>' : '–';
   const okJobs = jobs.filter(j=>j.letzter_status === 'ok' || j.zustand === 'ok').length;
   $('#betriebTag').textContent = `${jobs.length} Jobs · ${d.ok ? 'keine kritische Warnung' : 'Warnung'}`;
   $('#betriebKpis').innerHTML = [
-    ['Takt', laufend, `zuletzt ${betriebZeit(t.letzter)} · ${num(t.dauer_ms,0)} ms`],
+    ['Takt', laufend, t.status === 'geplant' && t.geplant_ab
+      ? `ab ${betriebZeit(t.geplant_ab)} Schweizer Zeit · vorher kein Takt`
+      : `zuletzt ${betriebZeit(t.letzter)} · ${num(t.dauer_ms,0)} ms`],
     ['Jobs', `${num(okJobs,0)} / ${num(jobs.length,0)}`, `${num(st.gesamt,0)} Läufe in 24 h`],
     ['Datenbank', `${num(res.db_mb,1)} MB`, `Limit ${num(lim.max_db_mb,0)} MB · ${num(res.freier_speicher_mb,0)} MB frei`],
     ['Fehler', num(st.fehler,0), `${num(st.uebersprungen,0)} wegen Grenzen übersprungen`],

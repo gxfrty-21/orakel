@@ -522,6 +522,7 @@ def cmd_robustheit(args: argparse.Namespace) -> int:
 def cmd_serve(args: argparse.Namespace) -> int:
     import uvicorn
 
+    from .taktplan import lade_taktplan, takt_erlaubt
     from .web import create_app
 
     konfig = _cfg(args.config)
@@ -530,10 +531,21 @@ def cmd_serve(args: argparse.Namespace) -> int:
     if (code := _schema_pruefen(konfig)) is not None:
         return code
 
-    takt = bool(args.takt) or os.environ.get("ORAKEL_TAKT", "").strip().lower() in {
-        "1", "true", "yes", "on",
-    }
-    app = create_app(args.config, takt=takt, host=args.host)
+    takt_plan = lade_taktplan(konfig)
+    takt = (bool(args.takt)
+            or os.environ.get("ORAKEL_TAKT", "").strip().lower() in {
+                "1", "true", "yes", "on",
+            }
+            or bool(takt_plan["vorhanden"]))
+    _, plan = takt_erlaubt(konfig)
+    if plan["zustand"] == "fehler":
+        print(f"orakel: Taktplan ungültig ({plan['fehler']}); der Takt bleibt aus.",
+              flush=True)
+    elif plan["zustand"] == "geplant":
+        print(f"orakel: Dauerbetriebstakt geplant ab {plan['aktiv_ab']} "
+              f"({plan['zeitzone']}); vorher läuft kein Takt.", flush=True)
+    app = create_app(args.config, takt=takt, host=args.host,
+                     taktplan_erforderlich=bool(takt_plan["vorhanden"]))
     login = "aktiv" if os.environ.get("ORAKEL_AUTH_USER", "").strip() else "aus (nur Loopback)"
     print(f"orakel: Dashboard auf {args.host}:{args.port}, Login {login}", flush=True)
     uvicorn.run(app, host=args.host, port=args.port, log_level="info")
@@ -968,6 +980,65 @@ def cmd_paper(args: argparse.Namespace) -> int:
     for e in ergebnis["ereignisse"]:
         print(f"  {e}")
     return 0
+
+
+def cmd_demo_handel(args: argparse.Namespace) -> int:
+    """Demo-Takt auf dem verifizierten MT5-Demo-Konto plus Lernschleife."""
+    from .demo_handel import demo_takt
+
+    cfg = _cfg(args.config)
+    if (code := _schema_pruefen(cfg)) is not None:
+        return code
+    db = Facts(cfg.db_pfad)
+    ergebnis = demo_takt(cfg, db)
+    lernen: dict | None = None
+    lernen_fehler: str | None = None
+    if not args.ohne_lernen:
+        try:
+            from .company.learning import aktualisiere as lernen_aktualisiere
+            from .mt5_konto import hole_mt5_block
+
+            lernen = lernen_aktualisiere(
+                cfg.db_pfad, mt5_block=hole_mt5_block(cfg)
+            )
+        except Exception as exc:  # noqa: BLE001 - Fehler wird ausgegeben
+            lernen_fehler = str(exc)
+            print(f"FEHLER Selbstlernen: {exc}", file=sys.stderr)
+
+    if args.json:
+        print(json.dumps(
+            {**ergebnis, "lernen": lernen, "lernen_fehler": lernen_fehler},
+            ensure_ascii=True, indent=2,
+        ))
+    else:
+        konto = ergebnis.get("konto") or {}
+        print(
+            f"Demo-Handel: Modus {ergebnis.get('handelsmodus')} · Konto "
+            f"{konto.get('konto_id') or '–'} · {konto.get('server') or '–'} · "
+            "Echtgeld gesperrt"
+        )
+        for eintrag in ergebnis.get("auswahl") or []:
+            print(f"  {eintrag.get('symbol')}: {eintrag.get('status')}")
+        for auftrag in ergebnis.get("auftraege") or []:
+            art = "Kauf" if auftrag.get("aktion") == "kaufen" else "Verkauf"
+            stand = "ok" if auftrag.get("ok") else "nicht ausgeführt"
+            print(
+                f"  Auftrag {art} {auftrag.get('symbol')} "
+                f"{auftrag.get('volumen')} Lots: {stand} "
+                f"(retcode {auftrag.get('retcode')})"
+            )
+        for grund in ergebnis.get("gruende") or []:
+            print(f"  Grund: {grund}")
+        if lernen is not None:
+            stand = lernen.get("speicherstand") or {}
+            print(
+                f"  Selbstlernen: data_state={lernen.get('data_state')} · "
+                f"{len(lernen.get('strategien') or [])} Strategie(n) mit Grundlage · "
+                f"Gewichte aktuell: {bool(stand.get('aktuell'))}"
+            )
+    if not ergebnis.get("ok"):
+        return 1
+    return 2 if lernen_fehler else 0
 
 
 def _diag_zahl(wert: float | None, stellen: int) -> str:
@@ -1581,6 +1652,7 @@ def cmd_daemon(args: argparse.Namespace) -> int:
     from .arbeiter_lock import ArbeiterLock
     from .betrieb import Betrieb
     from .lauf_queue import verarbeite_einen, verwerfe_haengende, zuruecksetzen
+    from .taktplan import takt_erlaubt
 
     cfg = _cfg(args.config)
     db = Facts(cfg.db_pfad)
@@ -1594,10 +1666,20 @@ def cmd_daemon(args: argparse.Namespace) -> int:
         betrieb.verwaisten_takt_raeumen()
         zuruecksetzen(db)
         intervall = betrieb.takt_sekunden
+        erlaubt, plan = takt_erlaubt(cfg)
+        if plan["zustand"] == "fehler":
+            print(f"Dauerbetrieb: Taktplan ungültig ({plan['fehler']}); der Takt bleibt aus.")
+        elif plan["zustand"] == "geplant":
+            print(f"Dauerbetrieb: Takt geplant ab {plan['aktiv_ab']} "
+                  f"({plan['zeitzone']}); vorher läuft kein Takt.")
         print(f"Dauerbetrieb: Takt alle {intervall} s. Beenden mit Strg+C.")
         erster = True
         try:
             while True:
+                erlaubt, _plan = takt_erlaubt(cfg)
+                if not erlaubt:
+                    time.sleep(intervall)
+                    continue
                 ergebnis = betrieb.takt(
                     erzwungen={"spider"} if erster and args.mit_spider else None)
                 erster = False
@@ -1936,6 +2018,15 @@ def baue_parser() -> argparse.ArgumentParser:
 
     pa = sub.add_parser("paper", help="Einen Paper-Takt ausführen")
     pa.set_defaults(func=cmd_paper)
+
+    dh = sub.add_parser(
+        "demo-handel",
+        help="Demo-Takt nur für das verifizierte MT5-Demo-Konto (bestehende Regeln)",
+    )
+    dh.add_argument("--json", action="store_true", help="Ergebnis als JSON")
+    dh.add_argument("--ohne-lernen", action="store_true",
+                    help="Loop-Gewichte nach dem Takt nicht neu berechnen")
+    dh.set_defaults(func=cmd_demo_handel)
 
     pd = sub.add_parser(
         "paper-diagnose",

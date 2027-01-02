@@ -32,8 +32,10 @@ function liste(wert, pfad) {
 }
 
 function zahlOderNull(wert, pfad) {
-  if (wert !== null && typeof wert !== 'number') {
-    throw new Error(`${pfad} ist weder Zahl noch null: ${JSON.stringify(wert)}`);
+  if (wert === null) return wert;
+  if (typeof wert !== 'number' || !Number.isFinite(wert)) {
+    const darstellung = typeof wert === 'number' ? String(wert) : JSON.stringify(wert);
+    throw new Error(`${pfad} ist weder endliche Zahl noch null: ${darstellung}`);
   }
   return wert;
 }
@@ -71,6 +73,64 @@ export function reportBefund(bericht) {
   const positionen = liste(cockpit.positionen, 'cockpit.positionen');
   zahlOderNull(cockpit.positionen_ergebnis, 'cockpit.positionen_ergebnis');
 
+  const loop = objekt(d.loop, 'loop');
+  const loopKonto = objekt(loop.konto, 'loop.konto');
+  zahlOderNull(loopKonto.wert, 'loop.konto.wert');
+  if (loopKonto.wert !== null && (typeof loopKonto.waehrung !== 'string' || !loopKonto.waehrung)) {
+    throw new Error('loop.konto.waehrung fehlt beim Kontostand');
+  }
+  if (loopKonto.waehrung !== null && typeof loopKonto.waehrung !== 'string') {
+    throw new Error('loop.konto.waehrung ist weder Text noch null');
+  }
+  if (loopKonto.konto_id !== null && !Number.isInteger(loopKonto.konto_id)) {
+    throw new Error('loop.konto.konto_id ist weder ganze Zahl noch null');
+  }
+  if (loopKonto.server !== null && typeof loopKonto.server !== 'string') {
+    throw new Error('loop.konto.server ist weder Text noch null');
+  }
+  if (loopKonto.zeit !== null && typeof loopKonto.zeit !== 'string') {
+    throw new Error('loop.konto.zeit ist weder Text noch null');
+  }
+  const loopVerlauf = liste(loop.verlauf, 'loop.verlauf');
+  loopVerlauf.forEach((punkt, i) => {
+    if (!Array.isArray(punkt) || punkt.length !== 2 || typeof punkt[0] !== 'string'
+        || typeof punkt[1] !== 'number' || !Number.isFinite(punkt[1])) {
+      throw new Error(`loop.verlauf[${i}] ist kein [Zeit, Wert]-Paar`);
+    }
+  });
+  const loopZeitraum = objekt(loop.zeitraum, 'loop.zeitraum');
+  zahlOderNull(loopZeitraum.betrag, 'loop.zeitraum.betrag');
+  zahlOderNull(loopZeitraum.pct, 'loop.zeitraum.pct');
+  zahlOderNull(loopZeitraum.start, 'loop.zeitraum.start');
+  if (loop.geschlossene_trades === 0 && loopVerlauf.length) {
+    throw new Error('loop.verlauf muss ohne geschlossene Demo-Trades leer sein');
+  }
+  const gewichte = liste(loop.gewichte, 'loop.gewichte');
+  gewichte.forEach((eintrag, i) => {
+    const g = objekt(eintrag, `loop.gewichte[${i}]`);
+    if (typeof g.strategie !== 'string') {
+      throw new Error(`loop.gewichte[${i}].strategie ist kein Text`);
+    }
+    if (typeof g.gewicht !== 'number' || !Number.isFinite(g.gewicht)
+        || typeof g.prozent !== 'number' || !Number.isFinite(g.prozent)) {
+      throw new Error(`loop.gewichte[${i}] hat kein endliches Zahlen-Gewicht`);
+    }
+    if (!Number.isInteger(g.trades)) {
+      throw new Error(`loop.gewichte[${i}].trades ist keine ganze Zahl`);
+    }
+  });
+  if (loop.berechnet_at !== null && typeof loop.berechnet_at !== 'string') {
+    throw new Error('loop.berechnet_at ist weder Text noch null');
+  }
+  if (loop.geschlossene_trades !== null && !Number.isInteger(loop.geschlossene_trades)) {
+    throw new Error('loop.geschlossene_trades ist weder ganze Zahl noch null');
+  }
+  const fortschritt = objekt(loop.fortschritt, 'loop.fortschritt');
+  if (!Number.isInteger(fortschritt.strategien) || !Number.isInteger(fortschritt.mit_gewicht)) {
+    throw new Error('loop.fortschritt.strategien oder mit_gewicht ist keine ganze Zahl');
+  }
+  zahlOderNull(fortschritt.prozent, 'loop.fortschritt.prozent');
+
   const paper = objekt(d.paper, 'paper');
   const papierPositionen = liste(paper.positionen, 'paper.positionen');
   if (paper.letzter_tick !== null && typeof paper.letzter_tick !== 'string') {
@@ -101,8 +161,14 @@ function argumente(argv) {
   const opts = { url: '' };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
-    if (arg === '--url') opts.url = argv[++i];
-    else if (arg === '--hilfe' || arg === '-h') {
+    if (arg === '--url') {
+      const wert = argv[i + 1];
+      if (wert === undefined || wert === '' || wert.startsWith('--')) {
+        throw new Error('--url braucht eine URL');
+      }
+      opts.url = wert;
+      i++;
+    } else if (arg === '--hilfe' || arg === '-h') {
       console.log('Aufruf: node scripts/report-api-pruefung.mjs --url URL');
       process.exit(0);
     } else {

@@ -63,7 +63,7 @@ def wissen_block(db: Facts) -> dict[str, Any]:
                 g["pfs"].append(float(pf))
         else:
             for grund in bericht.get("gruende") or []:
-                kurz = str(grund).split("—")[0].strip()[:60]
+                kurz = str(grund).split("—")[0].strip()
                 g["ablehnungen"][kurz] = g["ablehnungen"].get(kurz, 0) + 1
 
     typen = []
@@ -151,9 +151,9 @@ def baue_bericht(
             ),
         },
         "live": {"gruende": [
-            "Projekt ist ausschliesslich Paper-Trading (Meister-Prompt, Abschnitt 9)",
-            "Kein Pfad zu echten Orders im Code vorhanden",
-            "Freigabe nur nach positiven, robusten Paper-Ergebnissen durch dich",
+            "Echtgeld-Handel bleibt gesperrt (Paper-only, Meister-Prompt Abschnitt 9)",
+            "Demo-Orders nur für das verifizierte MT5-Demo-Konto 5060216872 auf MetaQuotes-Demo",
+            "Kein Codepfad zu Echtgeld-Orders; Risikogrenzen unverändert",
         ]},
     }
 

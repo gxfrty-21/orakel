@@ -3,18 +3,20 @@
    Zitaten (Zeichenstelle aus ``crawler_zitate``), alle Zähler kommen aus GET
    /api/spider/crawler/text. Keine Zufallszahlen und keine erfundenen Größen;
    bei prefers-reduced-motion steht das Bild still. */
-import { $, num } from '../kern/helfer.js';
+import { $, num } from '../kern/helfer.js?v=197';
+import { SPINNE, zeichneMetallspinne } from './spinne.js?v=197';
 
 const SCHRIFT = '15px Georgia, "Palatino Linotype", serif';
 const ZEILE = 24;
 const RAND = 26;
 const HOEHE = 440;
 const PX_PRO_WORT = 6.2;
-const CHIP = '#25e6e6';
-const FARBE_UNGELESEN = '#a8a4c0';
-const FARBE_GELESEN = '#e4e2f0';
-const CYAN = '#00ffcc';
-const HUD = '#1a2cff';
+/* Farben der Spinne: Cyan für Zitate, Silber/Stahl für Text und Beine, Rot für Gelenke. */
+const CHIP = SPINNE.cyan;
+const FARBE_UNGELESEN = SPINNE.stahl;
+const FARBE_GELESEN = SPINNE.silber;
+const CYAN = SPINNE.cyan;
+const HUD = '#0e1320';
 const PRESETS = [[5, 'LANGSAM'], [15, 'NORMAL'], [45, 'SCHNELL'], [140, 'ULTRA'], [350, 'OVERDRIVE']];
 
 /* Acht Beine als Zwei-Knochen-Kette: Hüfte am Körper, Ruheposition am Text. */
@@ -33,13 +35,16 @@ const zustand = {
   daten: null, fehler: null, ctx: null, breite: 0, hoehe: HOEHE,
   woerter: [], startY: 0, scroll: 0, naechstes: 0, gelesen: 0, chips: 0,
   tempo: 15, laeuft: true, fertig: false, ruecklauf: false, seiteId: null,
-  spinne: { x: 0, y: 0 }, fuesse: [],
+  spinne: { x: 0, y: 0 }, fuesse: [], leerPhase: 0,
   raf: null, letzterFrame: 0, hinweisTakt: 0,
 };
 
 const ruhig = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
 const hatText = () => Boolean(zustand.daten?.text && zustand.woerter.length);
+
+const istSichtbar = () => Boolean($('#textlaufCanvas')
+  && !$('#v-spider')?.hidden && !$('#textlaufPanel')?.closest('[hidden]') && !document.hidden);
 
 /* Die Seitenauswahl hängt nur an der Liste, nicht am Text der aktuellen
    Seite: Auch eine leere Seite darf den Wechsel zu einer Textseite öffnen. */
@@ -270,7 +275,7 @@ function zeichneBeine(ctx, s) {
     }
     const ik = zweiKnochen(hx, hy, fuss.x, fuss.y, bein.l1 * s, bein.l2 * s, bein.beuge);
     ctx.strokeStyle = metall(ctx, hx, hy, fuss.x, fuss.y,
-      [[0, '#f6f6fc'], [0.45, '#9c9cb2'], [1, '#444456']]);
+      [[0, SPINNE.hell], [0.45, SPINNE.stahl], [1, SPINNE.stahlDunkel]]);
     ctx.lineWidth = 2.6 * s;
     ctx.lineCap = 'round';
     ctx.beginPath();
@@ -279,8 +284,8 @@ function zeichneBeine(ctx, s) {
     ctx.lineTo(ik.fx, ik.fy);
     ctx.stroke();
     const gelenk = ctx.createRadialGradient(ik.kx, ik.ky, 0.5, ik.kx, ik.ky, 4 * s);
-    gelenk.addColorStop(0, '#ff8888');
-    gelenk.addColorStop(0.6, '#d40024');
+    gelenk.addColorStop(0, SPINNE.rotHell);
+    gelenk.addColorStop(0.6, SPINNE.rot);
     gelenk.addColorStop(1, '#55000c');
     ctx.fillStyle = gelenk;
     ctx.beginPath();
@@ -296,64 +301,84 @@ function zeichneBeine(ctx, s) {
   });
 }
 
+/* Organischer Metallkörper: dunkler Hinterleib mit roter Zeichnung, silberner
+   Vorderkörper, Cyan-Augen – dieselbe Farbwelt wie Netz und Netz-Spinne. */
 function zeichneKoerper(ctx, x, y, neigung, s) {
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(neigung);
   ctx.scale(s, s);
-  ctx.shadowColor = 'rgba(0,0,0,0.85)';
-  ctx.shadowBlur = 14;
-  ctx.shadowOffsetY = 8;
-  rundRechteck(ctx, -32, -24, 64, 44, 5);
-  ctx.fillStyle = metall(ctx, -32, -24, 32, 20,
-    [[0, '#8a8aa2'], [0.28, '#3c3c50'], [0.62, '#1c1c28'], [1, '#4a4a60']]);
+  ctx.shadowColor = 'rgba(0,0,0,0.8)';
+  ctx.shadowBlur = 12;
+  ctx.shadowOffsetY = 6;
+  // Hinterleib
+  ctx.beginPath();
+  ctx.ellipse(0, 10, 20, 16, 0, 0, Math.PI * 2);
+  ctx.fillStyle = metall(ctx, -18, -4, 16, 26,
+    [[0, '#7f8aa0'], [0.32, SPINNE.anthrazit], [0.68, SPINNE.dunkel], [1, '#3a4152']]);
   ctx.fill();
   ctx.shadowBlur = 0;
   ctx.shadowOffsetY = 0;
-  ctx.lineWidth = 2.2;
-  ctx.strokeStyle = metall(ctx, -32, 0, 32, 0,
-    [[0, '#ffffff'], [0.5, '#b9b9cc'], [1, '#565668']]);
+  ctx.lineWidth = 1.6;
+  ctx.strokeStyle = 'rgba(232,237,245,.6)';
   ctx.stroke();
-  // Lichtkante oben: lässt den Block metallisch wirken.
-  ctx.strokeStyle = 'rgba(255,255,255,0.55)';
-  ctx.lineWidth = 1;
+  ctx.strokeStyle = SPINNE.rot;
+  ctx.lineWidth = 1.6;
   ctx.beginPath();
-  ctx.moveTo(-27, -20);
-  ctx.lineTo(24, -20);
+  ctx.moveTo(0, -2);
+  ctx.lineTo(0, 23);
   ctx.stroke();
-  rundRechteck(ctx, -22, 18, 44, 18, 4);
-  ctx.fillStyle = metall(ctx, 0, 18, 0, 36, [[0, '#222230'], [1, '#08080c']]);
-  ctx.fill();
-  ctx.strokeStyle = 'rgba(0,255,204,0.28)';
-  ctx.lineWidth = 1.2;
-  ctx.stroke();
-  ctx.strokeStyle = '#333344';
-  ctx.lineWidth = 2;
-  for (const ly of [-12, -5]) {
-    ctx.beginPath();
-    ctx.moveTo(-18, ly);
-    ctx.lineTo(18, ly);
-    ctx.stroke();
-  }
   ctx.fillStyle = CYAN;
   ctx.shadowColor = CYAN;
   ctx.shadowBlur = 8;
   ctx.beginPath();
-  ctx.arc(0, 7, 4.5, 0, Math.PI * 2);
+  ctx.arc(0, 11, 3.4, 0, Math.PI * 2);
   ctx.fill();
   ctx.shadowBlur = 0;
+  // Vorderkörper
+  ctx.beginPath();
+  ctx.ellipse(0, -11, 14.5, 12, 0, 0, Math.PI * 2);
+  ctx.fillStyle = metall(ctx, -14, -22, 14, 0,
+    [[0, SPINNE.hell], [0.38, '#b9c3d4'], [1, '#4d5769']]);
+  ctx.fill();
+  ctx.lineWidth = 1.2;
+  ctx.strokeStyle = 'rgba(20,21,28,.65)';
+  ctx.stroke();
+  // Cyan-Augen mit Glanzpunkt
+  ctx.save();
+  ctx.shadowColor = CYAN;
+  ctx.shadowBlur = 7;
+  ctx.fillStyle = CYAN;
+  for (const seite of [-1, 1]) {
+    ctx.beginPath();
+    ctx.arc(seite * 5.2, -13.5, 2.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+  ctx.fillStyle = SPINNE.hell;
+  for (const seite of [-1, 1]) {
+    ctx.beginPath();
+    ctx.arc(seite * 5.2 - 0.7, -14.2, 0.7, 0, Math.PI * 2);
+    ctx.fill();
+  }
   ctx.restore();
   // Label ausserhalb der Drehung, damit es waagrecht und lesbar bleibt.
-  const rechts = x + 40 * s + 86 * s < zustand.breite - 8;
-  const lx = rechts ? x + 40 * s : x - 40 * s - 86 * s;
-  const ly = y - 20 * s;
+  const labelB = 96 * Math.max(0.85, s);
+  const labelH = 34 * Math.max(0.85, s);
+  const rechts = x + 46 * s + labelB < zustand.breite - 8;
+  const lx = rechts ? x + 46 * s : x - 46 * s - labelB;
+  const ly = y - 22 * s;
   ctx.fillStyle = HUD;
-  ctx.fillRect(lx, ly, 86 * s, 30 * s);
+  rundRechteck(ctx, lx, ly, labelB, labelH, 5);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(56,232,255,.45)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  ctx.font = `bold ${Math.max(11, Math.round(12 * Math.max(0.85, s)))}px "Geist Mono", ui-monospace, monospace`;
   ctx.fillStyle = '#ffffff';
-  ctx.font = `bold ${Math.max(9, Math.round(10 * s))}px ui-monospace, monospace`;
-  ctx.fillText('CRAWLER/01', lx + 5 * s, ly + 13 * s);
+  ctx.fillText('CRAWLER/01', lx + 7, ly + labelH * 0.42);
   ctx.fillStyle = CYAN;
-  ctx.fillText(`${zustand.tempo} w/s`, lx + 5 * s, ly + 25 * s);
+  ctx.fillText(`${zustand.tempo} w/s`, lx + 7, ly + labelH * 0.82);
 }
 
 function zeichneWorte(ctx, zeit) {
@@ -372,7 +397,7 @@ function zeichneWorte(ctx, zeit) {
     if (w.zitat && w.gelesen) chips.push({ x: w.x + w.b / 2, y, w });
   }
   if (chips.length > 1) {
-    ctx.strokeStyle = 'rgba(138,122,245,0.45)';
+    ctx.strokeStyle = 'rgba(56,232,255,0.35)';
     ctx.lineWidth = 1;
     ctx.beginPath();
     for (let i = 0; i < chips.length; i++) {
@@ -410,18 +435,29 @@ function zeichneRahmen(zeit) {
   const ctx = zustand.ctx;
   if (!ctx) return;
   const { breite, hoehe, spinne } = zustand;
-  ctx.clearRect(0, 0, breite, hoehe);
+  const bg = ctx.createRadialGradient(breite / 2, hoehe * 0.34, 16, breite / 2, hoehe * 0.5, Math.max(breite, hoehe) * 0.72);
+  bg.addColorStop(0, '#121725');
+  bg.addColorStop(0.58, '#0b0d15');
+  bg.addColorStop(1, '#07080d');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, breite, hoehe);
   const scanY = spinne.y + 18;
-  const band = ctx.createLinearGradient(0, scanY - 10, 0, scanY + 10);
-  band.addColorStop(0, 'rgba(0,255,204,0)');
-  band.addColorStop(0.5, 'rgba(0,255,204,0.10)');
-  band.addColorStop(1, 'rgba(0,255,204,0)');
+  const band = ctx.createLinearGradient(0, scanY - 12, 0, scanY + 12);
+  band.addColorStop(0, 'rgba(56,232,255,0)');
+  band.addColorStop(0.5, 'rgba(56,232,255,0.11)');
+  band.addColorStop(1, 'rgba(56,232,255,0)');
   ctx.fillStyle = band;
-  ctx.fillRect(0, scanY - 10, breite, 20);
+  ctx.fillRect(0, scanY - 12, breite, 24);
+  ctx.strokeStyle = 'rgba(56,232,255,.32)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(0, scanY);
+  ctx.lineTo(breite, scanY);
+  ctx.stroke();
   if (zustand.woerter.length) zeichneWorte(ctx, zeit);
-  const s = Math.max(0.72, Math.min(1.12, breite / 720));
+  const s = Math.max(0.95, Math.min(1.35, breite / 640));
   zeichneBeine(ctx, s);
-  zeichneKoerper(ctx, spinne.x, spinne.y, Math.cos(zeit * 0.0015) * 2.5, s);
+  zeichneKoerper(ctx, spinne.x, spinne.y, Math.cos(zeit * 0.0015) * 2.2, s);
   zeichneHud(ctx);
 }
 
@@ -434,12 +470,18 @@ function zeichneHud(ctx) {
     `GELESEN ${num(zustand.gelesen, 0)} WÖRTER${zustand.fertig ? ' · FERTIG' : ''}`,
     `ZITATE ${num(zustand.chips, 0)}${zustand.daten?.gekuerzt ? ' · TEXT GEKÜRZT' : ''}`,
   ];
-  ctx.font = 'bold 10px ui-monospace, monospace';
-  const breite = Math.max(...zeilen.map(z => ctx.measureText(z).width)) + 18;
+  ctx.font = 'bold 12px "Geist Mono", ui-monospace, monospace';
+  const zeilenH = 17;
+  const breite = Math.max(...zeilen.map(z => ctx.measureText(z).width)) + 20;
+  const hoehe = zeilen.length * zeilenH + 10;
   ctx.fillStyle = HUD;
-  ctx.fillRect(14, zustand.hoehe - 14 - zeilen.length * 14, breite, zeilen.length * 14 + 8);
+  rundRechteck(ctx, 14, zustand.hoehe - 14 - hoehe, breite, hoehe, 5);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(56,232,255,.35)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
   ctx.fillStyle = '#ffffff';
-  zeilen.forEach((z, i) => ctx.fillText(z, 22, zustand.hoehe - 20 - (zeilen.length - 1 - i) * 14));
+  zeilen.forEach((z, i) => ctx.fillText(z, 23, zustand.hoehe - 20 - (zeilen.length - 1 - i) * zeilenH));
 }
 
 /* ---------- Ablauf ---------- */
@@ -467,14 +509,13 @@ function leseFort(dt) {
 }
 
 function schleife(zeit) {
-  if (!zustand.ctx) return;
+  if (!zustand.ctx && !groesse()) return;
   const dt = Math.min(0.05, Math.max(0, (zeit - zustand.letzterFrame) / 1000));
   zustand.letzterFrame = zeit;
   // Ansicht oder Reiter zu: Schleife anhalten; das Einblenden startet sie neu.
-  if (!hatText() || !zustand.laeuft
-      || $('#v-spider')?.hidden || $('#textlaufPanel')?.closest('[hidden]')) {
+  if (!hatText() || !zustand.laeuft || !istSichtbar()) {
     zustand.raf = null;
-    if (!hatText()) zeichneLeer();
+    if (!hatText()) starte();
     return;
   }
   zustand.spinne.x = zustand.breite / 2 + Math.sin(zeit * 0.0015) * 16;
@@ -493,10 +534,25 @@ function schleife(zeit) {
 function starte() {
   stoppe();
   zustand.letzterFrame = performance.now();
+  const canvas = $('#textlaufCanvas');
+  // War der Reiter beim Laden unsichtbar, ist das Canvas jetzt breiter: Text neu umbrechen.
+  if (canvas && canvas.clientWidth > 0 && zustand.daten
+      && Math.abs(canvas.clientWidth - zustand.breite) > 1) {
+    zustand.breite = Math.max(240, canvas.clientWidth);
+    if (zustand.daten.text) {
+      zustand.woerter = baueWortliste(zustand.daten.text, zustand.breite);
+      zustand.startY = startYFuer(zustand.woerter);
+    }
+  }
+  if (!groesse()) return;
   if (!hatText()) {
     zustand.laeuft = false;
     setzeSteuerung();
-    zeichneLeer();
+    if (!ruhig() && istSichtbar()) {
+      zustand.raf = requestAnimationFrame(leerSchleife);
+    } else {
+      zeichneLeer(performance.now());
+    }
     return;
   }
   setzeSteuerung();
@@ -505,19 +561,65 @@ function starte() {
   zustand.raf = requestAnimationFrame(schleife);
 }
 
-/* Ehrlicher Leerzustand: keine laufende Spinne ohne Text. */
-function zeichneLeer() {
+/* Ruhe-Animation ohne Text: die Spinne sitzt im Web und bewegt die Beine.
+   Sie täuscht keinen Lesevorgang vor und startet keinen Crawl. */
+function leerSchleife(zeit) {
+  if (!istSichtbar()) { zustand.raf = null; return; }
+  if (hatText()) { zustand.raf = null; starte(); return; }
+  zustand.leerPhase = zeit * 0.001;
+  zustand.letzterFrame = zeit;
+  zeichneLeer(zeit);
+  zustand.raf = requestAnimationFrame(leerSchleife);
+}
+
+function zeichneLeer(zeit = performance.now()) {
   const ctx = zustand.ctx || groesse();
   if (!ctx) return;
   const { breite, hoehe } = zustand;
   ctx.clearRect(0, 0, breite, hoehe);
+  const bg = ctx.createRadialGradient(breite / 2, hoehe * 0.42, 20, breite / 2, hoehe * 0.5, Math.max(breite, hoehe) * 0.72);
+  bg.addColorStop(0, '#111624');
+  bg.addColorStop(0.58, SPINNE.panel);
+  bg.addColorStop(1, '#07080d');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, breite, hoehe);
+  const cx = breite / 2, cy = hoehe * 0.4;
+  const rad = Math.min(breite, hoehe) * 0.3;
+  const phase = ruhig() ? 0.4 : (zustand.leerPhase || zeit * 0.001);
+  ctx.save();
+  ctx.strokeStyle = 'rgba(154,166,186,.15)';
+  ctx.lineWidth = 1;
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
+    ctx.beginPath();
+    ctx.moveTo(cx + Math.cos(a) * rad * 0.14, cy + Math.sin(a) * rad * 0.14);
+    ctx.lineTo(cx + Math.cos(a) * rad, cy + Math.sin(a) * rad);
+    ctx.stroke();
+  }
+  for (let ring = 1; ring <= 4; ring++) {
+    ctx.strokeStyle = `rgba(154,166,186,${0.09 + ring * 0.02})`;
+    ctx.beginPath();
+    for (let i = 0; i <= 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      const rr = rad * (ring / 4) * (1 + Math.sin(i * 2.1 + ring * 1.3 + phase * 0.35) * 0.04);
+      const x = cx + Math.cos(a) * rr, y = cy + Math.sin(a) * rr;
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  }
+  ctx.restore();
+  const s = Math.max(1.15, Math.min(1.9, breite / 500));
+  zeichneMetallspinne(ctx, cx, cy, { phase, s, ruhend: ruhig() });
   ctx.textAlign = 'center';
-  ctx.fillStyle = '#a8a4c0';
-  ctx.font = 'bold 13px ui-monospace, monospace';
-  ctx.fillText(zustand.fehler ? 'TEXT NICHT GELADEN' : 'KEIN TEXT GESPEICHERT', breite / 2, hoehe / 2 - 8);
-  ctx.font = '11px ui-monospace, monospace';
-  ctx.fillStyle = '#6f7288';
-  ctx.fillText(zustand.fehler ? 'Daten konnten nicht geladen werden.' : 'Der Textlauf startet keinen Crawl.', breite / 2, hoehe / 2 + 14);
+  ctx.fillStyle = SPINNE.silber;
+  ctx.font = '600 15px "Geist", ui-sans-serif, system-ui, "Segoe UI", sans-serif';
+  ctx.fillText(zustand.fehler ? 'TEXT NICHT GELADEN' : 'KEIN TEXT GESPEICHERT', cx, hoehe - 74);
+  ctx.font = '12px "Geist", ui-sans-serif, system-ui, "Segoe UI", sans-serif';
+  ctx.fillStyle = SPINNE.muted;
+  const zeilen = zustand.fehler
+    ? ['Daten konnten nicht geladen werden.']
+    : ['Der Textlauf startet keinen Crawl.', 'Gespeicherter Seitentext erscheint nach einem Crawler-Lauf.'];
+  zeilen.forEach((zeile, i) => ctx.fillText(zeile, cx, hoehe - 50 + i * 18));
   ctx.textAlign = 'start';
   const canvas = $('#textlaufCanvas');
   if (canvas) canvas.setAttribute('aria-label', zustand.fehler
@@ -682,7 +784,7 @@ function renderTextlauf() {
   verdrahten();
   // Die Spider-Ansicht wird bei jeder Datenaktualisierung neu gezeichnet. Ein
   // fertiger oder laufender Textlauf darf dabei nicht von vorn beginnen.
-  const passt = zustand.daten?.seite?.id != null && zustand.daten.seite.id === zustand.seiteId;
+  const passt = Boolean(zustand.daten) && (zustand.daten.seite?.id ?? null) === (zustand.seiteId ?? null);
   if (!passt) { ladeTextlauf(zustand.seiteId); return; }
   zeichneTexte();
   if (zustand.raf == null) starte();

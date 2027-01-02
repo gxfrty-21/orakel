@@ -102,6 +102,7 @@ im Bericht ausdrücklich als Ergebnis festgehalten. Ein negativer Befund ist ein
 gültiges Ergebnis; ein weitergebautes UI ohne Nachweis ist es nicht.
 
 Die MT5-Orderplanung in `orakel/kern/mt5_orders.py` ist ausdrücklich kein
-Durchbruch dieses Stopps: Sie baut und prüft nur einen Request, sendet ihn
-nicht und ersetzt keinen Strategienachweis. Details und die Grenzen der
-Abnahme stehen in [MT5-ORDERPFAD.md](MT5-ORDERPFAD.md).
+Durchbruch dieses Stopps: Sie baut und prüft Requests; Echtgeld wird nicht
+gesendet. Demo-Orders laufen nur über die verifizierte Demo-Freigabe (`demo.toml`)
+für Konto 5060216872 auf MetaQuotes-Demo und ersetzen keinen Strategienachweis.
+Details und die Grenzen der Abnahme stehen in [MT5-ORDERPFAD.md](MT5-ORDERPFAD.md).

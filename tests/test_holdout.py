@@ -283,8 +283,12 @@ def test_migration_0016_entfernt_die_tabelle_bei_downgrade(cfg):
     assert "holdout_zugriffe" not in tabellen
 
 
-def _pipeline_lauf(cfg, kerzen, monkeypatch, tmp_path):
-    """Startet die Pipeline mit echtem Recorder; nur der Backtest ist ersetzt."""
+def _pipeline_lauf(cfg, kerzen, monkeypatch, tmp_path, mt5_ohne):
+    """Startet die Pipeline mit echtem Recorder.
+
+    Backtest und Holdout-Rechnung (``_pruefe_holdout``) sind ersetzt;
+    Recorder und Verknüpfung mit der Validierung laufen echt.
+    """
     from orakel import pipeline
     import orakel.kern.judge as judge
 
@@ -326,15 +330,16 @@ def _pipeline_lauf(cfg, kerzen, monkeypatch, tmp_path):
                         lambda u, *a, **k: setattr(u, "holdout_bestanden", True))
 
     pipeline.lauf(bericht_pfad=str(tmp_path / "dashboard.json"),
-                  mit_agenten=False, mit_konferenz=False, mit_spider=False)
+                  mit_agenten=False, mit_konferenz=False, mit_spider=False,
+                  mt5_leser=mt5_ohne)
     return db
 
 
 def test_pipeline_verknuepft_die_oeffnung_mit_der_validierung(
-    cfg, kerzen, monkeypatch, tmp_path,
+    cfg, kerzen, monkeypatch, tmp_path, mt5_ohne,
 ):
     """H2: der echte Recorder schreibt, die Pipeline verknüpft mit der Validierung."""
-    db = _pipeline_lauf(cfg, kerzen, monkeypatch, tmp_path)
+    db = _pipeline_lauf(cfg, kerzen, monkeypatch, tmp_path, mt5_ohne)
 
     validierung = db.validierung(1)
     with db.conn() as c:
@@ -348,7 +353,7 @@ def test_pipeline_verknuepft_die_oeffnung_mit_der_validierung(
 
 
 def test_pipeline_meldet_gescheiterte_verknuepfung(
-    cfg, kerzen, monkeypatch, tmp_path,
+    cfg, kerzen, monkeypatch, tmp_path, mt5_ohne,
 ):
     """H2: scheitert das Verknüpfen, bleibt die Zeile NULL und der Lauf meldet es."""
     from orakel import pipeline
@@ -357,7 +362,7 @@ def test_pipeline_meldet_gescheiterte_verknuepfung(
         raise sqlite3.OperationalError("Verknüpfen verweigert")
 
     monkeypatch.setattr(pipeline.HoldoutProtokoll, "verknuepfe", kaputt)
-    db = _pipeline_lauf(cfg, kerzen, monkeypatch, tmp_path)
+    db = _pipeline_lauf(cfg, kerzen, monkeypatch, tmp_path, mt5_ohne)
 
     with db.conn() as c:
         zeile = c.execute(

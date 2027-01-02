@@ -128,8 +128,7 @@ class CompanyPolicy:
             raise PolicyError("Ergebnis ist leer")
         if SECRET_MUSTER.search(text) or PRIVATE_KEY_MUSTER.search(text):
             raise PolicyError("Ergebnis enthält ein mögliches Secret")
-        # Ein Ergebnis darf ohne Beleg existieren, muss dann aber als solches
-        # sichtbar bleiben; die Runtime markiert das als blockiert, nicht als
-        # stillschweigend erfolgreich.
+        # Ein Ergebnis ohne Beleg wird nicht als erfolgreich gespeichert:
+        # Die Policy-Engine blockiert es mit einem PolicyError.
         if not evidence:
             raise PolicyError("Ergebnis ohne Beleg")

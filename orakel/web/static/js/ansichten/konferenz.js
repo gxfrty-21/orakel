@@ -1,6 +1,6 @@
 /* Konferenz: Beschluss, Abteilungsberichte und Protokoll. */
-import { R } from '../kern/daten.js';
-import { $, esc } from '../kern/helfer.js';
+import { R } from '../kern/daten.js?v=197';
+import { $, esc } from '../kern/helfer.js?v=197';
 
 function renderKonf(){
   const k = R.konferenz;

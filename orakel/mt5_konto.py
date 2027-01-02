@@ -13,7 +13,7 @@ from __future__ import annotations
 import logging
 import math
 import threading
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any, Callable, Mapping
 
 from .kern.mt5_orders import (
@@ -24,6 +24,8 @@ from .kern.mt5_orders import (
 
 LOGGER = logging.getLogger(__name__)
 _LESESPERRE = threading.Lock()
+# Gemeinsame MT5-Sperre: Lesen (Snapshot) und Demo-Senden laufen nie parallel.
+MT5_SPERRE = _LESESPERRE
 ERWARTETE_KONTO_ID = 5060216872
 ERWARTETER_SERVER = "MetaQuotes-Demo"
 _KONTO_TYP = {
@@ -88,6 +90,8 @@ def _fehler_block(fehler: str, *, gelesen: str | None = None) -> dict[str, Any]:
         "konto": None,
         "konto_pruefung": None,
         "positionen": None,
+        "trades": None,
+        "trades_fehler": None,
     }
 
 
@@ -150,6 +154,105 @@ def _positions_daten(roh: Any) -> dict[str, Any] | None:
     }
 
 
+def _deal_daten(roh: Any) -> dict[str, Any] | None:
+    """Nur echte Kauf-/Verkaufs-Deals; Einzahlungen und Korrekturen fallen weg."""
+    if roh is None:
+        return None
+    typ = _ganz(_feld(roh, "type"))
+    if typ not in (0, 1):
+        return None
+    entry = _ganz(_feld(roh, "entry"))
+    if entry not in (0, 1, 2, 3):
+        return None
+    return {
+        "ticket": _ganz(_feld(roh, "ticket")),
+        "position_id": _ganz(_feld(roh, "position_id")),
+        "symbol": str(_feld(roh, "symbol") or ""),
+        "typ": typ,
+        "richtung": "kauf" if typ == 0 else "verkauf",
+        "entry": entry,
+        "volumen": _zahl(_feld(roh, "volume")),
+        "preis": _zahl(_feld(roh, "price")),
+        "gewinn": _zahl(_feld(roh, "profit")),
+        "swap": _zahl(_feld(roh, "swap")),
+        "kommission": _zahl(_feld(roh, "commission")),
+        "gebuehr": _zahl(_feld(roh, "fee")),
+        "zeit": _zeitpunkt(_feld(roh, "time")),
+        "kommentar": str(_feld(roh, "comment") or "") or None,
+    }
+
+
+def _trades_aus_deals(deals: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Fasst Ein- und Ausstiegs-Deals je Position zu geschlossenen Trades zusammen."""
+    gruppen: dict[int, list[dict[str, Any]]] = {}
+    for deal in deals:
+        schluessel = deal.get("position_id") or deal.get("ticket")
+        if schluessel is None:
+            continue
+        gruppen.setdefault(int(schluessel), []).append(deal)
+    trades: list[dict[str, Any]] = []
+    for position_id, liste in gruppen.items():
+        liste.sort(key=lambda d: (d.get("zeit") or "", d.get("ticket") or 0))
+        rein = [d for d in liste if d.get("entry") == 0]
+        raus = [d for d in liste if d.get("entry") in (1, 3)]
+        if not raus:
+            continue
+        oeffnen = rein[0] if rein else liste[0]
+        schliessen = raus[-1]
+        symbol = schliessen.get("symbol") or oeffnen.get("symbol") or ""
+        if not symbol:
+            continue
+
+        def summe(feld: str) -> float:
+            werte = [d[feld] for d in liste if d.get(feld) is not None]
+            return round(sum(werte), 2) if werte else 0.0
+
+        gewinn = summe("gewinn")
+        swap = summe("swap")
+        kosten = round(summe("kommission") + summe("gebuehr"), 2)
+        volumen = sum((d.get("volumen") or 0.0) for d in rein)
+        if not volumen:
+            volumen = abs(schliessen.get("volumen") or 0.0)
+        trades.append({
+            "position_id": position_id,
+            "symbol": symbol,
+            "richtung": oeffnen.get("richtung"),
+            "volumen": round(abs(volumen), 2),
+            "einstieg": oeffnen.get("preis"),
+            "ausstieg": schliessen.get("preis"),
+            "eroeffnet": oeffnen.get("zeit"),
+            "geschlossen": schliessen.get("zeit"),
+            "gewinn": gewinn,
+            "swap": swap,
+            "kosten": kosten,
+            "netto": round(gewinn + swap + kosten, 2),
+        })
+    trades.sort(key=lambda t: (t.get("geschlossen") or "", t.get("position_id") or 0),
+                reverse=True)
+    return trades
+
+
+def konto_daten(roh: Any) -> dict[str, Any]:
+    """Normalisiert rohe MT5-Kontodaten (auch für den Demo-Sende-Adapter)."""
+    return _konto_daten(roh)
+
+
+def konto_ist_demo(konto: Mapping[str, Any] | None) -> bool:
+    """Strenge Demo-Prüfung: Kontotyp ``demo``, Demo-Flag und ``trade_mode`` 0.
+
+    Konto-ID und Server prüft zusätzlich ``pruefe_konto``. Beide Bedingungen
+    zusammen sind Pflicht für den Demo-Order-Weg; bei ``real``, ``contest``,
+    unbekannter Kontoart oder fehlenden Daten ist das Ergebnis ``False``.
+    """
+    if not isinstance(konto, Mapping):
+        return False
+    return (
+        konto.get("kontotyp") == "demo"
+        and konto.get("demo") is True
+        and konto.get("trade_mode") == ACCOUNT_TRADE_MODE_DEMO
+    )
+
+
 def pruefe_konto(konto: Mapping[str, Any]) -> dict[str, Any]:
     """Prüft lesend, ob Konto-ID und Server dem erwarteten Demo-Konto entsprechen.
 
@@ -193,7 +296,7 @@ def lies_mt5_snapshot(
     mt5: Any | None = None,
     jetzt: datetime | None = None,
 ) -> dict[str, Any]:
-    """Liest Konto und offene Positionen nur lesend aus MT5.
+    """Liest Konto, offene Positionen und geschlossene Trades nur lesend aus MT5.
 
     ``mt5`` ist nur für Tests injizierbar. Im Betrieb wird das Modul
     ``MetaTrader5`` importiert und gegen das laufende Terminal initialisiert;
@@ -244,6 +347,32 @@ def lies_mt5_snapshot(
                 if eintrag is not None
             ]
             positionen.sort(key=lambda p: (p.get("ticket") or 0))
+            trades: list[dict[str, Any]] | None = None
+            trades_fehler: str | None = None
+            historie = getattr(mt5, "history_deals_get", None)
+            if callable(historie):
+                basis = (jetzt or datetime.now(timezone.utc)).astimezone(timezone.utc)
+                try:
+                    roh_deals = historie(
+                        datetime(2000, 1, 1, tzinfo=timezone.utc),
+                        basis + timedelta(days=1),
+                    )
+                except Exception:  # noqa: BLE001 - Historie darf Konto nicht verwerfen
+                    LOGGER.warning("MT5-Trade-Historie lesen fehlgeschlagen", exc_info=True)
+                    roh_deals = None
+                if roh_deals is None:
+                    trades_fehler = (
+                        "MT5-Trade-Historie nicht lesbar (" + _letzter_fehler(mt5) + ")."
+                    )
+                else:
+                    deals = [
+                        eintrag
+                        for eintrag in (_deal_daten(d) for d in roh_deals)
+                        if eintrag is not None
+                    ]
+                    trades = _trades_aus_deals(deals)
+            else:
+                trades_fehler = "MT5-Trade-Historie nicht verfügbar."
             return {
                 "ok": True,
                 "verfuegbar": True,
@@ -253,6 +382,8 @@ def lies_mt5_snapshot(
                 "konto": konto,
                 "konto_pruefung": pruefe_konto(konto),
                 "positionen": positionen,
+                "trades": trades,
+                "trades_fehler": trades_fehler,
             }
         except Exception:  # noqa: BLE001 - Lesefehler bricht die Übersicht nicht ab
             LOGGER.warning("MT5-Kontodaten lesen fehlgeschlagen", exc_info=True)

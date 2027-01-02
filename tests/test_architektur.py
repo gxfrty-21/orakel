@@ -50,20 +50,87 @@ def _zielmodul(knoten: ast.ImportFrom) -> str:
     return ".".join(teile)
 
 
+def _text_wert(knoten: ast.AST) -> str | None:
+    """Löst String-Literale und einfache Verkettungen auf."""
+    if isinstance(knoten, ast.Constant) and isinstance(knoten.value, str):
+        return knoten.value
+    if isinstance(knoten, ast.BinOp) and isinstance(knoten.op, ast.Add):
+        links = _text_wert(knoten.left)
+        rechts = _text_wert(knoten.right)
+        if links is not None and rechts is not None:
+            return links + rechts
+    return None
+
+
+def _import_module_namen(baum: ast.AST) -> set[str]:
+    namen = {"import_module"}
+    for knoten in ast.walk(baum):
+        if (isinstance(knoten, ast.ImportFrom)
+                and knoten.module == "importlib"):
+            for alias in knoten.names:
+                if alias.name == "import_module":
+                    namen.add(alias.asname or alias.name)
+    return namen
+
+
+def _dynamischer_import(knoten: ast.Call,
+                        import_module_namen: set[str]) -> str | None:
+    if isinstance(knoten.func, ast.Name):
+        if knoten.func.id == "__import__":
+            art = "__import__"
+        elif knoten.func.id in import_module_namen:
+            art = "import_module"
+        else:
+            return None
+    elif (isinstance(knoten.func, ast.Attribute)
+          and knoten.func.attr == "import_module"):
+        art = "import_module"
+    else:
+        return None
+    if not knoten.args:
+        return None
+    ziel = _text_wert(knoten.args[0])
+    if ziel is None:
+        return None
+    if not ziel.startswith("."):
+        return ziel if ziel.startswith("orakel") else None
+    if art == "__import__":
+        return None
+    paket = None
+    for stichwort in knoten.keywords:
+        if stichwort.arg == "package":
+            paket = _text_wert(stichwort.value)
+    if not paket:
+        return None
+    ebenen = len(ziel) - len(ziel.lstrip("."))
+    teile = paket.split(".")
+    if ebenen > len(teile):
+        return None
+    basis = teile[:len(teile) - (ebenen - 1)]
+    rest = ziel[ebenen:]
+    if rest:
+        basis.extend(rest.split("."))
+    name = ".".join(basis)
+    return name if name.startswith("orakel") else None
+
+
 def _verstoesse(quelle: str, dateiname: str = "beispiel.py") -> list[str]:
     baum = ast.parse(quelle, filename=dateiname)
+    import_module_namen = _import_module_namen(baum)
     treffer: list[str] = []
     for knoten in ast.walk(baum):
+        namen: list[str] = []
         if isinstance(knoten, ast.ImportFrom):
             ziel = _zielmodul(knoten)
+            if ziel:
+                namen = [ziel]
         elif isinstance(knoten, ast.Import):
-            ziel = ""
-        else:
-            continue
-        namen = [ziel] if ziel else []
-        if isinstance(knoten, ast.Import):
             namen = [alias.name for alias in knoten.names
                      if alias.name.startswith("orakel")]
+        elif isinstance(knoten, ast.Call):
+            ziel = _dynamischer_import(knoten, import_module_namen)
+            if ziel:
+                namen = [ziel]
         for name in namen:
             for verboten in VERBOTEN:
                 if name == verboten or name.startswith(verboten + "."):
@@ -91,6 +158,30 @@ def test_pruefung_erkennt_echten_verstoss():
     treffer = _verstoesse(quelle)
 
     assert treffer == ["beispiel.py:1 orakel.web"], treffer
+
+
+def test_pruefung_erkennt_dynamische_importe():
+    quelle = (
+        '__import__("orakel.company")\n'
+        'importlib.import_module("orakel.web")\n'
+        'importlib.import_module(".web", package="orakel")\n'
+        'from importlib import import_module as lade\n'
+        'lade("orakel.seed")\n'
+        '__import__("ora" + "kel.spider")\n'
+        'import_module("orakel.kern.paper")\n'
+    )
+
+    treffer = _verstoesse(quelle)
+
+    # orakel.kern.paper ist ein erlaubtes Kernmodul und steht nicht in VERBOTEN;
+    # die letzte Zeile darf deshalb kein Treffer sein.
+    assert treffer == [
+        "beispiel.py:1 orakel.company",
+        "beispiel.py:2 orakel.web",
+        "beispiel.py:3 orakel.web",
+        "beispiel.py:5 orakel.seed",
+        "beispiel.py:6 orakel.spider",
+    ], treffer
 
 
 def _vertrag() -> list[str]:

@@ -1,0 +1,140 @@
+/* Prop Farm: echte Pixel-Art im Orakel-Look, gleiche Rahmen- und
+   Beschriftungssprache wie die Raumschiff-Ansicht (harte Kanten, Mono-Tags,
+   dunkle Rahmen mit inneren Lichtkanten, keine weichen Verläufe). */
+.farm-view{max-width:1280px}
+
+.farm-head{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}
+.farm-kicker{display:block;font-family:var(--mono);font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--accent);margin-bottom:3px}
+.farm-honest{display:flex;align-items:flex-start;gap:8px;padding:9px 14px;border:1px solid color-mix(in srgb,var(--amber) 55%,#3a2a55);border-radius:2px;background:linear-gradient(90deg,color-mix(in srgb,var(--amber) 10%,#0d0718),#0d0718);box-shadow:inset 0 0 0 1px #07030d;color:var(--fg);font-size:13px;line-height:1.45;text-wrap:pretty}
+.farm-honest b{flex:0 0 auto;font-family:var(--mono);font-weight:500;letter-spacing:.08em;color:var(--amber);line-height:inherit}
+.farm-honest span{min-width:0;overflow-wrap:anywhere}
+
+.farm-grid{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;align-items:start}
+.farm-scene{min-width:0;display:flex;flex-direction:column;gap:10px}
+
+/* Größere Status-Pillen im Pixel-Tag-Stil, oberhalb der Bühne */
+.farm-pills{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:stretch;gap:8px}
+.farm-pill{display:inline-flex;align-items:center;gap:9px;padding:9px 15px;border:2px solid #3b2a5e;border-radius:2px;background:linear-gradient(180deg,#170d28,#0b0615);color:#f2e6c8;font-family:var(--mono);font-size:14px;line-height:1.3;letter-spacing:.02em;white-space:nowrap;box-shadow:inset 0 0 0 1px #05020a,0 0 0 1px #07030d}
+.farm-pill-warn{border-color:#7a5a32}
+.farm-pill-good{border-color:#2f6a5f}
+.farm-pill .dot{flex:0 0 9px;width:9px;height:9px;border-radius:0;display:inline-block}
+.farm-dot-warn{background:var(--amber);box-shadow:0 0 7px rgba(255,184,77,.65)}
+.farm-dot-good{background:var(--good);box-shadow:0 0 7px rgba(94,242,192,.65)}
+
+/* Bühne: 320x180-Canvas, hart hochskaliert, Rahmen wie das Raumschiff */
+.farm-buehne{position:relative;overflow:hidden;border:3px solid #3b2a5e;border-radius:2px;background:#070312;aspect-ratio:16/9;
+  box-shadow:inset 0 0 0 2px #120a20,inset 0 0 0 4px #5a3a7e,0 0 0 2px #07030d,0 16px 34px rgba(0,0,0,.42)}
+.farm-buehne::after{content:"";position:absolute;inset:0;z-index:3;pointer-events:none;box-shadow:inset 0 0 44px rgba(4,2,10,.42)}
+.farmCanvas{display:block;width:100%;height:100%;image-rendering:crisp-edges;image-rendering:pixelated;background:#070312}
+.farm-hot-layer{position:absolute;inset:0;z-index:2}
+.farm-hot{position:absolute;left:var(--x);top:var(--y);width:var(--w);height:var(--h);padding:0;margin:0;border:0;background:transparent;color:inherit;font:inherit;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.farm-hot-rahmen{position:absolute;inset:0;border:2px solid transparent;pointer-events:none;transition:border-color 150ms ease-out,box-shadow 150ms ease-out}
+.farm-hot:hover .farm-hot-rahmen{border-color:rgba(94,242,192,.62);box-shadow:inset 0 0 0 1px #05020a,0 0 12px rgba(94,242,192,.22)}
+.farm-hot:focus-visible{outline:none}
+.farm-hot:focus-visible .farm-hot-rahmen{border-color:#fff;box-shadow:0 0 0 2px var(--accent),inset 0 0 0 1px #05020a}
+.farm-hot.is-selected .farm-hot-rahmen{border-color:var(--accent);box-shadow:inset 0 0 0 1px #05020a,0 0 16px rgba(255,63,164,.42)}
+.farm-hot.is-selected:hover .farm-hot-rahmen{border-color:var(--accent)}
+.farm-hot.is-selected:focus-visible .farm-hot-rahmen{border-color:#fff;box-shadow:0 0 0 2px var(--accent)}
+.farm-hot-tag{position:absolute;left:4px;top:4px;display:inline-flex;align-items:center;gap:5px;padding:2px 6px;font-family:var(--mono);font-size:11px;line-height:1.35;letter-spacing:.06em;color:#fff;background:rgba(6,4,12,.84);border:1px solid var(--accent);box-shadow:0 0 6px rgba(255,63,164,.3);white-space:nowrap;pointer-events:none}
+.farm-hot-tag::before{content:"";width:5px;height:5px;background:var(--good);box-shadow:0 0 5px rgba(94,242,192,.7)}
+.farm-hot[data-farm="nordfeld"] .farm-hot-tag::before,.farm-hot[data-farm="suedfeld"] .farm-hot-tag::before{background:var(--amber);box-shadow:0 0 5px rgba(255,184,77,.6)}
+.farm-hot:hover .farm-hot-tag{border-color:var(--good);color:#fff}
+.farm-hot.is-selected .farm-hot-tag{border-color:var(--accent);background:var(--accent);color:#140610;box-shadow:0 0 10px rgba(255,63,164,.45)}
+.farm-hot.is-selected .farm-hot-tag::before{background:#140610;box-shadow:none}
+
+.farm-orte{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.farmOrt{min-height:34px;padding:6px 13px;border:1px solid rgba(255,63,164,.44);border-radius:2px;background:linear-gradient(180deg,rgba(255,63,164,.14),rgba(10,5,18,.92));color:#f2e6c8;font-family:var(--mono);font-size:12.5px;line-height:1.2;letter-spacing:.06em;text-transform:uppercase;box-shadow:inset 0 0 0 1px #05020a;transition:border-color 120ms ease-out,color 120ms ease-out,background-color 120ms ease-out,box-shadow 120ms ease-out,scale 120ms ease-out}
+.farmOrt:hover{border-color:var(--accent);color:#fff;box-shadow:inset 0 0 0 1px #05020a,0 0 10px rgba(255,63,164,.22)}
+.farmOrt:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.farmOrt:active{scale:.96}
+.farmOrt.on{border-color:var(--accent);background:linear-gradient(180deg,rgba(255,63,164,.34),rgba(58,12,42,.94));color:#fff;box-shadow:inset 0 0 0 1px rgba(255,255,255,.16),0 0 12px rgba(255,63,164,.28)}
+.farm-hinweis{margin:0;font-size:12px;line-height:1.5;color:var(--dim);text-wrap:pretty}
+
+.farm-side{min-width:0;display:flex;flex-direction:column;gap:12px}
+.farm-side .panel,.farmHarvest{border-radius:2px}
+
+/* Harvest-Karte als Erntekiste */
+.farmHarvest{padding:0;overflow:hidden;border:1px solid #3b2a5e;background:linear-gradient(180deg,#140b22,#0a0613);box-shadow:inset 0 0 0 1px #05020a}
+.farmCrateKopf{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;border-bottom:1px solid #3b2a5e;background:linear-gradient(90deg,rgba(255,63,164,.15),rgba(10,5,18,.5) 72%)}
+.farmCrateKopf .farm-kicker{margin:0;color:#ff9bcf}
+.farmCrateTag{flex:0 0 auto;padding:2px 6px;border:1px solid rgba(255,184,77,.5);border-radius:1px;background:rgba(255,184,77,.08);color:var(--amber);font-family:var(--mono);font-size:12px;line-height:1.35;letter-spacing:.04em;white-space:nowrap}
+.farmCrate{position:relative;margin:12px 12px 8px;background:#1c0b2a;border-left:6px solid #4a1640;border-right:6px solid #4a1640;box-shadow:0 0 0 2px #12061a,inset 0 0 0 1px #5a2050}
+.farmCratePlanke{position:relative;height:11px;background:repeating-linear-gradient(90deg,#8f1a68 0 21px,#6a1254 21px 23px,#b02380 23px 24px);border-top:1px solid #ff7cc6;border-bottom:1px solid #240b2c}
+.farmCratePlanke.oben::before,.farmCratePlanke.oben::after,.farmCratePlanke.unten::before,.farmCratePlanke.unten::after{content:"";position:absolute;top:3px;width:3px;height:3px;background:#ffe08a;box-shadow:0 0 0 1px #4a1640}
+.farmCratePlanke.oben::before,.farmCratePlanke.unten::before{left:7px}
+.farmCratePlanke.oben::after,.farmCratePlanke.unten::after{right:7px}
+.farmCratePlanke.unten{background:repeating-linear-gradient(90deg,#6a1254 0 21px,#4a1640 21px 23px,#8f1a68 23px 24px);border-top:1px solid #2c0c25;border-bottom:1px solid #12061a}
+.farmCrateInnen{display:flex;align-items:center;gap:12px;min-height:92px;padding:12px 14px;background-color:#0d0717;background-image:repeating-linear-gradient(90deg,rgba(255,63,164,.06) 0 1px,transparent 1px 12px),repeating-linear-gradient(0deg,rgba(255,63,164,.06) 0 1px,transparent 1px 12px);border-top:2px solid #07030d;border-bottom:2px solid #07030d}
+.farmCrateDash{flex:0 0 auto;font-family:var(--mono);font-size:46px;line-height:.9;color:#f2e6c8;text-shadow:4px 4px 0 #6a1254;padding:0 2px}
+.farmCrateTxt{min-width:0}
+.farmCrateTxt b{display:block;font-family:var(--sans);font-size:16px;font-weight:500;color:#fff}
+.farmCrateTxt small{display:block;margin-top:2px;font-size:12px;line-height:1.4;color:var(--muted)}
+.farmHarvestZeilen{display:grid;gap:0;margin:0;padding:2px 12px 8px;border-top:1px solid #2a1a42}
+.farmHarvestZeilen>div{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:6px 0;border-bottom:1px solid rgba(255,255,255,.06)}
+.farmHarvestZeilen dt{font-size:12px;color:var(--muted);min-width:0;overflow-wrap:anywhere}
+.farmHarvestZeilen dd{margin:0;font-family:var(--mono);font-size:13px;color:#f2e6c8;font-variant-numeric:tabular-nums;white-space:nowrap}
+.farmCrateHinweis{margin:0;padding:0 12px 12px;font-size:12px;line-height:1.5;color:var(--dim);text-wrap:pretty;overflow-wrap:anywhere}
+
+/* Detailkarte */
+.farm-detail{min-width:0}
+.farmDetailBody{padding:14px 16px;display:flex;flex-direction:column;gap:10px}
+.farm-detail .ph{gap:8px}
+.farm-detail .farm-kicker{margin-bottom:0}
+.farmDetailBody h2{font-size:17px}
+.farmDetailOrt{margin:0;font-size:13px;color:var(--muted)}
+.farmDetailStatus{align-self:flex-start}
+.farmPhasen{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+.farmPhase{display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 2px;border:1px solid #3b2a5e;border-radius:1px;background:#100818;color:var(--muted);font-family:var(--mono);font-size:12px;line-height:1.3;text-align:center}
+.farmPhase b{font-weight:500;color:#f2e6c8}
+.farmPhasePunkt{width:7px;height:7px;border:1px solid #6a5488;background:#241633}
+.farmPhasePunkt.p0{background:#4a3a32}
+.farmPhasePunkt.p1{background:#255348}
+.farmPhasePunkt.p2{background:#5c4a2b}
+.farmPhasePunkt.p3{background:#5c2748}
+.farmDetailListe{display:grid;gap:0;margin:2px 0 0}
+.farmDetailListe>div{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}
+.farmDetailListe>div:first-child{border-top:1px solid var(--line)}
+.farmDetailListe dt{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--dim)}
+.farmDetailListe dd{margin:0;font-family:var(--mono);font-size:13px;color:#f2e6c8;font-variant-numeric:tabular-nums}
+.farmDetailHinweis{margin:0;font-size:12px;line-height:1.5;color:var(--dim);text-wrap:pretty;overflow-wrap:anywhere}
+.farmDetailLeer p:not(.farmDetailHinweis){margin:0;color:var(--muted);font-size:13px;line-height:1.5;text-wrap:pretty}
+.farmClose{flex:0 0 auto}
+
+/* Konten */
+.farmFaktenGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;padding:14px 16px}
+.farmFaktenGrid .kpi{background:linear-gradient(180deg,#140d22,#0b0713);border:1px solid #3b2a5e;border-radius:2px;box-shadow:inset 0 0 0 1px #05020a;min-width:0}
+.farmFaktenGrid .kpi .n{overflow-wrap:anywhere;text-wrap:pretty}
+.farmFaktenGrid .kpi .v{overflow-wrap:anywhere;font-size:20px;color:#f2e6c8}
+
+@media (max-width:1100px){
+  .farm-grid{grid-template-columns:minmax(0,1fr)}
+  .farm-side{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+  .farmFaktenGrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:760px){
+  .farm-pills{justify-content:flex-start}
+  .farm-pill{font-size:13px;padding:8px 11px;gap:7px;white-space:normal}
+  .farm-hot-tag{display:none}
+  .farmDetailBody{padding:12px 14px}
+  .farmClose{min-height:44px}
+  .farm-side{grid-template-columns:minmax(0,1fr)}
+  .farmCrateTag{font-size:12px}
+}
+@media (max-width:620px){
+  .farmOrt{min-height:44px;padding:8px 14px}
+  .farmFaktenGrid{padding:12px}
+  .farmFaktenGrid .kpi .v{font-size:16px}
+  .farm-honest{padding:8px 12px}
+  .farmCrate{margin:10px 10px 8px}
+  .farmCrateDash{font-size:40px}
+  .farmCrateInnen{min-height:84px;padding:10px 12px;gap:10px}
+}
+@media (max-width:340px){
+  .farmFaktenGrid{grid-template-columns:minmax(0,1fr)}
+  .farm-pill{width:100%;box-sizing:border-box}
+  .farmPhasen{gap:3px}
+}
+@media (prefers-reduced-motion:reduce){
+  .farm-hot-rahmen,.farmOrt{transition:none}
+  .farmOrt:active{scale:1}
+}

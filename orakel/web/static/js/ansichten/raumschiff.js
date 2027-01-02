@@ -1,8 +1,8 @@
 /* Raumschiff: 2.5D-Querschnitt, Räume, Agentenpanel und Pixelbühne. */
-import { ladeSitzung } from './sitzung.js';
-import { R } from '../kern/daten.js';
-import { $, DEP, auswahl, dauerText, esc, kurzZeit, num, toast } from '../kern/helfer.js';
-import { getLernDaten, ladeLernen, lernZahl } from './lernen.js?v=6';
+import { ladeSitzung } from './sitzung.js?v=197';
+import { R } from '../kern/daten.js?v=197';
+import { $, DEP, auswahl, dauerText, esc, kurzZeit, num, toast } from '../kern/helfer.js?v=197';
+import { getLernDaten, ladeLernen, lernZahl } from './lernen.js?v=197';
 
 let companyDaten = null, companyFehler = null, companyTimer = null, companyLaden = false;
 const SHIP_GROSS_MQ = window.matchMedia('(min-width: 1100px)');
@@ -322,7 +322,7 @@ function renderCompany(){
   if(liste) liste.innerHTML = aufgaben.length ? aufgaben.map(task=>{
     const pill = task.state === 'blocked' ? 'r' : task.state === 'running' ? 'b' : 'w';
     const frist = task.due_at ? ` · fällig ${kurzZeit(task.due_at)}` : '';
-    return `<div class="li"><span><b>${esc(task.title)}</b><small>${esc(task.rufname||task.assigned_to)} · ${esc(task.dept_name||task.dept)} · ${esc(task.state_text)}${frist}</small></span><span class="pill ${pill}">${esc(task.state_text)}</span></div>`;
+    return `<div class="li"><span><b>${esc(task.title)}</b><small>${esc(task.rufname||task.assigned_to)} · ${esc(deptName(task.dept_name||task.dept, task.dept))} · ${esc(task.state_text)}${frist}</small></span><span class="pill ${pill}">${esc(task.state_text)}</span></div>`;
   }).join('') : '<div class="empty">Keine offenen Aufgaben.</div>';
 }
 
@@ -411,9 +411,20 @@ function renderShip(){
 
 const SHIP_FARBEN = ['#38e8ff','#ff3fa4','#ffb84d','#9b6cff','#55e6a5','#ff7a59','#5aa9ff','#ff5edb','#c6ff5e','#ff9f43','#74ffd0'];
 
-const SHIP_DEPT_NAMEN = { A:'Hauptzentrale', B:'Spider Intelligence', C:'Labor', D:'Trading Floor',
+const SHIP_DEPT_NAMEN = { A:'Hauptzentrale', B:'Spider Intelligence', C:'Labor', D:'Handel',
   E:'Forschungsabteilung', F:'Risikomanagement', G:'Wissenszentrum', H:'Entwicklungsabteilung',
   I:'Globale Intelligence', J:'Sicherheit', S:'Executive-Sekretariat' };
+
+/* Die Company-API liefert Abteilungsnamen auf Englisch; die Anzeige ist deutsch. */
+const SHIP_DEPT_EN_DE = { 'Headquarters':'Hauptzentrale', 'Laboratory':'Labor', 'Trading Floor':'Handel',
+  'Research Department':'Forschungsabteilung', 'Risk Management':'Risikomanagement',
+  'Knowledge Center':'Wissenszentrum', 'Development Department':'Entwicklungsabteilung',
+  'Global Intelligence':'Globale Intelligence', 'Security':'Sicherheit',
+  'Executive Secretariat':'Executive-Sekretariat' };
+function deptName(wert, code){
+  if(code && SHIP_DEPT_NAMEN[code]) return SHIP_DEPT_NAMEN[code];
+  return SHIP_DEPT_EN_DE[wert] || wert || '';
+}
 
 function shipDeptList(){
   const o = (companyDaten && companyDaten.overview) || {};
@@ -423,7 +434,7 @@ function shipDeptList(){
   agenten.forEach(a => {
     if(!seen.has(a.dept)){
       seen.add(a.dept);
-      depts.push({ code:a.dept, name:a.dept_name || a.dept, agenten:0 });
+      depts.push({ code:a.dept, name:deptName(a.dept_name || a.dept, a.dept), agenten:0 });
     }
   });
   return depts.sort((a,b) => (a.code === 'S' ? 999 : a.code.charCodeAt(0)) - (b.code === 'S' ? 999 : b.code.charCodeAt(0)))
@@ -984,7 +995,7 @@ function renderShipWorld(){
     const st = shipStatusKey(a);
     const offenA = Number(a.offene_aufgaben) || 0;
     const on = shipAuswahl.typ === 'agent' && shipAuswahl.id === a.agent_id;
-    const titel = `${a.rufname} · ${a.role} · ${a.dept_name} · ${a.status_text || a.status}${offenA ? ` · ${offenA} offen` : ''}`;
+    const titel = `${a.rufname} · ${a.role} · ${deptName(a.dept_name, a.dept)} · ${a.status_text || a.status}${offenA ? ` · ${offenA} offen` : ''}`;
     const seed = pxHash(a.agent_id || a.rufname);
     const cv = leinwand({ art:'agent', typ:SHIP_ROOM_TYPEN[a.dept] || 'command', farbe:shipDeptFarbe(a.dept), st, look:pxLook(a), seed, spiegel:(seed >> 3) % 3 === 0, on, agent:a.agent_id });
     return `<button type="button" class="px-room status-${st}${on ? ' on' : ''}" style="flex-grow:${gewicht}" data-agent="${esc(a.agent_id)}"
@@ -1087,8 +1098,8 @@ function shipEmpfaengerOptionen(a, gewaehlt){
     .filter(x => x.agent_id !== a.agent_id && x.active !== false);
   const direkt = agenten.map(x => {
     const sel = x.agent_id === gewaehlt ? ' selected' : '';
-    const deptName = SHIP_DEPT_NAMEN[x.dept] || x.dept_name || x.dept;
-    return `<option value="${esc(x.agent_id)}"${sel}>${esc(x.rufname)} · ${esc(x.dept)} ${esc(deptName)}</option>`;
+    const abtName = deptName(x.dept_name, x.dept) || x.dept || '';
+    return `<option value="${esc(x.agent_id)}"${sel}>${esc(x.rufname)} · ${esc(x.dept)} ${esc(abtName)}</option>`;
   }).join('');
   let html = direkt ? `<optgroup label="Direkt">${direkt}</optgroup>` : '';
   if(a.rank === 'leitung' || a.rank === 'sekretariat'){
@@ -1376,7 +1387,7 @@ function renderShipDetail(force = false){
       side.innerHTML = `<span class="sd-kicker">AGENTENRAUM · ${esc(a.dept)}</span>
         <div class="sd-head"><span class="sd-avatar" style="--dept:${farbe}">${esc((a.rufname || '?').slice(0,1).toUpperCase())}</span>
           <span class="sd-head-txt"><small>${esc(a.agent_id)} · ${esc(a.station || '–')}</small><b>${esc(a.rufname)}</b></span></div>
-        <p>${esc(a.role)} · ${esc(a.dept_name)}</p>
+        <p>${esc(a.role)} · ${esc(deptName(a.dept_name, a.dept))}</p>
         <div class="sd-status ${st}"><span class="p"></span>${esc(a.status_text || a.status)}${a.active ? ' · an Bord' : ' · inaktiv'}</div>
         <div class="sd-kpis"><div class="sd-kpi"><small>OFFEN</small><b>${Number(a.offene_aufgaben)||0}</b></div>
           <div class="sd-kpi"><small>LÄUFT</small><b>${Number(a.davon_laufend)||0}</b></div><div class="sd-kpi"><small>BLOCKIERT</small><b>${Number(a.davon_blockiert)||0}</b></div></div>
@@ -1432,8 +1443,12 @@ function fitShip(start = false){
   /* Desktop startet bewusst als grosser, lesbarer Ausschnitt statt als
      winziger Gesamtüberblick. Der Fit-Knopf setzt weiterhin den echten Fit. */
   const startAnsicht = vp.clientWidth >= 900 && (start || shipStartNoch);
-  const startZoom = !startAnsicht ? faktor
-    : Math.max(faktor, Math.min(0.78, Math.max(0.64, faktor * 1.5)));
+  /* Auf schmalen Bildschirmen füllt ein etwas grösserer Ausschnitt die Bühne,
+     statt das ganze Schiff winzig in die Mitte zu setzen. */
+  const schmal = vp.clientWidth < 760;
+  const startZoom = startAnsicht ? Math.max(faktor, Math.min(0.78, Math.max(0.64, faktor * 1.5)))
+    : schmal ? Math.max(faktor, Math.min(0.62, (vp.clientWidth / w.offsetWidth) * 2.2))
+    : faktor;
   shipZoom = Math.max(mindestZoom, Math.min(2.5, startZoom));
   shipX = (vp.clientWidth - w.offsetWidth * shipZoom) / 2;
   shipY = startAnsicht ? 76 : (vp.clientHeight - w.offsetHeight * shipZoom) / 2;

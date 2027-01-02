@@ -1,125 +1,111 @@
-# MT5-Orderpfad: Planung, Prüfung und bewusste Sperre
+# MT5-Orderpfad: Planung, Demo-Freigabe und Echtgeld-Sperre
 
-**Stand:** 20. Dezember 2026
-**Status:** Orderplanung implementiert und getestet; **keine echte Orderausführung**.
-Das ist keine offene Baustelle, sondern die Paper-Grenze aus
-[AGENTS.md](../AGENTS.md).
+**Stand:** 1. Januar 2027
+**Status:** Orderplanung implementiert; **Echtgeld-Orders bleiben gesperrt**.
+Der Demo-Order-Weg ist ausschliesslich für das verifizierte MT5-Demo-Konto
+5060216872 auf `MetaQuotes-Demo` freigegeben (Owner-Entscheid Gianluca).
 
 ## Warum es diesen Baustein gibt
 
-Bis zu diesem Stand importierte ORAKEL MT5-Daten, konnte aber keinen
-Broker-Auftrag auch nur vorbereiten. Damit fehlte die prüfbare Verbindung
-zwischen Risikokern und Plattform: Volumenschritt, Mindestvolumen,
-Stop-Level, Füllungsart und Stop-/Take-Profit-Abstand wurden nirgends gegen
-echte Symbol-Metadaten validiert.
+ORAkel importiert MT5-Daten und kann Broker-Aufträge prüfbar vorbereiten:
+Volumenschritt, Mindestvolumen, Stop-Level, Füllungsart und
+Stop-/Take-Profit-Abstand werden gegen echte Symbol-Metadaten validiert.
+Die Orderplanung in `orakel/kern/mt5_orders.py` baut den vollständigen
+`order_send`-Request, ruft `order_send` aber selbst nicht auf.
 
-`orakel/kern/mt5_orders.py` schliesst genau diese Lücke. Der Baustein baut
-einen vollständigen `order_send`-Request, sendet ihn aber nie. Der einzige
-Gateway (`PaperOrderGateway`) lehnt jeden Sendeversuch mit `PaperOnlyError`
-ab. Ein späterer Demobetrieb braucht daher eine ausdrückliche Policy-Änderung
-und einen separaten, dann einzeln geprüften Adapter.
+## Freigabe nur für das Demo-Konto
 
-## Was implementiert ist
-
-| Baustein | Aufgabe |
-|---|---|
-| `SymbolSpec` | Broker-Metadaten: Digits, Point, Min-/Max-Volumen, Volumenschritt, Stop-Level, `filling_mode`, `trade_exemode`; Füllungsart wird daraus abgeleitet |
-| `normalisiere_volumen` | Rundet **nach unten** auf den Volumenschritt; unter Minimum → `0` |
-| `plane_kauf` | Prüft Kurs, Stop, Stop-Level, Take-Profit und Risikobudget; baut den MT5-Request |
-| `gleiche_positionen` | Abgleich lokaler und Broker-Mengen: fehlend, zusätzlich, abweichend |
-| `PaperOrderGateway` | Nimmt einen Plan entgegen und verweigert das Senden |
-
-Der Request enthält die MT5-Felder `action`, `symbol`, `volume`, `type`,
-`price`, `sl`, `tp`, `deviation`, `magic`, `comment`, `type_time` und
-`type_filling`. Die Zahlenwerte der MT5-Konstanten sind dokumentiert, damit
-das Modul ohne installiertes `MetaTrader5` importierbar und in CI testbar
-bleibt.
-
-## Füllungsart aus Broker-Metadaten
-
-`SymbolSpec` verlangt die Rohwerte `filling_mode` (Bitmaske) und
-`trade_exemode` und leitet daraus `filling` ab. Es gibt keinen stillen
-Standardwert `ioc` mehr. Die Ableitung (`leite_fuellung`) wählt:
-
-1. `fok`, wenn das FOK-Bit (1) in `filling_mode` gesetzt ist,
-2. sonst `ioc`, wenn das IOC-Bit (2) gesetzt ist,
-3. sonst `return`, sofern der Ausführungsmodus nicht Market Execution (2) ist.
-
-Für Market Execution ohne FOK-/IOC-Bit wird der Auftrag mit `OrderFehler`
-abgelehnt, statt eine Füllungsart zu raten. BOC (Bit 4) gilt nur für
-Limit-/Stop-Limit-Orders und wird für Marktaufträge nicht gewählt. Unbekannte
-Bits oder Ausführungsmodi werden abgelehnt. Für die am 20. Dezember 2026
-lesend erfassten A-Symbole (`filling_mode=1`, `trade_exemode=3`) ergibt sich
-`fok`; der Request enthält dann `ORDER_FILLING_FOK`. Die Paper-Sperre und
-`order_freigabe=false` bleiben unverändert.
-
-## Risikokette
-
-```text
-Signal -> Risikomanager.pruefe (Stop, Risikobudget, Exposure, Korrelation)
-       -> positionsgroesse (eine Formel für Backtest und Paper)
-       -> normalisiere_volumen (Broker-Schritt, nach unten)
-       -> plane_kauf (Stop-Level, Request)
-       -> PaperOrderGateway.senden -> PaperOnlyError
-```
-
-Kein Schritt kann übersprungen werden: `plane_kauf` verlangt einen Stop unter
-dem Ask, einen positiven Kurs und ein Volumen, dessen Risiko das Budget nicht
-überschreitet. Der Risikomanager lehnt einen Kauf ohne Stop-Loss ab.
-
-## Broker-Symbole und Datenzuordnung
-
-Broker-Suffixe (`EURUSDm`, `EURUSD.a`, `US500.cash`) werden **nicht geraten**.
-Die Zuordnung erfolgt ausschliesslich über `[daten.symbol_map]`:
+Die harte Policy-Sperre `[paper] order_freigabe = false` in `config.toml`
+bleibt unverändert; sie ist unter anderem in versiegelten Prüfsummen
+gebunden. Die ausdrückliche Demo-Freigabe steht in `demo.toml` neben der
+Konfiguration:
 
 ```toml
-[daten.symbol_map]
-EURUSDm = "EURUSD"
-"US500.cash" = "US500"
+[demo]
+order_freigabe = true
+konto_id = 5060216872
+server = "MetaQuotes-Demo"
+kontotyp = "demo"
 ```
 
-Der Import (CLI und HTTPS-Transport) wendet die Tabelle vor der Symbolprüfung
-an. Ohne Eintrag bleibt der Name unverändert. Eine automatische Suffix-
-Erkennung wäre gefährlich, weil sie verschiedene Instrumente vermischen kann.
+Fehlt `demo.toml`, ist `order_freigabe` nicht `true` oder passen Konto-ID,
+Server oder Kontotyp nicht, bleibt der Demo-Weg gesperrt (fail closed).
+Jede Abweichung setzt die Freigabe auf `false` und nennt den Grund.
 
-## Abnahme auf dieser Maschine
+## Schutzschranken vor jedem Senden
 
-Am 27.11.2026 wurde Folgendes tatsächlich ausgeführt:
+Die Freigabekette in `orakel/demo_order.py` und der Sende-Adapter
+`sende_demo_request` prüfen in dieser Reihenfolge:
+
+1. Demo-Freigabe aus `demo.toml` (an Konto 5060216872 und `MetaQuotes-Demo`
+   gebunden).
+2. Echtgeld-Sperre ist aktiv (`echtgeld_gesperrt = true`).
+3. Kontoart: `kontotyp = demo`, `demo = true`, `trade_mode = 0`
+   (`konto_ist_demo` in `orakel/mt5_konto.py`).
+4. Konto-ID und Server entsprechen dem erwarteten Demo-Konto
+   (`pruefe_konto`).
+5. Request-Form: nur Marktausführung (`TRADE_ACTION_DEAL`), nur Kauf oder
+   Verkauf, positives Volumen und Preis, Kauf nur mit Stop unter dem Preis.
+6. **Unmittelbar vor jedem `order_send`** liest der Adapter `account_info()`
+   erneut und wiederholt die Kontoart- und Kontoprüfung. Bei Echtgeld-,
+   Wettbewerbs-, unbekanntem oder abweichendem Konto wird nichts gesendet und
+   `DemoOrderGesperrtError` ausgelöst.
+
+Es gibt keinen Echtgeld-Gateway; `PaperOrderGateway` lehnt jeden Sendeversuch
+weiter mit `PaperOnlyError` ab. Risikogrenzen, Hebel und bestehende
+Handelsregeln sind unverändert.
+
+## Demo-Takt nach den bestehenden Regeln
+
+`orakel/demo_handel.py` führt den Demo-Takt aus (`orakel demo-handel`, im
+Dauerbetrieb der Job `demo`). Er nutzt dieselben Regeln wie der Paper-Takt:
+
+- aktive Auswahl (`auswahl`) und Validierung;
+- M15-Kerzen vom laufenden MT5-Terminal, Server-Wandzeit in UTC umgerechnet,
+  nur die letzte **abgeschlossene** Kerze ist Signalgrundlage;
+- Signal der Strategie auf der letzten abgeschlossenen Kerze, nur Long;
+- ATR-Stop (`atr_stop_multiple * ATR 14`), `positionsgroesse` und
+  `Risikomanager.pruefe` mit denselben Grenzen;
+- Datenqualität wie im Paper-Takt (`pruefe_daten`: OHLC, Duplikate, Raster,
+  Mindestkerzen; Warnungen wie Lücken oder Sprünge sperren nicht zusätzlich);
+- eine Position je Symbol; manuelle Positionen auf demselben Symbol blockieren
+  neue Einstiege und werden nicht automatisch geschlossen;
+- Strategiebindung je Position in SQLite (`demo_positionen`), damit ein
+  Auswahlwechsel die Ausstiegsstrategie offener Positionen nicht verändert;
+- Ausstieg per neutralem Signal (Verkauf der Bot-Position mit Magic 100001),
+  Broker-Stop bleibt gesetzt; ein ungültiges (NaN) Signal verkauft nicht;
+- Aktualitätsgrenze `kurs_max_alter_stunden` (M15: 4 h).
+
+Nach einem Demo-Verkauf aktualisiert der Dauerbetrieb die Selbstlernschleife
+aus den geschlossenen MT5-Demo-Trades; `orakel demo-handel` berechnet die
+Loop-Gewichte nach jedem Takt neu. Ohne geschlossene echte Trades werden keine
+Gewichte gespeichert.
+
+## Dauerbetriebstakt ab Montag
+
+Der Dauerbetrieb der Vorschau folgt dem Zeitplan in `takt.toml` neben
+`config.toml`: `[takt]` mit `aktiv_ab` und `zeitzone`. Für diese Kopie ist
+`aktiv_ab = "2027-01-04T08:00:00+01:00"` gesetzt (Montag, 4. Januar 2027,
+08:00 Uhr Schweizer Zeit, vor Börsenöffnung um 15:30 Uhr). Vorher führt
+`serve` keinen Takt und keinen Job aus; `/api/betrieb`, die Betriebsansicht und
+das Cockpit melden „geplant“. Ab diesem Zeitpunkt läuft der Job `demo` im
+60-Sekunden-Takt mit. Ein ungültiger Zeitplan sperrt den Takt (fail closed).
+Einmalige Befehle wie `orakel demo-handel` sind davon nicht betroffen.
+
+## Abnahme
 
 | Schritt | Ergebnis |
 |---|---|
-| `MetaTrader5` im venv installieren | erfolgreich, Version 5.0.6231 |
-| Terminal starten | `terminal64.exe` lief |
-| `mt5.initialize(path=...)` | **fehlgeschlagen**: `(-6, 'Terminal: Authorization failed')` |
-| Kerzenabruf EURUSD M15 | nicht möglich, weil die Initialisierung scheitert |
-| Orderplanung | mit Tests und konstruierten Symbol-Metadaten geprüft |
-| echte Order | **nicht gesendet** (Paper-Sperre und fehlende Anmeldung) |
-
-Die Ursache ist eine fehlende bzw. abgelehnte Terminal-Anmeldung. Zugangsdaten
-gehören nicht ins Repository und wurden nicht erfragt oder protokolliert.
-Damit ist die reale Daten- und Orderabnahme **nicht** erbracht.
-
-## Nächste Schritte für eine echte Demo-Abnahme
-
-1. MT5-Terminal mit einem Demo-Konto anmelden und das gewünschte Symbol im
-   Market Watch sichtbar machen.
-2. `scripts/mt5_abruf.py` für einen Monat ausführen und die CSV importieren.
-3. Symbol-Metadaten (`symbol_info`) einmalig auslesen und mit `SymbolSpec`
-   vergleichen: Digits, Point, Volumen-Schritt, Stop-Level, `filling_mode` und
-   `trade_exemode`.
-4. Einen Kaufplan mit `plane_kauf` erzeugen und **ohne** Senden gegen die
-   Terminal-Metadaten prüfen.
-5. Erst nach ausdrücklicher Policy-Änderung einen separaten Adapter für
-   `order_send` ergänzen; dabei Rejects, Teilfüllungen, Wiederholungen und den
-   Positionsabgleich mit `gleiche_positionen` testen.
-6. Keine echten Orders ohne Demo-Konto, ausdrückliche Freigabe und
-   dokumentierte Ergebnisse.
+| Orderplanung, Füllungsart, Volumennormalisierung | mit Tests und Fake-MT5 geprüft |
+| Demo-Freigabe nur für 5060216872 / MetaQuotes-Demo | Tests decken Demo, Echtgeld, Contest, unbekannt, abweichendes Konto und Kontowechsel vor dem Senden ab |
+| Erster Live-Demo-Takt am 1. Januar 2027 | 0 Trades: kein Kaufsignal auf US500 und US500-Handel im Terminal ausgesetzt (Feiertag, `trade_mode = 0`, `order_check` 10017) |
+| Dauerbetriebstakt | geplant ab Montag, 4. Januar 2027, 08:00 Uhr Schweizer Zeit; vorher kein Lauf |
+| Echtgeld-Order | **nicht gesendet** (gesperrt, kein Pfad) |
 
 ## Was dieser Baustein nicht leistet
 
-- Keine echte Orderausführung, keine Retries gegen den Broker, keine
+- Keine Echtgeld-Orderausführung, keine Retries gegen den Broker, keine
   Teilfüllungsbehandlung.
 - Keine automatische Symbol-Suffix-Erkennung.
 - Keine Aussage über Strategiequalität oder Profitabilität.
-- Keine Abnahme der realen MT5-Verbindung; die ist auf dieser Maschine an der
-  Terminal-Autorisierung gescheitert.
+- Keine Short-Strategien und keine Änderung der bestehenden Risikoregeln.

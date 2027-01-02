@@ -1,0 +1,6 @@
+# Dauerbetriebstakt der Vorschau: erst ab Montag, 4. Januar 2027, 08:00 Uhr
+# Schweizer Zeit (vor Börsenöffnung um 15:30 Uhr). Vorher läuft kein Takt
+# und der Job "demo" handelt nicht.
+[takt]
+aktiv_ab = "2027-01-04T08:00:00+01:00"
+zeitzone = "Europe/Zurich"

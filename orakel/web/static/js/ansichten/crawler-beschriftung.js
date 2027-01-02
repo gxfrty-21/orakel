@@ -15,9 +15,14 @@ function ueberlappt(a, b){
   return a.x < b.x + b.b && b.x < a.x + a.b && a.y < b.y + b.h && b.y < a.y + a.h;
 }
 
+/** Bereinigt einen Namen für die Beschriftung, ohne ihn abzuschneiden. */
+export function beschriftungName(text){
+  return String(text ?? '').replace(/\s+[–-]\s+Wikipedia$/u, '').replace(/\s+/g, ' ').trim();
+}
+
 /** Kürzt einen Namen auf höchstens ``max`` Zeichen mit Auslassungszeichen. */
 export function kuerzen(text, max = 28){
-  const sauber = String(text ?? '').replace(/\s+[–-]\s+Wikipedia$/u, '').trim();
+  const sauber = beschriftungName(text);
   return sauber.length > max ? sauber.slice(0, max - 1).trimEnd() + '…' : sauber;
 }
 

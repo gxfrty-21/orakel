@@ -10,6 +10,7 @@ export function registriereFehler(fn){ beiFehler = fn; }
 export async function lade(){
   try{
     const r = await fetch('/api/report',{cache:'no-store'});
+    if(!r.ok) throw new Error('HTTP '+r.status);
     const neu = await r.json();
     // Daten und Kopfzeile immer aktualisieren. Nur den Ansichts-Render
     // pausieren, wenn der Fokus im sichtbaren Lab-Detail liegt; das entscheidet

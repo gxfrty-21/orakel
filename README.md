@@ -5,10 +5,13 @@
 Paper-Trading-System mit Richter, Research, Paper-Takt und Web-Dashboard.
 Grundlage ist dein Meister-Prompt (Abschnitte 1–12) und dein Orakel-Design.
 
-**Dieses Projekt handelt ausschliesslich Paper.** Der Paper-Takt rechnet direkt
-in SQLite; es gibt keinen Broker-Aufruf und keinen Codepfad zu einer echten
-Broker-Order. `[paper] order_freigabe` bleibt als harte Policy-Sperre auf
-`false`.
+**Paper-Trading ist die Grundlage; Echtgeld bleibt gesperrt.** Der Paper-Takt
+rechnet direkt in SQLite. Die ausdrückliche Demo-Freigabe in `demo.toml` öffnet
+Orders ausschliesslich für das verifizierte MT5-Demo-Konto 5060216872 auf
+`MetaQuotes-Demo` (Kontotyp demo); Kontotyp, Konto-ID und Server werden vor
+jedem `order_send` erneut geprüft. Echtgeld-, Wettbewerbs- und unbekannte Konten
+bleiben gesperrt. `[paper] order_freigabe` bleibt als harte Policy-Sperre auf
+`false`. Details: [docs/MT5-ORDERPFAD.md](docs/MT5-ORDERPFAD.md).
 
 **Raumschiff-Doku:** [docs/raumschiff/README.md](docs/raumschiff/README.md)
 — Planung und aktueller 2D-Agenten-Querschnitt (103 Räume, elf Abteilungen, Zoom/Pan, Detailspalte).
@@ -99,7 +102,8 @@ Ende.
 
 Die Company-Schicht ist additiv und standardmäßig **nicht** in den laufenden
 Paper-Takt eingebunden (`[unternehmen] aktiv = false`). Sie enthält noch keine
-3D-Welt, keine LLM-Anbindung und keine echten Orders.
+3D-Welt, keine LLM-Anbindung und keine Echtgeld-Orders; Demo-Orders laufen nur
+über den freigegebenen Demo-Weg.
 
 ### Company-API
 
@@ -208,6 +212,13 @@ sechs Stunden), Intelligence, Missionen und optional die Company-Schicht. Im
 laufenden Takt werden zusätzlich offene Quittungen nach Frist erinnert
 (`[unternehmen] erinnerungen_intervall_minuten`).
 
+Zusätzlich gilt für `serve` und `daemon` der optionale Zeitplan in
+`takt.toml` neben `config.toml`: Steht dort `aktiv_ab`, startet der Takt erst
+ab diesem Zeitpunkt; vorher läuft kein Job, und die Betriebsansicht zeigt
+«GEPLANT». Ein ungültiger Zeitplan oder eine während des geplanten Laufs
+entfernte `takt.toml` sperrt den Takt (fail closed). Einmalige Befehle wie
+`paper` oder `demo-handel` sind davon nicht betroffen.
+
 Takt und Lauf-Warteschlange teilen sich denselben Thread (`Takt` in
 `orakel/scheduler.py`): Je Runde läuft erst der Betriebstakt, dann genau ein
 Auftrag aus der Warteschlange. Ohne `--takt` läuft derselbe Loop im
@@ -312,11 +323,12 @@ der erzeugte Rohbericht liegt nach dem Lauf unter
 | Risiko | 1 % je Trade bis Stop, 10 % Not-Stop, max. 15 Positionen, Engagement, Bargeld, Korrelation |
 | Paper-Takt | direkte SQLite-Simulation aus Kerzen; kein Broker-Aufruf, keine echten Orders |
 | Agenten | 80 bestehende Agenten in 8 Abteilungen, jeder mit echter Aufgabe und Ergebnis in der DB |
-| Company-Schicht | Phase 1: 103 Profile, SQLite-Queue mit Lease/Retry, Policy-Engine, Audit-Kette; Company-API für Übersicht, Agenten, Aufgaben, Details, Nachrichten, Räume und Konferenz; Agentenkommunikation mit Threads/Ack und persönliche Gedächtnisse; 2D-Agenten-Querschnitt mit 103 Räumen; Selbstlernschleife in Research (Backtest-P&L, Gewichte, Heatmap, Brain, Lernstufen), Trade-Marker in Strategien, HUD und Comms im Schiff; 3D noch nicht |
+| Company-Schicht | Phase 1: 103 Profile, SQLite-Queue mit Lease/Retry, Policy-Engine, Audit-Kette; Company-API für Übersicht, Agenten, Aufgaben, Details, Nachrichten, Räume und Konferenz; Agentenkommunikation mit Threads/Ack und persönliche Gedächtnisse; 2D-Agenten-Querschnitt mit 103 Räumen; Selbstlernschleife in Research (Loop-Karte, Backtest-P&L, Gewichte, Heatmap, Brain, Lernstufen), Trade-Marker in Strategien, HUD und Comms im Schiff; 3D noch nicht |
 | Konferenz | 00:00 Europe/Zurich, Nachholen verpasster Termine, Protokoll im Vault |
 | Wissenszentrum | Obsidian-Vault mit Frontmatter, Tags, `[[Links]]` |
 | Dashboard | Orakel-Design, 12 Ansichten, Live-Polling, 2D-Agenten-Querschnitt, «Lauf starten» |
 | Cockpit | Bot-Zustand, Kontostand, Gewinn/Verlust (heute, 7 Tage, 1 Monat) und offene Positionen mit letztem Kurs, alles aus SQLite |
+| Loop-Karte in Research | Kontostand, Währung, Konto-Nummer und geschlossene Trades aus dem MT5-Demo-Block, Verlauf nur aus Demo-Trades, liegende Acht mit sechs Stationen, Loop-Gewichte und Lernfortschritt |
 | Dauerbetrieb | persistenter Plan, Backoff, Ressourcenlimits, Jobprotokoll, Betriebsansicht und tägliche SQLite-Sicherung mit Restore-Prüfung |
 
 Der Richter schreibt jede Bewertung mit ihren Trades in die Fakten-DB. Läuft er über unveränderte Kerzen erneut, entsteht kein zweiter Datensatz: gleiche Konfiguration, gleiche Trades und dasselbe Urteil werden erkannt und dem aktuellen Lauf zugeordnet, wobei Erstellungszeitpunkt und Lauf gemeinsam wandern. Ein geändertes Urteil bleibt eine eigene Zeile; die frühere Bewertung wird nicht überschrieben. Sonst würde jede Auswertung dieselben Trades mehrfach zählen, und `trades` wüchse mit jedem Takt.
@@ -331,13 +343,13 @@ Im Seed besteht keine Strategie: alle acht Kandidaten sind abgelehnt, die Auswah
 
 ### Navigation und Deep-Links
 
-Die zehn Sidebar-Bereiche sind echte Links mit stabilen Hash-Routen, etwa
+Die elf Sidebar-Bereiche sind echte Links mit stabilen Hash-Routen, etwa
 `#/lab` oder `#/spider`. Ein direkter Aufruf oder ein Reload öffnet den
 gewählten Bereich; Zurück und Vorwärts folgen dem Browser-Verlauf. Der aktive
 Eintrag trägt `aria-current="page"`, der Dokumenttitel nennt den Bereich, und
 nach einem Wechsel liegt der Fokus auf dessen Überschrift. Der Skip-Link
 «Zum Inhalt» ist die erste Tastaturstation und springt zu `main#inhalt`.
-Danach folgen die Aktion der Kopfzeile, die zehn Sidebar-Links und der
+Danach folgen die Aktion der Kopfzeile, die elf Sidebar-Links und der
 Hauptinhalt; kein ausgeblendeter Link und kein unsichtbares Bedienelement
 wird per Tab fokussiert. Unbekannte oder nicht sichtbare Bereiche fallen
 auf «Übersicht» zurück.
@@ -361,16 +373,16 @@ geöffnet.
 
 Der Browser-Test dafür ist
 `node scripts/pruefe-sidebar-navigation.mjs --url http://127.0.0.1:3000`.
-Er prüft die zehn unveränderten Einträge, Deep-Links, Reload, den
+Er prüft die elf Einträge (inklusive Prop Farm), Deep-Links, Reload, den
 Browser-Verlauf, `aria-current`, Skip-Link, die Fokusführung, die
 responsive Sichtbarkeit, die richtungsabhängigen Ränder, die mitscrollende
 Desktop-Sidebar auf langen Ansichten, den aktiven Link bei
 1280/1024 × 500 px (Deep-Link und Zurück), echte Resize-Übergänge
-1024 × 500 → 1280 × 800 → 1024 × 500, Tab und Shift+Tab durch alle zehn
+1024 × 500 → 1280 × 800 → 1024 × 500, Tab und Shift+Tab durch alle elf
 Links bei 1024/1280 × 500 px mit sichtbarem Fokus in Liste und Viewport
 sowie bei 360/768 px im horizontalen Ausschnitt und ausserhalb der
 Rand-Fades, die vollständige Tab-Reihenfolge bei 360/1024 px (Skip-Link,
-Kopfzeilen-Aktion, zehn Sidebar-Links, Hauptinhalt) ohne ausgeblendete
+Kopfzeilen-Aktion, elf Sidebar-Links, Hauptinhalt) ohne ausgeblendete
 oder unsichtbare Stopps, den Querformat-Grenzfall 901 × 500, eine explizite
 Header-Höhenänderung, Überlauf und beide Enden der vertikalen
 Scroll-Affordanz, das Verhalten bei reduzierter Bewegung (Fades,
@@ -384,6 +396,8 @@ Der isolierte [Monte-Carlo-Perturbationstest](docs/ROBUSTHEIT.md) prüft einen b
 Der H1-Retest mit bestätigtem Retest und Re-Entry-Sperre ist als [Signalplan und H1-Strategie](docs/H1-RETEST.md) im Backtest umgesetzt. Die [bestätigte Kurzfassung mit den offenen Backtest- und Paper-Punkten](docs/H1-RETEST-SPEZIFIKATION.md) hält den Entscheidungsstand fest. Die H1-Parameter stehen im `[research]`-Raster; die Strategie wird nur bei `richter_zeitrahmen = "H1"` aktiv und bei M15 nicht mitbewertet. Richter, Risikogrenzen und Paper-Sperre bleiben unverändert.
 
 Das Cockpit oben in der Übersicht zeigt vier Zahlen aus derselben Datenbank: Bot-Zustand (letzter Paper-Takt, Risikostopp), Kontostand, Gewinn/Verlust und offene Positionen. Der Zeitraum lässt sich zwischen heute, 7 Tagen und 1 Monat umschalten; «heute» beginnt um 00:00 Uhr Europe/Zurich, und der Verlauf ist auf 120 Punkte ausgedünnt. Fehlt eine Grundlage, steht «–», und ein leerer Verlauf wird als solcher benannt. Als «steht» gilt der Bot, wenn seit drei Takten (mindestens drei Minuten) kein Paper-Takt mehr lief; ein gesetzter Risikostopp hat Vorrang und zeigt seinen Grund. Die offenen Positionen erscheinen darunter mit Einstieg, letztem M15-Kurs, Stop und unrealisiertem Ergebnis.
+
+Die Loop-Karte in Research (an der Stelle des früheren Selbstlern-Abschnitts) zeigt links das MT5-Demo-Konto mit Kontostand, Währung, Konto-Nummer, Stand und Anzahl geschlossener DemoTrades. Solange keine geschlossenen Demo-Trades vorliegen, sind Verlaufschart und Zeitraum ausgeblendet; die Paper-Buchhaltung ist kein Ersatz. In der Mitte läuft eine liegende Acht mit sechs nummerierten Stationen (Markt beobachten, Signal prüfen, Trade erfassen, Trades auswerten, Gewichte bilden, Gewichte anwenden) und einer Statuszeile; bei prefers-reduced-motion steht sie still. Rechts stehen die gespeicherten Loop-Gewichte aus `strategie_gewichte` als Balken; sind keine Gewichte gespeichert, steht dort «Noch keine Lerngrundlage. Sobald abgeschlossene Demo-Trades vorliegen, kann der Loop erste Gewichte bilden.» Der Lernstand unten zeigt den Anteil der aktiven Auswahlstrategien mit gespeicherten Loop-Gewichten und erklärt, dass 100 % alle aktiven Strategien mit gespeichertem Gewicht bedeutet. Die Werte liefert der Block `loop` in `/api/report`; fehlt eine Grundlage, steht «–». Unter der Karte bleiben der Vergleich «Backtest 2024» mit 32 px Abstand, der Knopf «Neu berechnen» und die Details mit Brain, Gewichten und Heatmap erhalten.
 
 ## Kursdaten aus MT5
 
@@ -816,7 +830,7 @@ Windows-Client und der Task-Scheduler stehen; die manuelle Windows-Abnahme steht
    `.github/workflows/watchdog.yml` angelegt und prüft nach dem Push auf `main`
    den Takt alle fünf Minuten. Vorübergehende Abruffehler wiederholt er bis zu
    dreimal mit 45 Sekunden Zeitlimit und trennt sie von einem stehenden Takt.
-5. **Selbstlernen**: Auswertung abgeschlossener Backtest-Trades aus Validierungen und Richter-Ergebnisse ist additiv umgesetzt (`orakel/company/learning.py`, Gewichte nur als Rangfolge unter bestandenen Kandidaten). Eine breitere Fehleranalyse je Trade bleibt offen; Richter und Risikogrenzen werden nicht verändert.
+5. **Selbstlernen**: Der Loop in Research (`orakel/company/learning.py`) lernt aus abgeschlossenen echten MT5-Demo-Trades, die über die aktive Auswahl je Symbol einer Strategie zugeordnet werden. Ohne echte Trades entstehen keine Gewichte; der Backtest 2024 dient nur als Vergleich. Gewichte wirken nur als Rangfolge unter bestandenen Kandidaten. Eine breitere Fehleranalyse je Trade bleibt offen; Richter und Risikogrenzen werden nicht verändert.
 
 ## Grundsätze im Code
 

@@ -3,27 +3,31 @@
    läuft ein Lauf, wird alle 2,5 s nachgeladen und neue Fäden werden gesponnen.
    «Abspielen» spinnt einen gespeicherten Lauf in Abrufreihenfolge nach.
    Bei prefers-reduced-motion gibt es keine Animation. */
-import { $, esc, kurzZeit, num } from '../kern/helfer.js';
-import { kuerzen, platziereBeschriftungen } from './crawler-beschriftung.js?v=1';
+import { $, esc, kurzZeit, num } from '../kern/helfer.js?v=197';
+import { beschriftungName, platziereBeschriftungen } from './crawler-beschriftung.js?v=197';
+import { SPINNE, NETZ_FARBEN, zeichneMetallspinne, zeichneNetzLeer } from './spinne.js?v=197';
 
 const FPS = 30, SPINNDAUER = 220, ABSTAND_ABSPIELEN = 260, NACHLADEN_MS = 2500;
+/* Gleiche Farben wie die Spinne: Silber/Stahl, Rot, Cyan und Türkis. */
 const FARBE = {
-  uebernehmen: '#62d68a', offen: '#e8b45a', verwerfen: '#5d6b80', fehler: '#e2616b',
-  uebersprungen: '#55606d', weiterleitung: '#c9a7ff', ok: '#8fb8ff', wartend: '#8fb8ff',
+  uebernehmen: SPINNE.tuerkis, offen: SPINNE.silber, verwerfen: SPINNE.stahlDunkel,
+  fehler: SPINNE.rot, uebersprungen: SPINNE.stahlDunkel, weiterleitung: SPINNE.rotHell,
+  ok: SPINNE.cyan, wartend: SPINNE.stahl,
 };
 const FADEN = {
-  link: {farbe: 'rgba(143,184,255,.38)', breite: 0.8, strich: []},
-  zitat: {farbe: 'rgba(232,180,90,.75)', breite: 1.6, strich: []},
-  canonical: {farbe: 'rgba(201,167,255,.55)', breite: 0.9, strich: [4, 3]},
-  weiterleitung: {farbe: 'rgba(201,167,255,.7)', breite: 1.0, strich: [1, 3]},
+  link: {farbe: NETZ_FARBEN.kante, breite: 0.9, strich: []},
+  zitat: {farbe: 'rgba(56,232,255,.8)', breite: 1.5, strich: []},
+  canonical: {farbe: 'rgba(232,237,245,.6)', breite: 1.0, strich: [4, 3]},
+  weiterleitung: {farbe: 'rgba(225,29,58,.66)', breite: 1.1, strich: [1, 3]},
 };
+const FOKUS_HOEHE = 260;
 
 const zustand = {
   daten: null, laufId: null, pos: new Map(), sichtbar: new Set(), warteschlange: [],
   animation: null, spinne: {x: 0, y: 0, ziel: null, phase: 0, spur: []},
-  zoom: 1, verschiebung: {x: 0, y: 0}, zieht: null, auswahl: null,
+  zoom: 1, verschiebung: {x: 0, y: 0}, zieht: null, auswahl: null, hover: null,
   optionen: {spinne: true, zitate: true, frontier: true}, timer: null, letzterFrame: 0,
-  fehler: null,
+  fokusPos: new Map(), fokusMitte: null, fehler: null,
 };
 
 const ruhig = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -50,7 +54,10 @@ async function ladeCrawlerNetz(){
   }finally{
     laedt = false;
   }
+  zeichneTexte();
   zeichneRahmen();
+  // Auch der Leerzustand zeigt die Spinne im Web und bewegt sie leicht.
+  if(!zustand.daten?.knoten?.length || zustand.optionen.spinne) starteAnimation();
   planeNachladen();
 }
 
@@ -79,6 +86,7 @@ function uebernehmen(daten){
     }
     starteAnimation();
   }
+  if(daten.knoten?.length) starteAnimation();
 }
 
 function aktiverKnoten(daten){
@@ -163,10 +171,23 @@ function starteAnimation(){
     zustand.animation = requestAnimationFrame(schritt);
     if(zeit - zustand.letzterFrame < 1000 / FPS) return;
     zustand.letzterFrame = zeit;
+    const sichtbar = !$('#v-spider')?.hidden && !$('#crawlerPanel')?.closest('[hidden]');
+    const leer = !zustand.daten?.knoten?.length;
+    const ruhend = !zustand.warteschlange.length && !zustand.spinne.ziel && !zustand.spinne.spur.length;
+    if(ruhend && (!sichtbar || ruhig())){
+      cancelAnimationFrame(zustand.animation);
+      zustand.animation = null;
+      return;
+    }
+    if(ruhend && leer){ zeichneRahmen(zeit); return; }
+    if(ruhend && (!zustand.optionen.spinne || !zustand.daten?.knoten?.length)){
+      cancelAnimationFrame(zustand.animation);
+      zustand.animation = null;
+      return;
+    }
+    if(ruhend) zustand.spinne.phase += 0.05;
     weiterspinnen(zeit);
     zeichneRahmen(zeit);
-    const ruhend = !zustand.warteschlange.length && !zustand.spinne.ziel && !zustand.spinne.spur.length;
-    if(ruhend){ cancelAnimationFrame(zustand.animation); zustand.animation = null; }
   };
   zustand.animation = requestAnimationFrame(schritt);
 }
@@ -246,37 +267,17 @@ function knotenFarbe(k){
 }
 
 function zeichneSpinne(ctx, x, y, phase, s){
-  const g = Math.max(0.7, Math.min(1.6, s));
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.strokeStyle = '#e6edf3'; ctx.lineWidth = 1.1;
-  for(let seite of [-1, 1]){
-    for(let i = 0; i < 4; i++){
-      const schwung = Math.sin(phase + i * 1.3 + (seite > 0 ? Math.PI : 0)) * 2.2;
-      const basisY = (-3 + i * 2) * g;
-      const knieX = seite * (7 + i * 0.8) * g, knieY = basisY - (5 - i) * g + schwung;
-      const fussX = seite * (12 + i * 1.5) * g, fussY = basisY + (2 + i * 2.2) * g - schwung;
-      ctx.beginPath();
-      ctx.moveTo(0, basisY);
-      ctx.quadraticCurveTo(knieX * 0.6, knieY - 2 * g, knieX, knieY);
-      ctx.quadraticCurveTo(fussX * 0.95, knieY, fussX, fussY);
-      ctx.stroke();
-    }
-  }
-  ctx.fillStyle = '#e6edf3';
-  ctx.beginPath(); ctx.ellipse(0, -3 * g, 3.2 * g, 2.8 * g, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#c9d2dc';
-  ctx.beginPath(); ctx.ellipse(0, 4 * g, 4.4 * g, 5.4 * g, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.restore();
+  zeichneMetallspinne(ctx, x, y, {phase, s: Math.max(0.95, Math.min(1.9, s * 1.1)), ruhend: ruhig()});
 }
 
 function zeichneRahmen(zeit = performance.now()){
   const canvas = $('#crawlerCanvas');
   if(!canvas) return;
-  zeichneTexte();
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   const breite = (canvas.clientWidth || 320), hoehe = 420;
-  if(canvas.width !== Math.round(breite * dpr)){ canvas.width = Math.round(breite * dpr); canvas.height = Math.round(hoehe * dpr); }
+  if(canvas.width !== Math.round(breite * dpr) || canvas.height !== Math.round(hoehe * dpr)){
+    canvas.width = Math.round(breite * dpr); canvas.height = Math.round(hoehe * dpr);
+  }
   const ctx = canvas.getContext('2d');
   if(!ctx) return;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -284,22 +285,34 @@ function zeichneRahmen(zeit = performance.now()){
   const daten = zustand.daten;
   if(!daten?.knoten?.length){
     const hatLauf = Boolean(daten?.lauf);
-    ctx.textAlign = 'center';
-    ctx.fillStyle = '#a8a4c0';
-    ctx.font = 'bold 13px ui-monospace, monospace';
-    ctx.fillText(zustand.fehler ? 'CRAWLER-NETZ NICHT GELADEN'
-      : hatLauf ? 'LAUF OHNE SEITEN' : 'KEIN CRAWLER-LAUF', breite / 2, hoehe / 2 - 8);
-    ctx.font = '11px ui-monospace, monospace';
-    ctx.fillStyle = '#6f7288';
-    ctx.fillText(zustand.fehler ? 'Daten konnten nicht geladen werden.'
-      : hatLauf ? 'Der Lauf hat keine gespeicherten Seiten.' : 'Nur gespeicherte Crawler-Daten.', breite / 2, hoehe / 2 + 14);
-    ctx.textAlign = 'start';
+    const titel = zustand.fehler ? 'NETZ NICHT GELADEN'
+      : hatLauf ? 'LAUF OHNE SEITEN' : 'KEIN CRAWLER-LAUF';
+    const text = zustand.fehler ? 'Daten konnten nicht geladen werden.'
+      : hatLauf ? 'Der Lauf hat keine gespeicherten Seiten.'
+      : 'Nur gespeicherte Crawler-Daten.\nEin Lauf startet mit: python -m orakel crawler start';
+    zeichneNetzLeer(ctx, breite, hoehe, titel, text, zeit * 0.001);
+    zeichneFokus(zeit);
     return;
   }
+  const bg = ctx.createRadialGradient(breite/2, hoehe/2, 16, breite/2, hoehe/2, Math.max(breite, hoehe) * 0.7);
+  bg.addColorStop(0, '#111624');
+  bg.addColorStop(0.6, '#0c0f18');
+  bg.addColorStop(1, '#07080d');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, breite, hoehe);
   const t = transform(breite, hoehe);
   const bild = p => ({x: t.x + p.x * t.s, y: t.y + p.y * t.s});
   const nachId = new Map(daten.knoten.map(k => [k.id, k]));
   const opt = zustand.optionen;
+  const fokus = zustand.hover || zustand.auswahl;
+  const nachbarn = new Set();
+  if(fokus){
+    nachbarn.add(fokus);
+    for(const k of daten.kanten){
+      if(k.von === fokus) nachbarn.add(k.nach);
+      if(k.nach === fokus) nachbarn.add(k.von);
+    }
+  }
 
   for(const k of daten.kanten){
     if(!zustand.sichtbar.has(k.von) || !zustand.sichtbar.has(k.nach)) continue;
@@ -310,9 +323,18 @@ function zeichneRahmen(zeit = performance.now()){
     const a = bild(zustand.pos.get(k.von)), b = bild(zustand.pos.get(k.nach));
     const bogen = (streuung(k.von + k.nach) - 0.5) * (k.art === 'zitat' ? 10 : 22);
     const mx = (a.x + b.x) / 2 - (b.y - a.y) * bogen / 100, my = (a.y + b.y) / 2 + (b.x - a.x) * bogen / 100;
-    ctx.strokeStyle = ziel?.status === 'wartend' ? 'rgba(143,184,255,.16)' : stil.farbe;
-    ctx.lineWidth = stil.breite; ctx.setLineDash(stil.strich);
+    const aktiv = fokus && (k.von === fokus || k.nach === fokus);
+    if(fokus && !aktiv) ctx.globalAlpha = 0.13;
+    ctx.strokeStyle = aktiv ? NETZ_FARBEN.kanteAktiv
+      : (ziel?.status === 'wartend' ? 'rgba(154,166,186,.32)' : stil.farbe);
+    ctx.lineWidth = aktiv ? stil.breite + 1 : stil.breite;
+    ctx.setLineDash(stil.strich);
     ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.quadraticCurveTo(mx, my, b.x, b.y); ctx.stroke();
+    ctx.globalAlpha = 1;
+    if(aktiv){
+      ctx.fillStyle = SPINNE.cyanHell;
+      ctx.beginPath(); ctx.arc(mx, my, 2.2, 0, Math.PI * 2); ctx.fill();
+    }
   }
   ctx.setLineDash([]);
 
@@ -322,8 +344,8 @@ function zeichneRahmen(zeit = performance.now()){
     for(let i = 1; i < s.spur.length; i++){
       const alter = (zeit - s.spur[i].zeit) / 1000;
       const a = bild(s.spur[i - 1]), b = bild(s.spur[i]);
-      ctx.strokeStyle = `rgba(230,237,243,${Math.max(0, 0.7 - alter * 0.7)})`;
-      ctx.lineWidth = 1.2;
+      ctx.strokeStyle = `rgba(232,237,245,${Math.max(0, 0.75 - alter * 0.7)})`;
+      ctx.lineWidth = 1.4;
       ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
     }
   }
@@ -334,66 +356,265 @@ function zeichneRahmen(zeit = performance.now()){
     if(!opt.frontier && k.status === 'wartend') continue;
     const p = bild(zustand.pos.get(k.id));
     const wartend = k.status === 'wartend' || k.status === 'in_arbeit';
-    const r = wartend ? 1.8 : (k.tiefe === 0 ? 5.5 : 3.4);
-    ctx.globalAlpha = wartend ? 0.45 : 1;
-    ctx.fillStyle = knotenFarbe(k);
-    ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
-    if(k.duplikat_von){ ctx.strokeStyle = ctx.fillStyle; ctx.lineWidth = 1.2; ctx.stroke(); }
+    const istHover = k.id === zustand.hover;
+    const istAuswahl = k.id === zustand.auswahl;
+    const start = k.tiefe === 0;
+    const r = wartend ? 2.2 : (start ? 7 : 4.4);
+    const farbe = start ? FARBE.ok : knotenFarbe(k);
+    const gedimmt = fokus && !nachbarn.has(k.id);
+    ctx.save();
+    if(gedimmt) ctx.globalAlpha = 0.24;
+    else if(wartend) ctx.globalAlpha = 0.55;
+    ctx.shadowColor = farbe;
+    ctx.shadowBlur = istHover ? 20 : istAuswahl ? 14 : (wartend ? 0 : 7);
+    ctx.fillStyle = farbe;
+    ctx.beginPath(); ctx.arc(p.x, p.y, istHover ? r + 1.5 : r, 0, Math.PI * 2);
+    if(k.duplikat_von){ ctx.strokeStyle = farbe; ctx.lineWidth = 1.3; ctx.stroke(); }
     else ctx.fill();
-    ctx.globalAlpha = 1;
-    if(zustand.auswahl === k.id){
-      ctx.strokeStyle = '#5fe0c8'; ctx.lineWidth = 1.6;
-      ctx.beginPath(); ctx.arc(p.x, p.y, r + 4, 0, Math.PI * 2); ctx.stroke();
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = start ? SPINNE.silber : 'rgba(11,13,21,.88)';
+    ctx.lineWidth = start ? 2 : 1.2;
+    if(!k.duplikat_von) ctx.stroke();
+    if(istHover || istAuswahl){
+      ctx.strokeStyle = istHover ? SPINNE.cyanHell : SPINNE.cyan;
+      ctx.lineWidth = istHover ? 2.2 : 1.7;
+      ctx.beginPath(); ctx.arc(p.x, p.y, r + (istHover ? 6 : 4.5), 0, Math.PI * 2); ctx.stroke();
     }
+    ctx.restore();
     punkte.push({id: k.id, x: p.x, y: p.y, r, k});
   }
-  if(breite > 420) zeichneBeschriftungen(ctx, punkte, breite, hoehe);
-  if(opt.spinne && (s.ziel || s.spur.length || zustand.sichtbar.size)){
-    const p = bild(s);
-    zeichneSpinne(ctx, p.x, p.y, s.phase, t.s);
-  }
+  let spinneP = null;
+  if(opt.spinne && (s.ziel || s.spur.length || zustand.sichtbar.size)) spinneP = bild(s);
+  if(breite > 340) zeichneBeschriftungen(ctx, punkte, breite, hoehe, spinneP);
+  if(spinneP) zeichneSpinne(ctx, spinneP.x, spinneP.y, s.phase, t.s);
+  zeichneFokus(zeit);
 }
 
 /* Wichtigste zuerst: Auswahl, Startseite, weitergeleitet, dann zuletzt
    abgerufen. Wartende Frontier-Seiten bekommen keinen Text (ausser Auswahl). */
 function wichtigkeit(k){
+  if(zustand.hover === k.id) return -1;
   if(zustand.auswahl === k.id) return 0;
   if(k.tiefe === 0) return 1;
   if(k.weitergeleitet) return 2;
   return 3;
 }
 
-function zeichneBeschriftungen(ctx, punkte, breite, hoehe){
+function zeichneBeschriftungen(ctx, punkte, breite, hoehe, spinneP = null){
+  const sichtbar = punkte.filter(p => p.k.status !== 'wartend' && p.k.status !== 'in_arbeit');
+  const zoom = zustand.zoom;
+  const fokus = zustand.hover || zustand.auswahl;
+  const nachbarn = new Set();
+  if(fokus){
+    for(const kante of zustand.daten.kanten){
+      if(kante.von === fokus) nachbarn.add(kante.nach);
+      if(kante.nach === fokus) nachbarn.add(kante.von);
+    }
+  }
+  const alle = sichtbar.length <= 24;
+  const zeigenAlle = zoom >= 1.35;
   const kandidaten = punkte
-    .filter(p => zustand.auswahl === p.id || (p.k.status !== 'wartend' && p.k.status !== 'in_arbeit'))
-    .sort((a, b) => wichtigkeit(a.k) - wichtigkeit(b.k) || (b.k.nr ?? -1) - (a.k.nr ?? -1))
-    .map(p => ({id: p.id, x: p.x, y: p.y, r: p.r, text: kuerzen(kurzerName(p.k))}));
-  ctx.font = '10px Geist, sans-serif';
-  // Hindernisse sind nur abgerufene Seiten; die kleinen Frontier-Punkte darf Text überdecken.
-  const hindernisse = punkte.filter(p => p.k.status !== 'wartend' && p.k.status !== 'in_arbeit');
+    .filter(p => {
+      const istFokus = p.id === zustand.hover || p.id === zustand.auswahl;
+      const wartend = p.k.status === 'wartend' || p.k.status === 'in_arbeit';
+      if(istFokus) return true;
+      if(wartend) return false;
+      if(zeigenAlle || alle) return true;
+      if(nachbarn.has(p.id) && zoom >= 1.25) return true;
+      return false;
+    })
+    .sort((a, b) => {
+      const rang = p => p.id === zustand.hover ? -2 : p.id === zustand.auswahl ? -1 : wichtigkeit(p.k);
+      return rang(a) - rang(b) || (b.k.nr ?? -1) - (a.k.nr ?? -1);
+    })
+    .map(p => ({id: p.id, x: p.x, y: p.y, r: p.r, text: beschriftungName(kurzerName(p.k))}));
+  if(!kandidaten.length) return;
+  ctx.font = '12px "Geist", ui-sans-serif, system-ui, "Segoe UI", sans-serif';
+  // Hindernisse sind abgerufene Seiten und die Spinne selbst; die kleinen
+  // Frontier-Punkte darf Text nicht verdecken, sie bekommen keinen Text.
+  const hindernisse = sichtbar.map(p => ({x: p.x, y: p.y, r: p.r}));
+  if(spinneP) hindernisse.push({x: spinneP.x, y: spinneP.y, r: 38});
+  const max = zeigenAlle ? Math.round(18 * Math.max(1, Math.min(1.6, zoom))) : (alle ? 10 : 2);
   const kaesten = platziereBeschriftungen(kandidaten, hindernisse, t => ctx.measureText(t).width,
-                                          breite, hoehe, Math.round(10 * Math.max(1, zustand.zoom)));
+                                          breite, hoehe, max);
   for(const k of kaesten){
-    const ausgewaehlt = k.id === zustand.auswahl;
+    const ausgewaehlt = k.id === zustand.auswahl || k.id === zustand.hover;
     if(k.linie){
-      ctx.strokeStyle = ausgewaehlt ? 'rgba(95,224,200,.6)' : 'rgba(230,237,243,.35)'; ctx.lineWidth = 0.8;
+      ctx.strokeStyle = ausgewaehlt ? 'rgba(56,232,255,.7)' : 'rgba(232,237,245,.35)'; ctx.lineWidth = 0.8;
       ctx.beginPath(); ctx.moveTo(k.von.x, k.von.y); ctx.lineTo(k.linie.x, k.linie.y); ctx.stroke();
     }
-    ctx.fillStyle = 'rgba(16,10,30,.82)';
+    ctx.fillStyle = NETZ_FARBEN.labelBg;
     ctx.beginPath();
     if(ctx.roundRect) ctx.roundRect(k.x, k.y, k.b, k.h, 4); else ctx.rect(k.x, k.y, k.b, k.h);
     ctx.fill();
-    ctx.strokeStyle = ausgewaehlt ? 'rgba(95,224,200,.7)' : 'rgba(143,184,255,.22)'; ctx.lineWidth = 1;
+    ctx.strokeStyle = ausgewaehlt ? 'rgba(56,232,255,.8)' : 'rgba(154,166,186,.28)'; ctx.lineWidth = 1;
     ctx.stroke();
-    ctx.fillStyle = ausgewaehlt ? '#5fe0c8' : 'rgba(230,237,243,.86)';
+    ctx.fillStyle = ausgewaehlt ? '#ffffff' : SPINNE.silber;
+    if(ausgewaehlt) ctx.font = '600 12px "Geist", ui-sans-serif, system-ui, "Segoe UI", sans-serif';
+    else ctx.font = '12px "Geist", ui-sans-serif, system-ui, "Segoe UI", sans-serif';
     ctx.fillText(k.text, k.x + 4, k.y + k.h - 4);
   }
+}
+
+/* ---------- Fokus-Ausschnitt: große Spinne am aktiven Knoten ---------- */
+function fokusKnoten(daten){
+  if(!daten?.knoten?.length) return null;
+  const gesucht = zustand.auswahl;
+  let k = gesucht ? daten.knoten.find(x => x.id === gesucht) : null;
+  if(!k) k = daten.knoten.find(x => x.id === zustand.spinne?.ziel?.id) || aktiverKnoten(daten);
+  return k || daten.knoten[0];
+}
+
+function fokusNachbarn(daten, k){
+  const ids = new Set();
+  for(const e of daten.kanten || []){
+    if(e.von === k.id) ids.add(e.nach);
+    else if(e.nach === k.id) ids.add(e.von);
+  }
+  ids.delete(k.id);
+  return [...ids].map(id => daten.knoten.find(x => x.id === id)).filter(Boolean)
+    .sort((a, b) => (a.nr ?? 1e9) - (b.nr ?? 1e9));
+}
+
+function kantenArt(daten, a, b){
+  for(const e of daten.kanten || []){
+    if((e.von === a && e.nach === b) || (e.von === b && e.nach === a)) return e.art;
+  }
+  return 'link';
+}
+
+function zeichneFokus(zeit = performance.now()){
+  const canvas = $('#crawlerFokusCanvas');
+  if(!canvas) return;
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const breite = Math.max(240, canvas.clientWidth || 640);
+  const hoehe = FOKUS_HOEHE;
+  if(canvas.width !== Math.round(breite * dpr) || canvas.height !== Math.round(hoehe * dpr)){
+    canvas.width = Math.round(breite * dpr); canvas.height = Math.round(hoehe * dpr);
+  }
+  const ctx = canvas.getContext('2d');
+  if(!ctx) return;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, breite, hoehe);
+  zustand.fokusPos.clear();
+  zustand.fokusMitte = null;
+  const daten = zustand.daten;
+  if(!daten?.knoten?.length){
+    const hatLauf = Boolean(daten?.lauf);
+    const titel = zustand.fehler ? 'NETZ NICHT GELADEN'
+      : hatLauf ? 'LAUF OHNE SEITEN' : 'KEIN CRAWLER-LAUF';
+    const text = zustand.fehler ? 'Daten konnten nicht geladen werden.'
+      : hatLauf ? 'Der Lauf hat keine gespeicherten Seiten.'
+      : 'Nur gespeicherte Crawler-Daten.';
+    zeichneNetzLeer(ctx, breite, hoehe, titel, text, zeit * 0.001);
+    const tag = $('#crawlerFokusTag');
+    if(tag) tag.textContent = 'kein Knoten';
+    return;
+  }
+  const k = fokusKnoten(daten);
+  if(!k) return;
+  const nachbarn = fokusNachbarn(daten, k);
+  const liste = nachbarn.slice(0, 16);
+  const bg = ctx.createRadialGradient(breite / 2, hoehe / 2, 18, breite / 2, hoehe / 2, Math.max(breite, hoehe) * 0.7);
+  bg.addColorStop(0, '#111624'); bg.addColorStop(0.6, '#0c0f18'); bg.addColorStop(1, '#07080d');
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, breite, hoehe);
+  const cx = breite / 2, cy = hoehe / 2;
+  const rx = Math.max(118, Math.min(breite * 0.31, 330));
+  const ry = Math.max(62, Math.min(hoehe * 0.34, 86));
+  // Ruhiger Web-Ring hinter der Spinne.
+  ctx.save();
+  ctx.strokeStyle = 'rgba(154,166,186,.14)'; ctx.lineWidth = 1;
+  for(let i = 0; i < 16; i++){
+    const a = (i / 16) * Math.PI * 2;
+    ctx.beginPath(); ctx.moveTo(cx + Math.cos(a) * 54, cy + Math.sin(a) * 42);
+    ctx.lineTo(cx + Math.cos(a) * rx * 0.94, cy + Math.sin(a) * ry * 0.94); ctx.stroke();
+  }
+  ctx.strokeStyle = 'rgba(154,166,186,.1)';
+  ctx.beginPath(); ctx.ellipse(cx, cy, 92, 66, 0, 0, Math.PI * 2); ctx.stroke();
+  ctx.beginPath(); ctx.ellipse(cx, cy, rx * 0.78, ry * 0.86, 0, 0, Math.PI * 2); ctx.stroke();
+  ctx.restore();
+  const hoverId = zustand.hover || zustand.auswahl || null;
+  const posMap = new Map();
+  liste.forEach((n, i) => {
+    const winkel = -Math.PI / 2 + (i / Math.max(1, liste.length)) * Math.PI * 2;
+    const wobble = 1 + (streuung(n.id) - 0.5) * 0.12;
+    posMap.set(n.id, {x: cx + Math.cos(winkel) * rx * wobble, y: cy + Math.sin(winkel) * ry * wobble, k: n});
+  });
+  for(const n of liste){
+    const p = posMap.get(n.id);
+    const stil = FADEN[kantenArt(daten, k.id, n.id)] || FADEN.link;
+    const aktiv = hoverId === n.id || hoverId === k.id;
+    ctx.strokeStyle = aktiv ? NETZ_FARBEN.kanteAktiv : stil.farbe;
+    ctx.lineWidth = aktiv ? stil.breite + 1.3 : stil.breite;
+    ctx.setLineDash(stil.strich);
+    ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(p.x, p.y); ctx.stroke();
+    if(aktiv){
+      ctx.setLineDash([]);
+      ctx.fillStyle = SPINNE.cyanHell;
+      ctx.beginPath(); ctx.arc((cx + p.x) / 2, (cy + p.y) / 2, 2.4, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+  ctx.setLineDash([]);
+  for(const n of liste){
+    const p = posMap.get(n.id);
+    const farbe = knotenFarbe(n);
+    const istHover = hoverId === n.id;
+    ctx.save();
+    ctx.shadowColor = farbe;
+    ctx.shadowBlur = istHover ? 16 : 7;
+    ctx.fillStyle = farbe;
+    ctx.beginPath(); ctx.arc(p.x, p.y, istHover ? 8.5 : 6.5, 0, Math.PI * 2); ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = 'rgba(11,13,21,.88)'; ctx.lineWidth = 1.2; ctx.stroke();
+    if(istHover){
+      ctx.strokeStyle = SPINNE.cyanHell; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(p.x, p.y, 12, 0, Math.PI * 2); ctx.stroke();
+    }
+    ctx.restore();
+    zustand.fokusPos.set(n.id, {x: p.x, y: p.y, r: 16, k: n});
+  }
+  zustand.fokusMitte = {x: cx, y: cy, r: 92, k};
+  if(zustand.optionen.spinne){
+    // Große Metallspinne, gut sichtbar über den Verbindungen.
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(1.28, 1.28);
+    zeichneMetallspinne(ctx, 0, 0, {phase: ruhig() ? 0.4 : zustand.spinne.phase, s: 2.1, ruhend: ruhig()});
+    ctx.restore();
+  }else{
+    const farbe = k.tiefe === 0 ? FARBE.ok : knotenFarbe(k);
+    ctx.save(); ctx.shadowColor = farbe; ctx.shadowBlur = 16; ctx.fillStyle = farbe;
+    ctx.beginPath(); ctx.arc(cx, cy, 11, 0, Math.PI * 2); ctx.fill();
+    if(k.tiefe === 0){ ctx.shadowBlur = 0; ctx.strokeStyle = SPINNE.silber; ctx.lineWidth = 2; ctx.stroke(); }
+    ctx.restore();
+  }
+  const kontext = hoverId && (posMap.has(hoverId) || hoverId === k.id)
+    ? (hoverId === k.id ? k : posMap.get(hoverId).k) : k;
+  const tag = $('#crawlerFokusTag');
+  if(tag){
+    const text = anzeigeName(kontext);
+    if(tag.textContent !== text) tag.textContent = text;
+    tag.title = text;
+  }
+  const hinweis = $('#crawlerFokusHinweis');
+  if(hinweis){
+    const seiten = nachbarn.length > liste.length
+      ? `${liste.length} von ${nachbarn.length} Nachbarseiten`
+      : `${liste.length} ${liste.length === 1 ? 'Nachbarseite' : 'Nachbarseiten'}`;
+    const text = `${anzeigeName(k)} · ${seiten} dargestellt. Zeiger auf einen Punkt hebt seine Verbindung hervor; Namen stehen im Tooltip.`;
+    if(hinweis.textContent !== text) hinweis.textContent = text;
+  }
+  canvas.setAttribute('aria-label', `Große Spinne am Knoten ${anzeigeName(k)} mit ${nachbarn.length} Nachbarseiten.`);
 }
 
 function kurzerName(k){
   if(k.titel) return k.titel;
   try{ return decodeURIComponent(new URL(k.url).pathname.split('/').filter(Boolean).pop() || k.host); }
   catch{ return k.url; }
+}
+
+function anzeigeName(k){
+  return beschriftungName(kurzerName(k)) || 'Knoten';
 }
 
 /* ---------- Texte, Zähler, Detail, Freigaben ---------- */
@@ -472,8 +693,31 @@ function zeichneDetail(){
 
 /* ---------- Bedienung ---------- */
 function canvasPunkt(ereignis){
-  const r = $('#crawlerCanvas').getBoundingClientRect();
-  return {x: ereignis.clientX - r.left, y: ereignis.clientY - r.top};
+  const canvas = $('#crawlerCanvas');
+  const r = canvas.getBoundingClientRect();
+  const sx = r.width ? (canvas.clientWidth || 320) / r.width : 1;
+  const sy = r.height ? 420 / r.height : 1;
+  return {x: (ereignis.clientX - r.left) * sx, y: (ereignis.clientY - r.top) * sy};
+}
+
+function zeigeCrawlerTip(id, ereignis){
+  const tip = $('#crawlerTip'), canvas = $('#crawlerCanvas');
+  if(!tip || !canvas) return;
+  const k = id ? (zustand.daten?.knoten || []).find(x => x.id === id) : null;
+  if(!k){ tip.hidden = true; return; }
+  const kanten = zustand.daten?.kanten || [];
+  const ausgehend = kanten.filter(x => x.von === k.id).length;
+  const eingehend = kanten.filter(x => x.nach === k.id).length;
+  tip.innerHTML = `<b>${esc(anzeigeName(k))}</b><span>${esc(k.status)} · Tiefe ${esc(k.tiefe)} · ${ausgehend} ausgehend · ${eingehend} eingehend</span>`;
+  if(!ereignis){ tip.hidden = true; return; }
+  const wrap = canvas.parentElement;
+  if(!wrap) return;
+  tip.hidden = false;
+  const wr = wrap.getBoundingClientRect();
+  const x = ereignis.clientX - wr.left, y = ereignis.clientY - wr.top;
+  const tw = tip.offsetWidth, th = tip.offsetHeight;
+  tip.style.left = Math.max(4, Math.min(wr.width - tw - 4, x + 14)) + 'px';
+  tip.style.top = Math.max(4, Math.min(wr.height - th - 4, y + 14)) + 'px';
 }
 
 function knotenBei(punkt){
@@ -489,6 +733,46 @@ function knotenBei(punkt){
   return bester;
 }
 
+function fokusPunkt(ereignis){
+  const canvas = $('#crawlerFokusCanvas');
+  const r = canvas.getBoundingClientRect();
+  const sx = r.width ? (canvas.clientWidth || 640) / r.width : 1;
+  const sy = r.height ? FOKUS_HOEHE / r.height : 1;
+  return {x: (ereignis.clientX - r.left) * sx, y: (ereignis.clientY - r.top) * sy};
+}
+
+function fokusKnotenBei(punkt){
+  let bester = null, abstand = 22;
+  for(const [id, eintrag] of zustand.fokusPos){
+    const d = Math.hypot(eintrag.x - punkt.x, eintrag.y - punkt.y);
+    if(d <= eintrag.r && d < abstand){ abstand = d; bester = id; }
+  }
+  if(bester) return bester;
+  const m = zustand.fokusMitte;
+  if(m && Math.hypot(m.x - punkt.x, m.y - punkt.y) <= m.r) return m.k.id;
+  return null;
+}
+
+function zeigeFokusTip(id, ereignis){
+  const tip = $('#crawlerFokusTip'), canvas = $('#crawlerFokusCanvas');
+  if(!tip || !canvas) return;
+  const k = id ? (zustand.daten?.knoten || []).find(x => x.id === id) : null;
+  if(!k){ tip.hidden = true; return; }
+  const kanten = zustand.daten?.kanten || [];
+  const ausgehend = kanten.filter(x => x.von === k.id).length;
+  const eingehend = kanten.filter(x => x.nach === k.id).length;
+  tip.innerHTML = `<b>${esc(anzeigeName(k))}</b><span>${esc(k.status)} · Tiefe ${esc(k.tiefe)} · ${ausgehend} ausgehend · ${eingehend} eingehend</span>`;
+  if(!ereignis){ tip.hidden = true; return; }
+  const wrap = canvas.parentElement;
+  if(!wrap) return;
+  tip.hidden = false;
+  const wr = wrap.getBoundingClientRect();
+  const x = ereignis.clientX - wr.left, y = ereignis.clientY - wr.top;
+  const tw = tip.offsetWidth, th = tip.offsetHeight;
+  tip.style.left = Math.max(4, Math.min(wr.width - tw - 4, x + 14)) + 'px';
+  tip.style.top = Math.max(4, Math.min(wr.height - th - 4, y + 14)) + 'px';
+}
+
 let verbunden = false;
 function verbinde(){
   if(verbunden || !$('#crawlerCanvas')) return;
@@ -499,18 +783,67 @@ function verbinde(){
     zustand.zoom = Math.min(8, Math.max(0.2, zustand.zoom * (e.deltaY < 0 ? 1.15 : 1 / 1.15)));
     zeichneRahmen();
   }, {passive: false});
-  canvas.addEventListener('pointerdown', e => { zustand.zieht = {start: canvasPunkt(e), basis: {...zustand.verschiebung}, bewegt: false}; });
+  canvas.addEventListener('pointerdown', e => { zustand.zieht = {start: canvasPunkt(e), basis: {...zustand.verschiebung}, bewegt: false}; zeigeCrawlerTip(null); });
   canvas.addEventListener('pointermove', e => {
-    if(!zustand.zieht) return;
-    const p = canvasPunkt(e), z = zustand.zieht;
-    if(Math.hypot(p.x - z.start.x, p.y - z.start.y) > 3) z.bewegt = true;
-    zustand.verschiebung = {x: z.basis.x + p.x - z.start.x, y: z.basis.y + p.y - z.start.y};
-    if(z.bewegt) zeichneRahmen();
+    if(zustand.zieht){
+      const p = canvasPunkt(e), z = zustand.zieht;
+      if(Math.hypot(p.x - z.start.x, p.y - z.start.y) > 3) z.bewegt = true;
+      zustand.verschiebung = {x: z.basis.x + p.x - z.start.x, y: z.basis.y + p.y - z.start.y};
+      if(z.bewegt){ zustand.hover = null; zeigeCrawlerTip(null); zeichneRahmen(); }
+      return;
+    }
+    if(e.pointerType === 'touch') return;
+    const id = knotenBei(canvasPunkt(e));
+    if(id !== zustand.hover){
+      zustand.hover = id;
+      canvas.style.cursor = id ? 'pointer' : 'grab';
+      zeichneRahmen();
+    }
+    zeigeCrawlerTip(id, e);
+  });
+  canvas.addEventListener('pointerleave', () => {
+    if(zustand.hover !== null){ zustand.hover = null; zeichneRahmen(); }
+    canvas.style.cursor = 'grab';
+    zeigeCrawlerTip(null);
   });
   canvas.addEventListener('pointerup', e => {
     const z = zustand.zieht; zustand.zieht = null;
-    if(z && !z.bewegt){ zustand.auswahl = knotenBei(canvasPunkt(e)); zeichneRahmen(); }
+    if(z && !z.bewegt){
+      const vorher = zustand.auswahl;
+      zustand.auswahl = knotenBei(canvasPunkt(e));
+      zustand.hover = null;
+      zeigeCrawlerTip(null);
+      if(vorher !== zustand.auswahl) zeichneDetail();
+      zeichneRahmen();
+    }
   });
+  const fokusCanvas = $('#crawlerFokusCanvas');
+  if(fokusCanvas){
+    fokusCanvas.addEventListener('pointermove', e => {
+      if(e.pointerType === 'touch') return;
+      const id = fokusKnotenBei(fokusPunkt(e));
+      if(id !== zustand.hover){
+        zustand.hover = id;
+        fokusCanvas.style.cursor = id ? 'pointer' : 'default';
+        zeichneRahmen();
+      }
+      zeigeFokusTip(id, e);
+    });
+    fokusCanvas.addEventListener('pointerleave', () => {
+      if(zustand.hover !== null){ zustand.hover = null; zeichneRahmen(); }
+      fokusCanvas.style.cursor = 'default';
+      zeigeFokusTip(null);
+    });
+    fokusCanvas.addEventListener('pointerdown', e => {
+      const id = fokusKnotenBei(fokusPunkt(e));
+      if(!id) return;
+      zustand.auswahl = id;
+      zustand.hover = id;
+      zeichneDetail();
+      zeichneRahmen();
+      zeigeFokusTip(id, e);
+    });
+  }
   $('#crawlerAbspielen')?.addEventListener('click', abspielen);
   // «Neu» teilt sich Crawler-Netz und Textlauf; beide Module binden den Knopf.
   $('#spiderNeu')?.addEventListener('click', ladeCrawlerNetz);

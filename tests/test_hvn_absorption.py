@@ -93,6 +93,29 @@ def test_hvn_absorption_kauft_mit_stop_und_ziel(cfg):
     assert plan.stop[131] == pytest.approx(99.53928571428571)
 
 
+def test_hvn_absorption_schmale_spanne_verfaelscht_docht_nicht(cfg):
+    """Extrem schmale Spanne: der untere Docht bleibt 0,3 statt 0,000..."""
+    df = hvn_kerzen()
+    setup(df)
+    low = 100.4
+    open_ = low
+    for _ in range(6):
+        open_ = float(np.nextafter(open_, np.inf))
+    close = open_
+    for _ in range(4):
+        close = float(np.nextafter(close, np.inf))
+    high = close
+    for _ in range(10):
+        high = float(np.nextafter(high, np.inf))
+    df.loc[130, ["open", "high", "low", "close", "volume"]] = [
+        open_, high, low, close, 500.0,
+    ]
+
+    plan = strategien(mit_hvn_raster(cfg))["hvn_absorption"].signale(df, parameter())
+
+    assert plan.ziel[130] == 1.0
+
+
 def test_hvn_absorption_ziel_beendet_die_position(cfg):
     df = hvn_kerzen()
     setup(df)

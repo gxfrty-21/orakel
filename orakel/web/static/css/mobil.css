@@ -148,7 +148,6 @@
   .g-rail-count{font-size:12px}
   .globe-rail-count small{font-size:7.5px}
   .globe-rail-foot{white-space:normal;line-height:1.35}
-  .globe-hud-stats{gap:8px}.globe-hud-stats small{font-size:7px}
 }
 
 @media (max-width:1050px){
@@ -158,25 +157,9 @@
   .g-rail-count small{font-size:7.5px}
   .globe-rail-count small{font-size:7.5px}
   .globe-rail-foot{white-space:normal;line-height:1.35}
-  .globe-hud-stats{gap:8px}.globe-hud-stats small{font-size:7px}
 }
 
-@media (min-width:1001px){
-  /* Lange Aktivitätsmeldungen dürfen das HUD nicht überlagern. */
-  .globe-hud-top{max-width:min(280px,38%)}
-}
 
-@media (min-width:1221px) and (max-width:1280px){
-  /* Zwischen schmaler und breiter Quellenleiste bleibt die Bühne eng.
-     Kompakte HUD-Abstände verhindern dort die Überlappung mit der Aktivität. */
-  .globe-hud-stats{gap:8px}.globe-hud-stats small{font-size:7px}
-}
-
-@media (min-width:1001px) and (max-width:1050px){
-  /* Bei 1001 px ist die Bühne nur wenige Pixel breiter als bei 1024 px;
-     dort bleibt der HUD-Abstand zusätzlich kompakt. */
-  .globe-hud-stats{gap:6px}
-}
 
 @media (max-width:1000px){
   .globe-grid{grid-template-columns:1fr;min-height:0}
@@ -197,11 +180,7 @@
 
 @media (max-width:620px){
   .globe-stage{min-height:520px}
-  .globe-hud-top{top:12px;left:12px;max-width:58%}
   .globe-activity-detail{font-size:9px}
-  .globe-hud-stats{top:12px;right:12px;gap:8px;flex-direction:column;gap:4px}
-  .globe-hud-stats span{flex-direction:row;align-items:baseline;gap:5px}
-  .globe-hud-stats small{font-size:6.5px}.globe-hud-stats b{font-size:11px}
   .globe-hint{display:none}
   .globe-controls{right:10px;bottom:10px}
   .g-control{font-size:8px;padding:4px 6px}
@@ -391,18 +370,6 @@ h1,h2,.sub,.lbl,.empty,.reasons,.ph,.ph .tag,.station,.station small,
 #graphWindow{flex:0 1 auto;min-width:0}
 
 .ph>.tabs{min-width:0}
-
-/* Weltkugel auf schmalen Viewports: Kopfdaten und Zähler stehen untereinander im
-
-   Fluss. So überlagern sie sich bei grosser Textskalierung nicht. */
-
-@media (max-width:620px){
-  .globe-stage{display:flex;flex-direction:column;gap:6px;padding:12px}
-  .globe-hud-top,.globe-hud-stats{position:relative;top:auto;left:auto;right:auto;bottom:auto;
-    max-width:100%;text-align:left}
-  .globe-hud-stats{flex-direction:row;flex-wrap:wrap;gap:4px 16px}
-  .globe-hud-stats small,.globe-hud-stats b{overflow-wrap:anywhere;hyphens:auto}
-}
 
 /* Code-Schnipsel (Befehle, Pfade) brechen bei grosser Schrift im Kasten um. */
 
@@ -692,3 +659,125 @@ h1,h2,.sub,.lbl,.empty,.reasons,.ph,.ph .tag,.station,.station small,
   #mtgPanel .mtgTakt label{white-space:normal;overflow-wrap:anywhere}
   #shipViewport{overflow:clip}
 }
+
+/* ==========================================================================
+   Umbau 2026-12-27: kompakte Kopfzeile, vollständige Handy-Navigation,
+   Mindestschrift 12 px und Klickflächen ab 24 px (Touch: grösser).
+   ========================================================================== */
+#mtgTaktStand[hidden],#mtgTaktZahl[hidden]{display:none!important}
+.nav-kurz{display:none}
+.brand-lang{display:inline}
+.nav small{font-size:12px}
+.chip{font-size:12px}
+.pill{font-size:12px}
+.tag{font-size:12px}
+.toggle{min-height:28px}
+.ship-zoom button{min-width:32px;height:32px;min-height:32px;font-size:13px}
+.ship-zoom span{font-size:12px;min-width:44px}
+#vaultReset,.vault-toolbar .toggle,.protoTools .protoQuick,.protoTools .toggle,.ship-more>summary{min-height:32px}
+#protoVault{width:18px;height:18px;flex:0 0 18px}
+.protoTools input,.protoTools select{min-height:32px;font-size:12px}
+.cpKachel .l,.cpKachel .n{font-size:12px}
+.mtgTaktStand{font-size:12px}
+
+@media (min-width:521px){#cAge{display:inline-flex}}
+
+@media (max-width:900px){
+  .top{flex-wrap:nowrap;gap:6px 8px;padding:7px 12px;min-height:0;align-items:center;row-gap:0}
+  .top .brand{font-size:12px;letter-spacing:.08em;white-space:nowrap;flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+  .brand-lang{display:none}
+  .top .brand b{display:none}
+  .top .chip{padding:3px 7px;font-size:12px;white-space:nowrap}
+  .top #cRisk,.top #cAge{display:none}
+  .top .sp{display:none}
+  .top #runBtn{padding:4px 9px;font-size:12px;white-space:nowrap;flex:0 0 auto}
+  .top .nav-toggle{flex:0 0 auto;padding:4px 9px;font-size:12px}
+  .banner{padding:6px 12px;font-size:12px}
+  .side{display:block;overflow:visible;padding:6px 8px;border-bottom:1px solid var(--line);mask-image:none;-webkit-mask-image:none}
+  .side.fade-links,.side.fade-rechts{--nav-fade-links:0px;--nav-fade-rechts:0px}
+  .nav-liste{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;position:static;max-height:none;overflow:visible}
+  .nav{flex-direction:row;align-items:center;justify-content:center;text-align:center;padding:7px 3px;min-height:34px;border:1px solid var(--line);border-radius:5px;background:var(--panel2);white-space:nowrap;min-width:0}
+  .nav b{font-size:12px;line-height:1.2;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+  .nav small{display:none}
+  .nav-lang{display:none}
+  .nav-kurz{display:inline}
+  .nav.on::after{display:none}
+  .nav.on{border-color:var(--accent2);box-shadow:none;background:var(--panel)}
+  main{padding-top:10px}
+  .ship-viewport{height:clamp(360px,58vh,470px)}
+  .ship-head{flex-wrap:wrap;gap:6px}
+  .ship-head .sub{display:block}
+  .ship-world{width:960px}
+  #v-overview .cockpit{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .cpKachel{padding:10px 11px}
+  .cpKachel .v{font-size:19px}
+}
+
+@media (min-width:521px) and (max-width:900px){
+  .nav-liste{grid-template-columns:repeat(6,minmax(0,1fr))}
+}
+
+@media (max-width:380px){
+  .top #runBtn{padding:4px 7px}
+  .nav-liste{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+
+@media (max-width:340px){
+  .top{flex-wrap:wrap;row-gap:5px}
+  .nav-liste{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+
+/* Raumschiff-Handy: das Schiff steht oben in der Bühne und ist sofort sichtbar. */
+@media (max-width:760px){
+  .ship-viewport{height:clamp(340px,56vh,450px)}
+  .ship-hud,.ship-comms{display:none}
+  .ship-zoom{top:8px;bottom:auto;right:8px}
+  .ship-side{max-height:none}
+}
+
+/* Lesbarkeit im Raumschiff: HUD, Comms und Legende ab 12 px. */
+.ship-hud .hud-cell small,.ship-hud .hud-cell span,.ship-hud .hud-brand span{font-size:12px;letter-spacing:.02em}
+.ship-hud .hud-cell b{font-size:25px}
+.ship-hud .hud-brand b{font-size:12px}
+.comms-head,.comms-head small,.comms-row,.comms-row em,.comms-row.is-empty{font-size:12px}
+.comms-art{min-width:48px;height:20px;font-size:12px}
+.ship-side::before{font-size:12px}
+.ship-legend,.sl-head,.sl-head small,.sl-head b,.sd-dept b,.sd-dept small{font-size:12px}
+.ship-side-inhalt .sd-kicker,.ship-side-inhalt p,.sd-block small,.sd-block b,.sd-kpi small,.sd-kpi b{font-size:12px}
+.ship-side-inhalt h2{font-size:17px}
+.ship-more>summary,.ship-more>summary small{font-size:12px}
+.ship-head .ship-kicker{font-size:12px}
+.ship-mode b,.ship-mode small{font-size:12px}
+.px-tag,.px-gross .px-tag{font-size:12px}
+.px-gross .px-task{font-size:12px}
+.px-eng-state,.px-eng b,.px-eng span,.px-eng small{font-size:12px}
+.px-brand b,.px-brand small{font-size:12px}
+.ship-void b,.ship-void em{font-size:12px}
+.ar-state,.ar-sign,.ar-role,.ar-name{font-size:12px}
+.protoVault,.protoQuick,.toggle{font-size:12px}
+#protoVault{width:24px;height:24px;flex:0 0 24px}
+#v-ship .sekAgendaHead span,.sekStand,.mtgLogKopf span{font-size:12px}
+@media (max-width:760px){.g-control{font-size:12px;padding:4px 8px;min-height:44px}}
+
+
+#v-ship button{font-size:12px}
+
+/* Lesbarkeit: sekundäre Texte in allen Ansichten ab 12 px, Bedienziele ab 24 px. */
+.betrieb-kicker,.betrieb-view td,.betrieb-view th,.betrieb-view small,.betrieb-view .betrieb-mobil{font-size:13px!important}
+#v-risk td,#v-risk th,#v-risk small,#v-lab td,#v-lab th,#v-lab small{font-size:13px!important}
+#v-globe small,#v-globe td,#v-globe th,#globeActivityDetail,.g-rail-main small{font-size:12px!important}
+.g-rail-main b{font-size:13px!important}
+#globeNodeCount,#globeEdgeCount,#globeSourceCountTop,#globeMessageCountTop,#globeMarketCountTop,.globe-hud-stats b{font-size:12px!important}
+#v-ship .sl-head{min-height:24px}
+#mtgTakt,#mtgAltWahl{min-height:28px}
+
+#mtgAltZahl{min-height:24px;min-width:24px;padding:2px 4px}
+
+/* Wissensbank: lesbarer Platzhalter, Eingabefelder ohne iPhone-Zoom (16 px). */
+#v-kb ::placeholder{color:#a39cbe;opacity:1}
+@media (max-width:760px){
+  #v-kb input:not([type="checkbox"]),#v-kb select{font-size:16px}
+}
+
+/* Betrieb: Fliesstexte in Tabellenzellen umbrechen, statt am Zellenrand abzuschneiden. */
+.betrieb-view .tbl td{white-space:normal}

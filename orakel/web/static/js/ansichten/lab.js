@@ -1,7 +1,7 @@
 /* Lab: Kandidatenliste, Filter, Fall-Details und Walk-Forward-Faltblöcke. */
-import { R } from '../kern/daten.js';
-import { $, cls, esc, num, params, pct } from '../kern/helfer.js';
-import { zeichne } from '../kern/navigation.js';
+import { R } from '../kern/daten.js?v=197';
+import { $, cls, esc, num, params, pct } from '../kern/helfer.js?v=197';
+import { zeichne } from '../kern/navigation.js?v=197';
 
 let labFilter = 'all', labSel = 0, labWahl = '';
 
@@ -262,12 +262,14 @@ function renderLab(){
       }
       el.dataset.k = k;
       el.classList.toggle('on', k===labSel);
-      const signatur = `${esc(o.symbol)}|${esc(o.strategie)}|${esc(params(o.parameter))}|${o.urteil}|${num((o.out_of_sample||{}).profit_factor,2)}`;
+      const parText = params(o.parameter) || 'keine Parameter';
+      const pfText = `PF ${num((o.out_of_sample||{}).profit_factor,2)}`;
+      const signatur = `${esc(o.symbol)}|${esc(o.strategie)}|${esc(parText)}|${o.urteil}|${pfText}`;
       if(el.dataset.signatur !== signatur){
         el.dataset.signatur = signatur;
-        el.innerHTML = `<span><b>${esc(o.symbol)} · ${esc(o.strategie)}</b><small>${esc(params(o.parameter))}</small></span>
+        el.innerHTML = `<span><b>${esc(o.symbol)} · ${esc(o.strategie)}</b><small>${esc(parText)}</small></span>
           <span style="display:flex;flex-direction:column;align-items:flex-end;gap:4px">${selbst(o.urteil)}
-          <span class="r">${num((o.out_of_sample||{}).profit_factor,2)}</span></span>`;
+          <span class="r">${pfText}</span></span>`;
       }
       el.onclick = () => { labSel = +el.dataset.k; labWahl = labKennung(items[labSel]); renderLab(); };
       liste.appendChild(el);
@@ -301,7 +303,7 @@ function renderLab(){
   const usd = v => v==null?'–':(v>=0?'+':'-')+'USD '+num(Math.abs(v),0);
   $('#labDetail').innerHTML = `<div class="card"><span>${selbst(o.urteil)}</span>
     <h2>${esc(o.symbol)} · ${esc(o.strategie)}</h2>
-    <p class="sub" style="margin:0">${esc(o.beschreibung)}<br>Parameter: ${esc(params(o.parameter))}${o.oos_ab?' · ungesehen ab '+esc(o.oos_ab):''}</p>
+    <p class="sub" style="margin:0">${esc(o.beschreibung)}<br>${params(o.parameter) ? 'Parameter: ' + esc(params(o.parameter)) : 'Keine Parameter hinterlegt.'}${o.oos_ab?' · ungesehen ab '+esc(o.oos_ab):''}</p>
     <div class="reasons">${(o.gruende||[]).map(r=>`<span class="x">${esc(r)}</span>`).join('')}${(o.erfuellt||[]).map(r=>`<span class="y">${esc(r)}</span>`).join('')}</div></div>
     <div class="tw"><table class="tbl"><thead><tr><th>Kennzahl (Start USD 100'000)</th><th class="m">Training</th><th class="m">Ungesehen</th><th class="m">Gesamt</th></tr></thead><tbody>
     ${mrow('Nettogewinn','netto',usd)}${mrow('Rendite','rendite_pct',v=>pct(v,1))}${mrow('Profit Factor','profit_factor',v=>v==null?'–':num(v,2))}
@@ -326,11 +328,7 @@ function renderLab(){
     <tr><td>Max. Drawdown</td><td class="m">${pct(Hk.max_drawdown_pct,1)}</td></tr>
     <tr><td>Kaufen und Halten</td><td class="m">${pct(H.kaufen_halten_pct,1)}</td></tr>
     </tbody></table></div>
-    <div class="ph" style="border-top:1px solid var(--line)">Letzte Trades<span class="tag">nach Gebühren, rot = Verlust</span></div>
-    <div class="tw"><table class="tbl"><thead><tr><th>Einstieg</th><th>Ausstieg</th><th class="m">Stück</th><th class="m">Netto</th><th class="m">Rendite</th><th>Grund</th></tr></thead><tbody>
-    ${(o.trades||[]).slice(-10).reverse().map(t=>`<tr><td>${esc(t.einstieg)}</td><td>${esc(t.ausstieg)}</td><td class="m">${num(t.stueck,0)}</td>
-    <td class="m ${cls(t.netto)}">${num(t.netto)}</td><td class="m ${cls(t.rendite_pct)}">${num(t.rendite_pct,2)} %</td><td>${esc(t.grund)}</td></tr>`).join('')||'<tr><td colspan="6" class="na">keine Trades</td></tr>'}
-    </tbody></table></div>`;
+    `;
   drahteKapitalKurve();
 }
 

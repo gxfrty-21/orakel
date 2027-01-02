@@ -244,7 +244,7 @@ def test_deduplizierung_trennt_konfigurationen(cfg, kerzen):
     assert gespeichert == erster["config_hash"]
 
 
-def test_pipeline_schreibt_den_pruefpass(cfg, kerzen, monkeypatch, tmp_path):
+def test_pipeline_schreibt_den_pruefpass(cfg, kerzen, monkeypatch, tmp_path, mt5_ohne):
     from orakel import pipeline
 
     db = Facts(cfg.db_pfad)
@@ -283,7 +283,8 @@ def test_pipeline_schreibt_den_pruefpass(cfg, kerzen, monkeypatch, tmp_path):
     monkeypatch.setattr(pipeline, "beurteile_walk_forward", lambda *a, **k: Urteil())
 
     pipeline.lauf(bericht_pfad=str(tmp_path / "dashboard.json"),
-                  mit_agenten=False, mit_konferenz=False, mit_spider=False)
+                  mit_agenten=False, mit_konferenz=False, mit_spider=False,
+                  mt5_leser=mt5_ohne)
 
     zeile = db.validierung(1)
     assert zeile is not None

@@ -1,9 +1,9 @@
 # Orakel Raumschiff — Planung und 2D-Umsetzung
 
-**Status:** Phase 1 umgesetzt (Company-Schicht); aktuelle Raumschiff-Ansicht ist der 2D-Agenten-Querschnitt `#v-ship` mit 103 Räumen in elf Abteilungen; Selbstlernschleife in Research, Trade-Marker in Strategien, HUD und Comms im Schiff<br>
-**Stand:** 29. November 2026
+**Status:** Phase 1 umgesetzt (Company-Schicht); 2D-Agenten-Querschnitt umgesetzt und aktuelle Raumschiff-Ansicht `#v-ship` mit 103 Räumen in elf Abteilungen; Selbstlernschleife in Research, Trade-Marker in Strategien, HUD und Comms im Schiff; 3D zurückgestellt<br>
+**Stand:** 26. Dezember 2026
 **Grundlage:** bestehendes Orakel-Projekt in diesem Repository  
-**Entscheidung des Owners:** Phase 1 freigegeben; 2D ist die aktuelle Darstellung
+**Entscheidung des Owners:** Phase 1 freigegeben; 2D-Ausbau umgesetzt und aktuelle Darstellung; 3D zurückgestellt
 
 Dieses Dossier beantwortet den ersten Auftrag des Masterprompts: zuerst das bestehende
 Projekt untersuchen, einen vollständigen Grundriss, eine technische Architektur, die
@@ -58,7 +58,7 @@ wäre die im Masterprompt verbotene Dekoration. 3D ist derzeit nicht freigegeben
 | Baustein | Ist-Zustand | Relevanz für das Raumschiff |
 |---|---|---|
 | Fakten-DB | SQLite mit WAL, Kerzen, Validierungen, Trades, Entscheiden, Ereignissen, Konten, Agentenläufen, Konferenzen | Bleibt die einzige Wahrheit; wird um Aufgaben, Nachrichten und Raumstatus erweitert |
-| Paper-Trading | Direkte SQLite-Simulation aus Kerzen; kein Broker-Aufruf und kein Codepfad zu echten Orders | Bleibt unverändert und unverhandelbar |
+| Paper-Trading | Direkte SQLite-Simulation aus Kerzen; kein Codepfad zu Echtgeld-Orders. Demo-Orders nur über die verifizierte Demo-Freigabe (`demo.toml`) | Echtgeld bleibt unverhandelbar gesperrt; Demo-Freigabe nur für Konto 5060216872 auf MetaQuotes-Demo |
 | Richter | Training/OOS, Walk-Forward, Monte-Carlo, Nachbarparameter, Zufallstest | Kein Agent darf diese Regeln umgehen |
 | Risiko | 1 % je Trade, 10 % Not-Stop, 15 Positionen, Engagement, Korrelation | Bleibt hart; Risikomanagement erhält Vetorecht |
 | Spider | RSS-Quellen, robots.txt, Quellenprüfung, Artikel, Volltext, Weiterleitungen | Liefert die realen Daten für Intelligence und Observatory |
@@ -67,7 +67,7 @@ wäre die im Masterprompt verbotene Dekoration. 3D ist derzeit nicht freigegeben
 | Konferenz | 00:00 Europe/Zurich, Nachholen, Protokoll, Massnahmen, Vault | Wird zum echten autonomen Führungsgremium ausgebaut |
 | Vault | Obsidian-kompatibel, Frontmatter, Tags, `[[Links]]` | Gemeinsames Langzeitgedächtnis und Konferenzarchiv |
 | Dashboard | FastAPI, 12 Ansichten, Live-Polling, 2D-Weltkugel, 2D-Agenten-Querschnitt | Aktuelle Darstellung; 3D ist zurückgestellt |
-| Tests | 220 Tests, unter anderem Risiko, Backtest, Daten, Spider, Globe, Web-Auth, Agentenkommunikation, Gedächtnisse und 250-%-Layout | Jede neue Phase muss diese Suite grün halten |
+| Tests | 1.904 bestandene Tests (Stand 26.12.2026, siehe Haupt-README), unter anderem Risiko, Backtest, Daten, Spider, Globe, Web-Auth, Agentenkommunikation, Gedächtnisse und 250-%-Layout | Jede neue Phase muss diese Suite grün halten |
 | Deployment | Railway, Docker, SQLite-Volume, Basic-Auth | 2D läuft im Browser; der Server bleibt schlank |
 
 ### Was heute noch fehlt
@@ -83,9 +83,11 @@ wäre die im Masterprompt verbotene Dekoration. 3D ist derzeit nicht freigegeben
   autonome Aufgabenführung und die Managementebene fehlen weiterhin. Die 80
   historischen Lauf-Rollen bleiben getrennt.
 - Keine unternehmensweite Echtzeitübertragung; das Dashboard pollt.
-- Kein LLM und keine echten Broker-Orders. Paper-only ist eine harte Grenze, keine
-  offene Aufgabe.
-- Echte MT5-Historie steht aus. Die Selbstlernschleife ist additiv umgesetzt und liest ausschliesslich vorhandene Backtest-Trades aus Validierungen und Richter-Ergebnisse; sie erfindet keine Historie.
+- Kein LLM und keine Echtgeld-Broker-Orders. Paper-only bleibt die harte Grenze
+  für Echtgeld; die ausdrückliche Demo-Freigabe in `demo.toml` öffnet Orders
+  ausschliesslich für das verifizierte MT5-Demo-Konto 5060216872 auf
+  MetaQuotes-Demo (Prüfung vor jedem `order_send`).
+- Die Selbstlernschleife lernt aus geschlossenen echten Trades des MT5-Demo-Kontos und ordnet sie über die aktive Auswahl je Symbol ab Auswahlzeit zu. Der Bot kann diese Trades über den Demo-Takt (`orakel demo-handel`, im Dauerbetrieb Job `demo`) nach den bestehenden Regeln selbst eröffnen, sobald ein gültiges Signal und ein handelbares Symbol vorliegen. Solange 0 echte Trades da sind, speichert sie keine Gewichte und nennt die Grundlage klar fehlend; Backtest 2024 bleibt reiner Vergleich. Manuelle Trades auf demselben Symbol zählen mit.
 
 ### Wichtige technische Ist-Entscheidungen
 
@@ -153,7 +155,7 @@ Paper-only, SQLite und die Company-Phase 1; die 3D-Punkte sind zurückgestellt.
    Observatory und behält ihren Zeitfilter.
 9. **Paper-only und Sicherheitsgrenzen sind unantastbar.** Kein Agent darf Broker,
    Risikogrenzen, Auth, Secrets oder Produktionsdeployments eigenmächtig ändern.
-10. **Phase 1 ist umgesetzt; Phase 2 läuft als 2D-Ausbau.** Die Unternehmensschicht
+10. **Phase 1 ist umgesetzt; der 2D-Ausbau ist umgesetzt und die aktuelle Darstellung.** Die Unternehmensschicht
     ist zuerst entstanden, damit die sichtbare Welt echte Aufgaben und Ergebnisse
     zeigt. 3D ist nicht Teil dieser Stufe.
 
@@ -164,7 +166,7 @@ Paper-only, SQLite und die Company-Phase 1; die 3D-Punkte sind zurückgestellt.
 CLI `python -m orakel unternehmen` und sieben neue Tests. Die Scheduler-Anbindung
 ist vorhanden, aber mit `[unternehmen] aktiv = false` standardmäßig aus.
 
-**Phase 2 — sichtbarer 2D-Agenten-Querschnitt (Stand 14.11.2026):** Im Dashboard gibt es
+**2D-Agenten-Querschnitt — umgesetzt (Stand 14.11.2026, seither erweitert):** Im Dashboard gibt es
 `#v-ship` als zoombaren, verschiebbaren Querschnitt mit 103 Company-Agentenräumen,
 gruppiert nach elf Abteilungen: A–J mit je zehn Fachagenten und S (Executive
 Secretariat) mit drei Sekretären. Die genaue Zusammensetzung steht in der
@@ -200,59 +202,91 @@ der «Fit»-Knopf setzt weiterhin den vollständigen Überblick.
 ### Selbstlernschleife und Video-Add-ons (28.11.2026)
 
 Die Schleife ist kein simuliertes Lernversprechen. `orakel/company/learning.py`
-liest abgeschlossene Backtest-Trades über ihren Validierungsbezug und die
-Richter-Berichte aus SQLite. Fehlen Daten, liefert die API `data_state: empty`
-und leere Listen; es werden keine Gewichte, Kurven oder Signale erfunden. Die
-Migration `0007_lernen.sql` legt dafür nur zwei additive Tabellen an:
+lernt aus abgeschlossenen echten Trades des MT5-Demo-Kontos. Die echten Trades
+kommen aus dem lesenden MT5-Block (`hole_mt5_block`, erwartetes Demo-Konto
+5060216872 auf MetaQuotes-Demo) oder aus den Demo-Orders, die der Bot über den
+Demo-Takt (`orakel demo-handel`, Job `demo`) nach den bestehenden Regeln selbst
+eröffnet und schliesst, und werden über die aktive Auswahl je Symbol
+(`auswahl`) der gewählten Strategie zugeordnet. Massgeblich ist die Auswahlzeit:
+Nur Trades, die am oder nach ihr geschlossen wurden, zählen; ältere Trades
+erhalten keine rückwirkende Zuordnung. Die Zuordnung läuft nur über das Symbol,
+daher zählen manuelle Trades auf demselben Symbol mit. Fehlen echte Trades, ist die
+Historie nicht lesbar, gehört das Konto nicht zum erwarteten Demo-Konto oder
+lässt sich kein Trade zuordnen, liefert die API `data_state: empty` bzw.
+`partial` und keine Gewichte; es werden keine Ersatzwerte oder Signale
+erfunden. Der Backtest 2024 bleibt reine Vergleichsanzeige (`hud`, `quellen`,
+`verlauf`) und fließt nicht in die Gewichte ein. Die Migration
+`0007_lernen.sql` legt dafür nur zwei additive Tabellen an:
 `strategie_gewichte` (aktuelle Momentaufnahme) und `lern_laeufe` (Audit der
-letzten 50 Berechnungen). Bestehende Trades, Validierungen, Richterregeln und
+letzten 50 Berechnungen). Beide werden nur geschrieben, wenn Gewichte aus
+echten Trades entstehen. Bestehende Trades, Validierungen, Richterregeln und
 Risikogrenzen bleiben unverändert.
 
-Formel je Strategie: `Rohwert = 0,15 + 0,55 × Richter-Prior + 0,55 × Trade-Score`.
-Der Richter-Prior besteht aus Bestehensquote, Median-Profit-Faktor und
-Stichprobengrösse; der Trade-Score aus Trefferquote, Erwartungswert und
-Profit-Faktor, gedämpft durch die Zahl der Trades. Das Gewicht ist der Anteil am
-Rohwert aller Strategien (Summe 100 %). Ein einzelner Trade kann die Rangfolge
-nicht dominieren; mit wachsender Stichprobe nähert sie sich der Backtest-Leistung.
+Formel je Strategie: `Rohwert = 0,15 + 0,85 × Trade-Score`. Der Trade-Score
+besteht aus Trefferquote, auf das mittlere absolute Netto normiertem mittleren
+Netto und Profit-Faktor, gedämpft durch die Zahl der echten Trades. Das Gewicht
+ist der Anteil am Rohwert aller Strategien mit echten Trades (Summe 100 %). Ein
+einzelner Trade kann die Rangfolge nicht dominieren; mit wachsender Stichprobe
+nähert sie sich der tatsächlichen Leistung im Demo-Konto.
 
 Die Pipeline nutzt das gelernte Gewicht nur als **Rangfolge unter Kandidaten,
-die den Richter bereits bestanden haben**. Ohne gespeichertes Gewicht gilt
-neutral 1,0. Der versiegelte Holdout, die Richter-Schwellen und alle
-Risikogrenzen werden nicht abgeschwächt. Nach jedem Lauf schreibt die Pipeline
-eine neue Momentaufnahme und protokolliert Fehler als Ereignis, ohne den
+die den Richter bereits bestanden haben**. Ohne gespeicherte Gewichte gilt
+neutral 1,0; ein einzelnes fehlendes Gewicht erhält das mittlere Gewicht der
+gespeicherten Strategien. Der versiegelte Holdout, die Richter-Schwellen und alle
+Risikogrenzen werden nicht abgeschwächt. Die Pipeline liest den MT5-Block
+lesend (`hole_mt5_block`, im Test injizierbar) und aktualisiert nur bei
+evidenzgedeckter Grundlage; ohne echte Trades bleibt der Speicherstand
+unverändert. Fehler protokolliert die Pipeline als Ereignis, ohne den
 Handelslauf zu verändern.
 
 API (nur lesend bzw. neu berechnend, `Cache-Control: no-store`):
 
-- `GET /api/company/learning` liefert den HUD-Block (`hud`, letzter
-  abgeschlossener und deduplizierter Lauf), Quellen, Strategien,
-  Trefferquoten-Heatmap, Verlauf, Schleifenstufen und Hinweis. Die Heatmap
-  trägt `art: trefferquote` und `basis: geschlossene Backtest-Trades`; sie ist
-  keine Signalquelle. `quellen` bleibt die Gesamtsumme aller Trades. Fehlen zum
-  markierten Lauf passende Validierungen, meldet `hud.status`
-  `unvollstaendig`; die P&L-Karte in Research nennt den Lauf dann
-  «Unvollständiger Lauf» statt einer Ersatzsumme.
-- `POST /api/company/learning/refresh` berechnet und speichert die Gewichte neu.
-  Der Knopf «Neu berechnen» in Research ruft genau diese Route auf.
+- `GET /api/company/learning` liefert den Block `echte_trades` (Status, Anzahl,
+  Zuordnung, Netto-Summe, Konto und Fehler), die daraus berechneten
+  `strategien`, die Trefferquoten-Heatmap, die Schleifenstufen und den Hinweis.
+  Die Heatmap trägt `art: trefferquote` und `basis: geschlossene echte
+  MT5-Demo-Trades`; sie ist keine Signalquelle. `speicherstand` meldet die
+gespeicherten Gewichte samt Zeitpunkt und ob sie zum aktuell berechneten
+Stand passen (`aktuell`). Die UI kennzeichnet Gewichte daher als «GESPEICHERT»
+oder «BERECHNET · NICHT GESPEICHERT». `wirkung.nachher` misst die Veränderung
+des Paper-Kontos seit dem Speichern (neue Kontozeile oder Paper-Entscheide)
+und meldet `verfuegbar: false`, solange nichts Neues vorliegt. `hud`, `quellen`
+und `verlauf` bleiben die Backtest-Vergleichswerte von 2024. Fehlen zum markierten Lauf
+  passende Validierungen, meldet `hud.status` `unvollstaendig`; die P&L-Karte in
+  Research nennt den Lauf dann «Unvollständiger Lauf» statt einer Ersatzsumme.
+- `POST /api/company/learning/refresh` liest den MT5-Block, berechnet die
+  Gewichte aus echten Trades und speichert sie nur, wenn eine Zuordnung
+  existiert. Ohne Grundlage bleibt der Speicherstand unverändert. Beim
+  Speichern merkt sich der Loop den Paper-Stand (`zustand.loop_vorher`) für
+  Vorher/Nachher; Audit-Läufe tragen `validierungen = 0`, weil
+  Richter-Ergebnisse nicht in die Gewichte einfliessen. Der Knopf
+  «Neu berechnen» in Research ruft genau diese Route auf.
 
 Beim Öffnen von Research lädt `orakel/web/static/js/ansichten/lernen.js` den Lernstand frisch von
 `/api/company/learning`; HUD und Comms lesen denselben Cache. Der Trade-Marker
 in Strategien liest dagegen ausschliesslich das Paper-Konto aus `/api/report`.
-Research zeigt die Backtest-P&L-Karte, Brain, Gewichte, Heatmap und Lernstufen;
-Strategien zeigen den Trade-Marker, das Schiff behält HUD und Comms. Die
-P&L-Karte nennt beim Laden «Lernstand wird geladen», bei einem API-Fehler
-«Lern-API nicht erreichbar» oder markiert den letzten geladenen Stand als
-veraltet. Die Kurve ist auf die letzten 200 Punkte begrenzt, die Werte bleiben
-über alle Trades kumuliert.
+In Research steht oben die Loop-Karte mit MT5-Demo-Konto, liegender Acht,
+Loop-Gewichten und Lernfortschritt; darunter bleiben der Backtest 2024 mit
+32 px Abstand als reiner Vergleich, der Knopf «Neu berechnen», die Details mit
+Brain, Gewichten und Heatmap sowie der Hinweis erhalten. Kontostand, Währung,
+Konto-Nummer und geschlossene Trades kommen aus demselben MT5-Demo-Block wie
+`/api/report`; die Paper-Buchhaltung ist kein Ersatz. Ohne geschlossene
+Demo-Trades bleiben Verlauf und Zeitraum ausgeblendet. Ohne Grundlage nennt die
+Seite klar «Noch keine Lerngrundlage» und «0 geschlossene echte
+MT5-Demo-Trades». Strategien zeigen den Trade-Marker, das Schiff behält HUD
+und Comms. Die P&L-Karte nennt beim Laden «Lernstand wird geladen», bei einem
+API-Fehler «Lern-API nicht erreichbar» oder markiert den letzten geladenen
+Stand als veraltet. Die Kurve ist auf die letzten 200 Trades begrenzt, die
+Werte bleiben über alle Backtest-Trades kumuliert und zeigen eine Null-Linie.
 
 Fünf der sechs Add-ons aus Video 5 sind umgesetzt und auf Research,
 Strategien und das Schiff verteilt:
 
 1. **Trefferquoten-Heatmap:** in Research. Anteil der Gewinn-Trades an den
-   geschlossenen Backtest-Trades je Strategie und Markt. Die Zellen zeigen
-   Prozentwerte; leere Zellen bleiben leer. Es werden keine Live-Signale
-   eingespeist oder vorgetäuscht.
-2. **Strategy-Gewichte:** in Research. Balken, Trades, Richter-Ergebnisse und
+   geschlossenen echten MT5-Demo-Trades je Strategie und Markt. Die Zellen
+   zeigen Prozentwerte; leere Zellen bleiben leer. Es werden keine
+   Live-Signale eingespeist oder vorgetäuscht.
+2. **Strategy-Gewichte:** in Research. Balken, echte Trades, Netto und
    Profit-Faktor je Strategie; die Reihenfolge ist die gelernte Rangfolge.
 3. **Strategy Brain und Lernstufen:** in Research. 2D-Canvas-Kugel mit Partikeln,
    Orbitalringen und einem beschrifteten Strategieorbit; ohne Daten dimmt sie
@@ -365,7 +399,7 @@ Werte bleiben leer. Die Form von Bericht und Übersicht prüfen
 30 Sekunden, solange die Ansicht geöffnet ist. Die Ansicht ist eine Darstellung,
 keine neue Datenquelle und keine Automation.
 
-Geprüft wird der Querschnitt mit 302 pytest-Tests, dem 250-%-Lauf über zwölf
+Geprüft wird der Querschnitt mit der vollständigen pytest-Suite (laut Haupt-README 1.904 bestandene Tests, Stand 26.12.2026), dem 250-%-Lauf über zwölf
 Ansichten und drei Breiten sowie dem Negativtest, der sechzehn absichtliche
 Fehler — darunter ein fehlender Abteilungstab, ein fehlender und ein
 zusätzlicher Agent, eine doppelte Agenten-ID bei gleicher Agentenzahl, ein
@@ -376,11 +410,13 @@ Agenten-Querschnitt und die Detailspalte werden zusätzlich im Browser auf 103
 Räume, elf Abteilungen, zwei Gemeinschaftsräume und Zoom ohne Seitenfehler geprüft.
 
 **Noch nicht umgesetzt:** 3D-Welt und begehbare Decks (zurückgestellt),
-autonomes Management, Mitternachtskonferenz als Führungsgremium, LLM und echte
-Broker-Orders (bewusst kein Codepfad). Agentenkommunikation und persönliche
-Gedächtnisse sind als Detailspalte und API umgesetzt.
+autonomes Management, Mitternachtskonferenz als Führungsgremium, LLM und
+Echtgeld-Broker-Orders (bewusst kein Codepfad). Demo-Orders laufen nur über die
+verifizierte Demo-Freigabe für Konto 5060216872 auf MetaQuotes-Demo.
+Agentenkommunikation und persönliche Gedächtnisse sind als Detailspalte und API
+umgesetzt.
 
-Der Agenten-Querschnitt ist der aktuelle sichtbare Teil von Phase 2. Die
+Der Agenten-Querschnitt ist der aktuelle sichtbare Teil des 2D-Ausbaus. Die
 Company-API für Übersicht, Agentenstatus, Aufgaben, Detailprofile, Nachrichten,
 Raumstatus, die letzte Konferenz und SSE-Snapshots ist umgesetzt. Agenten-
 kommunikation mit Threads/Quittung und persönliche Gedächtnisse sind ergänzt; die
@@ -388,14 +424,16 @@ Detailspalte im Raumschiff zeigt Nachrichten und Erinnerungen und erlaubt Senden
 sowie Quittieren. Broadcasts werden pro Absender durch einen persistenten
 Cooldown und ein 24-Stunden-Limit gebremst; offene Quittungen erzeugen nach
 Frist eine nicht quittungspflichtige Erinnerung im selben Thread. Als
-Nächstes folgt die inhaltliche Vertiefung der Agentenarbeit — weiterhin ohne echte
-Orders. Ein 3D-Ausbau ist nicht freigegeben.
+Nächstes folgt die inhaltliche Vertiefung der Agentenarbeit — weiterhin ohne
+Echtgeld-Orders; Demo-Orders nur über den freigegebenen Demo-Weg. Ein 3D-Ausbau
+ist nicht freigegeben.
 
 <h2 id="betriebsgrenzen">Betriebsgrenzen</h2>
 
-Paper-only bleibt eine harte Grenze: Es gibt keinen Codepfad zu echten
-Broker-Orders, keine freie Shell für Agenten und keine automatische Änderung von
-Risikogrenzen, Auth oder Secrets. Die 2D-Darstellung ist eine Ansicht auf SQLite
+Paper-only bleibt für Echtgeld eine harte Grenze: Es gibt keinen Codepfad zu
+Echtgeld-Broker-Orders, keine freie Shell für Agenten und keine automatische
+Änderung von Risikogrenzen, Auth oder Secrets. Demo-Orders sind nur für das
+verifizierte MT5-Demo-Konto 5060216872 auf MetaQuotes-Demo freigegeben. Die 2D-Darstellung ist eine Ansicht auf SQLite
 und den Vault; sie erzeugt weder Daten noch Beschäftigung. 3D und begehbare Decks
 sind nicht freigegeben.
 

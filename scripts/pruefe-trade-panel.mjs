@@ -783,20 +783,20 @@ async function pruefePositionen(browser) {
       `Belegter Lauf meldet ${lern.quellen?.trades} statt 134 Backtest-Trades`);
     pruefe(index.cacheControl === 'no-cache',
       `HTML-Einstieg ist ohne «Cache-Control: no-cache»: «${index.cacheControl || 'fehlt'}»`);
-    pruefe(style.includes('raumschiff.css?v=117'),
-      'style.css importiert nicht die erwartete raumschiff.css?v=117');
+    pruefe(style.includes('raumschiff.css?v=197'),
+      'style.css importiert nicht die erwartete raumschiff.css?v=197');
     await ladeStrategien(page, opts.urlPositionen, api.length);
     const ressourcen = seitenRessourcen.join('\n');
     // Bei einer Erhöhung der Cache-Buster diese Erwartungen mitziehen: Der Test
     // prüft die gelieferte Kette exakt, nicht nur irgendeine Versionszahl.
     const erwarteteAssets = [
-      [/\/static\/style\.css\?v=146(?![0-9])/, 'style.css?v=146'],
-      [/\/static\/css\/raumschiff\.css\?v=117(?![0-9])/, 'raumschiff.css?v=117'],
-      [/\/static\/js\/main\.js\?v=48(?![0-9])/, 'main.js?v=48'],
-      [/\/static\/js\/ansichten\/strategien\.js\?v=9(?![0-9])/, 'strategien.js?v=9'],
-      [/\/static\/js\/ansichten\/lernen\.js\?v=6(?![0-9])/, 'lernen.js?v=6'],
-      [/\/static\/js\/ansichten\/research\.js\?v=7(?![0-9])/, 'research.js?v=7'],
-      [/\/static\/js\/ansichten\/raumschiff\.js\?v=19(?![0-9])/, 'raumschiff.js?v=19'],
+      [/\/static\/style\.css\?v=197(?![0-9])/, 'style.css?v=197'],
+      [/\/static\/css\/raumschiff\.css\?v=197(?![0-9])/, 'raumschiff.css?v=197'],
+      [/\/static\/js\/main\.js\?v=197(?![0-9])/, 'main.js?v=197'],
+      [/\/static\/js\/ansichten\/strategien\.js\?v=197(?![0-9])/, 'strategien.js?v=197'],
+      [/\/static\/js\/ansichten\/lernen\.js\?v=197(?![0-9])/, 'lernen.js?v=197'],
+      [/\/static\/js\/ansichten\/research\.js\?v=197(?![0-9])/, 'research.js?v=197'],
+      [/\/static\/js\/ansichten\/raumschiff\.js\?v=197(?![0-9])/, 'raumschiff.js?v=197'],
     ];
     for (const [muster, name] of erwarteteAssets) {
       pruefe(muster.test(ressourcen), `Asset ${name} wurde nicht in der erwarteten Version geladen`);

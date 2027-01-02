@@ -1,6 +1,6 @@
 # CLI-Referenz
 
-**Stand:** 15. Dezember 2026. Diese Tabelle ist die lesbare Quelle für die
+**Stand:** 1. Januar 2027. Diese Tabelle ist die lesbare Quelle für die
 Befehle und Optionen aus `orakel/__main__.py`. `scripts/pruefe_doku_drift.py`
 vergleicht sie mit dem Parser und den Befehlsbeispielen in `README.md`; eine
 fehlende oder unbekannte Option ist ein Befund mit Datei und Zeile.
@@ -23,6 +23,7 @@ Optionsliste.
 | `spider` | – |
 | `crawler` | `--lauf`, `--start-url`, `--max-seiten`, `--max-tiefe`, `-v`, `--ausfuehrlich`, `--id`, `--antwort`, `--von`, `--notiz` |
 | `paper` | – |
+| `demo-handel` | `--json`, `--ohne-lernen` |
 | `paper-diagnose` | `--db`, `--fenster`, `--min-trades`, `--json` |
 | `paper-nachweis` | `--db`, `--registrieren`, `--strategie`, `--symbol`, `--mindest-effekt`, `--sigma`, `--min-trades`, `--alpha`, `--beta`, `--json` |
 | `familie` | `--db`, `--json` |

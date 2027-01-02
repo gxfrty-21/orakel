@@ -415,8 +415,8 @@ async function pruefe240Ansichten(browser, url, ansichten) {
         if (stand.side > stand.sideClient + 1) {
           ansichtBefund.push(`${vorne}Navigation ${stand.side}>${stand.sideClient}`);
         }
-        if (stand.navAnzahl !== 10) {
-          ansichtBefund.push(`${vorne}Navigationspunkte ${stand.navAnzahl} statt 10`);
+        if (stand.navAnzahl !== 11) {
+          ansichtBefund.push(`${vorne}Navigationspunkte ${stand.navAnzahl} statt 11`);
         }
         if (stand.navAussen) {
           ansichtBefund.push(`${vorne}Navigationspunkte ausserhalb ${stand.navAussen}`);
@@ -907,7 +907,7 @@ async function pruefeClaimMetadatenAufSeite(page, breite) {
         }
         const rahmen = side.getBoundingClientRect();
         const navs = [...side.querySelectorAll('.nav')];
-        if (navs.length !== 10) befund.push(`Navigationspunkte: ${navs.length} statt 10`);
+        if (navs.length !== 11) befund.push(`Navigationspunkte: ${navs.length} statt 11`);
         const ausserhalb = navs.filter(nav => {
           const kasten = nav.getBoundingClientRect();
           return kasten.left < rahmen.left - 1 || kasten.right > rahmen.right + 1;

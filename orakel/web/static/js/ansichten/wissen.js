@@ -1,7 +1,7 @@
 /* Wissensbank: Ordner, Graph-Einbindung und Detailspalte. */
-import { R } from '../kern/daten.js';
-import { aktivieren as vaultAktivieren } from '../vaultgraph.js';
-import { $, esc, num, pct } from '../kern/helfer.js';
+import { R } from '../kern/daten.js?v=197';
+import { aktivieren as vaultAktivieren } from '../vaultgraph.js?v=197';
+import { $, esc, num, pct } from '../kern/helfer.js?v=197';
 
 let vaultOrdner = null, vaultOrdnerLaeuft = false;
 

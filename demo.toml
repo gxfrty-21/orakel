@@ -1,0 +1,10 @@
+# Demo-Order-Freigabe (Gianluca, 1. Januar 2027)
+# Gilt ausschliesslich für das verifizierte MT5-Demo-Konto 5060216872 auf
+# MetaQuotes-Demo. Echtgeld-, Wettbewerbs- und unbekannte Konten bleiben gesperrt.
+# Die harte Paper-/Echtgeld-Sperre [paper] order_freigabe = false in config.toml
+# bleibt unverändert; geprüft werden Kontotyp, Konto-ID und Server vor jedem order_send.
+[demo]
+order_freigabe = true
+konto_id = 5060216872
+server = "MetaQuotes-Demo"
+kontotyp = "demo"

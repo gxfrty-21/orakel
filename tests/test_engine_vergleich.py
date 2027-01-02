@@ -1,12 +1,10 @@
-"""Paper- und Backtest-Ausführung verwenden dieselben Preisformeln.
+"""Abgleich von Backtest und Paper-Takt auf gemeinsamen Fills und Kosten.
 
-Der Backtest rechnet Long-only auf einem Instrument. Der Paper-Takt nutzt
-dieselbe Einstiegs- und Stop-Logik (Eröffnung der Folgekerze, min(Eröffnung,
-Stop) bei Lücken, adverse Slippage, Kommission je Seite). Der Test vergleicht
-die tatsächlich gebuchten Preise und Kosten beider Engines auf identischen
-Kerzen. Unterschiede bleiben bei Signalquelle und Positionsverwaltung: Der
-Paper-Takt schliesst eine Position immer vollständig, der Backtest arbeitet
-ebenfalls ohne Teilverkäufe.
+Der Backtest-Fill wird gegen dieselben Helfer geprüft, die der Paper-Takt
+nutzt (``_fill``, ``kosten_je_seite``, Stop-Formel); zusätzlich löst ein
+Paper-Takt mehrere Positionen mit demselben Kurssprung korrekt auf. Ein
+vollständiger Paper-Takt gegen einen Backtest-Lauf wird nicht gestartet;
+Signalquelle und Positionsverwaltung bleiben aussen vor.
 """
 from __future__ import annotations
 

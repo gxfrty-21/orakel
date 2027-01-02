@@ -1,33 +1,36 @@
 """Selbstlernschleife für Strategiegewichte.
 
-Die Schleife liest ausschliesslich abgeschlossene Backtest-Trades und
-Richter-Ergebnisse. Sie erfindet keine Kennzahlen: fehlen Trades oder
-Validierungen, bleibt der Befund leer. Die Gewichte sind eine Momentaufnahme
-und wirken nur als Rangfolge unter bereits bestandenen Kandidaten. Richter,
-Risikogrenzen und die Paper-Sperre bleiben unverändert.
+Die Schleife lernt aus abgeschlossenen echten Trades des MT5-Demo-Kontos.
+Jeder echte Trade wird über die aktive Auswahl (``auswahl``) seinem Symbol und
+damit der gewählten Strategie zugeordnet. Ohne echte Trades, ohne lesbare
+MT5-Historie oder ohne Zuordnung entstehen keine Gewichte. Der Backtest 2024
+wird nur als Vergleich mitgeführt und fließt nicht in die Gewichte ein.
+Richter, Risikogrenzen und die Paper-Sperre bleiben unverändert.
 
-Formel (nachvollziehbar, ohne LLM):
+Formel je Strategie (nachvollziehbar, ohne LLM):
 
-* Richter-Prior: Bestehensquote, Median-Profit-Faktor und Stichprobengrösse.
-* Trade-Score: Trefferquote, Erwartungswert je Trade und Profit-Faktor,
-  gedämpft durch die Zahl der Trades.
-* Rohwert = 0,15 + 0,55 * Prior + 0,55 * Trade-Score.
+* Trade-Score: Trefferquote, auf das mittlere absolute Netto normiertes
+  mittleres Netto und Profit-Faktor, gedämpft durch die Zahl der Trades.
+* Rohwert = 0,15 + 0,85 * Trade-Score.
 * Gewicht = Rohwert / Summe aller Rohwerte.
 
 Damit ist die Summe der Gewichte immer 100 %. Ein einzelner Trade kann die
 Rangfolge nicht dominieren; mit wachsender Stichprobe nähert sich das Gewicht
-der tatsächlichen Backtest-Leistung.
-
-Eine Strategie ohne gespeichertes Gewicht erhält das mittlere Gewicht aller
-Strategien. Ein fester Wert 1,0 wäre kein neutraler Ersatz, weil er jede
-gelernte Strategie übertreffen würde.
+der tatsächlichen Leistung im Demo-Konto. Eine Strategie ohne gespeichertes
+Gewicht erhält das mittlere Gewicht aller gespeicherten Strategien. Gibt es
+noch gar keine gespeicherten Gewichte, gilt 1,0 als gemeinsamer Neutralwert;
+dann entscheidet der Out-of-Sample-Profit-Faktor. Bei vorhandenen Gewichten
+wäre ein fester Wert 1,0 kein neutraler Ersatz, weil er jede gelernte Strategie
+übertreffen würde.
 """
 
 from __future__ import annotations
 
 import json
+import math
 import sqlite3
-from dataclasses import dataclass, field
+from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -53,19 +56,6 @@ class Trade:
     zeit: str
 
 
-@dataclass
-class Strategie:
-    """Zwischenstand einer Strategie während der Berechnung."""
-
-    name: str
-    trades: list[Trade] = field(default_factory=list)
-    validierungen: int = 0
-    bestanden: int = 0
-    pfs: list[float] = field(default_factory=list)
-    rohwert: float = 0.01
-    kennzahlen: dict[str, Any] = field(default_factory=dict)
-
-
 def _clamp(wert: float, minimum: float = 0.0, maximum: float = 1.0) -> float:
     return max(minimum, min(maximum, wert))
 
@@ -82,42 +72,10 @@ def _zahl(wert: Any) -> float | None:
         return None
 
 
-def _median(werte: list[float]) -> float | None:
-    if not werte:
-        return None
-    sortiert = sorted(werte)
-    mitte = len(sortiert) // 2
-    if len(sortiert) % 2:
-        return sortiert[mitte]
-    return (sortiert[mitte - 1] + sortiert[mitte]) / 2
-
-
-def _json(wert: Any) -> dict[str, Any]:
-    if isinstance(wert, dict):
-        return wert
-    try:
-        gelesen = json.loads(wert)
-    except (TypeError, ValueError):
-        return {}
-    return gelesen if isinstance(gelesen, dict) else {}
-
-
-def _profit_factor(bericht: dict[str, Any]) -> float | None:
-    """Nimmt den belastbarsten verfügbaren Profit-Faktor aus dem Richterbericht."""
-    holdout = bericht.get("holdout")
-    if isinstance(holdout, dict):
-        kennzahlen = holdout.get("kennzahlen")
-        if isinstance(kennzahlen, dict):
-            wert = _zahl(kennzahlen.get("profit_factor"))
-            if wert is not None:
-                return wert
-    for schluessel in ("out_of_sample", "gesamt"):
-        block = bericht.get(schluessel)
-        if isinstance(block, dict):
-            wert = _zahl(block.get("profit_factor"))
-            if wert is not None:
-                return wert
-    return None
+def _gewichtszahl(wert: Any) -> float:
+    """Gewicht als endliche Zahl; ungültige Werte zählen als 0.0."""
+    zahl = _zahl(wert)
+    return zahl if zahl is not None and math.isfinite(zahl) else 0.0
 
 
 def _lade(pfad: str | Path) -> tuple[list[sqlite3.Row], list[Trade]]:
@@ -126,7 +84,7 @@ def _lade(pfad: str | Path) -> tuple[list[sqlite3.Row], list[Trade]]:
         with sqlite3.connect(pfad, timeout=30) as conn:
             conn.row_factory = sqlite3.Row
             validierungen = conn.execute(
-                "SELECT strategie, symbol, urteil, bericht FROM validierungen"
+                "SELECT strategie, symbol, urteil FROM validierungen"
             ).fetchall()
             trades = [
                 Trade(
@@ -542,190 +500,355 @@ def validierungs_pnl(pfad: str | Path) -> dict[str, Any]:
     }
 
 
-def _leerstand(hud: dict[str, Any] | None = None) -> dict[str, Any]:
+def _wirkung(pfad: str | Path) -> dict[str, Any]:
+    """Liest Paper-Stand, Speicherstand und den Vergleich seit dem Speichern.
+
+    Nur lesend: Die Werte zeigen ehrlich, ob Loop-Gewichte gespeichert sind,
+    welches Paper-Ergebnis auf dem Konto steht und was sich seit dem Speichern
+    der Gewichte im Paper-Konto verändert hat. Fehlt ein Vergleichspunkt,
+    bleibt der Block leer statt Zahlen zu erfinden.
+    """
+    leer: dict[str, Any] = {
+        "gewichte_gespeichert": 0,
+        "lern_laeufe": 0,
+        "paper": None,
+        "nachher": None,
+    }
+    try:
+        with sqlite3.connect(pfad, timeout=15) as conn:
+            conn.row_factory = sqlite3.Row
+            tabellen = {
+                str(zeile["name"])
+                for zeile in conn.execute(
+                    "SELECT name FROM sqlite_master WHERE type='table'"
+                )
+            }
+
+            def anzahl(tabelle: str) -> int:
+                if tabelle not in tabellen:
+                    return 0
+                return int(conn.execute(f"SELECT COUNT(*) FROM {tabelle}").fetchone()[0])
+
+            erste = letzte = None
+            if "konto" in tabellen:
+                erste = conn.execute(
+                    "SELECT zeit, equity FROM konto ORDER BY id ASC LIMIT 1"
+                ).fetchone()
+                letzte = conn.execute(
+                    "SELECT id, zeit, equity FROM konto ORDER BY id DESC LIMIT 1"
+                ).fetchone()
+            entscheide: list[sqlite3.Row] = []
+            if "entscheide" in tabellen:
+                entscheide = [
+                    zeile for zeile in conn.execute(
+                        "SELECT symbol, aktion, status FROM entscheide ORDER BY id ASC"
+                    )
+                    if str(zeile["status"] or "").startswith("ausgeführt (Paper")
+                ]
+            auswahl: list[dict[str, str]] = []
+            if "auswahl" in tabellen:
+                auswahl = [
+                    {
+                        "symbol": str(zeile["symbol"] or ""),
+                        "schluessel": str(zeile["schluessel"] or ""),
+                        "seit": str(zeile["zeit"] or ""),
+                    }
+                    for zeile in conn.execute(
+                        "SELECT symbol, schluessel, zeit FROM auswahl ORDER BY symbol"
+                    )
+                ]
+            basis: dict[str, Any] | None = None
+            if "zustand" in tabellen:
+                zeile = conn.execute(
+                    "SELECT wert FROM zustand WHERE schluessel='loop_vorher'"
+                ).fetchone()
+                if zeile is not None:
+                    try:
+                        gelesen = json.loads(zeile["wert"])
+                    except (TypeError, ValueError):
+                        gelesen = None
+                    if isinstance(gelesen, dict):
+                        basis = gelesen
+    except sqlite3.Error:
+        return leer
+
+    paper = None
+    nachher = None
+    if erste is not None and letzte is not None:
+        start = float(erste["equity"] or 0.0)
+        aktuell = float(letzte["equity"] or 0.0)
+        paper = {
+            "start": round(start, 2),
+            "aktuell": round(aktuell, 2),
+            "netto": round(aktuell - start, 2),
+            "rendite_pct": round((aktuell / start - 1.0) * 100.0, 2) if start else None,
+            "stand": str(letzte["zeit"] or ""),
+            "entscheide": len(entscheide),
+            "kaeufe": sum(1 for z in entscheide if str(z["aktion"] or "") == "kaufen"),
+            "verkaeufe": sum(1 for z in entscheide if str(z["aktion"] or "") == "verkaufen"),
+            "symbole": sorted({str(z["symbol"] or "") for z in entscheide if z["symbol"]}),
+            "auswahl": auswahl,
+        }
+        if basis is not None:
+            try:
+                basis_konto_id = int(basis.get("konto_id") or 0)
+                basis_equity = float(basis.get("equity") or 0.0)
+                basis_entscheide = int(basis.get("entscheide") or 0)
+            except (TypeError, ValueError):
+                basis_konto_id, basis_equity, basis_entscheide = 0, 0.0, 0
+            neue_zeile = int(letzte["id"] or 0) > basis_konto_id
+            neue_entscheide = len(entscheide) > basis_entscheide
+            netto_seit = round(aktuell - basis_equity, 2)
+            nachher = {
+                "verfuegbar": bool(neue_zeile or neue_entscheide),
+                "basis_equity": round(basis_equity, 2),
+                "aktuell": round(aktuell, 2),
+                "netto": netto_seit,
+                "rendite_pct": (
+                    round(netto_seit / basis_equity * 100.0, 2)
+                    if basis_equity else None
+                ),
+                "entscheide": max(0, len(entscheide) - basis_entscheide),
+                "gespeichert_at": str(basis.get("gespeichert_at") or ""),
+                "basis_zeit": str(basis.get("konto_zeit") or ""),
+            }
     return {
-        "ok": True,
-        "schema": SCHEMA,
-        "data_state": "empty",
-        "generated_at": jetzt(),
-        "hud": hud if hud is not None else _leerer_hud("kein_abschluss"),
-        "quellen": {
-            "trades": 0,
-            "validierungen": 0,
-            "strategien": 0,
-            "gewinn_trades": 0,
-            "verlust_trades": 0,
-            "netto_summe": 0.0,
-        },
-        "strategien": [],
-        "heatmap": {
-            "art": "trefferquote",
-            "basis": "geschlossene Backtest-Trades",
-            "symbole": [],
-            "werte": [],
-            "hinweis": "Keine Trefferquoten: Es gibt noch keine geschlossenen Trades.",
-        },
-        "verlauf": [],
-        "loop": [
-            {"schritt": "Beobachten", "status": "leer",
-             "detail": "Keine geschlossenen Backtest-Trades"},
-            {"schritt": "Auswerten", "status": "leer",
-             "detail": "Keine Richter-Ergebnisse"},
-            {"schritt": "Gewichten", "status": "leer",
-             "detail": "Noch keine Gewichte"},
-            {"schritt": "Anwenden", "status": "leer",
-             "detail": "Wartet auf echte Daten"},
-        ],
-        "hinweis": (
-            "Noch keine geschlossenen Backtest-Trades und keine Richter-Ergebnisse. "
-            "Die Schleife wartet auf echte Daten."
-        ),
+        "gewichte_gespeichert": anzahl("strategie_gewichte"),
+        "lern_laeufe": anzahl("lern_laeufe"),
+        "paper": paper,
+        "nachher": nachher,
     }
 
 
-def berechne(pfad: str | Path) -> dict[str, Any]:
-    """Berechnet die aktuelle Gewichtung, ohne etwas zu speichern."""
-    validierungen, trades = _lade(pfad)
-    if not validierungen and not trades:
-        try:
-            hud = hud_pnl(pfad)
-        except HudPnlFehler:
-            hud = None
-        return _leerstand(hud)
+def _auswahl_strategien(pfad: str | Path) -> dict[str, dict[str, str]]:
+    """Liest die aktive Strategie je Symbol samt Auswahlzeit (nur lesend)."""
+    try:
+        with sqlite3.connect(pfad, timeout=15) as conn:
+            zeilen = conn.execute(
+                "SELECT symbol, schluessel, zeit FROM auswahl"
+            ).fetchall()
+    except sqlite3.Error:
+        return {}
+    zuordnung: dict[str, dict[str, str]] = {}
+    for symbol, schluessel, zeit in zeilen:
+        name = str(schluessel or "").split("|", 1)[0].strip()
+        if symbol and name:
+            zuordnung[str(symbol).strip().upper()] = {
+                "strategie": name,
+                "seit": str(zeit or ""),
+            }
+    return zuordnung
 
+
+def _zugeordnete_strategie(
+    auswahl: dict[str, dict[str, str]], trade: dict[str, Any]
+) -> str | None:
+    """Ordnet einen echten Trade der aktiven Strategie seines Symbols zu.
+
+    Nur Trades ab der Auswahlzeit zählen. Ältere Trades bleiben ohne
+    Zuordnung, damit eine spätere Auswahl nicht rückwirkend Gewichte erhält.
+    """
+    eintrag = auswahl.get(str(trade.get("symbol") or "").strip().upper())
+    if not eintrag:
+        return None
+    seit = str(eintrag.get("seit") or "")
+    geschlossen = str(trade.get("geschlossen") or "")
+    if seit and geschlossen:
+        try:
+            t_zeit = datetime.fromisoformat(geschlossen.replace("Z", "+00:00"))
+            s_zeit = datetime.fromisoformat(seit.replace("Z", "+00:00"))
+        except ValueError:
+            t_zeit = s_zeit = None
+        if t_zeit is not None and s_zeit is not None:
+            if (t_zeit.tzinfo is None) != (s_zeit.tzinfo is None):
+                if geschlossen < seit:
+                    return None
+            elif t_zeit < s_zeit:
+                return None
+    return str(eintrag.get("strategie") or "") or None
+
+
+def _echte_roh(
+    block: dict[str, Any] | None,
+) -> tuple[str, list[dict[str, Any]], str | None, dict[str, Any]]:
+    """Prüft den MT5-Block und liefert nur lesbare echte Demo-Trades.
+
+    ``ok`` heisst: erwartetes Demo-Konto und Historie lesbar. Fehlt der Block,
+    ist MT5 nicht erreichbar, gehört das Konto nicht zum erwarteten Demo-Konto
+    oder ist die Historie nicht lesbar, bleiben die Trades leer.
+    """
+    info: dict[str, Any] = {
+        "konto_id": None, "server": None, "kontotyp": None, "waehrung": None,
+    }
+    if not isinstance(block, dict):
+        return "nicht_geprueft", [], "MT5-Demo-Trades wurden nicht gelesen.", info
+    if block.get("ok") is not True or block.get("verfuegbar") is False:
+        return (
+            "nicht_verfuegbar",
+            [],
+            str(block.get("fehler") or "MT5-Demo-Daten sind nicht verfügbar."),
+            info,
+        )
+    konto = block.get("konto") if isinstance(block.get("konto"), dict) else {}
+    info = {
+        "konto_id": konto.get("konto_id"),
+        "server": konto.get("server"),
+        "kontotyp": konto.get("kontotyp"),
+        "waehrung": konto.get("waehrung"),
+    }
+    if konto.get("demo") is not True:
+        return "kein_demo_konto", [], "MT5-Konto ist kein Demo-Konto.", info
+    pruefung = block.get("konto_pruefung")
+    if not isinstance(pruefung, dict) or pruefung.get("ok") is not True:
+        hinweis = pruefung.get("hinweis") if isinstance(pruefung, dict) else None
+        return (
+            "konto_abweichung",
+            [],
+            str(hinweis or "MT5-Konto ist nicht das erwartete Demo-Konto."),
+            info,
+        )
+    if block.get("trades_fehler"):
+        return "nicht_verfuegbar", [], str(block["trades_fehler"]), info
+    roh = block.get("trades")
+    if not isinstance(roh, list):
+        return "nicht_verfuegbar", [], "MT5-Trade-Historie nicht verfügbar.", info
+    trades: list[dict[str, Any]] = []
+    for eintrag in roh:
+        if not isinstance(eintrag, dict):
+            continue
+        symbol = str(eintrag.get("symbol") or "").strip()
+        netto = _zahl(eintrag.get("netto"))
+        if not symbol or netto is None:
+            continue
+        trades.append({
+            "position_id": eintrag.get("position_id"),
+            "symbol": symbol,
+            "richtung": eintrag.get("richtung"),
+            "volumen": _zahl(eintrag.get("volumen")),
+            "netto": round(netto, 2),
+            "geschlossen": str(eintrag.get("geschlossen") or ""),
+        })
+    trades.sort(
+        key=lambda t: (t["geschlossen"] or "", t["position_id"] or 0)
+    )
+    return "ok", trades, None, info
+
+
+def _echte_block(
+    roh_status: str,
+    roh: list[dict[str, Any]],
+    fehler: str | None,
+    info: dict[str, Any],
+    zugeordnet: list[dict[str, Any]],
+) -> dict[str, Any]:
+    if roh_status == "ok":
+        status = "live" if roh else "leer"
+    else:
+        status = roh_status
+    if status == "live" and zugeordnet:
+        hinweis = (
+            f"{len(roh)} geschlossene echte MT5-Demo-Trades; "
+            f"{len(zugeordnet)} einer aktiven Strategie zugeordnet."
+        )
+    elif status == "live":
+        hinweis = (
+            f"{len(roh)} geschlossene echte MT5-Demo-Trades; "
+            "keiner aktiven Strategie zugeordnet."
+        )
+    elif status == "leer":
+        hinweis = (
+            "Noch keine geschlossenen echten MT5-Demo-Trades. "
+            "Der Loop hat noch keine Grundlage."
+        )
+    else:
+        hinweis = (
+            "Noch keine Grundlage: "
+            + str(fehler or "MT5-Demo-Trades sind nicht nutzbar.")
+        )
+    return {
+        "status": status,
+        "anzahl": len(roh),
+        "gewinn_trades": sum(1 for t in roh if t["netto"] > 0),
+        "verlust_trades": sum(1 for t in roh if t["netto"] < 0),
+        "netto_summe": round(sum(t["netto"] for t in roh), 2),
+        "waehrung": info.get("waehrung"),
+        "konto_id": info.get("konto_id"),
+        "server": info.get("server"),
+        "kontotyp": info.get("kontotyp"),
+        "fehler": fehler if status not in ("live", "leer") else None,
+        "zugeordnet": len(zugeordnet),
+        "nicht_zugeordnet": len(roh) - len(zugeordnet),
+        "hinweis": hinweis,
+    }
+
+
+def _gewichtspaare(eintraege: Any) -> list[tuple[str, float]] | None:
+    """Liest Strategie/Gewicht-Paare; ungültige Einträge ergeben ``None``."""
+    if not isinstance(eintraege, list):
+        return None
+    paare: list[tuple[str, float]] = []
+    for eintrag in eintraege:
+        if not isinstance(eintrag, dict):
+            return None
+        gewicht = _zahl(eintrag.get("gewicht"))
+        if gewicht is None or not math.isfinite(gewicht):
+            return None
+        paare.append((str(eintrag.get("strategie")), round(gewicht, 4)))
+    return sorted(paare)
+
+
+def _stand_passt(
+    strategien: list[dict[str, Any]], gespeichert: dict[str, Any]
+) -> bool:
+    """Wahr, wenn der gespeicherte Stand zum berechneten Stand passt."""
+    if not strategien or not gespeichert.get("vorhanden"):
+        return False
+    aktuelle_liste = _gewichtspaare(strategien)
+    gespeicherte_liste = _gewichtspaare(gespeichert.get("strategien") or [])
+    return (aktuelle_liste is not None and gespeicherte_liste is not None
+            and aktuelle_liste == gespeicherte_liste)
+
+
+def _gespeicherter_stand(pfad: str | Path) -> dict[str, Any]:
+    """Liest die gespeicherte Gewichtsmomentaufnahme (nur lesend)."""
+    try:
+        with sqlite3.connect(pfad, timeout=15) as conn:
+            zeilen = conn.execute(
+                "SELECT strategie, gewicht, berechnet_at FROM strategie_gewichte"
+                " ORDER BY strategie"
+            ).fetchall()
+    except sqlite3.Error:
+        zeilen = []
+    return {
+        "vorhanden": bool(zeilen),
+        "berechnet_at": max((str(z[2] or "") for z in zeilen), default=None) or None,
+        "strategien": [
+            {"strategie": str(z[0]), "gewicht": round(_gewichtszahl(z[1]), 4)}
+            for z in zeilen
+        ],
+    }
+
+
+def berechne(
+    pfad: str | Path,
+    *,
+    mt5_block: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Berechnet Gewichte aus echten MT5-Demo-Trades, ohne zu speichern.
+
+    Der Backtest 2024 wird nur als Vergleich mitgeführt (``hud``, ``quellen``,
+    ``verlauf``) und fließt nicht in die Gewichte ein. Ohne echte Trades, ohne
+    lesbare MT5-Historie oder ohne Zuordnung über ``auswahl`` bleibt
+    ``strategien`` leer; es werden keine Ersatzwerte gebildet.
+    """
+    validierungen, trades = _lade(pfad)
+    wirkung = _wirkung(pfad)
     try:
         hud = hud_pnl(pfad)
     except HudPnlFehler:
         hud = _leerer_hud("kein_abschluss")
 
-    strategien: dict[str, Strategie] = {}
-
-    def eintrag(name: str) -> Strategie:
-        if name not in strategien:
-            strategien[name] = Strategie(name=name)
-        return strategien[name]
-
-    for zeile in validierungen:
-        name = str(zeile["strategie"] or "unbekannt")
-        s = eintrag(name)
-        s.validierungen += 1
-        if str(zeile["urteil"] or "") == "bestanden":
-            s.bestanden += 1
-        pf = _profit_factor(_json(zeile["bericht"]))
-        if pf is not None:
-            s.pfs.append(pf)
-
-    for trade in trades:
-        eintrag(trade.strategie).trades.append(trade)
-
-    for s in strategien.values():
-        n = len(s.trades)
-        gewinne = [t.netto for t in s.trades if t.netto > 0]
-        verluste = [-t.netto for t in s.trades if t.netto < 0]
-        win_rate = len(gewinne) / n if n else None
-        expectancy = (sum(t.rendite_pct for t in s.trades) / n) if n else None
-        if verluste:
-            trade_pf = sum(gewinne) / sum(verluste)
-        elif gewinne:
-            trade_pf = PF_OHNE_VERLUSTE
-        else:
-            trade_pf = None
-
-        kumuliert = 0.0
-        peak = 0.0
-        drawdown = 0.0
-        for t in s.trades:
-            kumuliert += t.netto
-            peak = max(peak, kumuliert)
-            if peak > 0:
-                drawdown = max(drawdown, (peak - kumuliert) / peak * 100.0)
-
-        passquote = s.bestanden / s.validierungen if s.validierungen else 0.0
-        pf_median = _median(s.pfs) or 0.0
-        prior = 0.0
-        if s.validierungen:
-            prior = (
-                0.55 * passquote
-                + 0.25 * _clamp(pf_median / 3.0)
-                + 0.20 * _clamp(s.validierungen / 10.0)
-            )
-
-        trade_score = 0.0
-        if n:
-            trade_score = (
-                0.45 * _clamp(win_rate or 0.0)
-                + 0.35 * _clamp((expectancy or 0.0) / 2.0 + 0.5)
-                + 0.20 * _clamp((trade_pf or 0.0) / 3.0)
-            )
-            trade_score *= min(1.0, n / (MIN_TRADES * 2.0))
-
-        rohwert = max(0.01, 0.15 + 0.55 * prior + 0.55 * trade_score)
-        s.rohwert = rohwert
-        s.kennzahlen = {
-            "trades": n,
-            "gewinn_trades": len(gewinne),
-            "verlust_trades": len(verluste),
-            "win_rate": round(win_rate, 4) if win_rate is not None else None,
-            "expectancy": round(expectancy, 4) if expectancy is not None else None,
-            "profit_factor": round(trade_pf, 2) if trade_pf is not None else None,
-            "drawdown_pct": round(drawdown, 2),
-            "validierungen": s.validierungen,
-            "bestanden": s.bestanden,
-            "pf_median": round(pf_median, 2) if s.pfs else None,
-            "prior": round(prior, 4),
-            "trade_score": round(trade_score, 4),
-            "quelle": (
-                "Backtest-Trades + Richter" if n and s.validierungen
-                else "Backtest-Trades" if n
-                else "Richter"
-            ),
-        }
-
-    summe = sum(s.rohwert for s in strategien.values())
-    summe = summe or 1.0
-    for s in strategien.values():
-        s.kennzahlen["gewicht"] = round(s.rohwert / summe, 4)
-        s.kennzahlen["symbole"] = sorted({t.symbol for t in s.trades if t.symbol})
-        s.kennzahlen["letzte_trades"] = [
-            {
-                "id": t.id,
-                "zeit": t.zeit,
-                "symbol": t.symbol,
-                "netto": round(t.netto, 2),
-                "rendite_pct": round(t.rendite_pct, 4),
-                "ergebnis": "gewinn" if t.netto > 0 else "verlust" if t.netto < 0 else "offen",
-            }
-            for t in s.trades[-5:][::-1]
-        ]
-
-    strategie_liste = sorted(
-        (
-            {
-                "strategie": s.name,
-                **s.kennzahlen,
-            }
-            for s in strategien.values()
-        ),
-        key=lambda eintrag: (-float(eintrag["gewicht"]), str(eintrag["strategie"])),
-    )
-
-    heatmap: list[dict[str, Any]] = []
-    for s in strategien.values():
-        pro_symbol: dict[str, list[Trade]] = {}
-        for t in s.trades:
-            pro_symbol.setdefault(t.symbol, []).append(t)
-        for symbol, liste in sorted(pro_symbol.items()):
-            n = len(liste)
-            gewinne = sum(1 for t in liste if t.netto > 0)
-            heatmap.append({
-                "strategie": s.name,
-                "symbol": symbol,
-                "trades": n,
-                "win_rate": round(gewinne / n, 4) if n else None,
-                "expectancy": round(sum(t.rendite_pct for t in liste) / n, 4) if n else None,
-                "netto": round(sum(t.netto for t in liste), 2),
-            })
-
+    # Backtest 2024: reine Vergleichswerte für die P&L-Karte.
     verlauf: list[dict[str, Any]] = []
     kumuliert = 0.0
     for t in trades:
@@ -738,47 +861,189 @@ def berechne(pfad: str | Path) -> dict[str, Any]:
             "netto": round(t.netto, 2),
             "kumuliert": round(kumuliert, 2),
         })
+    backtest_strategien = {
+        str(zeile["strategie"] or "unbekannt") for zeile in validierungen
+    }
+    backtest_strategien.update(t.strategie for t in trades)
+    quellen = {
+        "trades": len(trades),
+        "validierungen": len(validierungen),
+        "strategien": len(backtest_strategien),
+        "gewinn_trades": sum(1 for t in trades if t.netto > 0),
+        "verlust_trades": sum(1 for t in trades if t.netto < 0),
+        "netto_summe": round(sum(t.netto for t in trades), 2),
+    }
 
-    gewinn_trades = sum(1 for t in trades if t.netto > 0)
-    verlust_trades = sum(1 for t in trades if t.netto < 0)
-    data_state = "live" if trades else "partial"
-    if data_state == "live":
+    # Grundlage: geschlossene echte Trades aus dem MT5-Demo-Konto.
+    roh_status, roh, fehler, info = _echte_roh(mt5_block)
+    auswahl = _auswahl_strategien(pfad)
+    zugeordnet: list[dict[str, Any]] = []
+    gruppen: dict[str, list[dict[str, Any]]] = {}
+    for t in roh:
+        name = _zugeordnete_strategie(auswahl, t)
+        if name:
+            zugeordnet.append(t)
+            gruppen.setdefault(name, []).append(t)
+
+    eintraege: list[dict[str, Any]] = []
+    for name, liste in gruppen.items():
+        n = len(liste)
+        gewinne = [t["netto"] for t in liste if t["netto"] > 0]
+        verluste = [-t["netto"] for t in liste if t["netto"] < 0]
+        win_rate = len(gewinne) / n if n else None
+        netto_summe = sum(t["netto"] for t in liste)
+        erwartung = netto_summe / n if n else None
+        summe_abs = sum(abs(t["netto"]) for t in liste)
+        normiert = (
+            erwartung / (summe_abs / n) if n and summe_abs > 0 and erwartung is not None
+            else 0.0
+        )
+        if verluste:
+            trade_pf = sum(gewinne) / sum(verluste)
+        elif gewinne:
+            trade_pf = PF_OHNE_VERLUSTE
+        else:
+            trade_pf = None
+        kumuliert_t = 0.0
+        peak = 0.0
+        drawdown = 0.0
+        for t in liste:
+            kumuliert_t += t["netto"]
+            peak = max(peak, kumuliert_t)
+            if peak > 0:
+                drawdown = max(drawdown, (peak - kumuliert_t) / peak * 100.0)
+        trade_score = 0.0
+        if n:
+            trade_score = (
+                0.45 * _clamp(win_rate or 0.0)
+                + 0.35 * _clamp((normiert + 1.0) / 2.0)
+                + 0.20 * _clamp((trade_pf or 0.0) / 3.0)
+            )
+            trade_score *= min(1.0, n / (MIN_TRADES * 2.0))
+        rohwert = max(0.01, 0.15 + 0.85 * trade_score)
+        eintraege.append({
+            "strategie": name,
+            "_rohwert": rohwert,
+            "trades": n,
+            "gewinn_trades": len(gewinne),
+            "verlust_trades": len(verluste),
+            "win_rate": round(win_rate, 4) if win_rate is not None else None,
+            "expectancy": round(erwartung, 2) if erwartung is not None else None,
+            "netto_summe": round(netto_summe, 2),
+            "profit_factor": round(trade_pf, 2) if trade_pf is not None else None,
+            "drawdown_pct": round(drawdown, 2),
+            "validierungen": 0,
+            "bestanden": 0,
+            "prior": None,
+            "trade_score": round(trade_score, 4),
+            "quelle": "Echte MT5-Demo-Trades",
+            "symbole": sorted({t["symbol"] for t in liste}),
+            "letzte_trades": [
+                {
+                    "id": t["position_id"],
+                    "zeit": t["geschlossen"],
+                    "symbol": t["symbol"],
+                    "netto": round(t["netto"], 2),
+                    "ergebnis": (
+                        "gewinn" if t["netto"] > 0
+                        else "verlust" if t["netto"] < 0 else "offen"
+                    ),
+                }
+                for t in liste[-5:][::-1]
+            ],
+        })
+
+    summe = sum(float(e["_rohwert"]) for e in eintraege) or 1.0
+    for e in eintraege:
+        e["gewicht"] = round(float(e.pop("_rohwert")) / summe, 4)
+    strategie_liste = sorted(
+        eintraege,
+        key=lambda e: (-float(e["gewicht"]), str(e["strategie"])),
+    )
+    gespeichert = _gespeicherter_stand(pfad)
+    gespeichert["aktuell"] = _stand_passt(strategie_liste, gespeichert)
+
+    heatmap: list[dict[str, Any]] = []
+    for name, liste in gruppen.items():
+        pro_symbol: dict[str, list[dict[str, Any]]] = {}
+        for t in liste:
+            pro_symbol.setdefault(t["symbol"], []).append(t)
+        for symbol, symbol_liste in sorted(pro_symbol.items()):
+            n = len(symbol_liste)
+            gewinne = sum(1 for t in symbol_liste if t["netto"] > 0)
+            heatmap.append({
+                "strategie": name,
+                "symbol": symbol,
+                "trades": n,
+                "win_rate": round(gewinne / n, 4) if n else None,
+                "expectancy": (
+                    round(sum(t["netto"] for t in symbol_liste) / n, 2) if n else None
+                ),
+                "netto": round(sum(t["netto"] for t in symbol_liste), 2),
+            })
+
+    echte = _echte_block(roh_status, roh, fehler, info, zugeordnet)
+
+    if strategie_liste:
+        data_state = "live"
         hinweis = (
-            f"Gewichte aus {len(trades)} Backtest-Trades und "
-            f"{len(validierungen)} Richter-Ergebnissen. Der Richter und die "
-            "Risikogrenzen bleiben unverändert."
+            f"Gewichte aus {echte['anzahl']} echten MT5-Demo-Trades "
+            f"({echte['zugeordnet']} einer aktiven Strategie zugeordnet) für "
+            f"{len(strategie_liste)} Strategien. Der Richter und die "
+            "Risikogrenzen bleiben unverändert; der Backtest 2024 dient nur "
+            "als Vergleich."
+        )
+    elif echte["status"] == "live":
+        data_state = "partial"
+        hinweis = (
+            f"Noch keine Gewichte: {echte['anzahl']} echte MT5-Demo-Trades "
+            "sind keiner aktiven Strategie zugeordnet. Eine Zuordnung entsteht "
+            "über die Auswahl je Symbol; der Backtest 2024 dient nur als Vergleich."
+        )
+    elif echte["status"] == "leer":
+        data_state = "empty"
+        hinweis = (
+            "Noch keine Grundlage: 0 geschlossene echte MT5-Demo-Trades. "
+            "Der Loop bildet keine Gewichte; der Backtest 2024 dient nur als Vergleich."
         )
     else:
+        data_state = "empty"
         hinweis = (
-            "Gewichte basieren nur auf Richter-Ergebnissen; es gibt noch keine "
-            "geschlossenen Backtest-Trades. Der Richter und die Risikogrenzen "
-            "bleiben unverändert."
+            "Noch keine Grundlage: Echte MT5-Demo-Trades sind nicht nutzbar "
+            f"({echte['fehler'] or echte['status']}). Der Loop bildet keine "
+            "Gewichte; der Backtest 2024 dient nur als Vergleich."
         )
 
     loop = [
         {
             "schritt": "Beobachten",
-            "status": "ok" if trades else "leer",
-            "detail": f"{len(trades)} geschlossene Backtest-Trades" if trades
-            else "Keine geschlossenen Backtest-Trades",
+            "status": "ok" if echte["anzahl"] > 0 else "leer",
+            "detail": (
+                f"{echte['anzahl']} geschlossene echte MT5-Demo-Trades"
+                if echte["anzahl"] > 0
+                else "Keine geschlossenen echten MT5-Demo-Trades"
+            ),
         },
         {
             "schritt": "Auswerten",
-            "status": "ok" if validierungen else "leer",
-            "detail": f"{len(strategien)} Strategien · {len(validierungen)} Richter-Ergebnisse"
-            if validierungen else "Keine Richter-Ergebnisse",
+            "status": "ok" if zugeordnet else "leer",
+            "detail": (
+                f"{len(strategie_liste)} Strategien · {len(zugeordnet)} Trades zugeordnet"
+                if zugeordnet
+                else "Keine Trades einer aktiven Strategie zugeordnet"
+            ),
         },
         {
             "schritt": "Gewichten",
             "status": "ok" if strategie_liste else "leer",
             "detail": f"Summe 100 % · Dämpfung ab {MIN_TRADES} Trades"
-            if strategie_liste else "Noch keine Gewichte",
+            if strategie_liste else "Noch keine Gewichte: Grundlage fehlt",
         },
         {
             "schritt": "Anwenden",
             "status": "ok" if strategie_liste else "leer",
             "detail": "Ranking im Paper-Lauf · Richter/Risiko unverändert"
-            if strategie_liste else "Wartet auf Gewichte",
+            if strategie_liste else "Wartet auf echte Trades",
         },
     ]
 
@@ -788,23 +1053,20 @@ def berechne(pfad: str | Path) -> dict[str, Any]:
         "data_state": data_state,
         "generated_at": jetzt(),
         "hud": hud,
-        "quellen": {
-            "trades": len(trades),
-            "validierungen": len(validierungen),
-            "strategien": len(strategien),
-            "gewinn_trades": gewinn_trades,
-            "verlust_trades": verlust_trades,
-            "netto_summe": round(sum(t.netto for t in trades), 2),
-        },
+        "wirkung": wirkung,
+        "echte_trades": echte,
+        "speicherstand": gespeichert,
+        "quellen": quellen,
         "strategien": strategie_liste,
         "heatmap": {
             "art": "trefferquote",
-            "basis": "geschlossene Backtest-Trades",
-            "symbole": sorted({t.symbol for t in trades if t.symbol}),
+            "basis": "geschlossene echte MT5-Demo-Trades",
+            "waehrung": echte.get("waehrung"),
+            "symbole": sorted({t["symbol"] for t in zugeordnet}),
             "werte": heatmap,
             "hinweis": (
-                "Trefferquote je Strategie und Markt aus geschlossenen "
-                "Backtest-Trades; keine Live-Signale."
+                "Trefferquoten je Strategie und Markt aus geschlossenen "
+                "echten MT5-Demo-Trades; keine Live-Signale."
             ),
         },
         "verlauf": verlauf[-MAX_TRADE_PUNKTE:],
@@ -843,9 +1105,9 @@ def speichere(pfad: str | Path, ergebnis: dict[str, Any]) -> None:
             """,
             (
                 ergebnis["generated_at"],
-                int(ergebnis["quellen"]["trades"]),
-                int(ergebnis["quellen"]["validierungen"]),
-                int(ergebnis["quellen"]["strategien"]),
+                int((ergebnis.get("echte_trades") or {}).get("anzahl") or 0),
+                0,
+                int(len(ergebnis["strategien"])),
                 json.dumps(
                     [
                         {"strategie": e["strategie"], "gewicht": e["gewicht"]}
@@ -862,18 +1124,62 @@ def speichere(pfad: str | Path, ergebnis: dict[str, Any]) -> None:
             WHERE id NOT IN (SELECT id FROM lern_laeufe ORDER BY id DESC LIMIT 50)
             """
         )
+        _paper_basis_fuer_vergleich(conn, str(ergebnis["generated_at"]))
 
 
-def aktualisiere(pfad: str | Path) -> dict[str, Any]:
-    """Berechnet und speichert die Gewichte; gibt denselben Befund zurück."""
-    ergebnis = berechne(pfad)
-    speichere(pfad, ergebnis)
+def _paper_basis_fuer_vergleich(
+    conn: sqlite3.Connection, gespeichert_at: str
+) -> None:
+    """Merkt den Paper-Stand beim Speichern der Gewichte für Vorher/Nachher."""
+    try:
+        zeile = conn.execute(
+            "SELECT id, zeit, equity FROM konto ORDER BY id DESC LIMIT 1"
+        ).fetchone()
+        if zeile is None:
+            return
+        entscheide = conn.execute(
+            "SELECT COUNT(*) FROM entscheide WHERE status LIKE 'ausgeführt (Paper%'"
+        ).fetchone()[0]
+    except sqlite3.Error:
+        return
+    basis = {
+        "gespeichert_at": gespeichert_at,
+        "konto_id": int(zeile[0] or 0),
+        "konto_zeit": str(zeile[1] or ""),
+        "equity": float(zeile[2] or 0.0),
+        "entscheide": int(entscheide),
+    }
+    conn.execute(
+        "INSERT OR REPLACE INTO zustand(schluessel, wert) VALUES ('loop_vorher', ?)",
+        (json.dumps(basis, ensure_ascii=False),),
+    )
+
+
+def aktualisiere(
+    pfad: str | Path,
+    *,
+    mt5_block: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Berechnet Gewichte aus echten Trades und speichert sie, wenn eine
+    Grundlage vorliegt. Ohne echte Trades oder ohne Zuordnung bleibt der
+    Speicherstand unverändert; es werden keine Ersatzwerte gespeichert."""
+    ergebnis = berechne(pfad, mt5_block=mt5_block)
+    if ergebnis["strategien"]:
+        speichere(pfad, ergebnis)
+    gespeichert = _gespeicherter_stand(pfad)
+    gespeichert["aktuell"] = _stand_passt(ergebnis["strategien"], gespeichert)
+    ergebnis["speicherstand"] = gespeichert
+    ergebnis["wirkung"] = _wirkung(pfad)
     return ergebnis
 
 
-def lade(pfad: str | Path) -> dict[str, Any]:
-    """Liefert den aktuellen Befund. Die Berechnung ist bei dieser Datenmenge billig."""
-    return berechne(pfad)
+def lade(
+    pfad: str | Path,
+    *,
+    mt5_block: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Liefert den aktuellen Befund mit den echten MT5-Demo-Trades."""
+    return berechne(pfad, mt5_block=mt5_block)
 
 
 def gewichte(pfad: str | Path) -> dict[str, float]:

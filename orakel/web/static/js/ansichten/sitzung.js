@@ -1,5 +1,5 @@
 /* Sitzung: Laden, Sitzungsstand, Agenda, Protokoll und Missionstakt. */
-import { $, esc, toast } from '../kern/helfer.js';
+import { $, esc, toast } from '../kern/helfer.js?v=197';
 
 let sitzungDaten = null;
 
@@ -128,17 +128,17 @@ function renderProtokolle(){
   if(!box) return;
   box.innerHTML = `<div class="sekAgendaHead"><span>Vergangene Sitzungen</span><span id="protoZahl">…</span></div>
     <div class="protoTools">
-      <input id="protoSuche" placeholder="Im ganzen Vault suchen …">
-      <select id="protoFilter">
+      <input id="protoSuche" type="search" aria-label="Protokolle durchsuchen" placeholder="Im ganzen Vault suchen …">
+      <select id="protoFilter" aria-label="Nach Entscheid filtern">
         ${[['', 'alle Entscheide'], ['angenommen', 'angenommen'], ['abgelehnt', 'abgelehnt'], ['vertagt', 'vertagt'], ['offen', 'offen']]
           .map(([v, l]) => `<option value="${v}"${protoFilter === v ? ' selected' : ''}>${l}</option>`).join('')}
       </select>
-      <input type="date" id="protoVon" title="Sitzungen ab">
-      <input type="date" id="protoBis" title="Sitzungen bis">
+      <input type="date" id="protoVon" aria-label="Sitzungen ab" title="Sitzungen ab">
+      <input type="date" id="protoBis" aria-label="Sitzungen bis" title="Sitzungen bis">
       <button type="button" class="protoQuick${protoTage === 7 ? ' on' : ''}" data-tage="7">7 Tage</button>
       <button type="button" class="protoQuick${protoTage === 30 ? ' on' : ''}" data-tage="30">30 Tage</button>
       <span id="protoZeitraum" class="protoZeit"></span>
-      <select id="protoSort">
+      <select id="protoSort" aria-label="Sortierung der Protokolle">
         <option value="neu"${protoSort === 'neu' ? ' selected' : ''}>neueste zuerst</option>
         <option value="alt"${protoSort === 'alt' ? ' selected' : ''}>älteste zuerst</option>
       </select>
@@ -500,15 +500,16 @@ function logMission(text){
 }
 
 function updateTaktStand(){
+  // Meetingraum-Status und Zähler gehören nur in die Kopfzeile, solange der
+  // Meetingraum sichtbar ist. Sonst bleibt die Kopfzeile still und kurz.
+  const sichtbar = missionSichtbar && !document.hidden && missionTakt > 0;
   const stand = document.querySelector('#mtgTaktStand');
+  const zahl = document.querySelector('#mtgTaktZahl');
+  for(const el of [stand, zahl]) if(el) el.hidden = !sichtbar;
   if(stand){
-    if(missionTakt <= 0) stand.textContent = 'pausiert';
-    else if(document.hidden) stand.textContent = 'pausiert · Tab im Hintergrund';
-    else if(!missionSichtbar) stand.textContent = 'pausiert · Bereich nicht sichtbar';
-    else stand.textContent = 'läuft · alle ' + (missionTakt / 1000) + ' s';
+    stand.textContent = sichtbar ? 'Takt alle ' + (missionTakt / 1000) + ' s' : '';
     stand.classList.toggle('on', !!missionTimer);
   }
-  const zahl = document.querySelector('#mtgTaktZahl');
   if(zahl) zahl.textContent = missionZaehler + (missionZaehler === 1 ? ' Aktualisierung' : ' Aktualisierungen');
   const altWahl = document.querySelector('#mtgAltWahl');
   if(altWahl) altWahl.value = String(altStundenWahl);
