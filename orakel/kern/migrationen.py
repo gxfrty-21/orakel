@@ -21,7 +21,7 @@ import sqlite3
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Iterable
+from typing import Iterable, TypedDict
 
 LOGGER = logging.getLogger(__name__)
 MIGRATIONS_ORDNER = Path(__file__).resolve().parents[1] / "migrations"
@@ -50,6 +50,13 @@ class AltesSchemaFehler(MigrationsFehler):
     Migration einen Index legt. SQLite kann eine vorhandene Tabelle nicht
     umbauen; hier hilft nur Export und Import in ein frisches Schema.
     """
+
+
+class BackupFreigabe(TypedDict):
+    """Ergebnis des Aufräumens alter Migrations-Backups."""
+
+    dateien: list[str]
+    bytes: int
 
 
 _INDEX_SQL = re.compile(
@@ -185,7 +192,7 @@ def _entferne_datei(pfad: Path) -> int:
     return groesse
 
 
-def _raeume_backups(datei: Path, jetzt: datetime | None = None) -> dict[str, object]:
+def _raeume_backups(datei: Path, jetzt: datetime | None = None) -> BackupFreigabe:
     """Behält das neueste Migrations-Backup und entfernt ältere nach Frist.
 
     Das neueste Backup bleibt immer stehen. Weitere Backups werden erst
@@ -216,7 +223,7 @@ def _raeume_backups(datei: Path, jetzt: datetime | None = None) -> dict[str, obj
     return {"dateien": entfernt, "bytes": bytes_frei}
 
 
-def raeume_alte_backups(datei: str | Path, jetzt: datetime | None = None) -> dict[str, object]:
+def raeume_alte_backups(datei: str | Path, jetzt: datetime | None = None) -> BackupFreigabe:
     """Entfernt alte Migrations-Backups; für die tägliche Sicherung."""
     return _raeume_backups(Path(datei), jetzt)
 
@@ -337,7 +344,7 @@ def anwenden(pfad: str | Path, *, ordner: Path | None = None, bis: int | None = 
         offen = [m for m in alle
                  if m.nummer not in stand and (bis is None or m.nummer <= bis)]
         sicherung = None
-        entfernt = {"dateien": [], "bytes": 0}
+        entfernt: BackupFreigabe = {"dateien": [], "bytes": 0}
         if offen and bestand:
             entfernt_vorher = _raeume_backups(datei, jetzt)
             entfernt = {"dateien": list(entfernt_vorher["dateien"]),
