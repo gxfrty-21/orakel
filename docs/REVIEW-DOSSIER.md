@@ -522,21 +522,21 @@ Details: [ARCHITEKTUR-KERN.md](ARCHITEKTUR-KERN.md).
 | Python | 3.12.10 im Windows-CI-Job; 3.12.16 im Linux-CI-Coverage-Job |
 | CPUs | GitHub-gehostete Runner (Windows und Linux); CPU-Zahl nicht erhoben |
 | Messzeitpunkt | 02.01.2027, Windows-Messung der CI; Linux aus einem Linux-Lauf |
-| Suite | 1.920 Tests, 615,22 s JUnit-Testzeit (Lauf mit Coverage) |
+| Suite | 1.920 Tests, 437,09 s JUnit-Testzeit (Lauf mit Coverage) |
 | Datenbank | SQLite, WAL, ein schreibender Prozess |
 
 Die Laufzeit ist maschinen- und cacheabhängig. Sie ist keine Zusage für CI
-oder Produktion. Die Suite-Zeit 625,12 s gilt für die Windows-Messung der CI
-mit Coverage; der Linux-Coverage-Lauf der CI brauchte 121,42 s (JUnit-Testzeit).
+oder Produktion. Die Suite-Zeit 437,09 s gilt für die Windows-Messung der CI
+mit Coverage; der Linux-CI-Lauf brauchte 171,70 s (JUnit-Testzeit).
 
-Der Linux-Wert **72,31 %** in Abschnitt 4.1 stammt aus dem CI-Coverage-Lauf am
-26.12.2026 (Ubuntu 24.04, Python 3.12.16) auf `d513899` mit denselben
-Coverage-Optionen für `orakel/` und `scripts/` wie im Coverage-Job der CI. Dort
-werden 1.922 Tests gesammelt, 18 wegen fehlender lokaler Bestände und Artefakte
-übersprungen und 1.904 bestanden. Der Windows-Wert und die übrigen Messwerte
-stammen aus der Windows-Messung der CI am 26.12.2026 (Arbeitsstand `d513899`,
-ohne `daten/` und `artifacts/`); dort werden ebenfalls 1.922 Tests gesammelt
-und 18 übersprungen.
+Der Linux-Wert **72,38 %** in Abschnitt 4.1 stammt aus dem CI-Coverage-Lauf am
+02.01.2027 (Ubuntu 24.04, Python 3.12.16) auf dem Arbeitsstand dieses Pull
+Requests mit denselben Coverage-Optionen für `orakel/` und `scripts/` wie im
+Coverage-Job der CI. Dort werden 1.938 Tests gesammelt, 18 wegen fehlender
+lokaler Bestände und Artefakte übersprungen und 1.920 bestanden. Der
+Windows-Wert und die übrigen Messwerte stammen aus der Windows-Messung der CI
+am 02.01.2027 (Arbeitsstand dieses Pull Requests, ohne `daten/` und
+`artifacts/`); dort werden ebenfalls 1.938 Tests gesammelt und 18 übersprungen.
 Alle versionierten Dateien
 einschliesslich `scripts/mt5_stufe1.py` wurden gemessen; eine `omit`-Option war
 nicht nötig.
@@ -563,14 +563,14 @@ Coverage zählt Statements, nicht Verhalten.
 
 Der Windows-Wert (72,43 %) stammt aus der Windows-Messung der CI mit JUnit- und
 Coverage-Bericht, der Linux-Wert aus dem CI-Coverage-Lauf. Die
-Windows-Werte und die übrigen Zahlen wurden am 26.12.2026 in der
-Windows-Messung der CI auf `d513899` (ohne `daten/` und `artifacts/`)
-gemessen. Dort werden 18 Integrationstests wegen fehlender lokaler Bestände
-und Artefakte übersprungen; von 1.922 gesammelten Tests zählt die Tabelle
-deshalb 1.904 bestandene. Der Linux-Wert **72,31 %** stammt aus dem
-CI-Coverage-Lauf am 26.12.2026 (Ubuntu 24.04, Python 3.12.16) mit denselben
-Coverage-Optionen für `orakel/` und `scripts/`; auch dort werden von 1.922
-gesammelten Tests 18 übersprungen und 1.904 bestehen.
+Windows-Werte und die übrigen Zahlen wurden am 02.01.2027 in der
+Windows-Messung der CI auf dem Arbeitsstand dieses Pull Requests (ohne `daten/`
+und `artifacts/`) gemessen. Dort werden 18 Integrationstests wegen fehlender
+lokaler Bestände und Artefakte übersprungen; von 1.938 gesammelten Tests zählt
+die Tabelle deshalb 1.920 bestandene. Der Linux-Wert **72,38 %** stammt aus dem
+CI-Coverage-Lauf am 02.01.2027 (Ubuntu 24.04, Python 3.12.16) mit denselben
+Coverage-Optionen für `orakel/` und `scripts/`; auch dort werden von 1.938
+gesammelten Tests 18 übersprungen und 1.920 bestehen.
 Geprüft wird der zur
 Laufzeit passende Wert. Den Windows-Wert misst der Workflow `Windows-Messung`
 nach (wöchentlich und bei Änderungen an den Messdateien); dabei sind 0,1
@@ -640,7 +640,7 @@ Windows und Linux gab es am 13.12.2026 in keiner Datei (grösster Fall:
 |---|---|
 | `ruff check .` | **All checks passed** (Exit 0) |
 | `mypy` | **Success: no issues found in 8 source files** (Exit 0) |
-| Doku-Prüfung | **OK**: 75 Dateien inkl. diesem Dossier, 213 relative Links, 10 Ankerlinks, 553 Backtick-Pfade, 12 datierte Dokumente ohne Pfadprüfung, 0 Befunde |
+| Doku-Prüfung | **OK**: 76 Dateien inkl. diesem Dossier, 216 relative Links, 10 Ankerlinks, 553 Backtick-Pfade, 12 datierte Dokumente ohne Pfadprüfung, 0 Befunde |
 | Doku-Drift | **OK**: CLI, API-Routen, Umgebungsvariablen und Kopfzahlen stimmen überein |
 | `pip-audit` | **No known vulnerabilities found** (Exit 0) |
 | `git diff --check` | Exit 0 |
@@ -734,10 +734,10 @@ Längste Funktionen (nur `orakel/`):
   `main` gemergt; `main` steht auf `812e30c`. Der Branch
   `werkzeug/stufe1-europe-athens` stellt `config.toml` auf `Europe/Athens` um
   und erneuert die Stufe-1-A-UTC-Bindung.
-- Die Tabellen in Abschnitt 4 messen den Stand der CI-Messung vom 22.12.2026
+- Die Tabellen in Abschnitt 4 messen den Stand der CI-Messung vom 02.01.2027
   (Windows- und Linux-Lauf): Der Windows-Wert stammt aus der Windows-Messung
   der CI, der Linux-Wert aus dem CI-Coverage-Lauf. Die Testzahl zählt die
-  bestandenen Tests; sechs Integrationstests werden ohne lokale Daten und
+  bestandenen Tests; 18 Integrationstests werden ohne lokale Daten und
   Artefakte übersprungen.
 
 ### 4.5 Stufe-1-Stand (25.12.2026)

@@ -898,13 +898,13 @@ Drift und wird mit Datei und Zeile gemeldet.
 | Testdateien | 133 |
 | JavaScript-Dateien (`.js`) / ES-Module (`.mjs`) | 26 / 17 |
 
-Der Linux-Wert **72,31 %** stammt aus dem CI-Coverage-Lauf am 26.12.2026
+Der Linux-Wert **72,38 %** stammt aus dem CI-Coverage-Lauf am 02.01.2027
 (Ubuntu 24.04, Python 3.12.16) mit denselben Coverage-Optionen für `orakel/`
-und `scripts/` wie im Coverage-Job. Der Windows-Wert **72,36 %** und die
-übrigen Zahlen stammen aus der Windows-Messung der CI am 26.12.2026
-(Arbeitsstand `d513899`, ohne `daten/` und `artifacts/`). Die Testzahl zählt
+und `scripts/` wie im Coverage-Job. Der Windows-Wert **72,43 %** und die
+übrigen Zahlen stammen aus der Windows-Messung der CI am 02.01.2027
+(Arbeitsstand dieses Pull Requests, ohne `daten/` und `artifacts/`). Die Testzahl zählt
 die dort bestandenen Tests; 18 Integrationstests werden ohne `daten/` und
-`artifacts/` übersprungen (1.922 gesammelt, 1.904 bestanden).
+`artifacts/` übersprungen (1.938 gesammelt, 1.920 bestanden).
 
 ## Qualitätstor
 
