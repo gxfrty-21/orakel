@@ -148,7 +148,8 @@ if(navListe) navListe.addEventListener('scroll', aktualisiereNavFades, { passive
 // berechnet und der aktive Link erneut ausgerichtet werden.
 if(typeof ResizeObserver === 'function'){
   const beobachter = new ResizeObserver(() => aktualisiereAktivenLink());
-  [document.querySelector('.top'), document.querySelector('.banner')]
+  [document.querySelector('.top'), document.querySelector('.banner'),
+   document.querySelector('#jobWarnung')]
     .filter(Boolean)
     .forEach(element => beobachter.observe(element));
 }

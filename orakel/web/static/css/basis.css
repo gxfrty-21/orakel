@@ -30,9 +30,10 @@ button,select{font:inherit;color:inherit;cursor:pointer}
 
 button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 
-.app{display:grid;grid-template-columns:210px 1fr;grid-template-rows:auto auto 1fr;min-height:100%}
+.app{display:grid;grid-template-columns:210px 1fr;grid-template-rows:auto auto auto 1fr;min-height:100%;
+  grid-template-areas:"kopf kopf" "banner banner" "warnung warnung" "seite inhalt"}
 
-.top{grid-column:1/-1;display:flex;align-items:center;gap:12px;padding:10px 16px;border-bottom:1px solid var(--line);
+.top{grid-area:kopf;display:flex;align-items:center;gap:12px;padding:10px 16px;border-bottom:1px solid var(--line);
   background:var(--panel);font-family:var(--mono);font-size:12px;color:var(--muted);overflow-x:auto;white-space:nowrap}
 
 .brand{color:var(--fg);font-weight:500;letter-spacing:.14em}
@@ -67,7 +68,16 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
     content:"";position:absolute;inset:-10px 0}
 }
 
-.banner{grid-column:1/-1;padding:8px 16px;font-size:13px;border-bottom:1px solid var(--line)}
+.banner{grid-area:banner;padding:8px 16px;font-size:13px;border-bottom:1px solid var(--line)}
+
+/* Sichtbare Warnung bei fehlerhaften Betriebsjob, auf jeder Ansicht. */
+.jobWarnung{grid-area:warnung;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;
+  padding:9px 16px;border-bottom:1px solid var(--bad);border-left:4px solid var(--bad);
+  background:#3a1519;color:#ffd7dc;font-size:13px;line-height:1.4}
+.jobWarnung b{font-family:var(--mono);font-weight:500;letter-spacing:.06em;color:var(--bad)}
+.jobWarnung strong{color:var(--fg);font-weight:600}
+.jobWarnung code{font-family:var(--mono);font-size:12px;color:#ffd7dc}
+.jobWarnung .jobWarnung-eintrag{overflow-wrap:anywhere}
 
 .banner b{font-family:var(--mono);font-weight:500;letter-spacing:.06em;margin-right:8px}
 
@@ -79,7 +89,7 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 
 .b-paper{background:#10231b;color:#bfe8cf}.b-paper b{color:var(--good)}
 
-.side{border-right:1px solid var(--line);background:var(--panel);padding:14px 10px;display:flex;flex-direction:column;gap:3px}
+.side{grid-area:seite;border-right:1px solid var(--line);background:var(--panel);padding:14px 10px;display:flex;flex-direction:column;gap:3px}
 
 .nav-liste{display:contents}
 
@@ -147,7 +157,7 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
   background:linear-gradient(90deg,transparent,rgba(94,242,192,.5),rgba(56,232,255,.2),transparent);
 }
 
-main{padding:16px 16px 28px 22px;min-width:0}
+main{grid-area:inhalt;padding:16px 16px 28px 22px;min-width:0}
 main:focus{outline:none}
 .view h1:focus{outline:none}
 /* Der Fokus wird beim Routenwechsel programmatisch gesetzt. Nur bei echter

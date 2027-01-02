@@ -52,12 +52,15 @@ setzt der Aufrufer vor der Transaktion.
    Spalten. Bestehende Zeilen bleiben dabei erhalten.
 3. Vor jedem Lauf, der auf einer bestehenden Datenbank tatsächlich etwas
    ändert, entsteht per SQLite-Online-Backup eine Sicherung
-   `<db>.vor-migration-JJJJMMTT-HHMMSS.bak` neben der Datenbank. Von diesen
-   Sicherungen bleibt die neueste erhalten; ältere entfernt Orakel nach einem
-   erfolgreichen Migrations- oder Rückrolllauf automatisch (`BACKUPS_BEHALTEN`
-   in `orakel/kern/migrationen.py`, Standard 1). Überzählige Altbestände
-   werden vor einer neuen Sicherung reduziert; ein Löschfehler bricht den Lauf
-   nicht ab und wird als Warnung protokolliert. `.gitignore` schliesst
+   `<db>.vor-migration-JJJJMMTT-HHMMSS.bak` neben der Datenbank. Die neueste
+   Sicherung bleibt immer erhalten. Weitere Sicherungen entfernt Orakel erst,
+   wenn ihr Zeitstempel älter als die Gnadenfrist von sieben Tagen ist
+   (`BACKUPS_BEHALTEN = 1`, `BACKUPS_ALTER_TAGE = 7` in
+   `orakel/kern/migrationen.py`). Vor einer neuen Sicherung werden nur solche
+   Altbestände reduziert; ein Löschfehler bricht den Lauf nicht ab und wird als
+   Warnung protokolliert. Die tägliche SQLite-Sicherung räumt dieselben alten
+   Migrations-Backups vor ihrer Reserveprüfung auf und weist die freigegebenen
+   Bytes je Regel in ihrem Ergebnis aus. `.gitignore` schliesst
    `*.vor-migration-*.bak*` samt `-shm`/`-wal`-Begleitdateien aus.
 4. Jede offene Migration wird ausgeführt und mit Nummer, Name und Zeitpunkt in
    `schema_migrationen` eingetragen. `PRAGMA user_version` spiegelt danach die
@@ -176,5 +179,8 @@ Betriebswege ab:
   anzufassen,
 - Bestandsdatenbank ohne Historie wird durchmigriert: Zeilen bleiben,
   fehlende Spalten kommen hinzu, und vorher entsteht eine Sicherung,
-- ältere Migrations-Backups werden nach erfolgreichem Lauf auf die neueste
-  begrenzt; fremde Dateien und die aktuelle Datenbank bleiben unberührt.
+- ältere Migrations-Backups werden erst nach Ablauf der siebentägigen
+  Gnadenfrist entfernt; das neueste bleibt erhalten, junge Stände bleiben
+  liegen, fremde Dateien und die aktuelle Datenbank bleiben unberührt,
+- `raeume_alte_backups` meldet entfernte Dateien und freigegebene Bytes für die
+  tägliche Sicherung.

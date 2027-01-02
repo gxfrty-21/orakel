@@ -10,7 +10,9 @@ Der Stack ist für **eine** Instanz gedacht. SQLite verträgt keine mehreren
 gleichzeitig schreibenden Maschinen; nicht horizontal skalieren.
 
 > Für Railway ohne eigenen Server, Caddy oder eigene Domain siehe
-> [RAILWAY.md](RAILWAY.md). Die VPS-Variante hier bleibt unverändert.
+> [RAILWAY.md](RAILWAY.md). Für Northflank (Sandbox, ein Dienst plus Volume)
+> siehe [docs/NORTHFLANK.md](docs/NORTHFLANK.md). Die VPS-Variante hier bleibt
+> unverändert.
 
 ## Voraussetzungen
 

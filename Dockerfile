@@ -6,6 +6,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 \
     PYTHONPATH=/app \
+    PORT=3000 \
+    TZ=Europe/Zurich \
     ORAKEL_SEED_DB=/app/seed/orakel-seed.db
 
 WORKDIR /data
@@ -16,8 +18,9 @@ RUN pip install --no-cache-dir -r /app/requirements.txt
 COPY orakel /app/orakel
 COPY scripts/pruefe_backup.py /app/scripts/pruefe_backup.py
 COPY config.toml /app/config.toml
-# Seed-DB für den Erststart; der Entrypoint importiert sie nur in ein leeres Volume.
-COPY seed /app/seed
+# Nur die Seed-DB für den Erststart; der Entrypoint importiert sie nur in ein
+# leeres Volume. Sicherungsdateien aus seed/ bleiben aus dem Image.
+COPY seed/orakel-seed.db /app/seed/
 COPY docker-entrypoint.sh /usr/local/bin/orakel-entrypoint
 
 RUN chmod 755 /usr/local/bin/orakel-entrypoint \
@@ -26,7 +29,8 @@ RUN chmod 755 /usr/local/bin/orakel-entrypoint \
     && mkdir -p /data \
     && chown -R orakel:orakel /data
 
-USER orakel
+# Gruppe ausdrücklich nennen: Northflank gibt neue Volumes der Image-Gruppe.
+USER orakel:orakel
 
 EXPOSE 3000
 

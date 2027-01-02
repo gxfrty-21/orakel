@@ -228,10 +228,95 @@ def test_sicherung_achtet_auf_freien_speicher(tmp_path):
     modul = _modul()
     db = _db(tmp_path)
 
-    with pytest.raises(RuntimeError, match="Zu wenig freier Speicher"):
+    with pytest.raises(RuntimeError, match="Zu wenig Platz") as fehler:
         modul.sichere(db, tmp_path / "backups", reserve_bytes=10**15)
 
+    text = str(fehler.value)
+    assert "MB frei" in text and "Datenbank" in text and "Reserve" in text
     assert not list((tmp_path / "backups").glob("*.db"))
+
+
+def test_alte_bestaende_werden_vor_der_reservepruefung_entfernt(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    from orakel import sicherung as sicherung_modul
+
+    db = _db(tmp_path)
+    ordner = tmp_path / "backups"
+    ordner.mkdir()
+    alt_tag = ordner / "orakel-2026-05-01.db"
+    alt_tag.write_bytes(b"a" * 4096)
+    alt_woche = ordner / "orakel-kw-2026-01.db"
+    alt_woche.write_bytes(b"w" * 2048)
+    alt_migration = db.with_name(db.name + ".vor-migration-20260101-000000.bak")
+    alt_migration.write_bytes(b"m" * 1024)
+    jung_migration = db.with_name(db.name + ".vor-migration-20260518-000000.bak")
+    jung_migration.write_bytes(b"j" * 512)
+    jetzt = datetime(2026, 5, 20, 12, tzinfo=timezone.utc)
+    reserve = 10_000
+
+    def disk_usage(_pfad):
+        # Der freie Platz wächst erst durch das Aufräumen; ohne vorheriges
+        # Entfernen wäre die Reserveprüfung nicht bestanden.
+        alt = ((alt_tag, 4096), (alt_woche, 2048), (alt_migration, 1024))
+        frei = (sicherung_modul._dateigroesse(db) + reserve - 1
+                + sum(groesse for datei, groesse in alt if not datei.exists()))
+        return SimpleNamespace(free=frei, total=frei, used=0)
+
+    monkeypatch.setattr(sicherung_modul.shutil, "disk_usage", disk_usage)
+
+    ergebnis = sicherung_modul.sichere(
+        db, ordner, jetzt=jetzt, tage=3, wochen=0, reserve_bytes=reserve)
+
+    assert not alt_tag.exists()
+    assert not alt_woche.exists()
+    assert not alt_migration.exists()
+    assert jung_migration.exists()
+    assert ergebnis["freigabe"]["tagesstaende"] == {
+        "dateien": ["orakel-2026-05-01.db"], "bytes": 4096}
+    assert ergebnis["freigabe"]["wochenstaende"] == {
+        "dateien": ["orakel-kw-2026-01.db"], "bytes": 2048}
+    assert ergebnis["freigabe"]["migrationsbackups"] == {
+        "dateien": [alt_migration.name], "bytes": 1024}
+    assert ergebnis["freigegeben_bytes"] == 4096 + 2048 + 1024
+    assert set(ergebnis["entfernt"]) == {
+        "orakel-2026-05-01.db", "orakel-kw-2026-01.db", alt_migration.name}
+
+
+def test_wochenstaende_werden_bei_null_vorher_entfernt(tmp_path):
+    from orakel import sicherung as sicherung_modul
+
+    db = _db(tmp_path)
+    ordner = tmp_path / "backups"
+    ordner.mkdir()
+    woche = ordner / "orakel-kw-2026-20.db"
+    woche.write_bytes(b"w" * 777)
+
+    ergebnis = sicherung_modul.sichere(
+        db, ordner, jetzt=datetime(2026, 5, 20, 12, tzinfo=timezone.utc),
+        tage=3, wochen=0)
+
+    assert not woche.exists()
+    assert ergebnis["freigabe"]["wochenstaende"] == {
+        "dateien": ["orakel-kw-2026-20.db"], "bytes": 777}
+    assert ergebnis["freigegeben_bytes"] == 777
+
+
+def test_freigabe_zaehlt_nichts_ohne_alte_bestaende(tmp_path):
+    from orakel import sicherung as sicherung_modul
+
+    db = _db(tmp_path)
+
+    ergebnis = sicherung_modul.sichere(
+        db, tmp_path / "backups",
+        jetzt=datetime(2026, 5, 20, 12, tzinfo=timezone.utc))
+
+    assert ergebnis["freigegeben_bytes"] == 0
+    assert ergebnis["freigabe"] == {
+        "tagesstaende": {"dateien": [], "bytes": 0},
+        "wochenstaende": {"dateien": [], "bytes": 0},
+        "migrationsbackups": {"dateien": [], "bytes": 0},
+    }
 
 
 def test_sicherung_ohne_datenbank_legt_keine_leere_datei_an(tmp_path):

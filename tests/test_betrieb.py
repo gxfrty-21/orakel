@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 import threading
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -507,6 +508,206 @@ def test_volume_warnschwelle_muss_ueber_pause_limit_liegen(cfg):
 
     with pytest.raises(ValueError, match="warn_freier_speicher_mb"):
         BetriebsGrenzen.aus_config(cfg)
+
+
+def test_jobfehler_warnt_sofort_dann_hoechstens_einmal_pro_tag(cfg, monkeypatch):
+    cfg = _cfg_mit(cfg, backoff_basis_sekunden=60, spider_backoff_max_sekunden=3600)
+    db = Facts(cfg.db_pfad)
+    uhr = Uhr()
+    meldungen: list[dict] = []
+
+    def melden(job, titel, fehler, **kwargs):
+        meldungen.append({"job": job, "titel": titel, "fehler": fehler, **kwargs})
+        return True
+
+    monkeypatch.setattr(betrieb_modul, "melde_job_fehler", melden)
+
+    def kaputt():
+        raise RuntimeError("Netz weg")
+
+    betrieb = Betrieb(cfg, db, jetzt_funktion=uhr, jobs={"spider": kaputt})
+    betrieb.takt(erzwungen={"spider"})
+
+    assert len(meldungen) == 1
+    assert meldungen[0]["job"] == "spider"
+    assert meldungen[0]["titel"] == "Quellen abrufen"
+    assert "RuntimeError: Netz weg" in meldungen[0]["fehler"]
+    assert meldungen[0]["zeit"] == "2026-11-10T00:00:00+00:00"
+    assert meldungen[0]["seit"] == "2026-11-10T00:00:00+00:00"
+    assert meldungen[0]["wiederholung"] is False
+    status = _job(betrieb.status_daten(uhr.jetzt), "spider")
+    assert status["fehler_seit"] == "2026-11-10T00:00:00+00:00"
+    assert status["letzter_fehler"]["text"] == "Interner Fehler; Details im Serverlog"
+
+    # Nach einer Stunde scheitert derselbe Job erneut: kein zweites Ereignis.
+    uhr.plus(3600)
+    zweiter = Betrieb(cfg, db, jetzt_funktion=uhr, jobs={"spider": kaputt})
+    zweiter.takt(erzwungen={"spider"})
+    assert len(meldungen) == 1
+    status = _job(zweiter.status_daten(uhr.jetzt), "spider")
+    assert status["fehlschluesse"] == 2
+    assert status["fehler_seit"] == "2026-11-10T00:00:00+00:00"
+
+    # Nach 24 Stunden seit der ersten Meldung ist die Erinnerung fällig.
+    uhr.plus(24 * 3600 - 3600)
+    dritter = Betrieb(cfg, db, jetzt_funktion=uhr, jobs={"spider": kaputt})
+    dritter.takt(erzwungen={"spider"})
+    assert len(meldungen) == 2
+    assert meldungen[1]["wiederholung"] is True
+    assert meldungen[1]["seit"] == "2026-11-10T00:00:00+00:00"
+    assert meldungen[1]["zeit"] == "2026-11-11T00:00:00+00:00"
+
+    # Ein Erfolg setzt Fehlerstrecke und Tagesgrenze zurück.
+    uhr.plus(10)
+    erfolg = Betrieb(cfg, db, jetzt_funktion=uhr,
+                     jobs={"spider": lambda: {"neu": 1}})
+    erfolg.takt(erzwungen={"spider"})
+    status = _job(erfolg.status_daten(uhr.jetzt), "spider")
+    assert status["fehler_seit"] is None
+    assert status["fehlschluesse"] == 0
+    assert erfolg._status["jobs"]["spider"]["letzte_warnung_am"] is None
+
+    # Ein neuer Fehler meldet sich sofort wieder, auch am selben Tag.
+    uhr.plus(10)
+    wieder = Betrieb(cfg, db, jetzt_funktion=uhr, jobs={"spider": kaputt})
+    wieder.takt(erzwungen={"spider"})
+    assert len(meldungen) == 3
+    assert meldungen[2]["wiederholung"] is False
+    assert meldungen[2]["seit"] == meldungen[2]["zeit"]
+
+
+def test_nicht_gesendete_meldung_verbraucht_kein_tageslimit(cfg, monkeypatch):
+    cfg = _cfg_mit(cfg, backoff_basis_sekunden=60, spider_backoff_max_sekunden=3600)
+    db = Facts(cfg.db_pfad)
+    uhr = Uhr()
+    aufrufe: list[dict] = []
+
+    def melden(*args, **kwargs):
+        aufrufe.append(kwargs)
+        return False
+
+    monkeypatch.setattr(betrieb_modul, "melde_job_fehler", melden)
+
+    def kaputt():
+        raise RuntimeError("Netz weg")
+
+    for wartezeit in (0, 60):
+        uhr.plus(wartezeit)
+        betrieb = Betrieb(cfg, db, jetzt_funktion=uhr, jobs={"spider": kaputt})
+        betrieb.takt(erzwungen={"spider"})
+
+    assert len(aufrufe) == 2
+    betrieb = Betrieb(cfg, db, jetzt_funktion=uhr, jobs={"spider": kaputt})
+    status = _job(betrieb.status_daten(uhr.jetzt), "spider")
+    assert status["fehler_seit"] == "2026-11-10T00:00:00+00:00"
+    assert betrieb._status["jobs"]["spider"]["letzte_warnung_am"] is None
+
+
+def test_jobfehler_loggt_als_warnung_statt_fehler(cfg, monkeypatch, caplog):
+    db = Facts(cfg.db_pfad)
+    uhr = Uhr()
+    monkeypatch.setattr(betrieb_modul, "melde_job_fehler",
+                        lambda *a, **k: True)
+
+    def kaputt():
+        raise RuntimeError("Netz weg")
+
+    betrieb = Betrieb(cfg, db, jetzt_funktion=uhr, jobs={"paper": kaputt})
+    with caplog.at_level(logging.WARNING, logger="orakel.betrieb"):
+        betrieb.takt(erzwungen={"paper"})
+
+    assert any(r.levelno == logging.WARNING
+               and "Betriebsjob paper fehlgeschlagen" in r.getMessage()
+               for r in caplog.records)
+    assert not any(r.levelno >= logging.ERROR and r.name == "orakel.betrieb"
+                   for r in caplog.records)
+
+
+def test_health_fuehrt_fehlende_jobs_mit_seit_auf(cfg, monkeypatch):
+    db = Facts(cfg.db_pfad)
+    uhr = Uhr()
+    monkeypatch.setattr(betrieb_modul, "melde_job_fehler",
+                        lambda *a, **k: True)
+
+    def kaputt():
+        raise RuntimeError("Netz weg")
+
+    betrieb = Betrieb(cfg, db, jetzt_funktion=uhr, jobs={"spider": kaputt})
+    betrieb.takt(erzwungen={"spider"})
+
+    health = betrieb_health(cfg, db, uhr.jetzt)
+
+    assert health["job_warnungen"] == [{
+        "job": "spider",
+        "titel": "Quellen abrufen",
+        "seit": "2026-11-10T00:00:00+00:00",
+        "text": "Interner Fehler; Details im Serverlog",
+        "fehlschluesse": 1,
+    }]
+    status = betrieb_status(cfg, db, uhr.jetzt)
+    warnung = next(w for w in status["warnungen"] if w["job"] == "spider")
+    assert warnung["stufe"] == "warnung"
+    assert warnung["fehler_seit"] == "2026-11-10T00:00:00+00:00"
+    assert "seit 2026-11-10T00:00:00+00:00" in warnung["text"]
+    assert _job(status, "spider")["fehler_seit"] == "2026-11-10T00:00:00+00:00"
+
+    uhr.plus(10)
+    erfolg = Betrieb(cfg, db, jetzt_funktion=uhr,
+                     jobs={"spider": lambda: {"neu": 1}})
+    erfolg.takt(erzwungen={"spider"})
+    assert betrieb_health(cfg, db, uhr.jetzt)["job_warnungen"] == []
+
+
+def test_altbestand_ohne_fehler_seit_bleibt_in_warnleiste_sichtbar(cfg):
+    db = Facts(cfg.db_pfad)
+    db.zustand_setzen(betrieb_modul.STATUS_KEY, {
+        "version": 1,
+        "jobs": {"spider": {
+            "letzter_start": "2026-12-31T11:38:57+00:00",
+            "letzter_erfolg": None,
+            "letzter_fehler": {
+                "zeit": "2026-12-31T11:38:57+00:00",
+                "text": "Interner Fehler; Details im Serverlog",
+                "art": "Fehler",
+            },
+            "fehlschluesse": 108,
+            "backoff_sekunden": 3600,
+            "naechster_versuch": "2026-12-31T12:38:57+00:00",
+            "letzter_status": "fehler",
+        }},
+    })
+
+    daten = betrieb_status(cfg, db, START)
+    spider = _job(daten, "spider")
+    assert spider["fehler_seit"] == "2026-12-31T11:38:57+00:00"
+    assert spider["fehlschluesse"] == 108
+
+    health = betrieb_health(cfg, db, START)
+    assert health["job_warnungen"] == [{
+        "job": "spider",
+        "titel": "Quellen abrufen",
+        "seit": "2026-12-31T11:38:57+00:00",
+        "text": "Interner Fehler; Details im Serverlog",
+        "fehlschluesse": 108,
+    }]
+
+
+def test_jobprotokoll_speichert_freigabe_je_regel():
+    details = betrieb_modul._kompakte_details({
+        "freigegeben_bytes": 8388608,
+        "freigabe": {
+            "tagesstaende": {"dateien": ["a"], "bytes": 5242880},
+            "wochenstaende": {"dateien": ["b"], "bytes": 2097152},
+            "migrationsbackups": {"dateien": ["c"], "bytes": 1048576},
+        },
+    })
+
+    assert details == {
+        "freigegeben_bytes": 8388608,
+        "freigabe_tagesstaende_bytes": 5242880,
+        "freigabe_wochenstaende_bytes": 2097152,
+        "freigabe_migrationsbackups_bytes": 1048576,
+    }
 
 
 def test_ressourcen_snapshot_meldet_rss_auf_diesem_system(cfg):

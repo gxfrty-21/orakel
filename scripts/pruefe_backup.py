@@ -82,6 +82,17 @@ def main() -> int:
           f"integrity {ergebnis['integrity']})")
     if ergebnis["entfernt"]:
         print("Entfernt: " + ", ".join(ergebnis["entfernt"]))
+    freigabe = ergebnis.get("freigabe") or {}
+    teile = []
+    for schluessel, titel in (("tagesstaende", "Tagesstände"),
+                              ("wochenstaende", "Wochenstände"),
+                              ("migrationsbackups", "Migrationsbackups")):
+        eintrag = freigabe.get(schluessel) or {}
+        if eintrag.get("dateien"):
+            teile.append(f"{titel} {eintrag['bytes']} Bytes")
+    if teile:
+        print("Freigegeben: " + ", ".join(teile)
+              + f" (gesamt {ergebnis['freigegeben_bytes']} Bytes)")
     return 0
 
 

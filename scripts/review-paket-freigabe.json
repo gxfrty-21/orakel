@@ -123,6 +123,10 @@
       "ziel": "dateien/docs/MIGRATIONEN.md"
     },
     {
+      "quelle": "docs/NORTHFLANK.md",
+      "ziel": "dateien/docs/NORTHFLANK.md"
+    },
+    {
       "quelle": "docs/MT5-ORDERPFAD.md",
       "ziel": "dateien/docs/MT5-ORDERPFAD.md"
     },
