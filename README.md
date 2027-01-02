@@ -198,7 +198,8 @@ set -a; . ./.env; set +a
 ```
 
 Für Railway ohne eigenen Server, Caddy oder eigene Domain: siehe
-[RAILWAY.md](RAILWAY.md).
+[RAILWAY.md](RAILWAY.md). Für Northflank als Ausweichlösung (Sandbox, ein
+Dienst plus Volume): siehe [docs/NORTHFLANK.md](docs/NORTHFLANK.md).
 
 ### Phase 8: Dauerbetrieb und Monitoring
 
@@ -224,9 +225,21 @@ nutzt die Online-Backup-API, prüft `PRAGMA integrity_check` und vergleicht die
 Zeilenzahlen mit der laufenden Datenbank. War die Quelle während der Sicherung
 unverändert, verlangt die Prüfung gleiche Zeilenzahlen. Wurde parallel
 geschrieben, darf die Sicherung weniger Zeilen haben, aber nie mehr. Sie liegt
-standardmässig unter `<Datenbankordner>/backups`, entfernt Tagesstände, die
-älter als zwei Tage sind, und läuft beim ersten Takt sowie danach alle 24
-Stunden. Steuerung in `[betrieb]`: `sicherung_aktiv`, `sicherung_ordner`
+standardmässig unter `<Datenbankordner>/backups` und läuft beim ersten Takt
+sowie danach alle 24 Stunden. Vor der Reserveprüfung räumt sie alte
+Tagesstände (älter als `sicherung_tage`), überzählige Wochenstände und alte
+Migrations-Backups auf; erst danach prüft sie den freien Platz gegen
+Datenbankgrösse plus `min_freier_speicher_mb` und sichert. Reicht der Platz
+trotzdem nicht, lautet die Meldung «Zu wenig Platz für die Sicherung» mit
+freiem Platz, Datenbankgrösse, Reserve und dem durch das Aufräumen
+freigegebenen Platz. Migrations-Backups neben der Datenbank bleiben eine
+Gnadenfrist von sieben Tagen liegen; das neueste bleibt immer erhalten. Das
+Ergebnis nennt unter `freigabe` je Regel (Tagesstände, Wochenstände,
+Migrationsbackups) die entfernten Dateien und Bytes sowie `freigegeben_bytes`
+gesamt; im Jobprotokoll stehen die Bytes je Regel als
+`freigabe_tagesstaende_bytes`, `freigabe_wochenstaende_bytes` und
+`freigabe_migrationsbackups_bytes`. Steuerung in `[betrieb]`: `sicherung_aktiv`,
+`sicherung_ordner`
 (relativ zur Datenbank), `sicherung_tage`, `sicherung_wochen`. Ergebnis und
 Dauer stehen als Job `sicherung` in `betrieb_laeufe` und in der Betriebsansicht.
 
@@ -265,6 +278,43 @@ einer klaren Meldung ab. Organisation `gianluca-lb` und Projekt `orakel`
 stehen fest im Workflow. Railway liefert denselben Commit aus `main` aus und
 setzt ihn als `RAILWAY_GIT_COMMIT_SHA`; die Release-Kennung ist deshalb der
 vollständige Hash und keine Versionsnummer.
+
+### Warnung bei fehlgeschlagenem Betriebsjob
+
+Geht ein Betriebsjob (`paper`, `sicherung`, `spider`, …) auf `fehler`, sendet
+Orakel ein Sentry-Ereignis mit Jobname, Jobtitel, Fehlertext, Zeitpunkt des
+Fehlers, Beginn der Fehlerstrecke und Versuchszahl. Das Ereignis trägt den Tag
+`betrieb.job`, den Kontext `betrieb` und den Fingerprint `betrieb-job` plus
+Jobname. Die erste Meldung geht sofort raus; solange der Job weiter scheitert,
+höchstens einmal pro 24 Stunden. Ein erfolgreicher Lauf setzt Fehlerstrecke
+und Tagesgrenze zurück, der nächste Fehler meldet sich wieder sofort. Die
+Jobfehler stehen im Serverlog als Warnung mit Stacktrace, damit die
+Sentry-Logging-Integration nicht bei jedem Wiederholungsversuch ein eigenes
+Ereignis erzeugt. Zusätzlich zeigt das Dashboard unter der Kopfzeile auf jeder
+Ansicht eine rote Warnleiste mit Jobname und «seit wann»; kompakt stehen die
+Daten unter `betrieb.job_warnungen` in `GET /api/health`, vollständig unter
+`GET /api/betrieb`.
+
+Damit die Warnung auch ausserhalb der App ankommt:
+
+1. `SENTRY_DSN` muss im Dienst gesetzt sein (Railway-Service-Variable oder
+   `.env`). Ohne DSN wird nichts gesendet und `betrieb.job_warnungen` bleibt die
+   einzige Warnung.
+2. Im Sentry-Konto die E-Mail-Adresse bestätigen und unter **User Settings →
+   Notifications** E-Mail für Issue-Alerts einschalten.
+3. Im Projekt `orakel` unter **Alerts → Create Alert → Issues** eine Regel
+   anlegen (z. B. «Orakel Jobfehler»): Filter Projekt `orakel` (optional
+   Environment `production` oder Tag `betrieb.job`), Bedingung «A new issue is
+   created», Aktion «Email» an die eigene Adresse. Soll Sentry nach dem ersten
+   Ereignis täglich erinnern, eine zweite Issue-Alert-Regel mit
+   Häufigkeitsbedingung anlegen (z. B. «The issue is seen more than 0 times in
+   24 hours»; die Bezeichnung hängt von der Sentry-Version ab) und ebenfalls
+   per E-Mail zustellen. Orakel sendet ohnehin höchstens ein Ereignis je Job
+   und Tag. Alternativ die Sentry-App auf dem Smartphone installieren und
+   Push-Benachrichtigungen erlauben.
+
+Ohne Alert-Regel landet das Ereignis nur in Sentry und im Dashboard; Orakel
+selbst verschickt keine E-Mails.
 
 ### Stufen-Latenz
 

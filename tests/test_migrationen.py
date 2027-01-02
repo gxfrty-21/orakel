@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import sqlite3
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
@@ -466,6 +466,52 @@ def test_fehlgeschlagene_migration_laesst_backups_stehen(tmp_path):
     assert alt.exists()
     assert (tmp_path / "kaputt.db.vor-migration-20261216-140000.bak").exists()
     assert migrationen.angewendet(pfad) == [1]
+
+
+def test_junge_migrationsbackups_bleiben_in_der_gnadenfrist(tmp_path):
+    pfad = tmp_path / "bestand.db"
+    migrationen.anwenden(pfad, bis=1)
+    jung = [
+        tmp_path / "bestand.db.vor-migration-20261214-010101.bak",
+        tmp_path / "bestand.db.vor-migration-20261215-010101.bak",
+    ]
+    for datei in jung:
+        datei.write_bytes(b"jung")
+    jetzt = datetime(2026, 12, 16, 12, 0, 0, tzinfo=timezone.utc)
+
+    ergebnis = migrationen.anwenden(pfad, bis=2, jetzt=jetzt)
+
+    neueste = Path(str(ergebnis["backup"]))
+    assert neueste.name == "bestand.db.vor-migration-20261216-120000.bak"
+    assert all(datei.exists() for datei in jung)
+    assert ergebnis["backups_entfernt"] == []
+
+    # Erst nach Ablauf der Gnadenfrist werden die alten Stände entfernt; das
+    # neueste Backup bleibt auch dann stehen.
+    spaeter = jetzt + timedelta(days=7)
+    ergebnis_spaeter = migrationen.anwenden(pfad, bis=2, jetzt=spaeter)
+
+    assert not any(datei.exists() for datei in jung)
+    assert neueste.exists()
+    assert set(ergebnis_spaeter["backups_entfernt"]) == {d.name for d in jung}
+    assert ergebnis_spaeter["freigegeben_bytes"] == sum(
+        len(b"jung") for _ in jung)
+
+
+def test_raeume_alte_backups_fuer_die_taegliche_sicherung(tmp_path):
+    pfad = tmp_path / "bestand.db"
+    migrationen.anwenden(pfad, bis=1)
+    alt = tmp_path / "bestand.db.vor-migration-20260101-000000.bak"
+    neu = tmp_path / "bestand.db.vor-migration-20261215-000000.bak"
+    alt.write_bytes(b"x" * 100)
+    neu.write_bytes(b"y" * 50)
+    jetzt = datetime(2026, 12, 16, 12, 0, 0, tzinfo=timezone.utc)
+
+    ergebnis = migrationen.raeume_alte_backups(pfad, jetzt)
+
+    assert not alt.exists()
+    assert neu.exists()
+    assert ergebnis == {"dateien": [alt.name], "bytes": 100}
 
 
 def test_loeschfehler_beim_aufraeumen_bricht_migration_nicht_ab(

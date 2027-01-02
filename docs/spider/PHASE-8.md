@@ -49,8 +49,13 @@ fehlende Tabellen oder zusätzliche Tabellen sind immer ein Fehler. Ablage und
 Aufbewahrung steuern `sicherung_ordner` (relativ zur Datenbank),
 `sicherung_tage` (Wert in `config.toml`: 2, ältere Tagesstände werden
 entfernt; fehlt der Wert, gilt im Code 3) und `sicherung_wochen` (Standard 0).
-Mit `sicherung_aktiv = false` entfällt der
-Job.
+Vor der Reserveprüfung räumt der Job alte Tagesstände, überzählige
+Wochenstände und alte Migrations-Backups auf; erst danach prüft er den freien
+Platz gegen Datenbankgrösse plus `min_freier_speicher_mb` und sichert. Reicht
+der Platz nicht, nennt die Meldung «Zu wenig Platz für die Sicherung» freien
+Platz, Datenbankgrösse, Reserve und den durch das Aufräumen freigegebenen
+Platz. Das Ergebnis weist unter `freigabe` je Regel die entfernten Dateien und
+Bytes aus. Mit `sicherung_aktiv = false` entfällt der Job.
 
 ## 2. Ressourcenlimits
 
@@ -102,14 +107,31 @@ Liefert:
 - die letzten 20 Job-Läufe,
 - Zähler der letzten 24 Stunden,
 - Warnungen mit Stufe und Grund, darunter die Speicherwarnung für das
-  Daten-Volume.
+  Daten-Volume und je fehlerhaftem Job der Beginn der Fehlerstrecke
+  (`fehler_seit`).
 
 `GET /api/health` bleibt ohne Login erreichbar und enthält zusätzlich eine
 kompakte `betrieb`-Zeile. Die geladenen Speichergrenzen stehen darin als
 `betrieb.min_freier_speicher_mb` und `betrieb.warn_freier_speicher_mb` neben dem
-gemessenen `betrieb.freier_speicher_mb`. Der Health-Endpunkt bleibt bewusst
-`200`, solange der Webserver antwortet; ein Job-Backoff darf keinen
-Container-Neustart-Loop auslösen.
+gemessenen `betrieb.freier_speicher_mb`. Unter `betrieb.job_warnungen` stehen
+Jobs im Fehlerzustand mit Name, Titel, `seit` (Beginn der Fehlerstrecke),
+letztem Fehlertext und Versuchszahl; die Oberfläche nutzt diese Liste für die
+Warnleiste auf jeder Ansicht. Der Health-Endpunkt bleibt bewusst `200`, solange
+der Webserver antwortet; ein Job-Backoff darf keinen Container-Neustart-Loop
+auslösen.
+
+### Warnung bei Jobfehlern
+
+Die erste Meldung einer Fehlerstrecke geht sofort an Sentry, danach höchstens
+einmal pro 24 Stunden je Job; ein erfolgreicher Lauf setzt die Strecke zurück.
+Das Ereignis enthält Jobname, Fehlertext, Zeitpunkt und Beginn der
+Fehlerstrecke (`betrieb.job`, Kontext `betrieb`, Fingerprint
+`betrieb-job/<jobname>`). Jobfehler werden im Serverlog als Warnung mit
+Stacktrace geschrieben, damit die Sentry-Logging-Integration nicht bei jedem
+Wiederholungsversuch ein weiteres Fehlerereignis erzeugt. Die einzelnen
+Schritte für die Zustellung per E-Mail oder Sentry-App stehen in
+[README.md](../../README.md), Abschnitt «Warnung bei fehlgeschlagenen
+Betriebsjob».
 
 ### CLI
 
@@ -123,6 +145,10 @@ python -m orakel betrieb --json
 Der Navigationspunkt **Betrieb** zeigt Taktstatus, Zeitplan, Ressourcenbalken,
 die letzten Job-Läufe und alle Warnungen. Er fragt alle 30 Sekunden neu ab.
 Die Anzeige ist ein Spiegel von `/api/betrieb`; sie erfindet keine Entwarnung.
+Zusätzlich blendet das Dashboard auf jeder Ansicht unter der Kopfzeile eine
+rote Warnleiste ein, sobald ein Job im Fehlerzustand ist; sie nennt Jobname und
+«seit wann» aus `betrieb.job_warnungen` von `/api/health` (Abfrage alle 30
+Sekunden).
 
 ### Jobprotokoll
 
@@ -218,11 +244,15 @@ CLI betrieb  → Takt aus, geplante Jobs, Ressourcen, letzte 24 h
   eingebaut, aber nicht stillschweigend für die Produktion aktiviert.
 - **Ein Prozess, ein SQLite-Writer.** Der Takt ist ein Daemon-Thread; es gibt
   keine verteilten Worker und keine horizontale Skalierung.
-- **Kein eingebautes Alerting.** Warnungen stehen in SQLite, API und UI. Der
-  externe GitHub-Actions-Watchdog prüft den Health-Endpunkt und öffnet bei
-  einem stehenden Takt ein Issue; er ist kein vollständiger Dead-man's-Switch
-  und kann durch GitHub verzögert werden. Der Nachtlauf hat dafür seinen
-  eigenen Healthchecks-Pfad.
+- **Kein eingebauter E-Mail-Versand.** Jobfehler gehen einmal je Fehlerstrecke
+und Tag als Sentry-Ereignis raus und stehen in SQLite, API und UI. Damit die
+Warnung ausserhalb der App ankommt, muss im Sentry-Konto eine Issue-Alert-Regel
+mit E-Mail-Aktion eingerichtet sein (README, Abschnitt «Warnung bei
+fehlgeschlagenem Betriebsjob»). Ohne `SENTRY_DSN` oder Alert-Regel bleibt es
+bei der Anzeige im Dashboard. Der externe GitHub-Actions-Watchdog prüft den
+Health-Endpunkt und öffnet bei einem stehenden Takt ein Issue; er ist kein
+vollständiger Dead-man's-Switch und kann durch GitHub verzögert werden. Der
+Nachtlauf hat dafür seinen eigenen Healthchecks-Pfad.
 - **RSS ist Spitzenwert.** `ru_maxrss` ist der Spitzenverbrauch des Prozesses,
   kein momentaner Livewert. Das Limit schützt trotzdem vor weiterem Wachstum.
 - **Keine CPU- oder Netzwerkquote pro Job.** Die vorhandenen Limits aus

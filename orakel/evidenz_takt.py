@@ -131,7 +131,10 @@ def _fertig(ziel: _Lauf) -> dict[str, Any]:
     """Ergebnis eines beendeten Laufs; Details bleiben im Serverlog."""
     if ziel.fehler is not None:
         if not ziel.fehler_gemeldet:
-            LOGGER.error("Evidenz-Auswertung fehlgeschlagen", exc_info=ziel.fehler)
+            # WARNING statt ERROR: Sentry-Ereignisse für Jobfehler kommen
+            # gedrosselt aus dem Betrieb (einmal je Fehlerstrecke und Tag),
+            # nicht aus der Logging-Integration bei jedem Wiederholungsversuch.
+            LOGGER.warning("Evidenz-Auswertung fehlgeschlagen", exc_info=ziel.fehler)
             ziel.fehler_gemeldet = True
         raise RuntimeError(
             "Evidenz-Auswertung fehlgeschlagen; Details im Serverlog"

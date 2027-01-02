@@ -202,7 +202,7 @@ def test_fehler_werden_gesammelt_und_der_marker_bleibt_stehen(cfg, monkeypatch, 
     monkeypatch.setattr(
         evidenz_takt, "familie_bericht", kaputt("Familienregister"))
 
-    with caplog.at_level(logging.ERROR, logger="orakel.evidenz_takt"):
+    with caplog.at_level(logging.WARNING, logger="orakel.evidenz_takt"):
         with pytest.raises(RuntimeError) as fehler:
             evidenz_takt.auswerten(db, cfg)
 

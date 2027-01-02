@@ -16,6 +16,7 @@ Es werden keine Handelsregeln, Risikogrenzen oder Paper-Buchungen geändert.
 
 from __future__ import annotations
 
+import logging
 import os
 import re
 import shutil
@@ -24,8 +25,12 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
+from .kern.migrationen import raeume_alte_backups
+
+LOGGER = logging.getLogger(__name__)
 TAGES_PRAEFIX = "orakel-"
 WOCHEN_PRAEFIX = "orakel-kw-"
+MB = 1024 * 1024
 
 # Tabellennamen lassen sich in SQLite nicht als Parameter binden. Deshalb wird
 # jede Kennung vor dem Einsetzen gegen ein reines Bezeichner-Muster geprüft:
@@ -91,6 +96,20 @@ def _dateigroesse(pfad: Path) -> int:
     return gesamt
 
 
+def _entferne(pfad: Path) -> int:
+    """Entfernt eine alte Sicherung samt Begleitdateien; liefert die Bytes."""
+    groesse = _dateigroesse(pfad)
+    pfad.unlink()
+    for neben in (Path(f"{pfad}-wal"), Path(f"{pfad}-shm")):
+        try:
+            neben.unlink(missing_ok=True)
+        except OSError as fehler:
+            LOGGER.warning(
+                "Begleitdatei %s konnte nicht entfernt werden: %s", neben, fehler,
+            )
+    return groesse
+
+
 def _tagesdatum(name: str) -> date | None:
     treffer = _TAGESNAME.match(name)
     if treffer is None:
@@ -103,28 +122,40 @@ def _tagesdatum(name: str) -> date | None:
 
 
 def _raeume_tagesstaende(ordner: Path, ziel: Path, jetzt: datetime,
-                         tage: int) -> list[str]:
+                         tage: int) -> dict[str, Any]:
     """Entfernt Tagesstände, die älter als ``tage`` Tage sind."""
     entfernt: list[str] = []
+    bytes_frei = 0
     grenze = jetzt.date() - timedelta(days=tage)
     for datei in sorted(ordner.glob(f"{TAGES_PRAEFIX}[0-9]*.db")):
         if datei == ziel:
             continue
         datum = _tagesdatum(datei.name)
         if datum is not None and datum < grenze:
-            datei.unlink()
-            entfernt.append(datei.name)
-    return entfernt
+            try:
+                bytes_frei += _entferne(datei)
+                entfernt.append(datei.name)
+            except OSError as fehler:
+                LOGGER.warning(
+                    "Tagesstand %s konnte nicht entfernt werden: %s", datei, fehler,
+                )
+    return {"dateien": entfernt, "bytes": bytes_frei}
 
 
-def _raeume_wochenstaende(ordner: Path, wochen: int) -> list[str]:
+def _raeume_wochenstaende(ordner: Path, wochen: int) -> dict[str, Any]:
     """Hält die neuesten ``wochen`` Wochenstände, sortiert nach Dateiname."""
     dateien = sorted(ordner.glob(f"{WOCHEN_PRAEFIX}*.db"), reverse=True)
     entfernt: list[str] = []
+    bytes_frei = 0
     for datei in dateien[wochen:]:
-        datei.unlink()
-        entfernt.append(datei.name)
-    return entfernt
+        try:
+            bytes_frei += _entferne(datei)
+            entfernt.append(datei.name)
+        except OSError as fehler:
+            LOGGER.warning(
+                "Wochenstand %s konnte nicht entfernt werden: %s", datei, fehler,
+            )
+    return {"dateien": entfernt, "bytes": bytes_frei}
 
 
 def sichere(db_pfad: Path, ordner: Path, *, jetzt: datetime | None = None,
@@ -146,13 +177,24 @@ def sichere(db_pfad: Path, ordner: Path, *, jetzt: datetime | None = None,
         raise ValueError("wochen darf nicht negativ sein")
     jetzt = jetzt or datetime.now(timezone.utc)
     ordner.mkdir(parents=True, exist_ok=True)
+    ziel = ordner / f"{TAGES_PRAEFIX}{jetzt:%Y-%m-%d}.db"
+    # Zuerst aufräumen, damit alte Stände selbst den Platz für die neue
+    # Sicherung freigeben. Die Reserve selbst bleibt unverändert.
+    freigabe_tage = _raeume_tagesstaende(ordner, ziel, jetzt, tage)
+    freigabe_wochen = _raeume_wochenstaende(ordner, wochen)
+    freigabe_migration = raeume_alte_backups(db_pfad, jetzt)
+    freigegeben = (int(freigabe_tage["bytes"]) + int(freigabe_wochen["bytes"])
+                   + int(freigabe_migration["bytes"]))
     frei = shutil.disk_usage(ordner).free
-    bedarf = _dateigroesse(db_pfad) + max(0, int(reserve_bytes))
+    db_bytes = _dateigroesse(db_pfad)
+    reserve = max(0, int(reserve_bytes))
+    bedarf = db_bytes + reserve
     if frei < bedarf:
         raise RuntimeError(
-            f"Zu wenig freier Speicher für die Sicherung: {frei} Bytes frei, "
-            f"benötigt {bedarf} Bytes")
-    ziel = ordner / f"{TAGES_PRAEFIX}{jetzt:%Y-%m-%d}.db"
+            "Zu wenig Platz für die Sicherung: "
+            f"{frei / MB:.1f} MB frei, Datenbank {db_bytes / MB:.1f} MB, "
+            f"Reserve {reserve / MB:.1f} MB (benötigt {bedarf / MB:.1f} MB; "
+            f"Aufräumen hat {freigegeben / MB:.1f} MB freigegeben).")
     teil = ziel.with_name(ziel.name + ".part")
     teil.unlink(missing_ok=True)
 
@@ -180,7 +222,6 @@ def sichere(db_pfad: Path, ordner: Path, *, jetzt: datetime | None = None,
         teil.unlink(missing_ok=True)
         raise
 
-    entfernt: list[str] = []
     if jetzt.weekday() == 6 and wochen > 0:  # Sonntag
         woche = ordner / f"{WOCHEN_PRAEFIX}{jetzt:%G-%V}.db"
         shutil.copyfile(ziel, woche)
@@ -189,13 +230,25 @@ def sichere(db_pfad: Path, ordner: Path, *, jetzt: datetime | None = None,
             woche.unlink(missing_ok=True)
             raise RuntimeError(
                 f"Wochenstand {woche.name} ist nicht integer: {pruefung_woche}")
-        entfernt.extend(_raeume_wochenstaende(ordner, wochen))
-    entfernt.extend(_raeume_tagesstaende(ordner, ziel, jetzt, tage))
+        nachher = _raeume_wochenstaende(ordner, wochen)
+        freigabe_wochen = {
+            "dateien": [*freigabe_wochen["dateien"], *nachher["dateien"]],
+            "bytes": int(freigabe_wochen["bytes"]) + int(nachher["bytes"]),
+        }
 
+    freigabe = {
+        "tagesstaende": freigabe_tage,
+        "wochenstaende": freigabe_wochen,
+        "migrationsbackups": freigabe_migration,
+    }
+    freigegeben = sum(int(eintrag["bytes"]) for eintrag in freigabe.values())
+    entfernt = [name for eintrag in freigabe.values() for name in eintrag["dateien"]]
     return {"pfad": str(ziel), "bytes": ziel.stat().st_size,
             "integrity": pruefung,
             "erstellt": jetzt.isoformat(timespec="seconds"),
             "entfernt": entfernt,
+            "freigegeben_bytes": freigegeben,
+            "freigabe": freigabe,
             "quelle_geaendert": quelle_geaendert}
 
 

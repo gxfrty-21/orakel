@@ -41,7 +41,11 @@ bezeichnet deshalb Zugriffsklassen, keine Rechte-Stufen:
   `betrieb.warnungen` (Text unter `GET /api/betrieb`, Zähler unter `/api/health`);
   `betrieb.freier_speicher_mb` nennt den gemessenen freien Speicher. Die geladenen
   Schwellen stehen daneben als `betrieb.min_freier_speicher_mb` (Pause-Limit)
-  und `betrieb.warn_freier_speicher_mb` (Warnschwelle).
+  und `betrieb.warn_freier_speicher_mb` (Warnschwelle). `betrieb.job_warnungen`
+  führt Jobs im Fehlerzustand mit `job`, `titel`, `seit` (Beginn der
+  Fehlerstrecke), `text` (letzter Fehler) und `fehlschluesse`; die Oberfläche
+  zeigt sie als rote Warnleiste auf jeder Ansicht, `GET /api/betrieb` liefert
+  dieselbe Strecke vollständig am Job (`fehler_seit`).
 - `betrieb.latenz` nennt je Stufe (`artikel_abruf`, `intel_weiterleitung`,
   `paper_entscheidung`, `paper_order`) die Anzahl sowie `p50_ms` und
   `p95_ms`. Dieselben Stufen und die vollständigen Ketten stehen unter

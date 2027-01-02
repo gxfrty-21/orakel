@@ -117,7 +117,7 @@ function renderBetrieb(){
 
   $('#betriebJobs').innerHTML = jobs.length ? `<table class="tbl"><thead><tr>
     <th>Job</th><th>Zustand</th><th class="m">Intervall</th><th class="m">Nächster Versuch</th><th class="m">Fehler</th><th>Letzter Erfolg</th></tr></thead><tbody>
-    ${jobs.map(j=>`<tr><td>${esc(j.titel || j.name)}<small>${esc(j.name)}${j.ressourcen_intensiv ? ' · ressourcenintensiv' : ''}${j.fehlschluesse ? `<span class="betrieb-fehler-mobil"> · ${num(j.fehlschluesse,0)} Fehler</span>` : ''}</small></td>
+    ${jobs.map(j=>`<tr><td>${esc(j.titel || j.name)}<small>${esc(j.name)}${j.ressourcen_intensiv ? ' · ressourcenintensiv' : ''}${j.fehlschluesse ? `<span class="betrieb-fehler-mobil"> · ${num(j.fehlschluesse,0)} Fehler</span>` : ''}${j.fehler_seit ? ` · seit ${betriebZeit(j.fehler_seit)}` : ''}</small></td>
       <td><span class="pill ${betriebPill(j.zustand)}">${esc(j.zustand)}</span></td>
       <td class="m">${esc(betriebDauer(j.intervall_sekunden))}</td>
       <td class="m">${betriebZeit(j.naechster_versuch)}</td>

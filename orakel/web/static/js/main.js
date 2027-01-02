@@ -11,7 +11,7 @@ import { renderKb } from './ansichten/wissen.js';
 import { renderAgents } from './ansichten/agenten.js';
 import { renderKonf } from './ansichten/konferenz.js';
 import { renderGlobe, globeAktiviere, globeDeaktiviere } from './ansichten/globe.js?v=4';
-import { renderBetrieb, betriebAktiviere, betriebDeaktiviere } from './ansichten/betrieb.js?v=3';
+import { renderBetrieb, betriebAktiviere, betriebDeaktiviere } from './ansichten/betrieb.js?v=4';
 import { renderShip, shipAktiviere, shipDeaktiviere } from './ansichten/raumschiff.js?v=19';
 import { renderSpider, zeichneBewertung } from './ansichten/spider.js?v=17';
 
@@ -59,6 +59,42 @@ function renderTop(){
   const fehler = (R.fehler||[]).length;
   b.innerHTML = `<b>${m[0]}</b>${esc(m[2])} Datenquelle: ${esc(R.datenquelle)}.` +
     (fehler ? ` <span class="dn">${fehler} Fehler im Lauf.</span>` : '');
+}
+
+function jobWarnungZeit(wert){
+  if(!wert) return '–';
+  const d = new Date(wert);
+  if(Number.isNaN(d.getTime())) return esc(String(wert).replace('T',' ').slice(0,16));
+  return esc(d.toLocaleString('de-CH', {day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit'}));
+}
+
+function renderJobWarnungen(liste){
+  const box = $('#jobWarnung');
+  if(!box) return;
+  const warnungen = Array.isArray(liste) ? liste.filter(w => w && w.job) : [];
+  if(!warnungen.length){ box.hidden = true; box.innerHTML = ''; return; }
+  box.hidden = false;
+  box.innerHTML = '<b>JOB-FEHLER</b>' + warnungen.map(w=>{
+    const titel = w.titel ? `<strong>${esc(w.titel)}</strong> ` : '';
+    const fehler = w.text ? ` · Letzter Fehler: ${esc(w.text)}` : '';
+    return `<span class="jobWarnung-eintrag">${titel}<code>${esc(w.job)}</code> ist seit ${jobWarnungZeit(w.seit)} im Fehlerzustand${fehler}</span>`;
+  }).join('');
+}
+
+let ladeJobWarnungenLaeuft = false;
+async function ladeJobWarnungen(){
+  if(ladeJobWarnungenLaeuft) return;
+  ladeJobWarnungenLaeuft = true;
+  try{
+    const r = await fetch('/api/health', {cache:'no-store'});
+    if(!r.ok) return;
+    const d = await r.json();
+    renderJobWarnungen(d?.betrieb?.job_warnungen || []);
+  }catch(_e){
+    // Eine gestörte Health-Abfrage blendet eine bestehende Warnung nicht aus.
+  }finally{
+    ladeJobWarnungenLaeuft = false;
+  }
 }
 
 registriereNachLaden(neu => {
@@ -114,6 +150,8 @@ $('#runBtn').onclick = async () => {
 };
 
 lade();
+ladeJobWarnungen();
+setInterval(ladeJobWarnungen, 30000);
 
 // Kein Auto-Refresh, während ein Auftrag bearbeitet wird oder ein Feld den Fokus hat:
 // sonst gehen Eingaben nach acht Sekunden verloren.
@@ -132,7 +170,7 @@ async function autoRefresh(){
   try{ await lade(); }finally{ ladeLaeuft = false; }
 }
 setInterval(autoRefresh, 8000);
-document.addEventListener('visibilitychange', () => { if(!document.hidden) autoRefresh(); });
+document.addEventListener('visibilitychange', () => { if(!document.hidden) { autoRefresh(); ladeJobWarnungen(); } });
 
 /* Schmale Brücke für die Prüfskripte: Ansichten und Claim-Renderer bleiben ohne eigene Nav-Einträge erreichbar. */
 window.zeige = zeige;

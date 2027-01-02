@@ -67,3 +67,39 @@ def initialisiere_sentry() -> bool:
     )
     _initialisiert = True
     return True
+
+
+def melde_job_fehler(job: str, titel: str, fehler: str, *, zeit: str,
+                     seit: str, fehlschluesse: int = 1,
+                     wiederholung: bool = False) -> bool:
+    """Meldet einen fehlerhaften Betriebsjob als Sentry-Ereignis.
+
+    Das Ereignis enthält Jobname, Titel, Fehlertext, Zeitpunkt des Fehlers und
+    den Beginn der Fehlerstrecke. Ohne initialisierten Sentry-Client (keine
+    ``SENTRY_DSN``) wird nichts gesendet und ``False`` geliefert.
+    """
+    if not _initialisiert:
+        return False
+    text = str(fehler).strip()[:500] or "Unbekannter Fehler"
+    nachricht = (
+        f"Betriebsjob {job} ({titel}) fehlgeschlagen: {text} "
+        f"[Zeit {zeit}; seit {seit}; Versuch {int(fehlschluesse)}]"
+    )
+    try:
+        import sentry_sdk
+
+        with sentry_sdk.new_scope() as scope:
+            scope.set_tag("betrieb.job", job)
+            scope.set_tag("betrieb.wiederholung", "ja" if wiederholung else "nein")
+            scope.set_context("betrieb", {
+                "job": job, "titel": titel, "fehler": text,
+                "zeit": zeit, "seit": seit,
+                "fehlschluesse": int(fehlschluesse),
+                "wiederholung": bool(wiederholung),
+            })
+            scope.fingerprint = ["betrieb-job", job]
+            sentry_sdk.capture_message(nachricht[:1000], level="error")
+        return True
+    except Exception:  # noqa: BLE001 - Meldung darf den Betrieb nie anhalten
+        LOGGER.warning("Sentry-Jobmeldung für %s nicht gesendet", job, exc_info=True)
+        return False

@@ -19,7 +19,7 @@ import logging
 import re
 import sqlite3
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Iterable
 
@@ -27,6 +27,9 @@ LOGGER = logging.getLogger(__name__)
 MIGRATIONS_ORDNER = Path(__file__).resolve().parents[1] / "migrations"
 TABELLE = "schema_migrationen"
 BACKUPS_BEHALTEN = 1
+# Alte Migrations-Backups bleiben eine Gnadenfrist liegen, bevor sie aufgeräumt
+# werden. Das neueste Backup bleibt immer erhalten.
+BACKUPS_ALTER_TAGE = 7
 SCHEMA_TABELLE_SQL = f"""
 CREATE TABLE IF NOT EXISTS {TABELLE} (
     nummer INTEGER PRIMARY KEY,
@@ -146,20 +149,76 @@ def _backup_dateien(datei: Path) -> list[Path]:
     )
 
 
-def _raeume_backups(datei: Path) -> None:
-    """Behält die neuesten Migrations-Backups und entfernt ältere."""
+def _backup_zeit(datei: Path, pfad: Path) -> datetime | None:
+    """Zeitstempel aus dem Dateinamen eines Migrations-Backups."""
+    praefix = f"{datei.name}.vor-migration-"
+    if not pfad.name.startswith(praefix) or not pfad.name.endswith(".bak"):
+        return None
+    stempel = pfad.name[len(praefix):-4]
+    try:
+        return datetime.strptime(stempel, "%Y%m%d-%H%M%S")
+    except ValueError:
+        return None
+
+
+def _groesse_mit_seitenwagen(pfad: Path) -> int:
+    groesse = 0
+    for datei in (pfad, Path(f"{pfad}-wal"), Path(f"{pfad}-shm")):
+        try:
+            groesse += datei.stat().st_size
+        except OSError:
+            pass
+    return groesse
+
+
+def _entferne_datei(pfad: Path) -> int:
+    """Löscht eine Datei samt Begleitdateien und nennt die freigegebenen Bytes."""
+    groesse = _groesse_mit_seitenwagen(pfad)
+    pfad.unlink(missing_ok=True)
+    for neben in (Path(f"{pfad}-wal"), Path(f"{pfad}-shm")):
+        try:
+            neben.unlink(missing_ok=True)
+        except OSError as fehler:
+            LOGGER.warning(
+                "Begleitdatei %s konnte nicht entfernt werden: %s", neben, fehler,
+            )
+    return groesse
+
+
+def _raeume_backups(datei: Path, jetzt: datetime | None = None) -> dict[str, object]:
+    """Behält das neueste Migrations-Backup und entfernt ältere nach Frist.
+
+    Das neueste Backup bleibt immer stehen. Weitere Backups werden erst
+    entfernt, wenn ihr Zeitstempel älter als ``BACKUPS_ALTER_TAGE`` ist.
+    """
+    jetzt = jetzt or datetime.now(timezone.utc)
     backups = _backup_dateien(datei)
     behalten = max(1, int(BACKUPS_BEHALTEN))
+    grenze = jetzt - timedelta(days=BACKUPS_ALTER_TAGE)
+    entfernt: list[str] = []
+    bytes_frei = 0
     for alt in backups[:-behalten]:
+        stempel = _backup_zeit(datei, alt)
+        if stempel is None:
+            continue
+        if jetzt.tzinfo is not None:
+            stempel = stempel.replace(tzinfo=jetzt.tzinfo)
+        if stempel >= grenze:
+            continue
         try:
-            alt.unlink(missing_ok=True)
-            for neben in (Path(f"{alt}-wal"), Path(f"{alt}-shm")):
-                neben.unlink(missing_ok=True)
+            bytes_frei += _entferne_datei(alt)
+            entfernt.append(alt.name)
         except OSError as fehler:
             LOGGER.warning(
                 "Migrations-Backup %s konnte nicht entfernt werden: %s",
                 alt, fehler,
             )
+    return {"dateien": entfernt, "bytes": bytes_frei}
+
+
+def raeume_alte_backups(datei: str | Path, jetzt: datetime | None = None) -> dict[str, object]:
+    """Entfernt alte Migrations-Backups; für die tägliche Sicherung."""
+    return _raeume_backups(Path(datei), jetzt)
 
 
 def startmeldung(fehler: AltesSchemaFehler, datenbank: str | Path) -> str:
@@ -278,8 +337,11 @@ def anwenden(pfad: str | Path, *, ordner: Path | None = None, bis: int | None = 
         offen = [m for m in alle
                  if m.nummer not in stand and (bis is None or m.nummer <= bis)]
         sicherung = None
+        entfernt = {"dateien": [], "bytes": 0}
         if offen and bestand:
-            _raeume_backups(datei)
+            entfernt_vorher = _raeume_backups(datei, jetzt)
+            entfernt = {"dateien": list(entfernt_vorher["dateien"]),
+                        "bytes": int(entfernt_vorher["bytes"])}
             sicherung = _sichere(datei, jetzt)
 
         angewendet_nummern: list[int] = []
@@ -299,11 +361,13 @@ def anwenden(pfad: str | Path, *, ordner: Path | None = None, bis: int | None = 
             c.execute(f"PRAGMA user_version = {neuer_stand}")
             c.commit()
 
-        _raeume_backups(datei)
+        entfernt_nachher = _raeume_backups(datei, jetzt)
         return {
             "angewendet": angewendet_nummern,
             "backup": str(sicherung) if sicherung else None,
             "stand": neuer_stand,
+            "backups_entfernt": [*entfernt["dateien"], *entfernt_nachher["dateien"]],
+            "freigegeben_bytes": int(entfernt["bytes"]) + int(entfernt_nachher["bytes"]),
         }
     finally:
         c.close()
@@ -330,7 +394,7 @@ def zurueckrollen(pfad: str | Path, *, bis: int = 0, ordner: Path | None = None,
     if not zurueck:
         return {"zurueckgerollt": [], "backup": None}
 
-    _raeume_backups(datei)
+    entfernt_vorher = _raeume_backups(datei, jetzt)
     sicherung = _sichere(datei, jetzt)
     c = _verbinde(datei)
     try:
@@ -340,5 +404,9 @@ def zurueckrollen(pfad: str | Path, *, bis: int = 0, ordner: Path | None = None,
             c.commit()
     finally:
         c.close()
-    _raeume_backups(datei)
-    return {"zurueckgerollt": zurueck, "backup": str(sicherung)}
+    entfernt_nachher = _raeume_backups(datei, jetzt)
+    return {"zurueckgerollt": zurueck, "backup": str(sicherung),
+            "backups_entfernt": [*entfernt_vorher["dateien"],
+                                 *entfernt_nachher["dateien"]],
+            "freigegeben_bytes": int(entfernt_vorher["bytes"])
+            + int(entfernt_nachher["bytes"])}

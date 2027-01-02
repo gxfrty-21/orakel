@@ -75,6 +75,104 @@ def test_standardrate_je_umgebung(umgebung, erwartet):
     assert monitoring._sample_rate(umgebung) == erwartet
 
 
+def test_job_fehler_meldung_ohne_dsn_sendet_nichts(monkeypatch):
+    aufrufe: list[tuple] = []
+    monkeypatch.setattr(sentry_sdk, "capture_message",
+                        lambda *a, **k: aufrufe.append((a, k)))
+
+    gesendet = monitoring.melde_job_fehler(
+        "sicherung", "Tägliche SQLite-Sicherung", "Zu wenig Platz",
+        zeit="2026-12-31T12:00:00+00:00", seit="2026-12-31T12:00:00+00:00")
+
+    assert gesendet is False
+    assert aufrufe == []
+
+
+def test_job_fehler_meldung_enthaelt_jobname_fehlertext_und_zeit(monkeypatch):
+    monkeypatch.setattr(monitoring, "_initialisiert", True)
+    aufrufe: list[tuple[str, dict]] = []
+    monkeypatch.setattr(sentry_sdk, "capture_message",
+                        lambda nachricht, **kwargs: aufrufe.append((nachricht, kwargs)))
+
+    gesendet = monitoring.melde_job_fehler(
+        "sicherung", "Tägliche SQLite-Sicherung",
+        "Zu wenig Platz: 10.0 MB frei",
+        zeit="2026-12-31T12:00:00+00:00", seit="2026-12-30T12:00:00+00:00",
+        fehlschluesse=3, wiederholung=True)
+
+    assert gesendet is True
+    assert len(aufrufe) == 1
+    nachricht, kwargs = aufrufe[0]
+    assert "sicherung" in nachricht
+    assert "Tägliche SQLite-Sicherung" in nachricht
+    assert "Zu wenig Platz: 10.0 MB frei" in nachricht
+    assert "Zeit 2026-12-31T12:00:00+00:00" in nachricht
+    assert "seit 2026-12-30T12:00:00+00:00" in nachricht
+    assert "Versuch 3" in nachricht
+    assert kwargs["level"] == "error"
+
+
+def test_job_fehler_meldung_setzt_tags_kontext_und_fingerprint(monkeypatch):
+    monkeypatch.setattr(monitoring, "_initialisiert", True)
+    gespeichert: dict = {}
+
+    class FakeScope:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return False
+
+        def set_tag(self, name, wert):
+            gespeichert.setdefault("tags", {})[name] = wert
+
+        def set_context(self, name, wert):
+            gespeichert.setdefault("contexts", {})[name] = wert
+
+    monkeypatch.setattr(sentry_sdk, "new_scope", lambda: FakeScope())
+    monkeypatch.setattr(sentry_sdk, "capture_message", lambda *a, **k: None)
+
+    def fingerprint_setzen(self, wert):
+        gespeichert["fingerprint"] = wert
+
+    FakeScope.fingerprint = property(None, fingerprint_setzen)
+
+    assert monitoring.melde_job_fehler(
+        "sicherung", "Tägliche SQLite-Sicherung", "Zu wenig Platz",
+        zeit="2026-12-31T12:00:00+00:00", seit="2026-12-30T12:00:00+00:00",
+        fehlschluesse=2, wiederholung=True) is True
+
+    assert gespeichert["tags"] == {
+        "betrieb.job": "sicherung", "betrieb.wiederholung": "ja"}
+    assert gespeichert["contexts"]["betrieb"] == {
+        "job": "sicherung",
+        "titel": "Tägliche SQLite-Sicherung",
+        "fehler": "Zu wenig Platz",
+        "zeit": "2026-12-31T12:00:00+00:00",
+        "seit": "2026-12-30T12:00:00+00:00",
+        "fehlschluesse": 2,
+        "wiederholung": True,
+    }
+    assert gespeichert["fingerprint"] == ["betrieb-job", "sicherung"]
+
+
+def test_job_fehler_meldung_faengt_sentry_fehler_ab(monkeypatch, caplog):
+    monkeypatch.setattr(monitoring, "_initialisiert", True)
+
+    def kaputt(*_a, **_k):
+        raise RuntimeError("Sentry nicht erreichbar")
+
+    monkeypatch.setattr(sentry_sdk, "capture_message", kaputt)
+
+    with caplog.at_level(logging.WARNING):
+        gesendet = monitoring.melde_job_fehler(
+            "sicherung", "Tägliche SQLite-Sicherung", "Fehler",
+            zeit="2026-12-31T12:00:00+00:00", seit="2026-12-31T12:00:00+00:00")
+
+    assert gesendet is False
+    assert "Sentry-Jobmeldung" in caplog.text
+
+
 def test_rate_override_und_ungueltige_werte(monkeypatch, caplog):
     monkeypatch.setenv("SENTRY_TRACES_SAMPLE_RATE", "0.5")
     assert monitoring._sample_rate("production") == 0.5

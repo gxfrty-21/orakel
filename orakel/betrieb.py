@@ -30,6 +30,7 @@ from .kern.db import Facts
 from .intel import IntelNetz
 from .knowledge import Vault
 from .latenz import uebersicht as latenz_uebersicht
+from .monitoring import melde_job_fehler
 from .nexus.missionen import Missionen
 from .sicherung import taegliche_sicherung
 from .zeitlimit import Zeitlauf, Zeitlimit
@@ -42,6 +43,8 @@ STATUS_KEY = "betrieb_status"
 STATUS_VERSION = 1
 # Der offene Health-Check liest nur die jüngsten Messungen und keine Ketten.
 HEALTH_LATENZ_ZEILEN = 2_000
+# Eine Fehlerstrecke meldet sich sofort und danach höchstens einmal je Tag.
+WARNUNG_ABSTAND_SEKUNDEN = 24 * 3600
 
 
 def _int(wert: object, standard: int, minimum: int = 0) -> int:
@@ -219,6 +222,12 @@ def _job_fehler_text(_exc: Exception) -> str:
     return "Interner Fehler; Details im Serverlog"
 
 
+def _job_fehler_detail(exc: Exception) -> str:
+    """Fehlertext für das Sentry-Ereignis, nicht für API oder Oberfläche."""
+    text = f"{type(exc).__name__}: {exc}".strip()
+    return text[:500]
+
+
 def _kompakte_details(wert: object) -> dict[str, Any]:
     """Nur skalare Kennzahlen ins Jobprotokoll, keine Artikeltexte."""
     if not isinstance(wert, dict):
@@ -229,7 +238,7 @@ def _kompakte_details(wert: object) -> dict[str, Any]:
         "weiterleitungen", "auftraege", "artikel", "kennung", "dauer_sekunden",
         "tasks_erzeugt", "tasks_verarbeitet", "profile", "tag",
         "pfad", "bytes", "integrity", "erstellt", "restore_ok", "tabellen",
-        "abweichungen", "exakt",
+        "abweichungen", "exakt", "freigegeben_bytes",
         "grund", "datenlauf", "vollstaendig", "schatten_kandidaten",
         "schatten_offen", "schatten_trades", "paper_nachweise", "familien",
     }
@@ -241,6 +250,13 @@ def _kompakte_details(wert: object) -> dict[str, Any]:
             out[schluessel] = (wert2[:240] if isinstance(wert2, str) else wert2)
         elif isinstance(wert2, (list, tuple)):
             out[schluessel] = len(wert2)
+    # Die Platzfreigabe der Sicherung je Regel bleibt im Jobprotokoll lesbar.
+    freigabe = wert.get("freigabe")
+    if isinstance(freigabe, dict):
+        for regel in ("tagesstaende", "wochenstaende", "migrationsbackups"):
+            eintrag = freigabe.get(regel)
+            if isinstance(eintrag, dict):
+                out[f"freigabe_{regel}_bytes"] = int(eintrag.get("bytes") or 0)
     return out
 
 
@@ -317,9 +333,18 @@ class Betrieb:
             ("letzter_fehler", None), ("fehlschluesse", 0),
             ("naechster_versuch", None), ("backoff_sekunden", 0),
             ("letzter_status", None), ("uebersprungen", None),
-            ("uebersprungen_grund", ""),
+            ("uebersprungen_grund", ""), ("fehler_seit", None),
+            ("letzte_warnung_am", None),
         ):
             eintrag.setdefault(schluessel, standard)
+        if (not eintrag.get("fehler_seit")
+                and int(eintrag.get("fehlschluesse") or 0) > 0):
+            # Altbestand vor Einführung von fehler_seit: Der gespeicherte
+            # letzte Fehlerzeitpunkt ist der früheste bekannte Beleg und hält
+            # die Fehlerstrecke in Warnleiste und Health sichtbar.
+            letzter = eintrag.get("letzter_fehler")
+            if isinstance(letzter, dict) and letzter.get("zeit"):
+                eintrag["fehler_seit"] = str(letzter["zeit"])
         return eintrag
 
     def _status_speichern(self) -> None:
@@ -531,6 +556,31 @@ class Betrieb:
     def _pause_nach_grenze(self) -> int:
         return _int(self.betrieb_cfg.get("grenze_pause_sekunden"), 300, 30)
 
+    def _job_fehler_melden(self, job: Job, status: dict[str, Any],
+                           jetzt: datetime, fehlertext: str) -> None:
+        """Meldet einen Jobfehler an Sentry: sofort, danach höchstens je Tag.
+
+        Der Beginn der Fehlerstrecke steht unabhängig von Sentry im Jobzustand,
+        damit die Oberfläche «seit wann» anzeigen kann. Ein erfolgreicher Lauf
+        setzt Fehlerstrecke und Tagesgrenze zurück.
+        """
+        jetzt_iso = _iso(jetzt)
+        seit = status.get("fehler_seit")
+        if not seit:
+            seit = jetzt_iso
+            status["fehler_seit"] = seit
+        letzte = _zeit(status.get("letzte_warnung_am"))
+        if letzte is not None and (jetzt - letzte).total_seconds() < WARNUNG_ABSTAND_SEKUNDEN:
+            return
+        wiederholung = letzte is not None
+        gemeldet = melde_job_fehler(
+            job.name, job.titel, fehlertext, zeit=jetzt_iso, seit=str(seit),
+            fehlschluesse=int(status.get("fehlschluesse") or 0),
+            wiederholung=wiederholung,
+        )
+        if gemeldet:
+            status["letzte_warnung_am"] = jetzt_iso
+
     def _protokoll(self, job: str, status: str, dauer_ms: int = 0,
                    fehler: str = "", details: dict[str, Any] | None = None) -> None:
         try:
@@ -621,6 +671,8 @@ class Betrieb:
                 status["letzter_status"] = "ok"
                 status["fehlschluesse"] = 0
                 status["backoff_sekunden"] = 0
+                status["fehler_seit"] = None
+                status["letzte_warnung_am"] = None
                 status["naechster_versuch"] = _iso(
                     jetzt + timedelta(seconds=job.intervall_sekunden))
                 ergebnis[job.name] = wert
@@ -642,7 +694,11 @@ class Betrieb:
                 ergebnis[job.name] = {"fehler": text}
                 ergebnis["betrieb"]["jobs"][job.name] = "fehler"
                 self._protokoll(job.name, "fehler", dauer, text)
-                LOGGER.error("Betriebsjob %s: %s", job.name, text)
+                self._job_fehler_melden(job, status, jetzt, text)
+                # WARNING statt ERROR: Sentry-Ereignisse kommen genau einmal
+                # je Fehlerstrecke und Tag aus _job_fehler_melden, nicht aus
+                # dem Logging-Integration bei jedem Wiederholungsversuch.
+                LOGGER.warning("Betriebsjob %s: %s", job.name, text)
                 try:
                     self.db.ereignis(
                         "fehler", "Betrieb",
@@ -654,7 +710,7 @@ class Betrieb:
             except Exception as exc:
                 dauer = int((time.monotonic() - beginn) * 1000)
                 fehler_im_takt = True
-                LOGGER.exception("Betriebsjob %s fehlgeschlagen", job.name)
+                LOGGER.warning("Betriebsjob %s fehlgeschlagen", job.name, exc_info=True)
                 status["letzter_status"] = "fehler"
                 status["fehlschluesse"] = int(status.get("fehlschluesse") or 0) + 1
                 status["backoff_sekunden"] = self._backoff(
@@ -670,6 +726,7 @@ class Betrieb:
                 ergebnis[job.name] = {"fehler": _job_fehler_text(exc)}
                 ergebnis["betrieb"]["jobs"][job.name] = "fehler"
                 self._protokoll(job.name, "fehler", dauer, _job_fehler_text(exc))
+                self._job_fehler_melden(job, status, jetzt, _job_fehler_detail(exc))
                 try:
                     self.db.ereignis(
                         "fehler", "Betrieb",
@@ -715,7 +772,7 @@ class Betrieb:
         aktiv = self._takt_aktiv(jetzt)
         letzter = _zeit(self._status.get("letzter_takt"))
         jobs: list[dict[str, Any]] = []
-        warnungen: list[dict[str, str]] = []
+        warnungen: list[dict[str, Any]] = []
 
         for job in self.jobs:
             status = self._job_status(job.name)
@@ -741,6 +798,7 @@ class Betrieb:
                 "letzter_status": status.get("letzter_status"),
                 "fehlschluesse": int(status.get("fehlschluesse") or 0),
                 "backoff_sekunden": int(status.get("backoff_sekunden") or 0),
+                "fehler_seit": status.get("fehler_seit"),
                 "naechster_versuch": status.get("naechster_versuch"),
                 "uebersprungen": status.get("uebersprungen"),
                 "uebersprungen_grund": status.get("uebersprungen_grund") or "",
@@ -748,11 +806,15 @@ class Betrieb:
             jobs.append(eintrag)
             if int(status.get("fehlschluesse") or 0):
                 letzter_fehler = status.get("letzter_fehler") or {}
+                seit = status.get("fehler_seit")
                 warnungen.append({
                     "stufe": "warnung",
                     "job": job.name,
+                    "fehler_seit": seit,
                     "text": (f"{job.titel}: {int(status['fehlschluesse'])} "
-                             f"Fehlversuch(e), Backoff "
+                             f"Fehlversuch(e)"
+                             + (f" seit {seit}" if seit else "")
+                             + f", Backoff "
                              f"{int(status.get('backoff_sekunden') or 0)} s"
                              + (f" ({letzter_fehler.get('text')})"
                                 if letzter_fehler.get("text") else "")),
@@ -921,6 +983,19 @@ def betrieb_health(cfg: Config, db: Facts,
     warnungen = daten["warnungen"]
     latenz = daten.get("latenz") or {}
     grenzen = daten["ressourcen"]["limits"]
+    # Fehlerstrecken je Job für die sichtbare Warnung in der Oberfläche.
+    # Auch der offene Health-Check trägt sie kompakt und ohne Stacktrace.
+    job_warnungen = [
+        {
+            "job": job["name"],
+            "titel": job["titel"],
+            "seit": job.get("fehler_seit"),
+            "text": ((job.get("letzter_fehler") or {}).get("text") or ""),
+            "fehlschluesse": int(job.get("fehlschluesse") or 0),
+        }
+        for job in daten["jobs"]
+        if job.get("fehler_seit") and int(job.get("fehlschluesse") or 0)
+    ]
     return {
         "status": daten["takt"]["status"],
         "letzter_takt": daten["takt"]["letzter"],
@@ -931,6 +1006,7 @@ def betrieb_health(cfg: Config, db: Facts,
         "warnungen": sum(1 for w in warnungen
                          if w.get("stufe") in ("warnung", "fehler")),
         "hinweise": sum(1 for w in warnungen if w.get("stufe") == "info"),
+        "job_warnungen": job_warnungen,
         "db_mb": daten["ressourcen"]["db_mb"],
         "rss_mb": daten["ressourcen"].get("rss_mb"),
         "freier_speicher_mb": daten["ressourcen"].get("freier_speicher_mb"),

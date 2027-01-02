@@ -262,6 +262,40 @@ def test_betrieb_und_health_melden_speicherwarnung(cfg, monkeypatch):
     assert health.json()["betrieb"]["warn_freier_speicher_mb"] == 320
 
 
+def test_health_liefert_job_warnungen_fuer_die_warnleiste(cfg, monkeypatch):
+    import orakel.betrieb as betrieb_modul
+    from orakel.kern.db import Facts
+
+    db = Facts(cfg.db_pfad)
+    db.zustand_setzen(betrieb_modul.STATUS_KEY, {
+        "version": 1,
+        "jobs": {"sicherung": {
+            "letzter_fehler": {
+                "zeit": "2026-12-31T12:00:00+00:00",
+                "text": "Zu wenig Platz für die Sicherung",
+                "art": "Fehler",
+            },
+            "fehlschluesse": 3,
+            "backoff_sekunden": 3600,
+            "naechster_versuch": "2026-12-31T13:00:00+00:00",
+            "letzter_status": "fehler",
+        }},
+    })
+
+    with TestClient(_app(cfg, monkeypatch)) as client:
+        antwort = client.get("/api/health")
+
+    assert antwort.status_code == 200, antwort.text
+    warnungen = antwort.json()["betrieb"]["job_warnungen"]
+    assert warnungen == [{
+        "job": "sicherung",
+        "titel": "Tägliche SQLite-Sicherung",
+        "seit": "2026-12-31T12:00:00+00:00",
+        "text": "Zu wenig Platz für die Sicherung",
+        "fehlschluesse": 3,
+    }]
+
+
 def test_transport_ist_von_basic_auth_getrennt_aber_tokenpflichtig(cfg, monkeypatch):
     client = TestClient(_app(cfg, monkeypatch))
 
